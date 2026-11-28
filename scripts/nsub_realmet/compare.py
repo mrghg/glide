@@ -41,6 +41,8 @@ def metrics(f, iy, ix):
          "near": z0[:, max(iy - 3, 0):iy + 4, max(ix - 3, 0):ix + 4].sum()}
     for k in range(f.shape[0]):
         m[f"age{k}"] = z0[k].sum()
+    if f.shape[0] >= 8:
+        m["age6+7"] = z0[6:8].sum()  # 18-24 h with 3 h bins
     m["_map"] = z0.sum(0)
     return m
 
@@ -83,6 +85,20 @@ for k in keys:
         row.append(f"{100 * (b[k] - a[k]) / (0.5 * (a[k] + b[k])):+.2f}%" if a and b else "-")
     print("| " + " | ".join(row) + " |")
 print()
+# pooled over all paired seeds (when >= 3): mean +- s.e. of the per-seed relative
+# change n vs 64, and the 64 seed-to-seed scatter (relative s.d. of single runs).
+if len(seeds) >= 3:
+    print(f"Pooled over seeds {seeds}:\n")
+    print("| metric | 64 rel. s.d. (single run) | n | 16 vs 64 mean +- s.e. | n | 32 vs 64 mean +- s.e. |")
+    print("|---|---|---|---|---|---|")
+    for k in keys:
+        v64 = np.array([M[(64, s)][k] for s in seeds if (64, s) in M])
+        row = [k, f"{100 * v64.std(ddof=1) / v64.mean():.2f}%" if len(v64) > 1 else "-"]
+        for n in (16, 32):
+            d = np.array([(M[(n, s)][k] - M[(64, s)][k]) / M[(64, s)][k] for s in seeds if (n, s) in M and (64, s) in M])
+            row += [str(len(d)), f"{100 * d.mean():+.2f}% +- {100 * d.std(ddof=1) / np.sqrt(len(d)):.2f}%" if len(d) > 1 else "-"]
+        print("| " + " | ".join(row) + " |")
+    print()
 pairs = [("64 s42 vs 64 s43 (noise)", (64, 42), (64, 43))]
 for n in (16, 32):
     for s in seeds:
