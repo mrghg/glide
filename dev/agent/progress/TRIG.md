@@ -1,6 +1,6 @@
 # TRIG — FLEXPART cloud-base convection trigger as default (decision 0034)
 
-- status: CLAIMED
+- status: PR OPEN #79
 - queue: none (Matt's request and approval of 28 Nov 2026; "Decision 6")   model: claude-opus-5-5   branch: agent/TRIG-flexpart-trigger
 - started: 2026-11-28   updated: 2026-11-28
 - plan:
