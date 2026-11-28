@@ -244,8 +244,11 @@ it (review). So the switch matters most where the boundary-layer turbulence
 itself sets the spread: near the receptor, in the first tens of minutes of
 travel, in stable or neutral air with the wind across the grid axes, and in the
 Tier 1 comparisons with FLEXPART, which rotates. Not run with the record: a
-calm-prone case (run afterwards, next section); the compiled GPU smoke with `wind` (the GPU run was not permitted in this
-session; the CPU capture guards pass for both frames).
+calm-prone case (run afterwards, next section); the compiled GPU smoke with `wind` was run afterwards by the coordinating
+session (28 Nov 2026, merged branch 58d88bf, metric frame): single-release
+smoke `compiles=2`, trapezoid multi-bin smoke `compiles=3` (the known density
+stride guard, also on main), no "WON'T CONVERT", exit 0, `horizontal_frame:
+wind` in both `run_metadata.json` (`outputs/agents/ROT/gpu/out-58d88bf/`).
 
 **Calm and turning-wind cases (the check before adoption, 28 Nov 2026).** The
 question was whether the known missing-drift error (the calm-point sink above)
@@ -304,7 +307,7 @@ was not detectable. **Caveats.** Winter UK sites only (Dec 2023, Jan 2024); no
 summer (convective-to-stable transition) calm, no valley (terrain-trapped)
 calm and no sea-breeze reversal tested. The missing horizontal $\nabla\cdot K$
 drift remains a known approximation of both frames (above); `wind` adds the
-calm-point sink to it. Not run: the compiled GPU smoke with `wind`.
+calm-point sink to it. The compiled GPU smoke with `wind` passed (above).
 
 **Rejected alternatives.**
 - *Rotate the displacement functions* (`apply_horizontal_turbulence` taking a
