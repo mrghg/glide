@@ -6,6 +6,8 @@ Per replicate r (wind_r and grid_r share the seed, so are paired), 0-40 m footpr
   - the most negative 5x5-cell (about 5 km) block change, (A - B) / B over the block
     with the largest deficit among blocks holding >= 0.5% of B's footprint, for wind_r
     vs grid_r and, as seed noise, grid_r vs grid_s (r != s);
+  - the change in the 5x5-cell block at grid_r's densest block (a calm-point sink at
+    the plume core reads negative; a narrower cross-wind plume reads positive);
   - the cell log-ratio spread (cells > 1e-3 of the max) for the same pairs;
   - plume width (footprint-weighted principal-axis sd, km).
 
@@ -57,6 +59,13 @@ def worst_block(A, B):
     if not ok.any():
         return np.nan
     return ((sa - sb) / np.where(ok, sb, 1.0))[ok].min()
+
+
+def peak_block(A, B):
+    """(A - B) / B over the 5x5-cell block centred on B's densest block."""
+    sa, sb = uniform_filter(A, 5, mode="constant"), uniform_filter(B, 5, mode="constant")
+    i = np.unravel_index(np.argmax(sb), sb.shape)
+    return sa[i] / sb[i] - 1 if sb[i] > 0 else np.nan
 
 
 def lr_spread(A, B):
@@ -112,6 +121,8 @@ def main():
             wr, gr = w[:, a:b].sum(axis=1), g[:, a:b].sum(axis=1)
             wb = [worst_block(wr[k], gr[k]) for k in range(n)]
             gb = [worst_block(gr[i], gr[j]) for i, j in itertools.permutations(range(n), 2)]
+            wp = [peak_block(wr[k], gr[k]) for k in range(n)]
+            gp = [peak_block(gr[i], gr[j]) for i, j in itertools.permutations(range(n), 2)]
             wl = [lr_spread(wr[k], gr[k]) for k in range(n)]
             gl = [lr_spread(gr[i], gr[j]) for i, j in itertools.combinations(range(n), 2)]
             ww = np.array([widths(wr[k], x, y) for k in range(n)])
@@ -119,7 +130,9 @@ def main():
             print(
                 f"  {a:>2}-{b:<2} h: block wind/grid mean {100 * np.mean(wb):+6.2f} "
                 f"(min {100 * np.min(wb):+6.2f}), grid/grid mean {100 * np.mean(gb):+6.2f} "
-                f"(min {100 * np.min(gb):+6.2f}) | log-ratio sd w/g {np.nanmean(wl):.3f} "
+                f"(min {100 * np.min(gb):+6.2f}) | peak block w/g {100 * np.mean(wp):+6.2f} "
+                f"+- {100 * np.std(wp, ddof=1) / np.sqrt(n):.2f}, g/g rms "
+                f"{100 * np.sqrt(np.mean(np.square(gp))):.2f} | log-ratio sd w/g {np.nanmean(wl):.3f} "
                 f"g/g {np.nanmean(gl):.3f} | width major w {ww[:, 0].mean():.2f} "
                 f"g {gw[:, 0].mean():.2f} (sd {gw[:, 0].std(ddof=1):.2f}) minor w "
                 f"{ww[:, 1].mean():.2f} g {gw[:, 1].mean():.2f} (sd {gw[:, 1].std(ddof=1):.2f}) km"
