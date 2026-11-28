@@ -139,11 +139,11 @@ stratified sample of 229 of these columns is a test fixture
 - **Parcel origin.** GLIDE's parcel is the surface level; FLEXPART's is NK, the
   level of maximum moist static energy below its minimum. The T < 250 K and
   q ≤ 0 tests use GLIDE's surface parcel.
-- **No memory** (Decision 3).
+- **No memory** (Decision, item 3).
 - **Cloud top.** GLIDE uses the first LNB, FLEXPART the highest
   (`max(INB, INB1)`), so many of the newly firing columns have one-level clouds
   in GLIDE (61% of firing column-hours have a cloud shallower than 500 m, Jan,
-  measured). 
+  measured).
 - **Detrainment profile.** GLIDE's is linear in level index; FLEXPART's
   follows |ΔT_v| plus entrainment.
 - **Downdrafts.** GLIDE has no saturated-downdraft branch.
@@ -180,7 +180,7 @@ this decision it was 0.6% and 15%. That gap is deferred.
   sign, the CAPE floor and the depth check, so the firing stays at about 1%.
 - **FLEXPART's trigger with GLIDE's 500 m depth check** (the study's first
   version): fires in 19–22% of column-hours, and depends on the grid through the
-  first-LNB depth (Decision 2).
+  first-LNB depth (Decision, item 2).
 - **FLEXPART's memory:** anti-causal in a backward run (0033).
 
 ## Status

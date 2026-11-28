@@ -1450,6 +1450,7 @@ class EmanuelReducedConvection(ConvectionScheme):
 
         out: dict[str, object] = {
             "closure": self.closure,
+            "trigger": self.trigger,
             "application": self.application,
             "expm_courant_max": EXPM_COURANT_MAX,
         }

@@ -495,7 +495,8 @@ convection:
 ```
 
 A YAML with no `convection:` block produces output identical to a run with no
-convection at all.
+convection at all. A run records its closure, application and trigger in
+`runtime.convection` of run_metadata.json.
 
 **The trigger before decision 0034**, for A/B comparison: `trigger: glide`,
 with its options (§3):
