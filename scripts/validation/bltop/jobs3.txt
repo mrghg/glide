@@ -1,0 +1,8 @@
+exchange.py stable_thin_floor 64 1 --particles 100000 --hours 2 --sigma-min 0.002 --out /home/u6za/chxmr.u6za/code/glide/outputs/agents/BLTOP/runs_floor
+exchange.py stable_thin_floor 64 2 --particles 100000 --hours 2 --sigma-min 0.002 --out /home/u6za/chxmr.u6za/code/glide/outputs/agents/BLTOP/runs_floor
+exchange.py stable_thin_floor 64 1 --particles 100000 --hours 2 --sigma-min 0.0005 --out /home/u6za/chxmr.u6za/code/glide/outputs/agents/BLTOP/runs_floor
+exchange.py stable_thin_floor 64 2 --particles 100000 --hours 2 --sigma-min 0.0005 --out /home/u6za/chxmr.u6za/code/glide/outputs/agents/BLTOP/runs_floor
+exchange.py stable_thin_floor 16 1 --particles 100000 --hours 2 --sigma-min 0.002 --out /home/u6za/chxmr.u6za/code/glide/outputs/agents/BLTOP/runs_floor
+exchange.py stable_thin_floor 16 2 --particles 100000 --hours 2 --sigma-min 0.002 --out /home/u6za/chxmr.u6za/code/glide/outputs/agents/BLTOP/runs_floor
+exchange.py stable_thin_floor 16 1 --particles 100000 --hours 2 --sigma-min 0.0005 --out /home/u6za/chxmr.u6za/code/glide/outputs/agents/BLTOP/runs_floor
+exchange.py stable_thin_floor 16 2 --particles 100000 --hours 2 --sigma-min 0.0005 --out /home/u6za/chxmr.u6za/code/glide/outputs/agents/BLTOP/runs_floor

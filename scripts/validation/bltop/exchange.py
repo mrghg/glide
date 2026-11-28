@@ -184,15 +184,26 @@ def main() -> None:
     ap.add_argument("--particles", type=int, default=40_000)
     ap.add_argument("--hours", type=float, default=2.0)
     ap.add_argument("--out", default="outputs/agents/BLTOP/runs")
+    ap.add_argument(
+        "--sigma-min", type=float, default=None,
+        help="side check only: override hanna.SIGMA_MIN_M_S (default 1e-3 m/s)",
+    )  # fmt: skip
     a = ap.parse_args()
+    tag = ""
+    if a.sigma_min is not None:
+        import lpdm.turbulence.hanna as H
+
+        H.SIGMA_MIN_M_S = a.sigma_min
+        tag = f"_floor{a.sigma_min:g}"
     res = run(a.column, a.nsub, a.seed, a.particles, a.hours)
+    res["sigma_min_m_s"] = a.sigma_min if a.sigma_min is not None else 1e-3
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    f = out / f"{a.column}_n{a.nsub}_s{a.seed}.json"
+    f = out / f"{a.column}_n{a.nsub}_s{a.seed}{tag}.json"
     f.write_text(json.dumps(res, indent=1))
     r = res["rates_per_s"]
     print(
-        f"{a.column} n{a.nsub} s{a.seed} wall {res['wall_s']:.0f}s "
+        f"{a.column}{tag} n{a.nsub} s{a.seed} wall {res['wall_s']:.0f}s "
         f"up att {r['attempt_up']:.3e} tr {r['transmit_up']:.3e} | "
         f"dn att {r['attempt_down']:.3e} tr {r['transmit_down']:.3e} | "
         f"occ {json.dumps({k: round(v, 3) for k, v in res['occupancy_rel_uniform'].items()})}",

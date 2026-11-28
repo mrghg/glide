@@ -33,7 +33,8 @@ def main() -> None:
         "Rates per second of particle time spent within 50 m of h on the starting side "
         "(model-time direction; GLIDE integrates backward, so 'up' = BL→FT in backward "
         "time). Mean over seeds ± s.e. of the mean; 'ref' is the continuous-time "
-        "uniform-column value σ/(√(2π)·50 m). Occupancy is relative to uniform."
+        "uniform-column value σ/(√(2π)·50 m). [ev, P%]: events pooled over seeds and "
+        "their Poisson relative error. Occupancy is relative to uniform."
     )
     for col in sorted({c for c, _ in runs}):
         ns = sorted(n for c, n in runs if c == col)
@@ -52,7 +53,9 @@ def main() -> None:
             for n in ns:
                 m, se = ms([r["rates_per_s"][q] for r in runs[(col, n)]])
                 means[(q, n)] = m
-                cells.append(f"{m:.3e} ± {se:.1e}")
+                events = sum(r["counts"][q] for r in runs[(col, n)])
+                pois = f" [{events:.0f} ev, P {100 / events ** 0.5:.1f}%]" if events else ""
+                cells.append(f"{m:.3e} ± {se:.1e}{pois}")
             rat = [
                 f"{means[(q, a)] / means[(q, 64)]:.3f}" if 64 in ns and means[(q, 64)] else "-"
                 for a in (16, 32)
