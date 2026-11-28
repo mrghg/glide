@@ -73,6 +73,16 @@ for k in keys:
     print("| " + " | ".join(row) + " |")
 # spatial L1 shape differences
 print()
+# seed spread at every n (s43 vs s42), a fuller look at the noise than 64 alone
+print("| metric | seed spread n16 | seed spread n32 | seed spread n64 |")
+print("|---|---|---|---|")
+for k in keys:
+    row = [k]
+    for n in (16, 32, 64):
+        a, b = M.get((n, 42)), M.get((n, 43))
+        row.append(f"{100 * (b[k] - a[k]) / (0.5 * (a[k] + b[k])):+.2f}%" if a and b else "-")
+    print("| " + " | ".join(row) + " |")
+print()
 pairs = [("64 s42 vs 64 s43 (noise)", (64, 42), (64, 43))]
 for n in (16, 32):
     for s in seeds:
