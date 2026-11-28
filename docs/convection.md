@@ -183,7 +183,7 @@ $i_{\mathrm{LCL}}$. A column convects unless one of these holds:
 | the parcel is 0.9 K or more **colder** than the environment at ICB: $\Delta T_v\big\vert_{\mathrm{ICB}} \le -0.9\ \mathrm{K}$ | `TVP(ICB) <= TV(ICB) - DTMAX`, with CBMF = 0 (no memory) |
 | $\mathrm{DTMIN} \le 0$, so the closure's $M_b$ (§4) would be zero | `CBMF > 0` |
 | the parcel level has $T < 250$ K or $q \le 0$ (GLIDE's parcel is the surface level; FLEXPART's is NK) | `T(NK) < 250`, `Q(NK) <= 0` |
-| the moist static energy has no minimum below the top two levels | `IHMIN >= NL - 1` |
+| the moist static energy has no minimum below the top two levels (FLEXPART's levels; GLIDE's top three) | `IHMIN >= NL - 1` |
 | the LCL is outside 200–2000 hPa, there is none, or ICB is one of the top two levels | `PLCL`, `ICB >= NL - 1` |
 
 and the cloud must have at least one level ($i_{\mathrm{LNB}} > i_{\mathrm{LCL}}$;

@@ -41,9 +41,12 @@ def _pre_option_fires(scheme: EmanuelReducedConvection, cols) -> torch.Tensor:
 
 @pytest.mark.parametrize("n_lev", [12, 23, 40, 80])
 @pytest.mark.parametrize("dtype", [torch.float32, torch.float64])
-def test_glide_trigger_is_bit_identical_to_before_0034(n_lev: int, dtype: torch.dtype) -> None:
-    """`trigger="glide"` gives the pre-0034 trigger expression and M_b bit for bit;
-    the default is now `flexpart_cloud_base`, with the same lift and closure."""
+def test_glide_trigger_matches_the_pre_0034_expression(n_lev: int, dtype: torch.dtype) -> None:
+    """`trigger="glide"` gives the pre-0034 trigger expression and M_b bit for bit
+    on the scheme's own diagnostics; the default is now `flexpart_cloud_base`,
+    with the same lift and closure. (End to end, glide's bit identity with the
+    code before 0034 is checked on real columns by the fixture test below and on
+    a Jungfraujoch run in the PR.)"""
 
     window = _window(n_lev)
     glide = EmanuelReducedConvection(trigger="glide")

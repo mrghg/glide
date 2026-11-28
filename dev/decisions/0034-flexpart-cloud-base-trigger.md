@@ -54,8 +54,14 @@ LCL halves from 40 to 80 levels, and so did the firing count (measured, 0033).
      (`IHMIN = NL − 1`);
    - PLCL is outside 200–2000 hPa, there is no LCL, or ICB is one of the top two levels.
 
+   "Top two levels" is in FLEXPART's convention (levels 1..NL, NL the first
+   level below 50 hPa). GLIDE maps its column 0..Z−1 to FLEXPART's 1..NL+1, so
+   it excludes the top three of its Z levels; its column top (15 km, about
+   125 hPa) is lower than FLEXPART's NL. The mapping is approximate (derived).
+
    The cloud must have at least one level ($i_{\mathrm{LNB}} > i_{\mathrm{LCL}}$;
-   FLEXPART's INB is at least ICB + 1). There is no CAPE floor and no depth check.
+   FLEXPART's INB is at least ICB + 1); this holds wherever the other tests
+   pass, so it removes no column. There is no CAPE floor and no depth check.
 2. **No depth check.** The study's first version kept GLIDE's 500 m depth check.
    It was dropped: FLEXPART has none, and with it the firing count changed by
    1.41× / 0.83× (Jan) and 1.50× / 0.77× (Jul) on 23 / 80 levels against 40,
@@ -99,8 +105,11 @@ files). The pre-0034 trigger gave 92 and 51.
 | before, Jan | 1.555 / 0.531 | 1.428 / 0.592 | 1.461 / 0.583 |
 | before, Jul | 1.917 / 0.552 | 1.481 / 0.660 | 1.497 / 0.652 |
 
-So the domain totals are grid-independent to ±7% (E/h, the sub-cloud air moved
-into the cloud per hour), against factors of 0.53–1.9 before.
+So firing, cloud-base flux and E/h (the sub-cloud air moved into the cloud per
+hour) are grid-independent to ±7%, against factors of 0.53–1.9 before. The lift
+of sub-cloud air above 3 km is not: 2.39 / 0.75 (Jan) and 1.49 / 0.70 (Jul) on
+23 / 80 levels against 40 ("M3/L40"), because the first-LNB cloud top and the
+detrainment profile depend on the grid.
 
 **The same masks in this PR's code** (measured, `trigpr/make_fixture.log`). On
 the hour 8 Jul 2019 12 UTC (45,241 columns, 40 levels), this branch's default
@@ -114,11 +123,11 @@ stratified sample of 229 of these columns is a test fixture
 `trigger/footprints/{jfj,kre}/compare.log`; GPU, paired seeds, July 2019,
 3 days back, 40 levels):
 - **Jungfraujoch** (seeds 42–46): 0–40 m **+3.0%** (range +0.6% to +5.3%, all
-  five positive; seed noise ±1–2%); total −0.5%. Below 2 km the footprint rises
+  five positive; single-seed noise up to 3.7%); total −0.5%. Below 2 km the footprint rises
   4–7%, and 2–5 km falls 5–7%. Convection displaces 2.8% of particle-events,
   against 1.9%.
 - **Křešín**, 50 m (seeds 42–46): 0–40 m **+0.6%** (−0.4% to +2.2%; within the
-  seed noise of ±1–2%); total +0.1%. Convection displaces 4.9% of
+  seed noise, up to 2.5%); total +0.1%. Convection displaces 4.9% of
   particle-events, against 1.9%.
 - On 80 levels (seeds 42–44; `{jfj,kre}_L80/compare.log`): Jungfraujoch 0–40 m
   +1.5%, Křešín −0.5%, totals within 0.2%.
@@ -127,7 +136,8 @@ stratified sample of 229 of these columns is a test fixture
 - Column diagnosis on the CPU: 600 ms against 597 ms for 45,241 columns
   (`trigger/bench/columns_cpu.log`); the trigger is a few element-wise tests.
 - GPU footprint runs (compiled; `trigger/footprints/*/*.log`): wall times
-  1:12–1:25 with either trigger.
+  1:12–1:25 with either trigger, apart from one 6:07 run with `glide`
+  (`kre_L80/glide_s42.log`).
 - Transition matrices are built only for firing columns that hold particles. In
   the study's GPU runs (seed 42) that is 14× as many on Jungfraujoch (5,093
   against 371) and 24× on Křešín (8,271 against 340).
@@ -144,7 +154,7 @@ stratified sample of 229 of these columns is a test fixture
   now displaces 12.1% of particle-events, against none before; 945 transition
   matrices are built (`trigpr/after/smoke/compare*.log`,
   `trigpr/{before,after}/smoke/seed_noise.log`). Wall time 6:44 against 6:37
-  (seed 42) and 6:53 against 6:50 (seed 43), 4 threads on a shared node.
+  (seed 42) and 6:50 against 6:53 (seed 43), 4 threads on a shared node.
 - **Compiled GPU smoke** (`trigpr/gpu/`): `compiles=2`, no "WON'T CONVERT";
   2:51 wall and 1.01 GiB peak device memory, against 2:50 and 0.98 GiB with
   `trigger: glide` on the same node. 0–40 m +0.5%, total +0.08% against
@@ -155,6 +165,16 @@ stratified sample of 229 of these columns is a test fixture
 - **Parcel origin.** GLIDE's parcel is the surface level; FLEXPART's is NK, the
   level of maximum moist static energy below its minimum. The T < 250 K and
   q ≤ 0 tests use GLIDE's surface parcel.
+- **Parcel at cloud base.** When the surface parcel is already saturated
+  (PLCL ≥ surface pressure), GLIDE's ICB is level 0, the parcel level itself;
+  FLEXPART's ICB is always above NK. This is 0.20% (Jan) and 0.15% (Jul) of
+  firing column-hours (measured, the study's `columns/{jan,jul}.npz`, 40 levels,
+  `i_lcl == 0`).
+- **Parcel thermodynamics.** FLEXPART's `TVP` includes condensate loading and
+  comes from its own TLIFT and PLCL formula; GLIDE's parcel follows its
+  pseudo-adiabat with no condensate. The difference at ICB is a few hundredths
+  of a kelvin in typical columns (from the independent review of this PR), so
+  it moves only columns near the −0.9 K threshold.
 - **No memory** (Decision, item 3).
 - **Cloud top.** GLIDE uses the first LNB, FLEXPART the highest
   (`max(INB, INB1)`), so many of the newly firing columns have one-level clouds
@@ -167,7 +187,7 @@ stratified sample of 229 of these columns is a test fixture
 The last three set how high the air goes. With this trigger the domain's
 sub-cloud air newly above 3 km after an hour is 8.5·10⁻⁵ (Jan) and
 4.8·10⁻⁴ (Jul), against FLEXPART's 1.17·10⁻³ and 1.18·10⁻³: **7% and 40%**
-of FLEXPART's (measured, `trigger/columns/{jan,jul}.txt`, "lift>3km"). Before
+of FLEXPART's on 40 levels (measured, `trigger/columns/{jan,jul}.txt`, "lift>3km"; on 23 and 80 levels it moves with the grid, above). Before
 this decision it was 0.6% and 15%. That gap is deferred.
 
 ## Side effects
