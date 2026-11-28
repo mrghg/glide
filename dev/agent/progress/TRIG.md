@@ -31,6 +31,8 @@
   - PROGRESS.md "Current state" could note: convection trigger is FLEXPART's cloud-base test (decision 0034); the remaining convection gap is the cloud top and the detrainment profile.
   - Golden fixtures are stale (since #69, and 0031/0033/0034 change convection output); regenerate in the planned single regeneration PR. Not compared here.
 - proposed follow-ups:
+  - `transition_matrices` builds float64 [C, Z, Z] matrices for all occupied firing columns at once, unchunked; with the FLEXPART trigger many more columns fire, so peak memory on multi-site runs at 80 levels should be measured, or the build chunked.
+  - ICB = max(i_lcl, 1) (FLEXPART's NK + 1): columns with a saturated surface parcel fire but move nothing (0.15–0.20% of firings).
   - Cloud top: FLEXPART's highest LNB (max(INB, INB1)) instead of the first; detrainment profile ∝ |ΔT_v| + entrainment. Together these leave lift above 3 km at 7% (Jan) / 40% (Jul) of FLEXPART's.
   - Parcel origin NK; downdrafts.
 - reference issues: none
@@ -41,3 +43,4 @@
 - review: independent fresh-context review of #79 (28 Nov): no code bugs; glide bit-identity cross-checked on 384 arrays (0 differ). Fixed from it: seed-43 smoke wall times were reversed in 0034; seed noise understated; lift>3 km is not grid-independent; one 6:07 outlier in the cited wall times; FLEXPART "top two levels" vs GLIDE top three; parcel thermodynamics and the saturated-surface-parcel case (i_lcl = 0, 0.15–0.20% of firing, reproduced) added to the remaining differences; test renamed (it checks the expression, the JFJ run checks bit identity).
 - handled:
   - in-session: 2026-11-28 Matt's request (via the lead agent) to turn the Decision 6 study into a PR making flexpart_cloud_base the default.
+  - in-session: 2026-11-28 coordinator's review follow-up: merged origin/main (#77, #78); column 6 of the one-by-one test now has q > 0 so the moist-static-energy check is tested alone (fails with the check removed, trigpr/fault_no_hm.log); cape_velocity refusal test checks the message; 0034 wording (saturated-parcel firings move nothing, 80-level JFJ not separated from noise and the footprint effect grid-dependent, condensate-loading numbers, pooled smoke effect); full suite on the merged tree.

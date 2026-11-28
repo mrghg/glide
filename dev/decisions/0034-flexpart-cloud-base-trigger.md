@@ -130,7 +130,10 @@ stratified sample of 229 of these columns is a test fixture
   seed noise, up to 2.5%); total +0.1%. Convection displaces 4.9% of
   particle-events, against 1.9%.
 - On 80 levels (seeds 42–44; `{jfj,kre}_L80/compare.log`): Jungfraujoch 0–40 m
-  +1.5%, Křešín −0.5%, totals within 0.2%.
+  +1.5% (−2.0% to +4.2%), not separated from the seed noise; Křešín −0.5%;
+  totals within 0.2%. The Jungfraujoch 0–40 m effect roughly halves from 40 to
+  80 levels, so the footprint effect still depends on the grid, through the
+  cloud top and detrainment (below), although the firing does not.
 
 **Cost** (measured).
 - Column diagnosis on the CPU: 600 ms against 597 ms for 45,241 columns
@@ -153,7 +156,9 @@ stratified sample of 229 of these columns is a test fixture
   (seed 43 against 42) is +0.4% before and −0.4% after in 0–40 m. Convection
   now displaces 12.1% of particle-events, against none before; 945 transition
   matrices are built (`trigpr/after/smoke/compare*.log`,
-  `trigpr/{before,after}/smoke/seed_noise.log`). Wall time 6:44 against 6:37
+  `trigpr/{before,after}/smoke/seed_noise.log`). Pooling these two seeds with
+  the GPU run below (+1.6%, +0.8%, +0.5%), the smoke effect in 0–40 m is about
+  **+1.0 ± 0.5%** (derived). Wall time 6:44 against 6:37
   (seed 42) and 6:50 against 6:53 (seed 43), 4 threads on a shared node.
 - **Compiled GPU smoke** (`trigpr/gpu/`): `compiles=2`, no "WON'T CONVERT";
   2:51 wall and 1.01 GiB peak device memory, against 2:50 and 0.98 GiB with
@@ -167,14 +172,18 @@ stratified sample of 229 of these columns is a test fixture
   q ≤ 0 tests use GLIDE's surface parcel.
 - **Parcel at cloud base.** When the surface parcel is already saturated
   (PLCL ≥ surface pressure), GLIDE's ICB is level 0, the parcel level itself;
-  FLEXPART's ICB is always above NK. This is 0.20% (Jan) and 0.15% (Jul) of
-  firing column-hours (measured, the study's `columns/{jan,jul}.npz`, 40 levels,
-  `i_lcl == 0`).
+  FLEXPART's ICB is always above NK. These columns fire but move nothing, since
+  there is no sub-cloud level to draw from: 0.20% (Jan) and 0.15% (Jul) of
+  firing column-hours, all with E = 0 (measured, the study's
+  `columns/{jan,jul}.npz`, 40 levels, `i_lcl == 0`). A possible later fix is
+  ICB = max(i_LCL, 1), matching FLEXPART's NK + 1.
 - **Parcel thermodynamics.** FLEXPART's `TVP` includes condensate loading and
   comes from its own TLIFT and PLCL formula; GLIDE's parcel follows its
-  pseudo-adiabat with no condensate. The difference at ICB is a few hundredths
-  of a kelvin in typical columns (from the independent review of this PR), so
-  it moves only columns near the −0.9 K threshold.
+  pseudo-adiabat with no condensate. On the fixture's columns the loading term
+  changes ΔT_v at ICB by +0.01 K at the median, −0.12 to +0.11 K from the 5th to
+  the 95th percentile, and −0.22 K at worst (measured by the independent review
+  of PR #79, `review_pr79/condensate_loading_fixture.log`), so it moves only
+  columns near the −0.9 K threshold.
 - **No memory** (Decision, item 3).
 - **Cloud top.** GLIDE uses the first LNB, FLEXPART the highest
   (`max(INB, INB1)`), so many of the newly firing columns have one-level clouds

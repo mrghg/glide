@@ -75,6 +75,10 @@ def test_config_default_and_validation() -> None:
             EmanuelConvectionConfig(**bad)
         with pytest.raises(ValueError):
             EmanuelReducedConvection(**bad)
+    # The refusal says how to get the pre-0034 scheme.
+    for make in (EmanuelConvectionConfig, EmanuelReducedConvection):
+        with pytest.raises(ValueError, match=r"needs closure 'buoyancy'.*trigger.*glide"):
+            make(closure="cape_velocity")
     # The pre-0033 scheme is still reachable with the pre-0034 trigger.
     legacy = {"trigger": "glide", "closure": "cape_velocity", "application": "cfl_scaled"}
     EmanuelConvectionConfig(**legacy)
@@ -110,8 +114,9 @@ def test_flexpart_trigger_tests_one_by_one() -> None:
     dtmin[3] = 0.0
     t[4, 0] = 249.0
     p_lcl[5] = 19000.0
-    # 6: moist static energy increasing monotonically (no minimum below the top).
-    q[6] = 0.0
+    # 6: moist static energy increasing monotonically (no minimum below the top),
+    # with q > 0 so that only this check rejects it.
+    q[6] = 1.0e-3
     t[6] = 300.0
     ok, dtv_icb = em.flexpart_cloud_base_trigger_columns(t, q, h, p_lcl, i_lcl, dtv, dtmin)
     assert ok.tolist() == [True, False, True, False, False, False, False]
