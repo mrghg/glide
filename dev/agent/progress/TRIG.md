@@ -4,18 +4,39 @@
 - queue: none (Matt's request and approval of 28 Nov 2026; "Decision 6")   model: claude-opus-5-5   branch: agent/TRIG-flexpart-trigger
 - started: 2026-11-28   updated: 2026-11-28
 - plan:
-  - From the Decision 6 study (branch agent/CONV-trigger-study, d9f09f0; outputs/agents/CONV/trigger/ in the main checkout), on top of PR #78 (agent/CONV-closure).
+  - From the Decision 6 study (branch agent/CONV-trigger-study, d9f09f0; outputs/agents/CONV/trigger/ in the main checkout), on top of PR #78 (agent/CONV-closure, merged in at 9d35dcc; #78 was still open).
   - Default `convection.emanuel.trigger: flexpart_cloud_base`; `glide` selectable and bit-identical to the pre-0034 behaviour.
   - Warn (runtime.physics_warnings) when a glide-only trigger option is set under the FLEXPART trigger; remove such settings from shipped configs.
   - Decision 0034; docs/convection.md, README, STATUS, docs/VALIDATION.md; correct "Forster Eq. 34 / matches FLEXPART" text.
   - Tests: firing mask on a fixture column set, glide bit-identity, warnings, −0.5 K / −1.0 K at ICB.
-  - Effects: compiled GPU smoke on the default (~2 min, < 2 GiB), CPU smoke before/after. Outputs under outputs/agents/CONV/trigpr/.
+  - Effects: compiled GPU smoke on the default (~2.5 min, < 1.5 GiB), CPU smoke before/after, JFJ CPU glide vs before. Outputs under outputs/agents/CONV/trigpr/.
 - done:
+  - Default trigger flexpart_cloud_base (config and scheme); glide-only options (trigger_dtv_k, min_cape_j_kg, min_cloud_depth_m, trigger_height_above_lcl_m) warned, not refused, under it (the study refused trigger_height_above_lcl_m; now warned like the others); closure cape_velocity with the default trigger refused with a message pointing to trigger: glide; runtime.convection records the trigger.
+  - Corrected the "Forster 2007 Eq 34" / "matches FLEXPART" attributions of the old trigger (emanuel.py, config.py, docs/convection.md, example config).
+  - Fixture tests/data/trigger_columns_l40.npz (229 real ERA5 columns, 94 kB) from scripts/validation/conv/trigger/make_trigger_fixture.py, which first checks the whole hour (45,241 columns) against the study's masks: identical for both triggers (outputs/agents/CONV/trigpr/make_fixture.log).
+  - Tests: tests/test_convection_trigger.py (16). Tests of the pre-0033 scheme and the CAPE floor pinned to trigger glide; #78's "production" tests use the true defaults again (no relaxed 0.1 K threshold).
+  - Study and CONV scripts that meant the old trigger by default now pass trigger glide.
+  - Decision 0034; notes in 0007, 0031, 0033; docs/convection.md §2, §3, §7, §8; README; STATUS; docs/VALIDATION.md.
 - verified:
-- docs:
+  - CPU suite (worktree, 4 threads, 19.6 min): 780 passed, 38 skipped, 0 failed (outputs/agents/CONV/trigpr/pytest_full.log). 818 = PR #78's 802 + 16 new trigger tests. The 38 skips are data-dependent (met stores absent from the worktree's data/; checked for test_shipped_configs_preflight and test_model_level_pressure_ab with -rs); #78's first full run also had 38. No tolerance loosened, no test deleted. After the last edits (trigger key in runtime.convection; #78 production tests on true defaults) the four convection test files were rerun: 82 passed (trigpr/pytest_convection_after_edits.log).
+  - glide bit-identity: JFJ CPU run (case2-jfj, 3 days, seed 42, 24 events with occupied firing columns) with trigger glide on this branch vs PR #78's head (9d35dcc): footprint and endpoints bit-identical (trigpr/after/jfj/compare_glide_vs_before.log). Also tests/test_convection_trigger.py against the pre-option expression on 12–80 levels and the study's glide mask on the fixture.
+  - Fixture: whole hour 2019-07-08T12 (45,241 columns, 40 levels): flexpart_cloud_base and glide masks identical to the study's (trigpr/make_fixture.log).
+  - CPU smoke before/after (Mace Head, Jan, 1 day): 0–40 m +1.6% (s42), +0.8% (s43); total +0.02%, +0.09%; seed noise ±0.4%; 12.1% of particle-events displaced vs 0 (trigpr/after/smoke/compare*.log, trigpr/*/smoke/seed_noise.log).
+  - Compiled GPU smoke (default and glide): compiles=2, 0 "WON'T CONVERT", 2:51 vs 2:50 wall, peak 1.01 vs 0.98 GiB; default vs glide 0–40 m +0.5%, total +0.08% (trigpr/gpu/*.log, compare.log). CUDA default vs CPU default (eager reference): 0–40 m −0.2%, total +0.04% (trigpr/gpu/compare_cpu_vs_gpu.log; not bit-comparable, different RNG streams).
+  - Golden: not run; fixtures stale since #69 and also changed by 0031/0033/0034; regenerated in the planned single regeneration PR.
+  - Study results (JFJ +3.0%, Křešín +0.6%, firing, overlap, flux, grid) cited from outputs/agents/CONV/trigger/, not rerun.
+- docs: dev/decisions/0034-flexpart-cloud-base-trigger.md; docs/convection.md; README.md; STATUS.md (convection row); docs/VALIDATION.md; dev/decisions/README.md, 0007, 0031, 0033.
 - handoff:
+  - Merge #78 first; this branch contains it.
+  - PROGRESS.md "Current state" could note: convection trigger is FLEXPART's cloud-base test (decision 0034); the remaining convection gap is the cloud top and the detrainment profile.
+  - Golden fixtures are stale (since #69, and 0031/0033/0034 change convection output); regenerate in the planned single regeneration PR. Not compared here.
 - proposed follow-ups:
+  - Cloud top: FLEXPART's highest LNB (max(INB, INB1)) instead of the first; detrainment profile ∝ |ΔT_v| + entrainment. Together these leave lift above 3 km at 7% (Jan) / 40% (Jul) of FLEXPART's.
+  - Parcel origin NK; downdrafts.
 - reference issues: none
 - incidents:
+  - The code and docs attributed GLIDE's trigger (parcel ≥ 0.9 K warmer at LCL+1, CAPE ≥ 50 J/kg, depth ≥ 500 m) to Forster et al. (2007) Eq. 34 and said its 0.9 K "matches FLEXPART"; FLEXPART's test has the opposite sign and level (parcel may be up to 0.9 K colder at ICB) and no CAPE floor or depth check. It made GLIDE convect in ~1% of column-hours against FLEXPART's ~60%, and the firing count halve from 40 to 80 levels. Found by decision 0031's reading of FLEXPART's source (CAPE task) and quantified by the Decision 6 study; corrected here.
+  - Process (my own): the first three commits on this branch carry a Claude-Session trailer, against the standing preference to omit session links from commits; caught by me after pushing, not rewritten (pushed history).
 - question:
 - handled:
+  - in-session: 2026-11-28 Matt's request (via the lead agent) to turn the Decision 6 study into a PR making flexpart_cloud_base the default.

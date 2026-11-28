@@ -130,9 +130,25 @@ stratified sample of 229 of these columns is a test fixture
   1:12–1:25 with either trigger.
 - Transition matrices are built only for firing columns that hold particles. In
   the study's GPU runs (seed 42) that is 14× as many on Jungfraujoch (5,093
-  against 371) and 24× on Křešín (8,271 against 340). On the CPU, where the
-  matrices are not hidden behind other work, a run that meets many convecting
-  columns does correspondingly more of this work (argued; see §Side effects).
+  against 371) and 24× on Křešín (8,271 against 340).
+
+**This PR's runs** (measured, `trigpr/`):
+- **`trigger: glide` is bit-identical to the code before this decision** (PR
+  #78's head, 9d35dcc) on the Jungfraujoch case on the CPU (1,000 m AGL, July
+  2019, 3 days back, seed 42; 24 events with occupied firing columns): footprint
+  and endpoint particles identical (`trigpr/after/jfj/compare_glide_vs_before.log`).
+- **CPU smoke** (`configs/smoke_mhd_single_release.yaml`, Mace Head, January,
+  1 day back), before against after with paired seeds: 0–40 m **+1.6%**
+  (seed 42) and **+0.8%** (seed 43); total +0.02% and +0.09%. Seed noise
+  (seed 43 against 42) is +0.4% before and −0.4% after in 0–40 m. Convection
+  now displaces 12.1% of particle-events, against none before; 945 transition
+  matrices are built (`trigpr/after/smoke/compare*.log`,
+  `trigpr/{before,after}/smoke/seed_noise.log`). Wall time 6:44 against 6:37
+  (seed 42) and 6:53 against 6:50 (seed 43), 4 threads on a shared node.
+- **Compiled GPU smoke** (`trigpr/gpu/`): `compiles=2`, no "WON'T CONVERT";
+  2:51 wall and 1.01 GiB peak device memory, against 2:50 and 0.98 GiB with
+  `trigger: glide` on the same node. 0–40 m +0.5%, total +0.08% against
+  `glide` (`trigpr/gpu/compare.log`).
 
 ## Remaining differences from FLEXPART
 
@@ -156,20 +172,22 @@ this decision it was 0.6% and 15%. That gap is deferred.
 
 ## Side effects
 
-- **Model output changes** wherever particles meet convecting columns: most
-  footprints below 2 km gain a few per cent of convective mixing (above). The
-  golden fixtures are stale and will be regenerated in the planned single
-  regeneration PR.
-- **The CPU smoke run now has convection.** Before, no particle in
+- **Model output changes** wherever particles meet convecting columns. At
+  Jungfraujoch in July the footprint below 2 km gains 3–7%; at Křešín the
+  0–40 m change is within the seed noise (above). The golden fixtures are stale
+  and will be regenerated in the planned single regeneration PR.
+- **The smoke run now has convection.** Before, no particle in
   `configs/smoke_mhd_single_release.yaml` was ever in a firing column (0033);
-  see the PR for the measured change.
+  now 12% of particle-events are displaced (above).
 - **CAPE no longer gates convection.** It remains a diagnostic (and the
   `cape_velocity` closure's input), and the `cape` statistics in the log are now
   medians over many weakly unstable columns.
 - **`dtv_lcl_plus_1`** in `ColumnConvection` holds ΔT_v at ICB under the default
   trigger (at LCL+1 under `glide`).
-- **More transition matrices** are built per event (above). The work is bounded
-  by the number of particles, not of columns.
+- **More transition matrices** are built per event (above): 945 in the CPU
+  smoke run against none before. They are built only for occupied firing
+  columns, so the work is bounded by the number of particles, not of columns;
+  the GPU smoke's wall time did not change measurably.
 - Configs that select `closure: cape_velocity` must now also select
   `trigger: glide`; the message says so.
 
