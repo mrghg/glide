@@ -1,7 +1,7 @@
 #!/bin/bash
 # Task STAB: the hooked runs. Usage: bash run_cases.sh <worktree> <case> [<case> ...]
 # Cases (all CPU, 2 threads each; three at a time keeps to 6 threads):
-#   mhd_s42 mhd_s42_f1e4 mhd_s43   smoke config (MHD 10 m, January 2024, 1 day, 20,000)
+#   mhd_s42 mhd_s42_f1e4 mhd_s43 mhd_s43_f1e4  smoke config (MHD 10 m, January 2024, 1 day, 20,000)
 #   jfj_s42 jfj_s42_f1e4 jfj_s43   CONV's Jungfraujoch July 2019 case (3 days), 10,000
 #   multi_s42                      configs/example_multisite_january.yaml trimmed to
 #                                  4 releases every 6 h per site, 2,000 particles each,
@@ -21,6 +21,7 @@ for c in "$@"; do
     mhd_s42) args=(configs/smoke_mhd_single_release.yaml "$O/$c") ;;
     mhd_s42_f1e4) args=(configs/smoke_mhd_single_release.yaml "$O/$c" --fix-f 1e-4) ;;
     mhd_s43) args=(configs/smoke_mhd_single_release.yaml "$O/$c" --set release.seed=43) ;;
+    mhd_s43_f1e4) args=(configs/smoke_mhd_single_release.yaml "$O/$c" --fix-f 1e-4 --set release.seed=43) ;;
     jfj_s42) args=("$JFJ" "$O/$c" --set release.n_particles_per_release=10000) ;;
     jfj_s42_f1e4) args=("$JFJ" "$O/$c" --fix-f 1e-4 --set release.n_particles_per_release=10000) ;;
     jfj_s43) args=("$JFJ" "$O/$c" --set release.n_particles_per_release=10000 release.seed=43) ;;
