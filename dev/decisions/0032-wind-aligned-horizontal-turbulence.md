@@ -1,9 +1,12 @@
-# 0032 — Hanna turbulence: horizontal turbulence along and across the mean wind (proposed)
+# 0032 — Hanna turbulence: horizontal turbulence along and across the mean wind (adopted)
 
-> **The default is Matt's decision.** This record proposes `horizontal_frame:
-> wind` as the default. The code default is still `grid`, which leaves every run
-> bit-identical to GLIDE before this record. Nothing changes until the default is
-> switched or a configuration sets `wind`.
+> **Adopted as the default, 28 Nov 2026** (Matt). `horizontal_frame: wind` is
+> the code default. `grid` stays selectable and is bit-identical to GLIDE before
+> this record, for reproducing earlier runs. The switch followed the check of
+> the youngest footprint bins in calm and turning winds that the PR #77 review
+> asked for ("Calm and turning-wind cases" below). The golden fixtures, made with
+> `grid` and already stale since 0027, are regenerated in the planned single
+> regeneration PR.
 
 **Context.** Hanna (1982) gives the horizontal turbulence as an **along-wind**
 component ($\sigma_u$, $T_{Lu}$) and a **cross-wind** component ($\sigma_v$,
@@ -85,7 +88,8 @@ turbulence, which affects the Tier 1 FLEXPART comparisons.
   code and are bit-identical (test). The meander is unchanged: its
   $\sigma$s are defined on the grid's u and v, as in FLEXPART.
 
-**Proposed default: `wind`, with the east/north carry.** It is the
+**Default: `wind`, with the east/north carry** (proposed with this record,
+adopted 28 Nov 2026). It is the
 parameterisation as published, it removes a dependence on the grid's
 orientation, and FLEXPART rotates too, so it *improves* comparability with the
 FLEXPART reference runs. The independent review of PR #77 recommended `wind` as
@@ -239,9 +243,68 @@ resolved wind (shear, meander), and Hanna's horizontal $K$ adds only about 1% to
 it (review). So the switch matters most where the boundary-layer turbulence
 itself sets the spread: near the receptor, in the first tens of minutes of
 travel, in stable or neutral air with the wind across the grid axes, and in the
-Tier 1 comparisons with FLEXPART, which rotates. Not run: a calm-prone case;
-the compiled GPU smoke with `wind` (the GPU run was not permitted in this
+Tier 1 comparisons with FLEXPART, which rotates. Not run with the record: a
+calm-prone case (run afterwards, next section); the compiled GPU smoke with `wind` (the GPU run was not permitted in this
 session; the CPU capture guards pass for both frames).
+
+**Calm and turning-wind cases (the check before adoption, 28 Nov 2026).** The
+question was whether the known missing-drift error (the calm-point sink above)
+shows in the youngest footprint bins of real calm or turning cases. Three
+cases were picked from an ERA5 scan of seven UK and Irish sites
+(`outputs/agents/ROT/calm/logs/scan.log`, `rank.log`, `calm_regimes.log`): Heathfield
+(HFD) 31 Jan 2024 04 UTC, stable, the wind turning about 280° through calm;
+Weybourne (WAO) 13 Dec 2023, stable, the direction swinging through 165°;
+Bilsdale (BSD) 30 Jan 2024, neutral, sharp turning. Each was run `wind` against
+`grid` with 4 paired replicates (same seed per pair), on the production grid
+(inlets HFD 10, 100 m; WAO 10 m; BSD 10, 248 m) and on a ~1 km grid; 0–40 m
+footprints, 24 h. Run configs
+`outputs/agents/ROT/calm/configs/`, runs and calm counters
+`outputs/agents/ROT/calm/runs/` (`*.calm.json`), analysis logs
+`outputs/agents/ROT/calm/logs/analyse_*.log` (production grid),
+`analyse_fine_*.log` (~1 km grid), `wao_2km_paired.log`; scripts on branch
+`agent/ROT-calm-check` (`scripts/agent/rot_calm/`). All measured unless marked:
+
+- *Calm fallback was exercised at HFD only*: 0.09% (seed 42) and 0.17%
+  (seed 43) of particle-steps had $|U| \le \sigma_u$; BSD 41 of 2.4×10⁸; WAO
+  none (`runs/*.wind.*.calm.json`). WAO and BSD therefore test the turning
+  wind, HFD also the calm fallback.
+- *Footprints.* Every 1-hour age bin from 0 to 12 h, for the whole footprint
+  and for the 7×7 cells round the receptor, was within seed noise on the
+  production grid (|z| ≤ 1.62, `analyse_*.log`). Totals: 0–1 h change
+  ≤ 0.08%, 0–3 h ≤ 0.17%, 0–24 h ≤ 0.09% (z ≤ 1.23). On the ~1 km grid the
+  per-ring 1-hour bins out to 25 km had |z| ≤ 1.9 (`analyse_fine_*.log`).
+- *No calm-point sink signature.* The sink would show as a deficit near the
+  receptor and in the plume core. The core (the plume's peak 5×5-cell block)
+  changed by ≤ 0.10% in the 0–1 h bin and ≤ 0.23% in the 0–3, 0–6 and 0–12 h
+  bins of every case, against a single-pair `grid`-vs-`grid` spread of
+  0.3–2.8% (`analyse_fine_*.log`, "peak block"); the largest single-bin change,
+  +0.8 to +1.5% at BSD in the 2–3 and 3–4 h bins, is an excess, not a deficit,
+  and within that case's 1.5–3% spread. One
+  small, consistent near-receptor change: at WAO, within 2 km in the first hour,
+  −0.16 to −0.21% in all 4 pairs (z ≈ −4 on the 0–3 h bin), against a
+  single-run seed spread of 0.6% (`wao_2km_paired.log`,
+  `analyse_fine_WAO1213.log`). WAO had no calm particle-steps, so this is not the
+  calm fallback; it is below the noise of any one run and does not grow with age.
+- *The intended effect.* The only effect detected is a cross-wind narrowing in
+  the first hours, where the wind ran near north–south: plume minor width in
+  the 0–1 h bin −10% (HFD 10 m), −3% (HFD 100 m), −4% and −6% (BSD 10, 248 m),
+  0% (WAO) (`analyse_fine_*.log`, "width"); the change is −2 to −10% in cells
+  within about 1 km of the axis (calm-check analysis), and larger in relative
+  terms on the thinly populated flanks ("worst 5x5-cell block").
+- *Bound on the sink* (derived in the calm-check analysis, not measured): about
+  $4\times10^{-4}$ per hour at a stable calm core, the same order as
+  $2\pi\langle K_u - K_v\rangle \cdot 3600$ s over a ~0.25° cell with the
+  stable-column $\langle K_u - K_v\rangle \approx 6.7$ m² s⁻¹ above
+  ($3\times10^{-4}$), and an order of magnitude below the footprint noise above.
+
+Together with the earlier cases (Mace Head smoke, the Tacolneston stable night,
+the cross-grid Tacolneston case reviewed with PR #77; "Effect"), no case
+showed a footprint change beyond particle noise, and the missing-drift error
+was not detectable. **Caveats.** Winter UK sites only (Dec 2023, Jan 2024); no
+summer (convective-to-stable transition) calm, no valley (terrain-trapped)
+calm and no sea-breeze reversal tested. The missing horizontal $\nabla\cdot K$
+drift remains a known approximation of both frames (above); `wind` adds the
+calm-point sink to it. Not run: the compiled GPU smoke with `wind`.
 
 **Rejected alternatives.**
 - *Rotate the displacement functions* (`apply_horizontal_turbulence` taking a
@@ -267,6 +330,6 @@ sub-step by $\sigma(z_{\rm new})/\sigma(z_{\rm old})$, $u' \to
 u'\,\sigma_u(z_{\rm new})/\sigma_u(z_{\rm old})$ and likewise $v'$, the same
 treatment the $\sigma$ carry (0028) gives a change in time; not part of this PR.
 
-**Status.** Proposed; implemented behind `turbulence.horizontal_frame`, default
-`grid`. Matt decides the default. Docs: [physics.md](../../docs/physics.md) §3.4,
+**Status.** Adopted as default, 28 Nov 2026: `turbulence.horizontal_frame`
+defaults to `wind`; `grid` stays available to reproduce earlier runs. Docs: [physics.md](../../docs/physics.md) §3.4,
 [turbulence.md](../../docs/turbulence.md) §4 and §9.

@@ -130,17 +130,61 @@ def _metres(p: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
 # --- switch, helpers ---------------------------------------------------------------
 
 
-def test_horizontal_frame_default_is_grid_and_is_validated() -> None:
+def test_horizontal_frame_default_is_wind_and_is_validated() -> None:
+    """``wind`` is the default (decision 0032, adopted 28 Nov 2026) in the scheme,
+    the config and the kwargs the runtime forwards (``tests/test_main_config.py``);
+    ``grid`` stays selectable."""
+
     from lpdm.config import TurbulenceConfig
 
-    assert HannaScheme().horizontal_frame == "grid"
-    assert HannaScheme(horizontal_frame="wind").horizontal_frame == "wind"
+    assert H.HORIZONTAL_FRAME_DEFAULT == "wind"
+    assert HannaScheme().horizontal_frame == "wind"
+    assert HannaScheme(horizontal_frame="grid").horizontal_frame == "grid"
     with pytest.raises(ValueError, match="horizontal_frame"):
         HannaScheme(horizontal_frame="along")
-    assert TurbulenceConfig(scheme="hanna_1982").horizontal_frame == "grid"
-    assert TurbulenceConfig(scheme="hanna_1982", horizontal_frame="wind").horizontal_frame == "wind"
+    assert TurbulenceConfig(scheme="hanna_1982").horizontal_frame == "wind"
+    assert TurbulenceConfig(scheme="hanna_1982", horizontal_frame="grid").horizontal_frame == "grid"
     with pytest.raises(ValidationError):
         TurbulenceConfig(scheme="hanna_1982", horizontal_frame="along")
+
+
+@pytest.mark.parametrize("static", [False, True])
+def test_grid_frame_still_reproduces_the_behaviour_before_the_switch(
+    static: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``horizontal_frame: grid`` keeps GLIDE's behaviour before decision 0032 for
+    reproducing earlier runs: the wind-frame code is not on its path (``_wind_axes``
+    is never called, on either step path), so the turbulence does not depend on the
+    wind direction (dynamic path: a northward wind gives bit for bit the result of an
+    eastward one, which equals the wind frame's, ``test_wind_frame_is_bit_identical_to_grid_...``). The default
+    (``wind``) does depend on it in stable air."""
+
+    z = torch.linspace(5.0, 250.0, 512)
+    north, east = _met(0.0, 5.0), _met(5.0, 0.0)
+    p_default, _ = _run(
+        HannaScheme(static_substeps=static), north, _particles(512, z), steps=4, seed=7
+    )
+    p_default_east, _ = _run(
+        HannaScheme(static_substeps=static), east, _particles(512, z), steps=4, seed=7
+    )
+
+    def _no_wind_axes(*args, **kwargs):
+        raise AssertionError("the grid frame must not sample the wind direction")
+
+    monkeypatch.setattr(HannaScheme, "_wind_axes", _no_wind_axes)
+    out = {}
+    for name, met in (("north", north), ("east", east)):
+        scheme = HannaScheme(horizontal_frame="grid", static_substeps=static)
+        p, st = _run(scheme, met, _particles(512, z), steps=4, seed=7)
+        out[name] = (p, st["u_prime"], st["v_prime"], st["w_prime"])
+    if not static:
+        # The static path advects inside the step, so its particles sample the
+        # (uniform) fields at different positions and agree only to rounding.
+        for a, b in zip(out["north"], out["east"], strict=True):
+            assert torch.equal(a, b)
+    assert torch.equal(out["east"][0], p_default_east)  # eastward wind: frames coincide
+    p_grid_north = out["north"][0]
+    assert not torch.equal(p_grid_north, p_default)  # northward: the default rotates
 
 
 def test_rotation_helpers_invert_and_are_the_identity_without_axes() -> None:
