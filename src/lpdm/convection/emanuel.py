@@ -6,9 +6,18 @@ Stohl et al. (2005, ACP 5, 2461-2474) §4.6. The full Emanuel scheme in
 ``convect43c.f`` is ~3000 FORTRAN lines; this version captures the key physics
 in pure torch at a higher level of abstraction:
 
-1. **Trigger.** Surface parcel lifted to LCL + 1 layer; convection fires when
-   ``T_v_parcel(LCL+1) ≥ T_v_env(LCL+1) + T_threshold`` with
-   ``T_threshold = 0.9 K`` (Forster 2007 Eq 34).
+1. **Trigger** (decision 0034). FLEXPART 11's cloud-base test, without its
+   memory: the surface parcel, lifted to the first level above the LCL (ICB),
+   must not be 0.9 K or more *colder* than the environment there
+   (``T_v_parcel(ICB) > T_v_env(ICB) − 0.9 K``, FLEXPART ``convect``
+   ``TVP(ICB) <= TV(ICB) - DTMAX``), the buoyancy closure's DTMIN must be
+   positive, and FLEXPART's other skip conditions apply
+   (`flexpart_cloud_base_trigger_columns`). There is no CAPE floor and no
+   cloud-depth check. The trigger before 0034 (``trigger="glide"``: the parcel
+   at least ``trigger_dtv_k`` = 0.9 K *warmer* at ICB + 1, CAPE ≥ 50 J/kg and
+   a cloud ≥ 500 m deep) stays selectable for A/B. It is GLIDE's own form:
+   FLEXPART's code has the opposite sign and level, and the attribution to
+   Forster et al. (2007) Eq. 34 in earlier versions could not be checked.
 
 2. **Cloud extent.** Surface parcel continues moist-adiabatically until it
    becomes neutrally buoyant — Level of Neutral Buoyancy (LNB). The cloud
@@ -92,10 +101,12 @@ L_V_J_KG = 2.5e6  # latent heat of vapourisation at 0 °C
 P0_PA = 100000.0
 KAPPA_POISSON = R_DRY_AIR_J_KG_K / C_P_DRY_AIR_J_KG_K  # ≈ 0.2854
 
-# Scheme thresholds (Forster 2007 / typical Emanuel defaults).
-TRIGGER_DELTA_TV_K = 0.9  # T_threshold in Forster 2007 Eq 34
-MIN_CAPE_J_KG = 50.0  # floor on CAPE before we even consider triggering
-CLOUD_TOP_MIN_DEPTH_M = 500.0  # require at least 500 m of cloud depth (i.e. shallow → skip)
+# Thresholds of the trigger 'glide' (the default before decision 0034, kept for
+# A/B). GLIDE's own: FLEXPART's test has the opposite sign and level (the parcel
+# may be up to 0.9 K colder at ICB), and no CAPE floor or depth check.
+TRIGGER_DELTA_TV_K = 0.9  # parcel at least this much warmer at LCL+1 (trigger 'glide')
+MIN_CAPE_J_KG = 50.0  # CAPE floor (trigger 'glide')
+CLOUD_TOP_MIN_DEPTH_M = 500.0  # minimum cloud depth (trigger 'glide')
 
 # Mass-flux closure (Emanuel 1991, simplified). M_b = CLOSURE_C · ρ_LCL · w_buoy
 # where w_buoy = √(2 · CAPE_partial). The Emanuel paper gives much more
@@ -120,6 +131,36 @@ FLEXPART_ALPHA = 0.025
 FLEXPART_DAMPS = 0.3
 BUOYANCY_MASS_FLUX_PER_K = 0.1 * FLEXPART_ALPHA / FLEXPART_DAMPS  # 0.00833 kg m-2 s-1 K-1
 BUOYANCY_DTMAX_K = 0.9
+
+# Trigger options (decision 0034). `glide` (the default before 0034): ΔT_v ≥
+# trigger_dtv_k at the level LCL+1 (or trigger_height_above_lcl_m above the LCL),
+# CAPE ≥ min_cape_j_kg, cloud depth ≥ min_cloud_depth_m. `flexpart_cloud_base`
+# (the default): FLEXPART 11 `convect` without memory
+# (CBMF of the previous call = 0, decision 0033): skip if the parcel at the first
+# level above the LCL (ICB, GLIDE's i_lcl) is at least DTMAX = 0.9 K colder than
+# the environment, if the buoyancy closure's M_b is not positive (DTMIN <= 0), or
+# on FLEXPART's other skip conditions as GLIDE's columns allow them: parcel-level
+# T < 250 K or q <= 0 (GLIDE's parcel is the surface level), moist static energy
+# with no minimum below the top two levels (IHMIN = NL - 1), PLCL outside
+# 200-2000 hPa, ICB >= NL - 1. No CAPE floor and no cloud-depth check (FLEXPART has
+# neither); `trigger_dtv_k`, `min_cape_j_kg`, `min_cloud_depth_m` and
+# `trigger_height_above_lcl_m` apply to `glide` only.
+TRIGGERS = ("glide", "flexpart_cloud_base")
+GLIDE_TRIGGER_OPTIONS = (
+    "trigger_dtv_k",
+    "min_cape_j_kg",
+    "min_cloud_depth_m",
+    "trigger_height_above_lcl_m",
+)
+FLEXPART_TRIGGER_DTMAX_K = 0.9
+FLEXPART_PARCEL_T_MIN_K = 250.0
+FLEXPART_PLCL_MIN_PA = 20000.0
+FLEXPART_PLCL_MAX_PA = 200000.0
+# FLEXPART `convect` constants for its moist static energy HM.
+FLEXPART_CPD = 1005.7
+FLEXPART_CL = 2500.0
+FLEXPART_CPV = 1870.0
+FLEXPART_LV0 = 2.501e6
 
 # How the matrix is applied over the convection interval Δt (decision 0033):
 # - `exponential` (default): the matrix is a rate (kg m-2 s-1) and the transition
@@ -343,7 +384,7 @@ def compute_lcl_lnb_cape(
       convention). ``-1`` if no neutral level found.
     - ``cape``: integrated buoyancy from LFC to LNB, in J/kg.
     - ``parcel_minus_env_tv_at_lcl_plus_1``: ``T_v_parcel − T_v_env`` at level
-      LCL+1. Drives the Forster (2007) Eq 34 trigger.
+      LCL+1. Drives the trigger 'glide' (GLIDE's own form, decision 0034).
 
     Uses θ_e conservation along the moist adiabat: at every level above LCL
     we solve `lift_parcel_moist_pseudo_adiabatic` for the parcel temperature.
@@ -644,6 +685,64 @@ def trigger_dtv_at_height_above_lcl(
     out = da + f * (db - da)
     ok = (i_lcl >= 0) & (z_target <= height_m[:, -1])
     return torch.where(ok, out, torch.full_like(out, -1.0))
+
+
+def flexpart_cloud_base_trigger_columns(
+    t_env: torch.Tensor,
+    q_env: torch.Tensor,
+    height_m: torch.Tensor,
+    p_lcl: torch.Tensor,
+    i_lcl: torch.Tensor,
+    dtv: torch.Tensor,
+    dtmin: torch.Tensor,
+    dtmax_k: float = FLEXPART_TRIGGER_DTMAX_K,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """FLEXPART 11's convection trigger without memory, on GLIDE's columns: (pass, ΔT_v(ICB)), [C].
+
+    FLEXPART ``convect`` (conv_mod.f90) with the previous call's CBMF = 0, as in
+    GLIDE's steady-state closure (decision 0033). A column passes unless:
+
+    - the parcel level has ``T < 250 K`` or ``q <= 0`` (GLIDE's parcel is level 0);
+    - the moist static energy ``HM`` has no minimum below the top two levels:
+      FLEXPART's ``IHMIN`` (the lowest ``HM`` among levels where it decreases,
+      from the second level up) is missing or ``>= NL - 1``. ``HM`` uses
+      FLEXPART's constants, ``g·z`` from the level heights, and its own
+      reference temperature (level 0);
+    - ``PLCL`` is outside 200-2000 hPa;
+    - there is no first level above the LCL, or it is ``ICB >= NL - 1``;
+    - the parcel is at least ``dtmax_k`` colder than the environment at ICB,
+      ``ΔT_v(ICB) <= -dtmax_k`` (``TVP(ICB) <= TV(ICB) - DTMAX``);
+    - ``DTMIN <= 0``, so the closure's ``M_b = 0.1·ALPHA·DTMIN`` is not positive.
+
+    FLEXPART's levels ``1..NL+1`` map to GLIDE's ``0..Z-1``, so ``NL - 1`` is
+    ``Z - 3``. ICB is GLIDE's ``i_lcl`` (first level with ``p < p_lcl``).
+    ``dtv`` [C, Z] is the parcel-minus-environment ``T_v``. Static shapes, no host
+    synchronisation.
+    """
+
+    n_lev = t_env.shape[1]
+    q = q_env
+    lv = FLEXPART_LV0 - (FLEXPART_CL - FLEXPART_CPV) * (t_env - 273.15)
+    hm = (
+        (FLEXPART_CPD * (1.0 - q) + FLEXPART_CL * q) * (t_env - t_env[:, :1])
+        + lv * q
+        + GRAVITY_M_S2 * (height_m - height_m[:, :1])
+    )
+    decreasing = torch.zeros_like(hm, dtype=torch.bool)
+    decreasing[:, 1:] = hm[:, 1:] < hm[:, :-1]
+    big = torch.full_like(hm, float("inf"))
+    ihmin = torch.where(decreasing, hm, big).argmin(dim=1)
+    top = n_lev - 3  # FLEXPART's NL - 1
+    hm_ok = decreasing.any(dim=1) & (ihmin < top)
+    parcel_ok = (t_env[:, 0] >= FLEXPART_PARCEL_T_MIN_K) & (q_env[:, 0] > 0.0)
+    plcl_ok = (p_lcl >= FLEXPART_PLCL_MIN_PA) & (p_lcl < FLEXPART_PLCL_MAX_PA)
+    icb_ok = (i_lcl >= 0) & (i_lcl < top)
+    icb = i_lcl.clamp(min=0, max=n_lev - 1).unsqueeze(1)
+    dtv_icb = dtv.gather(1, icb).squeeze(1)
+    dtv_icb = torch.where(icb_ok, dtv_icb, torch.full_like(dtv_icb, -1.0e3))
+    buoyant_enough = dtv_icb.double() > -float(dtmax_k)
+    passes = parcel_ok & hm_ok & plcl_ok & icb_ok & buoyant_enough & (dtmin.double() > 0.0)
+    return passes, dtv_icb
 
 
 def compute_lcl_lnb_cape_columns(
@@ -1043,6 +1142,7 @@ class EmanuelReducedConvection(ConvectionScheme):
         buoyancy_mass_flux_per_k: float = BUOYANCY_MASS_FLUX_PER_K,
         updraft_w_max_m_s: float = UPDRAFT_W_MAX_M_S,
         trigger_height_above_lcl_m: float | None = None,
+        trigger: str = "flexpart_cloud_base",
     ) -> None:
         """Construct the scheme.
 
@@ -1050,12 +1150,13 @@ class EmanuelReducedConvection(ConvectionScheme):
                 closure_c: cloud-base mass-flux closure constant. Higher values →
                         more aggressive convective redistribution. Default 0.03 gives
                         `M_b ~ 0.01–0.1 kg/m²/s` for typical CAPE.
-                trigger_dtv_k: buoyancy excess (K) at LCL+1 required to trigger
-                        convection (Forster 2007 Eq 34). Default 0.9 K matches FLEXPART.
-                min_cape_j_kg: minimum CAPE (J/kg) below which convection never
-                        fires regardless of the LCL+1 buoyancy check. Default 50 J/kg.
-                min_cloud_depth_m: skip shallow convection (cloud depth < this).
-                        Default 500 m — the scheme is for DEEP convection only.
+                trigger_dtv_k: trigger ``glide`` only: buoyancy excess (K) at
+                        LCL+1 required to fire. Default 0.9 K. GLIDE's own form:
+                        FLEXPART lets the parcel be up to 0.9 K *colder* at ICB.
+                min_cape_j_kg: trigger ``glide`` only: CAPE floor (J/kg).
+                        Default 50 J/kg.
+                min_cloud_depth_m: trigger ``glide`` only: minimum cloud depth.
+                        Default 500 m.
                 closure: cloud-base mass flux. ``buoyancy`` (default, decision
                         0033): FLEXPART's steady state,
                         ``buoyancy_mass_flux_per_k·max(DTMIN, 0)``.
@@ -1066,6 +1167,16 @@ class EmanuelReducedConvection(ConvectionScheme):
                         the rate matrix), ``cfl_scaled`` (before 0033: one
                         CFL-scaled transfer per interval) or ``substeps``
                         (``n_substeps`` CFL-capped transfers per interval).
+                trigger: ``flexpart_cloud_base`` (default, decision 0034:
+                        FLEXPART's tests without memory,
+                        `flexpart_cloud_base_trigger_columns`; it ignores
+                        ``trigger_dtv_k``, ``min_cape_j_kg``,
+                        ``min_cloud_depth_m`` and ``trigger_height_above_lcl_m``,
+                        which FLEXPART does not have, and needs closure
+                        ``buoyancy``) or ``glide`` (before 0034:
+                        ``trigger_dtv_k`` at LCL+1 or at
+                        ``trigger_height_above_lcl_m``, ``min_cape_j_kg`` and
+                        ``min_cloud_depth_m``).
         """
 
         if closure_c <= 0:
@@ -1088,6 +1199,15 @@ class EmanuelReducedConvection(ConvectionScheme):
             raise ValueError("updraft_w_max_m_s must be > 0")
         if trigger_height_above_lcl_m is not None and trigger_height_above_lcl_m <= 0:
             raise ValueError("trigger_height_above_lcl_m must be > 0 (or None)")
+        if trigger not in TRIGGERS:
+            raise ValueError(f"trigger must be one of {TRIGGERS}, got {trigger!r}")
+        if trigger != "glide" and closure != "buoyancy":
+            raise ValueError(
+                "trigger 'flexpart_cloud_base' (the default, decision 0034) needs closure "
+                "'buoyancy' (its DTMIN > 0 test is the closure's M_b > 0); for closure "
+                "'cape_velocity' set trigger 'glide'"
+            )
+        self.trigger = trigger
         self.trigger_height_above_lcl_m = (
             None if trigger_height_above_lcl_m is None else float(trigger_height_above_lcl_m)
         )
@@ -1188,7 +1308,7 @@ class EmanuelReducedConvection(ConvectionScheme):
                 t_col, q_col, pressure_pa, return_extra=True
             )
         dtmin = extra["dtmin"]
-        if self.trigger_height_above_lcl_m is not None:
+        if self.trigger == "glide" and self.trigger_height_above_lcl_m is not None:
             # Grid-independent trigger level (task CONV): ΔT_v at a fixed height
             # above the LCL instead of at the level LCL + 1.
             dtv = trigger_dtv_at_height_above_lcl(
@@ -1200,20 +1320,30 @@ class EmanuelReducedConvection(ConvectionScheme):
                 self.trigger_height_above_lcl_m,
             )
 
-        # Trigger (Forster 2007 Eq 34, CAPE floor, deep cloud only). Thresholds
-        # are compared in float64, as the single-column code compared Python floats.
+        # Trigger (decision 0034). Thresholds are compared in float64, as the
+        # single-column code compared Python floats.
         n_lev = t_col.shape[1]
         cloud_depth_m = (
             height_col.gather(1, i_lnb.clamp(min=0, max=n_lev - 1).unsqueeze(1))
             - height_col.gather(1, i_lcl.clamp(min=0, max=n_lev - 1).unsqueeze(1))
         ).squeeze(1)
-        fires = (
-            (i_lcl >= 0)
-            & (i_lnb > i_lcl)
-            & (cape.double() >= self.min_cape_j_kg)
-            & (dtv.double() >= self.trigger_dtv_k)
-            & (cloud_depth_m.double() >= self.min_cloud_depth_m)
-        )
+        if self.trigger == "glide":
+            fires = (
+                (i_lcl >= 0)
+                & (i_lnb > i_lcl)
+                & (cape.double() >= self.min_cape_j_kg)
+                & (dtv.double() >= self.trigger_dtv_k)
+                & (cloud_depth_m.double() >= self.min_cloud_depth_m)
+            )
+        else:
+            # FLEXPART's cloud-base trigger (decision 0034): no CAPE floor;
+            # `dtv` becomes ΔT_v at ICB, the first level above the LCL.
+            passes, dtv = flexpart_cloud_base_trigger_columns(
+                t_col, q_col, height_col, extra["p_lcl"], i_lcl, extra["dtv"], dtmin
+            )
+            # FLEXPART has no cloud-depth or CAPE floor; GLIDE's first-LNB depth
+            # check would make this trigger depend on the vertical grid (study).
+            fires = passes & (i_lnb > i_lcl)
         if self.closure == "buoyancy":
             m_b = self.buoyancy_mass_flux_per_k * dtmin.double().clamp(min=0.0)
         else:
@@ -1320,6 +1450,7 @@ class EmanuelReducedConvection(ConvectionScheme):
 
         out: dict[str, object] = {
             "closure": self.closure,
+            "trigger": self.trigger,
             "application": self.application,
             "expm_courant_max": EXPM_COURANT_MAX,
         }

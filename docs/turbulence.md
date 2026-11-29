@@ -531,7 +531,7 @@ turbulence:
   n_substeps: 16              # sub-steps per outer step, every particle (physics.md §6)
   flexpart_tl_floors: true    # §5 — leave on
   surface_layer_override: false   # §8 — leave off
-  horizontal_frame: grid      # grid | wind; wind proposed as default (decision 0032)
+  horizontal_frame: wind      # wind | grid; grid reproduces runs before 0032
   boundary_layer_depth_min_m: 50    # §2; validation runs: 100
   boundary_layer_depth_max_m: null  # §2; null = no maximum; validation runs: 4500
   meander:
@@ -543,10 +543,10 @@ turbulence:
 
 `horizontal_frame` sets which way Hanna's along-wind ($\sigma_u$, $T_{Lu}$) and
 cross-wind ($\sigma_v$, $T_{Lv}$) statistics point: `grid` applies them east and
-north (GLIDE's behaviour before decision 0032, and still the code default);
-`wind` applies them along and across the mean wind at each particle, as
-FLEXPART does ([physics.md](physics.md) §3.4). It matters in stable and neutral
-conditions only. `wind` is proposed as the default (decision 0032).
+north (GLIDE's behaviour before decision 0032, kept to reproduce earlier runs);
+`wind`, the default since 28 Nov 2026, applies them along and across the mean
+wind at each particle, as FLEXPART does ([physics.md](physics.md) §3.4). It
+matters in stable and neutral conditions only (decision 0032).
 
 `n_substeps` is the number of equal sub-steps every particle takes in every
 outer step, with every coefficient re-evaluated at the particle's height at the

@@ -172,8 +172,10 @@ W_PRIME_SIGMA_RATIO_MAX = 4.0
 # across it. "grid" applies u' eastward and v' northward (GLIDE before 0032);
 # "wind" runs the OU updates on along-wind and cross-wind components and rotates
 # them to east/north for the displacement, as FLEXPART's `windalign` does.
+# "wind" is the default (decision 0032, adopted 28 Nov 2026); "grid" stays
+# selectable to reproduce earlier runs.
 HORIZONTAL_FRAMES = ("grid", "wind")
-HORIZONTAL_FRAME_DEFAULT = "grid"
+HORIZONTAL_FRAME_DEFAULT = "wind"
 # Calm limit for the "wind" frame: a particle whose mean horizontal wind speed is
 # at most this multiple of its along-wind σ_u keeps the grid axes for the step.
 # Below it the turbulent fluctuations exceed the mean wind and the mean wind
@@ -613,9 +615,9 @@ class HannaScheme(TurbulenceScheme):
     ) -> None:
         """Construct the scheme.
 
-        ``horizontal_frame`` (decision 0032): ``"grid"`` (default) applies u' to
-        east and v' to north, with σ_u, T_Lu on u' and σ_v, T_Lv on v'. ``"wind"``
-        treats u' and v' as the along-wind and cross-wind components inside each
+        ``horizontal_frame`` (decision 0032): ``"grid"`` applies u' to east and
+        v' to north, with σ_u, T_Lu on u' and σ_v, T_Lv on v' (the behaviour before
+        0032, kept to reproduce earlier runs). ``"wind"`` (default) treats u' and v' as the along-wind and cross-wind components inside each
         outer step and rotates them to east/north by the mean wind direction at the
         particle for every horizontal displacement; the carried state stays east/north.
 

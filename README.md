@@ -62,7 +62,7 @@ inlets today, column and satellite releases on the roadmap.
 | **Transport** | First-order Lagrangian stochastic model (Thomson 1987). RK2 midpoint advection; exact-OU turbulent velocity update with the full well-mixed drift and the Stohl–Thomson density correction, sign-flipped for backward integration. |
 | **Vertical coordinate** | Geometric metres above ground, on a fixed terrain-following grid. Meteorology is resampled onto it once per hour and the vertical velocity is transformed into that frame. |
 | **Turbulence** | Hanna (1982) in three stability regimes, aligned to FLEXPART v11; gradient-Richardson closure above the boundary layer; optional Maryon (1998) unresolved-mesoscale meander. |
-| **Convection** | Reduced Emanuel & Živković-Rothman mass-flux scheme, in each meteorology column, once per meteorology window, with a non-divergent flux matrix sampled by its transpose in backward mode. Cloud-base mass flux from FLEXPART's steady-state buoyancy closure, applied as the exact exponential of the rate matrix over the window (decision 0033; `convection.emanuel.closure` / `application`, the previous scheme selectable). |
+| **Convection** | Reduced Emanuel & Živković-Rothman mass-flux scheme, in each meteorology column, once per meteorology window, with a non-divergent flux matrix sampled by its transpose in backward mode. Cloud-base mass flux from FLEXPART's steady-state buoyancy closure, applied as the exact exponential of the rate matrix over the window (decision 0033; `convection.emanuel.closure` / `application`, the previous scheme selectable). FLEXPART's cloud-base trigger without memory (decision 0034; `convection.emanuel.trigger: flexpart_cloud_base`, the default; `glide`, the previous trigger, selectable with its `trigger_dtv_k`, `min_cape_j_kg` and `min_cloud_depth_m`, which are warned and ignored under the default). |
 | **Boundaries** | Smooth-wall ground reflection flipping both position and vertical velocity; constant-statistics basal layer; drop-and-count at the domain edge. |
 | **Output** | Streaming 5-D Zarr footprint store `(release × time_ago × z × lat × lon)`, plus endpoint particles, diagnostics, and run metadata. |
 
@@ -209,12 +209,13 @@ runs compared with FLEXPART and NAME set 100 and 4500, as those models do
 `turbulence.meander.timescale_seconds` is half the store's met interval.
 
 **`turbulence.horizontal_frame`** (`grid` or `wind`) sets which way the Hanna
-scheme's along-wind and cross-wind turbulence statistics point. `grid`, the
-default, applies them east and north whatever the wind, as GLIDE always has;
-`wind` applies them along and across the local mean wind, as FLEXPART does. It
-changes stable and neutral dispersion only. `wind` is proposed as the default and
-awaits a decision ([decision 0032](dev/decisions/0032-wind-aligned-horizontal-turbulence.md),
-[docs/physics.md](docs/physics.md) §3.4).
+scheme's along-wind and cross-wind turbulence statistics point. `wind`, the
+default since 28 Nov 2026, applies them along and across the local mean wind, as
+FLEXPART does; `grid` applies them east and north whatever the wind, as GLIDE did
+before, and reproduces runs made before the switch. It changes stable and neutral
+dispersion only ([decision 0032](dev/decisions/0032-wind-aligned-horizontal-turbulence.md),
+[docs/physics.md](docs/physics.md) §3.4). The golden fixtures were made with
+`grid` and are regenerated in the planned single regeneration PR.
 
 **`batch.max_releases_per_batch`** controls how many releases are integrated
 together in one engine pass, and it is the main memory lever. Keep it a multiple
