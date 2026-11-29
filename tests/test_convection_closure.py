@@ -19,7 +19,7 @@ import torch
 from lpdm.convection import emanuel as em
 from lpdm.convection.emanuel import EmanuelReducedConvection
 
-LEGACY = {"closure": "cape_velocity", "application": "cfl_scaled"}
+LEGACY = {"closure": "cape_velocity", "application": "cfl_scaled", "trigger": "glide"}
 CPU = torch.device("cpu")
 
 
@@ -244,7 +244,8 @@ def test_trigger_at_height_above_lcl_interpolates() -> None:
 
 
 def test_production_defaults_are_decision_0033_and_options_validate() -> None:
-    """Defaults: buoyancy closure, exact exponential; the trigger is unchanged
+    """Defaults: buoyancy closure, exact exponential, FLEXPART's cloud-base
+    trigger (decision 0034); the options of trigger 'glide' keep their values
     (level LCL+1, +0.9 K, 50 J/kg, 500 m)."""
 
     from lpdm.config import EmanuelConvectionConfig  # noqa: PLC0415
@@ -255,6 +256,7 @@ def test_production_defaults_are_decision_0033_and_options_validate() -> None:
         "exponential",
         None,
     )
+    assert s.trigger == EmanuelConvectionConfig().trigger == "flexpart_cloud_base"
     assert (s.trigger_dtv_k, s.min_cape_j_kg, s.min_cloud_depth_m) == (0.9, 50.0, 500.0)
     assert pytest.approx(0.1 * 0.025 / 0.3) == s.buoyancy_mass_flux_per_k
     c = EmanuelConvectionConfig()
@@ -310,7 +312,7 @@ def test_production_transition_is_well_mixed_and_non_negative(application: str) 
     the layer masses stationary, is row-stochastic and has no negative entry."""
 
     met = _window(40)
-    scheme = EmanuelReducedConvection(trigger_dtv_k=0.1, application=application)
+    scheme = EmanuelReducedConvection(application=application)
     cols = scheme.column_state(met, t_alpha=0.5, device=CPU, dtype=torch.float32)
     idx = cols.fires.nonzero().squeeze(1)
     assert idx.numel() > 0 and bool((cols.m_b[idx] > 0).all())
@@ -337,12 +339,10 @@ def test_scheme_transport_is_grid_independent_on_a_synthetic_column() -> None:
     """The same sounding on 23, 40 and 79 stretched levels: with the production
     defaults M_b and the hourly transport stay within 15% of the 40-level value;
     the old closure's CFL-scaled transfer changes by more than 1.5x each step.
-    (Trigger relaxed to 0.1 K: ΔT_v at LCL+1 itself depends on the grid, which
-    decision 0033 leaves to a separate study.)"""
+    (The default trigger, decision 0034, fires on every grid; the old scheme's
+    trigger is relaxed to 0.1 K, as ΔT_v at LCL+1 itself depends on the grid.)"""
 
-    new = {
-        n: _hourly_transport(EmanuelReducedConvection(trigger_dtv_k=0.1), n) for n in (23, 40, 79)
-    }
+    new = {n: _hourly_transport(EmanuelReducedConvection(), n) for n in (23, 40, 79)}
     old = {
         n: _hourly_transport(EmanuelReducedConvection(**LEGACY, trigger_dtv_k=0.1), n)
         for n in (23, 40, 79)
@@ -357,7 +357,7 @@ def test_scheme_transport_is_grid_independent_on_a_synthetic_column() -> None:
 def test_scheme_is_cadence_independent() -> None:
     """A 3-hour window moves exactly what three 1-hour windows do (same met)."""
 
-    scheme = EmanuelReducedConvection(trigger_dtv_k=0.1)
+    scheme = EmanuelReducedConvection()
     c1 = scheme.column_state(_window(40, 1.0), t_alpha=0.5, device=CPU, dtype=torch.float64)
     c3 = scheme.column_state(_window(40, 3.0), t_alpha=0.5, device=CPU, dtype=torch.float64)
     idx = torch.tensor([0])
@@ -367,8 +367,9 @@ def test_scheme_is_cadence_independent() -> None:
 
 
 def test_run_diagnostics_count_courant_numbers_beyond_the_squaring_cap() -> None:
-    scheme = EmanuelReducedConvection(trigger_dtv_k=0.1)
+    scheme = EmanuelReducedConvection()
     assert scheme.run_diagnostics()["closure"] == "buoyancy"
+    assert scheme.run_diagnostics()["trigger"] == "flexpart_cloud_base"
     cols = scheme.column_state(_window(40), t_alpha=0.5, device=CPU, dtype=torch.float64)
     idx = torch.tensor([0])
     scheme.transition_matrices(cols, idx)
@@ -383,15 +384,15 @@ def test_run_diagnostics_count_courant_numbers_beyond_the_squaring_cap() -> None
 
 
 def test_production_defaults_move_aloft_particles_back_to_the_boundary_layer() -> None:
-    """End to end through `maybe_convect` with the defaults (trigger relaxed to
-    0.1 K): particles placed in the cloud are, backward in time, partly traced to
+    """End to end through `maybe_convect` with the defaults (whose trigger fires on
+    this sounding, decision 0034): particles placed in the cloud are, backward in time, partly traced to
     the sub-cloud layer; none moves horizontally; weights are untouched."""
 
     from lpdm.gpu_engine import GPUEngine  # noqa: PLC0415
 
     torch.manual_seed(20261128)
     met = _window(40)
-    scheme = EmanuelReducedConvection(trigger_dtv_k=0.1)
+    scheme = EmanuelReducedConvection()
     cols = scheme.column_state(met, t_alpha=0.5, device=CPU, dtype=torch.float32)
     z_base = float(cols.height_m[0, int(cols.i_lcl[0])])
     z_top = float(cols.height_m[0, int(cols.i_lnb[0])])
@@ -424,7 +425,7 @@ def test_production_transition_is_the_backward_exponential_of_the_rate() -> None
     `backward_transition_matrices_exponential` of the column's rate matrix over the
     met interval: the runtime's exponential branch runs backward, not forward."""
 
-    scheme = EmanuelReducedConvection(trigger_dtv_k=0.1)
+    scheme = EmanuelReducedConvection()
     cols = scheme.column_state(_window(40), t_alpha=0.5, device=CPU, dtype=torch.float64)
     idx = cols.fires.nonzero().squeeze(1)
     assert idx.numel() > 0
@@ -443,7 +444,7 @@ def test_backward_rows_reach_the_sub_cloud_layer_and_forward_rows_do_not() -> No
     rows put probability on the sub-cloud layers; forward, that air only subsides
     a layer or so in an hour and essentially never reaches them."""
 
-    scheme = EmanuelReducedConvection(trigger_dtv_k=0.1)
+    scheme = EmanuelReducedConvection()
     cols = scheme.column_state(_window(40), t_alpha=0.5, device=CPU, dtype=torch.float64)
     idx = torch.tensor([0])
     lcl, lnb = int(cols.i_lcl[0]), int(cols.i_lnb[0])
@@ -461,7 +462,7 @@ def test_substeps_apply_the_interval_over_n_per_substep() -> None:
     """`substeps` is n CFL-capped transfers of M_b·Δt/n each, not of M_b·Δt."""
 
     n = 4
-    scheme = EmanuelReducedConvection(trigger_dtv_k=0.1, application="substeps", n_substeps=n)
+    scheme = EmanuelReducedConvection(application="substeps", n_substeps=n)
     cols = scheme.column_state(_window(40), t_alpha=0.5, device=CPU, dtype=torch.float64)
     idx = torch.tensor([0])
     p = cols.pressure_pa[idx]
@@ -498,7 +499,7 @@ def _run_config(emanuel: dict | None):
     "emanuel",
     [
         None,
-        {"closure": "cape_velocity", "application": "cfl_scaled", "closure_c": 0.05},
+        {**LEGACY, "closure_c": 0.05},
         {"closure": "buoyancy", "application": "substeps", "n_substeps": 3},
     ],
 )
@@ -513,6 +514,7 @@ def test_main_passes_the_convection_options_to_the_scheme(emanuel: dict | None) 
     scheme = get_scheme("emanuel_reduced", **_convection_scheme_kwargs(cfg))
     e = cfg.convection.emanuel
     assert (scheme.closure, scheme.application) == (e.closure, e.application)
+    assert scheme.trigger == e.trigger
     assert scheme.closure_c == e.closure_c
     assert scheme.n_substeps == e.n_substeps
     assert scheme.buoyancy_mass_flux_per_k == e.buoyancy_mass_flux_per_k
@@ -536,4 +538,5 @@ def test_options_the_selected_closure_ignores_are_warned() -> None:
     assert len(msgs) == 3
     assert any("closure_c" in m for m in msgs) and any("n_substeps" in m for m in msgs)
     legacy = {"closure": "cape_velocity", "application": "substeps", "closure_c": 0.03}
+    legacy["trigger"] = "glide"
     assert _convection_option_warnings(_run_config({**legacy, "n_substeps": 2})) == []
