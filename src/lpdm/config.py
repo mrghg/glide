@@ -392,11 +392,11 @@ class TurbulenceConfig(_Frozen):
     # Orientation of the horizontal turbulent velocities (decision 0032). Hanna's
     # σ_u, T_Lu are along the mean wind and σ_v, T_Lv across it; "grid" applies them
     # east and north (GLIDE's behaviour before 0032), "wind" rotates them with the
-    # local mean wind as FLEXPART does. The default is Matt's decision (0032).
-    # Hanna-only.
+    # local mean wind as FLEXPART does. Default "wind" (decision 0032, adopted
+    # 28 Nov 2026); "grid" reproduces runs made before the switch. Hanna-only.
     horizontal_frame: Literal["grid", "wind"] = Field(
-        "grid",
-        description="Frame of the horizontal turbulent velocities: 'grid' applies the along-wind statistics (σ_u, T_Lu) eastward and the cross-wind ones (σ_v, T_Lv) northward; 'wind' applies them along and across the local mean wind, as FLEXPART does (decision 0032).",
+        "wind",
+        description="Frame of the horizontal turbulent velocities: 'wind' (default) applies the along-wind statistics (σ_u, T_Lu) along the local mean wind and the cross-wind ones (σ_v, T_Lv) across it, as FLEXPART does; 'grid' applies them eastward and northward, as GLIDE did before decision 0032 (to reproduce earlier runs).",
     )
     # Limits on the boundary-layer depth h from the meteorology (decision 0024).
     # Applied wherever the turbulence scheme uses h. The defaults keep GLIDE's

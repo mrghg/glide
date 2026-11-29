@@ -209,12 +209,13 @@ runs compared with FLEXPART and NAME set 100 and 4500, as those models do
 `turbulence.meander.timescale_seconds` is half the store's met interval.
 
 **`turbulence.horizontal_frame`** (`grid` or `wind`) sets which way the Hanna
-scheme's along-wind and cross-wind turbulence statistics point. `grid`, the
-default, applies them east and north whatever the wind, as GLIDE always has;
-`wind` applies them along and across the local mean wind, as FLEXPART does. It
-changes stable and neutral dispersion only. `wind` is proposed as the default and
-awaits a decision ([decision 0032](dev/decisions/0032-wind-aligned-horizontal-turbulence.md),
-[docs/physics.md](docs/physics.md) §3.4).
+scheme's along-wind and cross-wind turbulence statistics point. `wind`, the
+default since 28 Nov 2026, applies them along and across the local mean wind, as
+FLEXPART does; `grid` applies them east and north whatever the wind, as GLIDE did
+before, and reproduces runs made before the switch. It changes stable and neutral
+dispersion only ([decision 0032](dev/decisions/0032-wind-aligned-horizontal-turbulence.md),
+[docs/physics.md](docs/physics.md) §3.4). The golden fixtures were made with
+`grid` and are regenerated in the planned single regeneration PR.
 
 **`batch.max_releases_per_batch`** controls how many releases are integrated
 together in one engine pass, and it is the main memory lever. Keep it a multiple

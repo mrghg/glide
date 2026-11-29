@@ -214,13 +214,22 @@ relevant docs page with its consequence.
   now converged in the sub-step count (8 against 16 sub-steps: 0.4%); the
   Mace Head smoke run's 0–40 m footprint nearly doubles (+94%). The golden
   fixtures are not yet regenerated.
-- **Orientation of horizontal turbulence: open (decision 0032).** Hanna's
+- **Orientation of horizontal turbulence: fixed, `wind` is the default since
+  28 Nov 2026 (decision 0032).** Hanna's
   along-wind ($\sigma_u$, $T_{Lu}$) and cross-wind ($\sigma_v$, $T_{Lv}$)
   statistics were applied east and north whatever the wind, so stable and
   neutral plumes were shaped by the grid (found by an external review);
   FLEXPART rotates them with the wind. `turbulence.horizontal_frame: wind` does
-  the same; the default is still `grid` (bit-identical to before) and `wind` is
-  proposed. On the Mace Head smoke run (near-westerly flow, so the frames nearly
+  the same and is now the default; `grid` (bit-identical to before) reproduces
+  earlier runs. In three calm or turning-wind winter cases (Heathfield,
+  Weybourne, Bilsdale; 4 paired replicates each, production and ~1 km grids)
+  every 1-hour age bin from 0 to 12 h was within particle noise and no deficit
+  showed near the receptor or in the plume core; the only effect detected was a
+  cross-wind narrowing in the first hour (plume minor width −3 to −10% at
+  Heathfield and Bilsdale, none at Weybourne). The missing horizontal $\nabla\cdot K$
+  drift remains a known approximation, and summer, valley and sea-breeze calms
+  are untested. The golden fixtures (made with `grid`) are stale and are
+  regenerated in the planned single regeneration PR. On the Mace Head smoke run (near-westerly flow, so the frames nearly
   coincide) the change was within particle noise (0–40 m +0.36% / −0.11% over two seeds, total ≤ 0.06%), on a stable night at Tacolneston 0–40 m −0.5%, and in a cross-grid (southerly) Tacolneston case, reviewed independently, within noise with the cross-wind spread 0.2–0.9% narrower ([docs/physics.md](docs/physics.md) §3.4).
 - **Forward/backward reciprocity test** (task A6, `tests/test_reciprocity.py`;
   open). The backward *sign construction* is confirmed exactly: in a steady
