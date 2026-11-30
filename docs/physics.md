@@ -649,9 +649,14 @@ read and the carry across a moving $h$. In a morning column ($h$ 450 →
 the plan's criteria in 5 of 6 runs at 64 sub-steps; at the shipped 16 a
 surface receptor fails by the near-surface well-mixed error that a steady
 control shows too, and removing the carry or reading the met in the wrong
-order fails clearly (measured). The carry and the met timing act once per
-outer step, whatever the sub-step count, so an error in them would not
-shrink from 16 to 64 sub-steps (argued). The test resolves per-cell shifts
+order fails clearly (measured). The near-surface error is the leading
+explanation of the 16-sub-step failure, not a proven one: the carry and the
+met timing act once per outer step, whatever the sub-step count, so the part
+that shrinks from 16 to 64 sub-steps is not a direct error of them, but the
+positions and velocities they act on depend on the sub-steps, so refinement
+cannot exclude a smaller time-handling error (argued). A comparison with too
+few jointly selected cells is reported as insufficient coverage, not as a
+pass or a detected fault. The test resolves per-cell shifts
 of about 10% and shifts of the sum of about 2%; smaller time-handling errors
 (a carry weakened to $(\sigma_{\rm now}/\sigma_{\rm last})^{0.75}$) pass it
 ([VALIDATION.md §3](VALIDATION.md#3-the-analytic-verification-tests)).

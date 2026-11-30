@@ -52,10 +52,18 @@ and ``scripts/validation/reciprocity/run_moving_h.py``.
 outputs/agents/A6/v2/moving_h/; measured): at 64 sub-steps 5 of 6 runs pass
 (the sixth one cell short); at the default 16 the entrained receptor passes in
 2 of 3 seeds and the surface receptor in none, its sum 1–3% high, as in the
-same procedure with the met held steady (the near-surface well-mixed error,
-not the time handling). Without the carry 0.38 of the cells agree; with the
-met read in the wrong order 0.12. The slow tests are a release check, like
-those of ``test_reciprocity.py``; nothing is tuned to make them pass.
+same procedure with the met held steady (the near-surface well-mixed error is
+the leading explanation; a smaller time-handling error is not excluded).
+Without the carry 0.38 of the cells agree; with the met read in the wrong
+order 0.12. The slow tests are a release check, like those of
+``test_reciprocity.py``; nothing is tuned to make them pass.
+
+**Coverage.** The verdict (``MovingResult.verdict``) is "insufficient" when
+too few cells survive both selection rules (MIN_TESTED_CELLS), and a pass
+also needs the forward rule to have excluded at most MAX_EXCLUDED_SENSITIVITY
+of the backward-selected sensitivity; insufficient coverage fails both the
+production cases and the planted-fault checks. The constants are
+provisional (docs/VALIDATION.md §3).
 """
 
 from __future__ import annotations
@@ -322,6 +330,31 @@ class MovingCase:
         return Grid(edges, self.dx_m, self.k_min, self.k_max)
 
 
+# Minimum coverage for a verdict (PROVISIONAL: to be agreed before release
+# validation; docs/VALIDATION.md §3, docs/validation-plan.md §3). A comparison
+# with less coverage is "insufficient": neither a pass nor a detected fault.
+# - MIN_TESTED_CELLS: the plan's rule (>= 90% of cells inside their 95% range)
+#   only tolerates chance failures when it allows more than one cell outside.
+#   With N cells it allows floor(0.1 N); under an exact null N·0.05 cells fall
+#   outside on average. At N >= 20 the rule allows at least two cells outside,
+#   twice the null expectation, and the chance of a null failure by the cell
+#   rule is about 8% (binomial; derived). Below 10 cells it allows none, so a
+#   single edge cell decides the verdict.
+# - MAX_EXCLUDED_SENSITIVITY: the forward-50 rule drops cells that too few
+#   forward particles reach. For a PASS the cells it drops must not carry more
+#   than 10% of the backward sensitivity of the backward-selected set, so the
+#   scored cells (and the sum criterion) represent at least 90% of the footprint
+#   the backward run assigns, and a transport error that stops forward
+#   particles reaching the receptor from part of the domain cannot hide more
+#   than that behind a pass. It does not gate a FAIL: a disagreement found on
+#   at least MIN_TESTED_CELLS adequately sampled cells is evidence whatever was
+#   excluded, and dropping cells cannot manufacture one. (A large excluded
+#   fraction is itself either a discrepancy or under-sampling; it can only make
+#   a comparison that otherwise passes "insufficient".)
+MIN_TESTED_CELLS = 20
+MAX_EXCLUDED_SENSITIVITY = 0.10
+
+
 @dataclass
 class MovingResult:
     case: MovingCase
@@ -358,11 +391,77 @@ class MovingResult:
     @property
     def sum_ratio(self) -> float:
         t = self.tested
-        return float(self.backward[t].sum() / self.forward[t].sum())
+        f = float(self.forward[t].sum())
+        return float(self.backward[t].sum()) / f if f > 0 else float("nan")
+
+    @property
+    def sum_ratio_backward_selected(self) -> float:
+        """Backward/forward summed over every backward-selected cell (descriptive:
+        some of these cells have too few forward particles for the formal test)."""
+
+        t = self.tested_backward
+        f = float(self.forward[t].sum())
+        return float(self.backward[t].sum()) / f if f > 0 else float("nan")
+
+    @property
+    def n_tested(self) -> int:
+        return int(self.tested.sum())
+
+    @property
+    def excluded_fraction(self) -> float:
+        """Fraction of the backward sensitivity on the backward-selected cells
+        that the forward-50 rule leaves untested (NaN if there is none)."""
+
+        sel = self.tested_backward
+        total = float(self.backward[sel].sum())
+        if not total > 0.0:
+            return float("nan")
+        return float(self.backward[sel & ~self.tested].sum()) / total
+
+    @property
+    def coverage_ok(self) -> bool:
+        return (self.n_tested >= MIN_TESTED_CELLS
+                and self.excluded_fraction <= MAX_EXCLUDED_SENSITIVITY)  # fmt: skip
+
+    @property
+    def verdict(self) -> str:
+        """ "insufficient" if fewer than MIN_TESTED_CELLS cells are tested
+        (checked first, before any scoring); otherwise "fail" if the plan's
+        criteria are not met; otherwise "pass" if the forward rule excluded at
+        most MAX_EXCLUDED_SENSITIVITY of the backward-selected sensitivity, and
+        "insufficient" if it excluded more."""
+
+        if self.n_tested < MIN_TESTED_CELLS:
+            return "insufficient"
+        if not (self.frac_agree >= 0.90 and self.sum_ok):
+            return "fail"
+        return "pass" if self.coverage_ok else "insufficient"
 
     @property
     def passes(self) -> bool:
-        return self.frac_agree >= 0.90 and self.sum_ok
+        return self.verdict == "pass"
+
+    @property
+    def detects_fault(self) -> bool:
+        """A planted fault counts as detected only on an adequately sampled
+        comparison that fails the criteria."""
+
+        return self.verdict == "fail"
+
+    def coverage_by_row(self) -> list[dict]:
+        """Per source row: backward-selected cells, jointly selected (tested)
+        cells, and the fraction of the row's backward-selected sensitivity the
+        forward-50 rule excludes."""
+
+        out = []
+        for r in range(self.tested.shape[0]):
+            sel = self.tested_backward[r]
+            total = float(self.backward[r, sel].sum())
+            excl = float(self.backward[r, sel & ~self.tested[r]].sum())
+            out.append(dict(row=r, n_backward_selected=int(sel.sum()),
+                            n_tested=int(self.tested[r].sum()),
+                            excluded_fraction=round(excl / total, 4) if total > 0 else None))  # fmt: skip
+        return out
 
     def row_ratios(self) -> list[float | None]:
         """Backward / forward summed over each source row's tested cells."""
@@ -376,18 +475,23 @@ class MovingResult:
 
     def summary(self) -> dict:
         f = self.forward[self.tested].sum()
+        rel = (round(self.sum_lo / f, 5), round(self.sum_hi / f, 5)) if f > 0 else None
         return dict(
             receptor_row=self.case.receptor_row,
             n_substeps=self.case.n_substeps,
-            n_tested=int(self.tested.sum()),
+            verdict=self.verdict,
+            n_tested=self.n_tested,
+            excluded_fraction=round(self.excluded_fraction, 4),
+            sum_ratio_backward_selected=round(self.sum_ratio_backward_selected, 5),
             n_selected_backward=int(self.tested_backward.sum()),
             n_selected_forward=int(self.tested_forward.sum()),
             frac_agree=round(self.frac_agree, 4),
             sum_ratio=round(self.sum_ratio, 5),
-            sum_range_rel=(round(self.sum_lo / f, 5), round(self.sum_hi / f, 5)),
+            sum_range_rel=rel,
             sum_ok=self.sum_ok,
             passes=self.passes,
             row_ratios=self.row_ratios(),
+            coverage_by_row=self.coverage_by_row(),
         )
 
 
@@ -598,23 +702,29 @@ def test_moving_h_backward_footprint_equals_forward_concentration(name: str) -> 
     seed cannot flake as XPASS) only after a regression bound in the style of
     ``test_reciprocity.QUICK_CASE`` has been asserted: at least 0.8 of the
     cells agree and the sum ratio lies in SURFACE_SUM_BAND. A marker-style
-    ``xfail`` would also swallow a failure of that bound."""
+    ``xfail`` would also swallow a failure of that bound. Insufficient
+    coverage (MIN_TESTED_CELLS, MAX_EXCLUDED_SENSITIVITY) fails, never xfails.
+    Release reporting must list the surface receptor's expected failure
+    explicitly (docs/VALIDATION.md §3, release checklist)."""
 
     res = moving_reciprocity(MOVING_CASES[name])
     print(name, res.summary())
+    assert res.verdict != "insufficient", f"insufficient coverage: {res.summary()}"
     if name in EXPECTED_FAIL_AT_16:
         assert res.frac_agree >= 0.8, res.summary()
         assert SURFACE_SUM_BAND[0] <= res.sum_ratio <= SURFACE_SUM_BAND[1], res.summary()
-        if not res.passes:
+        if res.verdict == "fail":
             pytest.xfail(EXPECTED_FAIL_AT_16[name])
-    assert res.passes, res.summary()
+    assert res.verdict == "pass", res.summary()
 
 
 @slow
 @pytest.mark.parametrize("fault", ["no_carry", "met_time_reversed"])
 def test_moving_h_reciprocity_fails_when_the_time_handling_is_broken(fault: str) -> None:
     """The same procedure fails without the velocity carry (both directions) and
-    with the backward run reading the met in forward order."""
+    with the backward run reading the met in forward order. A fault counts as
+    detected only on an adequately sampled comparison: insufficient coverage
+    fails this test too."""
 
     case = MOVING_CASES["moving_h_entrained"]
     if fault == "no_carry":
@@ -622,4 +732,80 @@ def test_moving_h_reciprocity_fails_when_the_time_handling_is_broken(fault: str)
     else:
         res = moving_reciprocity(case, met_time_reversed=True)
     print(fault, res.summary())
-    assert not res.passes, res.summary()
+    assert res.verdict != "insufficient", f"insufficient coverage: {res.summary()}"
+    assert res.detects_fault, res.summary()
+
+
+# ---------------------------------------------------------------------------
+# the verdict logic itself (default suite, deterministic, no particles)
+# ---------------------------------------------------------------------------
+
+
+def _synthetic_result(tested_backward: np.ndarray, tested: np.ndarray, *,
+                      disagree: np.ndarray | None = None, sum_ok: bool = True) -> MovingResult:  # fmt: skip
+    """A ``MovingResult`` with unit maps: every cell's 95% range is ±0.1 and the
+    backward map equals the forward one except at ``disagree`` (+0.5)."""
+
+    shape = tested.shape
+    forward = np.ones(shape)
+    backward = np.ones(shape)
+    if disagree is not None:
+        backward[disagree] += 0.5
+    # The sum's 95% range: wide, or excluding the (zero) difference.
+    sum_lo, sum_hi = (-1e9, 1e9) if sum_ok else (1.0, 2.0)
+    return MovingResult(
+        MovingCase(0, n_back=1, n_fwd=1), backward, forward, tested, -0.1 * forward,
+        0.1 * forward, sum_lo, sum_hi, tested_backward, tested,
+    )  # fmt: skip
+
+
+def test_empty_selection_is_insufficient_not_a_detected_fault() -> None:
+    """With no tested cell the agreement fraction is undefined: the verdict is
+    "insufficient", which is neither a pass nor a detected fault."""
+
+    none = np.zeros((4, 10), dtype=bool)
+    res = _synthetic_result(np.ones((4, 10), dtype=bool), none)
+    assert res.verdict == "insufficient"
+    assert not res.passes and not res.detects_fault
+    res = _synthetic_result(none, none)
+    assert res.verdict == "insufficient" and not res.detects_fault
+    res.summary()  # does not raise on an empty selection
+
+
+def test_one_surviving_cell_is_insufficient_even_if_it_agrees() -> None:
+    sel = np.zeros((4, 10), dtype=bool)
+    sel[0, 0] = True
+    res = _synthetic_result(sel, sel)
+    assert res.frac_agree == 1.0 and res.sum_ok
+    assert res.verdict == "insufficient" and not res.passes
+
+
+def test_verdict_needs_cells_and_sensitivity_coverage() -> None:
+    """At MIN_TESTED_CELLS agreeing cells the verdict is a pass, one fewer is
+    insufficient (even with disagreement); with enough cells but more than
+    MAX_EXCLUDED_SENSITIVITY of the backward-selected sensitivity dropped by
+    the forward rule an agreeing comparison is insufficient, a disagreeing one
+    a detected fault."""
+
+    sel = np.zeros((4, 10), dtype=bool)
+    sel.flat[:MIN_TESTED_CELLS] = True
+    assert _synthetic_result(sel, sel).verdict == "pass"
+    fewer = sel.copy()
+    fewer.flat[MIN_TESTED_CELLS - 1] = False
+    assert _synthetic_result(fewer, fewer).verdict == "insufficient"
+    assert _synthetic_result(fewer, fewer, sum_ok=False).verdict == "insufficient"
+    wide = np.ones((4, 10), dtype=bool)  # 40 backward-selected cells, 20 tested: 50% excluded
+    res = _synthetic_result(wide, sel)
+    assert res.excluded_fraction == 0.5 and res.verdict == "insufficient"
+    # ... but a disagreement on 20 adequately sampled cells is a detection
+    # whatever was excluded.
+    res = _synthetic_result(wide, sel, sum_ok=False)
+    assert res.verdict == "fail" and res.detects_fault
+    bad = np.zeros((4, 10), dtype=bool)
+    bad.flat[:3] = True  # 3 of 20 outside: 85% agree
+    res = _synthetic_result(sel, sel, disagree=bad)
+    assert res.verdict == "fail" and res.detects_fault
+    assert _synthetic_result(sel, sel, sum_ok=False).verdict == "fail"
+    rows = _synthetic_result(wide, sel).coverage_by_row()
+    assert [r["n_tested"] for r in rows] == [10, 10, 0, 0]
+    assert [r["excluded_fraction"] for r in rows] == [0.0, 0.0, 1.0, 1.0]

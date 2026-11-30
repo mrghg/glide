@@ -68,7 +68,7 @@ share no state and run order is irrelevant. Stochastic tests are seeded.
 | `test_near_surface_well_mixed.py` | Near-surface well-mixed gate through the production Hanna scheme at $\Delta t = 60$ s, three regimes | 3 |
 | `test_bl_top_well_mixed.py` | Boundary-layer-top well-mixed gate: open column uniform in $[0, 2h]$ through the production Hanna scheme at $\Delta t = 60$ s, three regimes; a full-strength copy is slow (`GLIDE_SLOW_TESTS=1`) | 3 + 3 slow |
 | `test_reciprocity.py` | Forward–backward reciprocity through the production Hanna scheme (forward-in-time test mode; exact pathwise check of the backward sign construction; the plan's criteria and companions are a slow release check, `GLIDE_SLOW_TESTS=1`; a row-level diagnostic across a stable $h$) | 12 (+8 slow) |
-| `test_reciprocity_moving_h.py` | Reciprocity with time-varying meteorology and a moving $h$ (snapshot maps, the backward run on the reversed met; the cases and planted faults are a slow release check) | 1 (+4 slow) |
+| `test_reciprocity_moving_h.py` | Reciprocity with time-varying meteorology and a moving $h$ (snapshot maps, the backward run on the reversed met; the cases and planted faults are a slow release check; the coverage-verdict logic in the default suite) | 4 (+4 slow) |
 | `test_cape_cloud_top.py` | CAPE bounded at the diagnosed cloud top (decision 0031): the review's two soundings (35 J/kg in the cloud, one with 30 J/kg more above its top) neither fires at 50 J/kg; scalar and batched CAPE agree and equal the cloud's positive buoyancy; edge cases (no LNB, LCL at the top level, a weak one-level dip ends the cloud) | 10 |
 | `test_convection_closure.py` | Decision 0033: the matrix exponential of the rate generator equals the true exponential, is non-negative, row-stochastic and keeps layer masses stationary; backward = time reversal of forward and the small-step limit of the Euler backward matrix (T1 cycle); 3 h = three 1 h; the scheme's hourly transport within 15% on 23/40/79 levels (old closure ×1.5+ per step); production defaults; the pre-0033 options reproduce the old matrix; Courant numbers beyond the squaring cap counted; the production path runs backward (upper-cloud rows reach the sub-cloud layers backward, not forward); substeps use Δt/n; config and kwargs wiring; ignored options warned | 28 |
 | `test_convection_trigger.py` | Decision 0034: the default (FLEXPART cloud-base) trigger fires exactly where the Decision 6 study's did on a fixture of 229 real ERA5 columns (40 levels, stratified near its thresholds), and `glide` where the pre-0034 trigger did; `glide` bit-identical to the pre-0034 expression on 12–80 levels; each FLEXPART skip condition on its own; a parcel 0.5 K colder than the environment at ICB fires and 1.0 K colder does not; glide-only options warned and recorded in run_metadata.json; config default and validation | 16 |
@@ -437,11 +437,15 @@ over them, with its 95% noise range.
   No row or cell pattern points at the time handling: the cells outside
   their range are scattered, mostly at the upwind and downwind edges of the
   tested columns.
-- **The 16-sub-step failures are not the time handling.** The surface sum is
-  1–3% high at 16 sub-steps and 1.00 at 64. Two arguments (argued, from these
-  runs). First, the carry and the choice of met time act once per outer
-  step, whatever the sub-step count, so an error in the time handling would
-  not shrink from 16 to 64 sub-steps; this one does. Second, the same
+- **The 16-sub-step failures: the near-surface error is the leading
+  explanation, not a proven one.** The surface sum is 1–3% high at 16
+  sub-steps and 1.00 at 64. Two arguments (argued, from these runs). First,
+  the carry and the choice of met time act once per outer step, whatever the
+  sub-step count, so the part of the excess that shrinks from 16 to 64
+  sub-steps is not a direct error of the time handling. This does not
+  exclude a smaller time-handling error: the positions and velocities that
+  each outer step's carry acts on depend on the preceding sub-steps, so
+  refining them can change what a time-handling error does. Second, the same
   snapshot procedure with the meteorology held at its $t_r$ values (a steady
   column, where backward is the mirrored forward process) gives the same
   excess: surface sums 1.028, 1.014 and 1.009 over seeds 0–2 (mean 1.017),
@@ -450,10 +454,13 @@ over them, with its 95% noise range.
   cells agree), the steady entrained case in 3 of 3 (sums 1.016, 0.995,
   0.991; `steady_n16_s{0,1,2}.log`). At 64 sub-steps the steady
   surface sum falls to 1.004 (0.94 of 50 cells; entrained 0.905 of 42, sum
-  1.007; both pass; `steady_n64_s0.log`), as the moving column's does. So the excess is the scheme's
-  near-surface well-mixed error at 16 sub-steps, seen in the steady
-  convective surface case above (sum 1.016), not the reversal of
-  time-varying meteorology. The other misses at 16
+  1.007; both pass; `steady_n64_s0.log`), as the moving column's does. So the leading explanation of the
+  excess is the scheme's near-surface well-mixed error at 16 sub-steps, seen
+  in the steady convective surface case above (sum 1.016), rather than the
+  reversal of time-varying meteorology; a time-handling error of the size the
+  test cannot resolve (below) is not excluded. These percentages are a
+  forward–backward difference in this synthetic column; assigning a bias to
+  real footprints would need independent evidence. The other misses at 16
   are the per-cell fraction falling to 0.88 (3 or 4 of 34 cells outside);
   with 34 cells one cell is 3 points, and the null calibration above found
   92–97% for an exact null, so 90% is tight at these counts.
@@ -461,6 +468,50 @@ over them, with its 95% noise range.
   per-row ratio is 1.31 in the lowest 400 m and 0.67–0.85 at 700–1,300 m;
   0.38 of the cells agree. With the met read in the wrong order 0.12 agree and
   the sum is 0.88.
+- **Coverage, and which cells set the verdict.** The plan selects cells with
+  at least 50 particles in an independent backward run; the implementation
+  also requires at least 50 particles in an independent forward selection
+  run (both selection runs are kept, each with its own seeds), and the
+  verdict is set by the jointly selected cells only. Because the forward
+  rule makes the tested domain depend on transport, a regression that stops
+  forward particles reaching the receptor from part of the domain could
+  remove exactly the cells that would reveal it. The result therefore
+  records, per source row, the backward-selected cells, the jointly selected
+  cells and the fraction of the backward sensitivity the forward rule
+  excludes (`MovingResult.coverage_by_row`, `excluded_fraction`), and the
+  verdict has three outcomes (`MovingResult.verdict`, coverage checked
+  before scoring): **insufficient** if fewer than 20 cells are jointly
+  selected; otherwise **fail** if the plan's criteria are not met;
+  otherwise **pass** if the forward rule excluded at most 10% of the
+  backward-selected sensitivity, and insufficient if it excluded more.
+  Insufficient fails both the production test and the planted-fault test.
+  The two constants are **provisional**, set from the design, to be agreed
+  before release validation ([validation-plan.md](validation-plan.md) §3):
+  with N cells the 90% rule allows ⌊0.1N⌋ outside while an exact null puts
+  0.05N outside on average, so N ≥ 20 is the smallest count at which the
+  rule allows two cells outside, twice the null expectation (below 10 it
+  allows none, and one edge cell decides); the 10% cap makes a pass speak
+  for at least 90% of the footprint the backward run assigns, mirroring the
+  90% rule. The cap gates only a pass: a disagreement on 20 or more
+  adequately sampled cells is evidence whatever was excluded, and excluding
+  cells cannot create one. Before this rule an empty selection gave an
+  undefined agreement fraction, so the planted-fault tests (which asserted
+  only "does not pass") would have succeeded on no comparison at all, and a
+  single surviving cell could pass (found by the external review of PR #84).
+  Re-scored on the saved maps (no particles rerun; `run_moving_h.py
+  --recheck`, `outputs/agents/A6/v2/recheck_coverage.jsonl`, measured): no
+  verdict changes. The forward rule keeps 33–35 of 44–49 backward-selected
+  cells in the moving cases and excludes 2.0–3.8% of their backward
+  sensitivity (steady control: 42–50 of 57–63, 2.1–5.5%); at seed 0 and 16
+  sub-steps the surface receptor goes from 47 to 34 cells (3.1% excluded;
+  sum ratio 1.0273 on the backward-selected set, 1.0261 on the tested set)
+  and the entrained one from 45 to 34 (3.6%; 1.0005 → 0.9955), so the
+  surface excess survives the change of selection. By source row the
+  forward rule excludes at most 11% of a row's sensitivity, except
+  that the surface receptor's row at 1,300–1,400 m loses both of its 2
+  cells. The reversed-met fault excludes 16.1% (30–45% in rows near the
+  ground and at 1,100–1,400 m), a symptom of the fault; on its 33 tested
+  cells it is a fail. The no-carry fault excludes 4.2%.
 - **What it can resolve.** Each tested cell's 95% range has a half-width of
   8–39% of the forward value (median 12%), and the sum's about 2% (measured,
   the 12 runs' `.npz`). So only per-cell shifts of about 10% or more, or
@@ -493,7 +544,8 @@ over them, with its 95% noise range.
 | --- | --- |
 | `test_backward_is_not_the_mirror_of_forward_when_h_moves` | default suite, about 10 s: with the met held steady the backward run is bit for bit the mirrored forward run; with the moving-$h$ met the two differ (median height difference > 10 m after 20 steps). It checks the harness's design (that the case is not a mirror), not `src/` |
 | `test_moving_h_backward_footprint_equals_forward_concentration` (slow, 2 receptors) | **release check**, the plan's criteria at the default 16 sub-steps. The surface receptor is an expected failure at 16 (non-strict `pytest.xfail`, called only after a regression bound passes: ≥ 0.8 of the cells agree and the sum ratio in 0.99–1.05, against 0.882–0.912 and 1.011–1.026 measured over 3 seeds) |
-| `test_moving_h_reciprocity_fails_when_the_time_handling_is_broken` (slow, 2 faults) | the criteria fail without the carry and with the met's time axis reversed in the backward run |
+| `test_moving_h_reciprocity_fails_when_the_time_handling_is_broken` (slow, 2 faults) | the criteria fail without the carry and with the met's time axis reversed in the backward run, on an adequately sampled comparison (verdict "fail", not "insufficient") |
+| `test_empty_selection_is_insufficient_not_a_detected_fault`, `test_one_surviving_cell_is_insufficient_even_if_it_agrees`, `test_verdict_needs_cells_and_sensitivity_coverage` | default suite, deterministic (the result class on synthetic maps, no particles): an empty or one-cell selection is "insufficient", neither a pass nor a detected fault; 20 agreeing cells pass and 19 do not; more than 10% excluded sensitivity turns an agreeing comparison into "insufficient" but leaves a disagreeing one a detected fault |
 
 On 4 threads the two slow cases take about 6 and 2 minutes at 16 sub-steps
 (the forward runs are shared), 22 and 6 at 64; the no-carry fault about 6
@@ -585,6 +637,17 @@ one cell); at 16 it fails for a surface receptor by the same near-surface
 error, and its planted faults (no carry,
 met time axis reversed) fail clearly. The slow cases are a release check;
 A6 is open (§3).
+
+**Release checklist for reciprocity (A6).** Before sign-off: (1) rerun the
+steady cases, the moving-$h$ cases and both moving-$h$ planted faults
+together on the final physics (the numbers above predate decision 0035) and
+record every verdict, including any "insufficient coverage"; (2) report the
+moving-$h$ surface receptor at 16 sub-steps explicitly, whatever pytest shows
+(it is marked as an expected failure, so a summary line alone would hide it):
+its verdict, agreement fraction and sum ratio, and whether the excess
+persists; (3) confirm both planted faults still fail on an adequately
+sampled comparison; (4) agree the provisional coverage constants (20 cells,
+10% excluded sensitivity) and record them in the validation plan.
 
 **Sequencing caveat.** Both the terrain-following coordinate and the move to
 native model levels change footprint magnitudes *everywhere*, not only over

@@ -42,7 +42,16 @@ def _save(out: Path, name: str, res: mh.MovingResult, extra: dict) -> None:
         tested_backward=res.tested_backward, tested_forward=res.tested_forward, lo=res.lo,
         hi=res.hi, sum_lo=res.sum_lo, sum_hi=res.sum_hi, z_edges=np.asarray(res.case.grid.z_edges),
     )  # fmt: skip
-    keys = ("frac_agree", "sum_ratio", "sum_range_rel", "n_tested", "passes", "row_ratios")
+    keys = (
+        "verdict",
+        "frac_agree",
+        "sum_ratio",
+        "sum_range_rel",
+        "n_tested",
+        "excluded_fraction",
+        "sum_ratio_backward_selected",
+        "row_ratios",
+    )
     print(name, json.dumps({k: summary[k] for k in keys}), flush=True)
 
 
@@ -60,9 +69,26 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--steady", action="store_true",
                     help="control: the same cases with the met held at its t_r values")  # fmt: skip
     ap.add_argument("--threads", type=int, default=8)
+    ap.add_argument("--recheck", nargs="*", type=Path, default=None,
+                    help="re-score saved .npz maps with the current verdict and coverage rules "
+                    "(no particles are run); prints one JSON line per file")  # fmt: skip
     a = ap.parse_args(argv)
     torch.set_num_threads(a.threads)
     a.out.mkdir(parents=True, exist_ok=True)
+
+    if a.recheck is not None:
+        for path in a.recheck:
+            d = np.load(path)
+            res = mh.MovingResult(
+                mh.MovingCase(-1, n_back=0, n_fwd=0), d["backward"], d["forward"], d["tested"],
+                d["lo"], d["hi"], float(d["sum_lo"]), float(d["sum_hi"]), d["tested_backward"],
+                d["tested_forward"],
+            )  # fmt: skip
+            summ = res.summary()
+            keep = ("verdict", "n_selected_backward", "n_tested", "excluded_fraction",
+                    "sum_ratio_backward_selected", "sum_ratio", "frac_agree", "coverage_by_row")  # fmt: skip
+            print(json.dumps({"file": path.name, **{k: summ[k] for k in keep}}), flush=True)
+        return 0
 
     if a.rows:
         tag = f"rows_{a.rows}_n{a.n_substeps}_p{a.n_per_row}" + ("_fdonly" if a.fd_only else "")
