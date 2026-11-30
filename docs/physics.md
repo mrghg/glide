@@ -577,10 +577,12 @@ near-surface well-mixed error, and for receptors near a stable
 boundary-layer top by the drift defect where $\sigma_w$ reaches its floor
 (decision 0030, since merged: measured on a scratch merge, the stable-top
 cells move most of the way to agreement and one stable case still fails
-narrowly, away from $h$). A row-level check across a stable $h$
-(`row_transfer`) sees the boundary-layer source rows the cell test drops; it
-gives 3.0–3.8 with the drift gradient before 0030 against 1.13 now, and 1 in
-the limit of short sub-steps. Results and the open acceptance are in
+narrowly, away from $h$). A row-level diagnostic across a stable $h$
+(`row_transfer`; it measures what decision 0030's gate measures, so it is not
+a separate test) sees the boundary-layer source rows the cell test drops: it
+gives 3.0–3.8 with the drift gradient before 0030 against 1.13 now, and at
+16 sub-steps the rows 40–160 m below $h$ alone give 1.3–1.4, falling to
+about 1 at 64. Results and the open acceptance are in
 [VALIDATION.md §3](VALIDATION.md#3-the-analytic-verification-tests).
 
 **Reciprocity when the meteorology varies in time**
@@ -628,7 +630,12 @@ read and the carry across a moving $h$. In a morning column ($h$ 450 →
 the plan's criteria in 5 of 6 runs at 64 sub-steps; at the shipped 16 a
 surface receptor fails by the near-surface well-mixed error that a steady
 control shows too, and removing the carry or reading the met in the wrong
-order fails clearly (measured; [VALIDATION.md §3](VALIDATION.md#3-the-analytic-verification-tests)).
+order fails clearly (measured). The carry and the met timing act once per
+outer step, whatever the sub-step count, so an error in them would not
+shrink from 16 to 64 sub-steps (argued). The test resolves per-cell shifts
+of about 10% and shifts of the sum of about 2%; smaller time-handling errors
+(a carry weakened to $(\sigma_{\rm now}/\sigma_{\rm last})^{0.75}$) pass it
+([VALIDATION.md §3](VALIDATION.md#3-the-analytic-verification-tests)).
 
 **Mass bookkeeping.** Each particle carries a weight $m_p = 1/N$, where $N$ is
 the number of particles in that release — so one particle represents $1/N$ of the

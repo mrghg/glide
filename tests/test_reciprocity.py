@@ -33,9 +33,9 @@ step is, bit for bit, the forward step with w′ → −w′
 beyond the sign construction the comparison tests the transfer symmetry of the
 scheme both directions share; it cannot assign an error to one direction. The
 test of the backward formulation itself, with time-varying meteorology and a
-moving h, is ``tests/test_reciprocity_moving_h.py``. The row-level check at
-the end of this file sees the boundary-layer source rows that the cell-level
-stable above-h case drops.
+moving h, is ``tests/test_reciprocity_moving_h.py``. The row-level diagnostic
+at the end of this file (``row_transfer``; no asserting test) sees the
+boundary-layer source rows that the cell-level stable above-h case drops.
 
 **Results at the defaults** (seed 0, ``scripts/validation/reciprocity/run_cases.py``;
 outputs/agents/A6/revise/main/; docs/VALIDATION.md §3): the slow cases are an
@@ -894,6 +894,13 @@ def test_reciprocity_fails_when_the_physics_is_broken(variant: str) -> None:
 # this steady column backward is the mirrored forward process, so the pooled
 # ratio over the boundary-layer rows is the downward/upward transfer ratio of
 # decision 0030, here with the forward mode for the upward leg.
+#
+# A diagnostic, not a test: it characterises the same quantity in the same
+# column as ``test_sigma_floor_gradient.py::test_exchange_across_a_stable_top_is_symmetric``
+# (decision 0030's default-suite gate), so a band calibrated on this code would
+# duplicate that gate (and be circular). Its use is the per-row breakdown,
+# which the pooled gate does not show (docs/VALIDATION.md §3). Run it with
+# ``scripts/validation/reciprocity/run_moving_h.py --rows``.
 
 ROW_COLUMNS = {
     # name: (h m, u* m/s, H W m-2): the reciprocity cases' stable column (floor
@@ -970,30 +977,3 @@ def row_transfer(case: RowCase, *, fd_drift_gradient_only: bool = False) -> dict
     pooled = ratio(b.sum(1), f.sum(0))
     return {"pooled": pooled, "rows": rows, "column": case.column, "seed": case.seed,
             "n_substeps": case.n_substeps, "fd_drift_gradient_only": fd_drift_gradient_only}  # fmt: skip
-
-
-# Calibration (scripts/validation/reciprocity/run_moving_h.py --rows; outputs in
-# outputs/agents/A6/v2/rows/ of the main checkout), this procedure at the default
-# 16 sub-steps, 20,000 particles backward and per forward row, thin-floor column:
-# seeds 0-9 give 1.068-1.199, mean 1.130, seed sd 0.038 (decision 0030's
-# backward-only gate: 1.149, sd 0.042, at 40,000 per row). ROW_BAND is that mean
-# ± 4 sd; it contains 1, the short-sub-step limit. With the drift gradient before
-# decision 0030 (`_fd_drift_gradient_only`) seeds 0-2 give 3.04, 3.78 and 3.39.
-ROW_CASE = RowCase("stable_thin_floor", n_back=20_000, n_fwd=20_000)
-ROW_BAND = (0.98, 1.28)
-
-
-@slow
-def test_row_level_reciprocity_across_a_stable_top() -> None:
-    """Backward from the row just above a stable h, forward from the four
-    boundary-layer rows below it, summed over columns: the pooled ratio
-    b·dz_R / (f·dz_S) lies in ROW_BAND around its calibrated value (about 1.13
-    at 16 sub-steps; 1 in the limit of short sub-steps), and leaves it with the
-    drift gradient before decision 0030. About 2 minutes for both runs on 4 CPU threads."""
-
-    res = row_transfer(ROW_CASE)
-    print(res)
-    assert ROW_BAND[0] <= res["pooled"][0] <= ROW_BAND[1], res
-    old = row_transfer(ROW_CASE, fd_drift_gradient_only=True)
-    print(old)
-    assert old["pooled"][0] > ROW_BAND[1], old

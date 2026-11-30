@@ -66,7 +66,7 @@ share no state and run order is irrelevant. Stochastic tests are seeded.
 | `test_diffusion_pde.py` | Langevin diffusion limit vs a PDE reference | 2 |
 | `test_near_surface_well_mixed.py` | Near-surface well-mixed gate through the production Hanna scheme at $\Delta t = 60$ s, three regimes | 3 |
 | `test_bl_top_well_mixed.py` | Boundary-layer-top well-mixed gate: open column uniform in $[0, 2h]$ through the production Hanna scheme at $\Delta t = 60$ s, three regimes; a full-strength copy is slow (`GLIDE_SLOW_TESTS=1`) | 3 + 3 slow |
-| `test_reciprocity.py` | Forward–backward reciprocity through the production Hanna scheme (forward-in-time test mode; exact pathwise check of the backward sign construction; the plan's criteria, companions and a row-level check across a stable $h$ are a slow release check, `GLIDE_SLOW_TESTS=1`) | 12 (+9 slow) |
+| `test_reciprocity.py` | Forward–backward reciprocity through the production Hanna scheme (forward-in-time test mode; exact pathwise check of the backward sign construction; the plan's criteria and companions are a slow release check, `GLIDE_SLOW_TESTS=1`; a row-level diagnostic across a stable $h$) | 12 (+8 slow) |
 | `test_reciprocity_moving_h.py` | Reciprocity with time-varying meteorology and a moving $h$ (snapshot maps, the backward run on the reversed met; the cases and planted faults are a slow release check) | 1 (+4 slow) |
 | `test_cape_cloud_top.py` | CAPE bounded at the diagnosed cloud top (decision 0031): the review's two soundings (35 J/kg in the cloud, one with 30 J/kg more above its top) neither fires at 50 J/kg; scalar and batched CAPE agree and equal the cloud's positive buoyancy; edge cases (no LNB, LCL at the top level, a weak one-level dip ends the cloud) | 10 |
 | `test_convection_closure.py` | Decision 0033: the matrix exponential of the rate generator equals the true exponential, is non-negative, row-stochastic and keeps layer masses stationary; backward = time reversal of forward and the small-step limit of the Euler backward matrix (T1 cycle); 3 h = three 1 h; the scheme's hourly transport within 15% on 23/40/79 levels (old closure ×1.5+ per step); production defaults; the pre-0033 options reproduce the old matrix; Courant numbers beyond the squaring cap counted; the production path runs backward (upper-cloud rows reach the sub-cloud layers backward, not forward); substeps use Δt/n; config and kwargs wiring; ignored options warned | 28 |
@@ -340,16 +340,16 @@ Measured (`scripts/validation/reciprocity/run_moving_h.py --rows`; outputs
   above the production mean; in the reciprocity's own column it gives
   1.18–1.27 against 0.97–1.06, a smaller defect (that column's floor layer
   is thicker than the ±1 m stencil) but separated in every seed.
-- **The tolerance** (`ROW_BAND` = 0.98–1.28, the thin-floor mean ± 4 seed sd at
-  16 sub-steps; contains 1) is asserted by the slow
-  `test_row_level_reciprocity_across_a_stable_top`, together with the
-  pre-0030 run falling above it. It is the same column and statistic as
-  decision 0030's default-suite gate
+- **A diagnostic, not a gate.** It measures the same quantity, in the same
+  thin-floor column, as decision 0030's default-suite gate
   (`test_sigma_floor_gradient.py::test_exchange_across_a_stable_top_is_symmetric`,
-  backward only, 1.149 ± 0.042 at 40,000 per row) and agrees with it; what it
-  adds is the forward-mode leg and the reciprocity harness's counting. A
-  second default-suite copy would add about a minute and no coverage, so
-  this one is slow (about 2 minutes on 4 threads for both runs).
+  backward only, 1.149 ± 0.042 at 40,000 per row), and agrees with it; its
+  forward-mode leg adds nothing a band could gate on that the existing gate
+  does not. A band calibrated as mean ± 4 sd of the code it gates is circular,
+  and in the reciprocity column the pre-0030 values (1.18–1.27) would lie
+  inside such a band (0.98–1.28). So there is no asserting test; the
+  function stays for the per-row breakdown below
+  (`run_moving_h.py --rows`, about 1 minute per run on 4 threads).
 - **The pooled ratio hides a resolved asymmetry of the deeper rows at 16
   sub-steps.** It is dominated by row 9, the row touching $h$ (1.05); rows
   6–8, 40–160 m below $h$, give 1.29–1.36 in the thin-floor column (10 seeds,
@@ -437,14 +437,20 @@ over them, with its 95% noise range.
   their range are scattered, mostly at the upwind and downwind edges of the
   tested columns.
 - **The 16-sub-step failures are not the time handling.** The surface sum is
-  1–3% high at 16 sub-steps and 1.00 at 64. The same snapshot procedure with the
-  meteorology held at its $t_r$ values (a steady column, where backward is the
-  mirrored forward process) gives the same excess: surface 0.957 of 47 cells
-  agree, sum 1.028 (range ±1.8%), fails on the sum; entrained 1.000 of 42
-  cells, sum 1.016, passes (`steady_n16_s0.log`). So the excess is the
-  scheme's near-surface well-mixed error at 16 sub-steps, seen in the steady
+  1–3% high at 16 sub-steps and 1.00 at 64. Two arguments (argued, from these
+  runs). First, the carry and the choice of met time act once per outer
+  step, whatever the sub-step count, so an error in the time handling would
+  not shrink from 16 to 64 sub-steps; this one does. Second, the same
+  snapshot procedure with the meteorology held at its $t_r$ values (a steady
+  column, where backward is the mirrored forward process) gives the same
+  excess: surface sums 1.028, 1.014 and 1.009 over seeds 0–2 (mean 1.017),
+  against 1.026, 1.019 and 1.011 (mean 1.019) for the moving column; the
+  steady surface case passes in 2 of 3 seeds (0.96, 0.96, 0.94 of 47–49
+  cells agree), the steady entrained case in 3 of 3 (sums 1.016, 0.995,
+  0.991; `steady_n16_s{0,1,2}.log`). So the excess is the scheme's
+  near-surface well-mixed error at 16 sub-steps, seen in the steady
   convective surface case above (sum 1.016), not the reversal of
-  time-varying meteorology (argued from these runs). The other misses at 16
+  time-varying meteorology. The other misses at 16
   are the per-cell fraction falling to 0.88 (3 or 4 of 34 cells outside);
   with 34 cells one cell is 3 points, and the null calibration above found
   92–97% for an exact null, so 90% is tight at these counts.
@@ -452,18 +458,38 @@ over them, with its 95% noise range.
   per-row ratio is 1.31 in the lowest 400 m and 0.67–0.85 at 700–1,300 m;
   0.38 of the cells agree. With the met read in the wrong order 0.12 agree and
   the sum is 0.88.
-- **What it does not test.** The harness, not `main._run`, chooses each
-  step's window and cursor (the production code computes the time weight from
-  them); the reversed-met fault shows the comparison would catch a backward
-  run that reads the meteorology in the wrong order, not that the runtime
-  does not (argued). The column is horizontally uniform, so a moving $h$ in
+- **What it can resolve.** Each tested cell's 95% range has a half-width of
+  8–39% of the forward value (median 12%), and the sum's about 2% (measured,
+  the 12 runs' `.npz`). So only per-cell shifts of about 10% or more, or
+  shifts of the sum of about 2% or more, are visible. The independent review
+  of this PR planted three smaller faults on the entrained receptor: the
+  carry weakened to $(\sigma_{\rm now}/\sigma_{\rm last})^{0.75}$ scored 0.882 / 1.000,
+  indistinguishable from production's seed 2; reading the met 5 minutes late
+  scored 0.618, and 15 minutes late 0.12 (reviewer's measurement). Under an
+  exact null each case fails the plan's criteria with probability about
+  8–10% from the 90% cell rule (binomial, 33–35 cells each outside with
+  probability 0.05) and 13–14% with the sum's 5% (derived, assuming
+  independent cells; the cells of a row share their forward particles, so
+  this is an estimate).
+- **What it does not test.** The harness steps its own cursor (not
+  `main._run`), but picks each step's window with the production
+  `main._step_window_time` and gets the time weight from the production
+  `_advect_active_particles`; both are pinned for the runtime in
+  `tests/test_main_runtime.py` (`test_step_window_time_is_the_step_midpoint`
+  and the time-weight test). Not exercised: the short first step that
+  `main._backward_step_seconds` takes when the run length is not a whole
+  number of steps, the prefetcher, and the static (CUDA-graph) step path (the
+  harness uses the dynamic path; the existing parity tests compare the two).
+  The reversed-met fault shows the comparison would catch a backward run that
+  reads the meteorology in the wrong order. The column is horizontally
+  uniform, so a moving $h$ in
   space (a particle advected into a column with a different $h$) is not
   exercised; nor is mean vertical motion, or a $\rho$ that varies in time.
 
 | Test | Asserts |
 | --- | --- |
-| `test_backward_is_not_the_mirror_of_forward_when_h_moves` | default suite, about 10 s: with the met held steady the backward run is bit for bit the mirrored forward run; with the moving-$h$ met the two differ (median height difference > 10 m after 20 steps) |
-| `test_moving_h_backward_footprint_equals_forward_concentration` (slow, 2 receptors) | **release check**, the plan's criteria at the default 16 sub-steps; fails for the surface receptor at 16 (above) |
+| `test_backward_is_not_the_mirror_of_forward_when_h_moves` | default suite, about 10 s: with the met held steady the backward run is bit for bit the mirrored forward run; with the moving-$h$ met the two differ (median height difference > 10 m after 20 steps). It checks the harness's design (that the case is not a mirror), not `src/` |
+| `test_moving_h_backward_footprint_equals_forward_concentration` (slow, 2 receptors) | **release check**, the plan's criteria at the default 16 sub-steps. The surface receptor is an expected failure at 16 (non-strict `pytest.xfail`, called only after a regression bound passes: ≥ 0.8 of the cells agree and the sum ratio in 0.99–1.05, against 0.882–0.912 and 1.011–1.026 measured over 3 seeds) |
 | `test_moving_h_reciprocity_fails_when_the_time_handling_is_broken` (slow, 2 faults) | the criteria fail without the carry and with the met's time axis reversed in the backward run |
 
 On 4 threads the two slow cases take about 6 and 2 minutes at 16 sub-steps

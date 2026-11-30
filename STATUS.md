@@ -241,10 +241,13 @@ relevant docs page with its consequence.
   pass the plan's criteria, the sixth by one cell short; at 16 the entrained
   receptor passes in 2 of 3 seeds and the surface receptor fails (sum 1–3%
   high, as in a steady control: the near-surface error). Its planted faults
-  (carry removed; met time axis reversed in the backward run) fail clearly.
-  A **row-level check across a stable h** sees the boundary-layer source rows
-  the cell test drops: 1.13 (seed sd 0.04) at 16 sub-steps, 0.96–0.98 at 64,
-  3.0–3.8 with the pre-0030 drift gradient. Still outstanding against the
+  (carry removed; met time axis reversed in the backward run) fail clearly,
+  but the cell test resolves only shifts of ~10% per cell or ~2% in the sum
+  (a carry weakened to ratio^0.75 is not detected). A **row-level diagnostic
+  across a stable h** (not a gate: it duplicates decision 0030's gate) sees
+  the boundary-layer source rows the cell test drops: pooled 1.13 at 16
+  sub-steps, 0.96–0.98 at 64, 3.0–3.8 with the pre-0030 drift gradient.
+  Still outstanding against the
   plan's criteria at the shipped 16 sub-steps: the near-surface well-mixed
   error (surface sums 1–3% high, steady and moving), a first-order sub-step
   asymmetry of 1.3 for boundary-layer rows 40–160 m below a stable h, the
