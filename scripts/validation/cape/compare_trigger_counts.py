@@ -62,7 +62,9 @@ def show(rows: list[dict], title: str) -> None:
         "| ΣM_b·cosφ before | after | change | max ΔM_b (fire both) |"
     )
     print("|---|---|---|---|---|---|---|---|---|---|---|")
-    tot = dict.fromkeys(("columns", "fire_before", "fire_after", "stop", "start", "cape_changed"), 0)
+    tot = dict.fromkeys(
+        ("columns", "fire_before", "fire_after", "stop", "start", "cape_changed"), 0
+    )
     mb_b = mb_a = 0.0
     max_d = 0.0
     cape_b, cape_a = [], []

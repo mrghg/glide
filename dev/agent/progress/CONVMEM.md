@@ -45,6 +45,9 @@
     (WM hand-off); bit-identity was checked against main directly instead.
   - Graph capture: not affected (convection runs outside the compiled step); the
     chunk40 log shows compiles=2 as before.
+  - After dropping the padding (3c08666): GPU micro peak unchanged (Z=40 U=150,974
+    3.16 GiB, bit-identical; Z=80 U=60,000 3.68 GiB, U=150,974 5.85 GiB;
+    outputs/agents/CONVMEM/micro_nopad_3c08666.jsonl); convection tests 87 passed.
 - docs: docs/convection.md §1 (memory at scale); STATUS.md performance bullet.
 - handoff: Suggested PROGRESS.md line: convection transition matrices chunked over
   columns (bit-identical); convection 2.9% of wall on ab_multisite_perf.
@@ -68,4 +71,5 @@
     likely an uninterruptible I/O wait. Later runs use `timeout -k`.
 - handled:
   - in-session: 2026-11-30 the first session died ~2 min in with nothing committed; resumed on a new node
+  - in-session: 2026-11-30 review of #85: drop last-chunk padding, chunk_columns < 1 raises, merge origin/main (#82); done in 3c08666
   - in-session: 2026-11-30 coordinator asked for the state of the runs (queued behind NSUB/HTURB) and an armed until-Monitor; done
