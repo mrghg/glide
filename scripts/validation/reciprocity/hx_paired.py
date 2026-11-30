@@ -61,13 +61,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--n", type=int, default=100_000)
     ap.add_argument("--members", type=int, default=16)
     ap.add_argument("--device", default="cpu")
+    ap.add_argument("--case", choices=sorted(hx.CASES), default="near")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.WARNING)
     args.out.mkdir(parents=True, exist_ok=True)
-    name = f"paired_{args.side}_shift{args.shift:g}_n{args.n_substeps}_s{args.seed}"
+    name = f"paired_{args.case}_{args.side}_shift{args.shift:g}_n{args.n_substeps}_s{args.seed}"
     import lpdm
 
-    case = hx.HX
+    case = hx.CASES[args.case]
     rec: dict = {"args": vars(args) | {"out": str(args.out)}, "lpdm": lpdm.__file__}
     t0 = time.time()
     if args.side == "backward":

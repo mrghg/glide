@@ -38,11 +38,16 @@ def _pool(values, ses, weights) -> tuple[float, float]:
     return float(np.dot(w, values)), float(np.sqrt(np.sum((w * np.asarray(ses)) ** 2)))
 
 
-def _load(dirs: list[Path]) -> list[dict]:
+def _load(dirs: list[Path], eulerian: bool = False) -> list[dict]:
+    """Every run under ``dirs``; with ``eulerian``, only those whose backward
+    releases started from the Eulerian Gaussian (else only production starts)."""
+
     out = []
     for d in dirs:
         for p in sorted(d.glob("n*_s*.json")):
-            out.append(json.loads(p.read_text()))
+            r = json.loads(p.read_text())
+            if bool(r["args"].get("eulerian_release", False)) == eulerian:
+                out.append(r)
     return out
 
 
@@ -69,8 +74,8 @@ def pooled(runs: list[dict], side: str, patch: str, box: str = "1000") -> dict |
     return {"mean": m, "se": se, "n": int(sum(ws)), "runs": len(vals)}
 
 
-def table(dirs: list[Path], ref: int = 64) -> str:
-    runs = _load(dirs)
+def table(dirs: list[Path], ref: int = 64, eulerian: bool = False) -> str:
+    runs = _load(dirs, eulerian)
     groups: dict[tuple, list[dict]] = {}
     for r in runs:
         a = r["args"]
@@ -171,16 +176,18 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--n-fwd", type=int, default=200_000)
     ap.add_argument("--chunk", type=int, default=None)
     ap.add_argument("--device", default="cpu")
+    ap.add_argument("--case", choices=sorted(hx.CASES), default="near")
     ap.add_argument("--shift", type=float, default=0.0)
     ap.add_argument("--fwd-shift", type=float, default=0.0)
     ap.add_argument("--boxes", default="1000")
     ap.add_argument("--no-backward", action="store_true")
     ap.add_argument("--no-forward", action="store_true")
     ap.add_argument("--keep-store", action="store_true")
+    ap.add_argument("--eulerian-release", action="store_true")
     ap.add_argument("--tag", default="")
     args = ap.parse_args(argv)
     if args.table:
-        print(table(args.dirs, args.ref))
+        print(table(args.dirs, args.ref, args.eulerian_release))
         return 0
     logging.basicConfig(level=logging.WARNING)
     out = args.dirs[0]
@@ -190,13 +197,13 @@ def main(argv: list[str] | None = None) -> int:
 
     rec: dict = {"args": vars(args) | {"dirs": [str(d) for d in args.dirs]},
                  "lpdm": lpdm.__file__}  # fmt: skip
-    case = hx.HX
+    case = hx.CASES[args.case]
     if not args.no_backward:
         t0 = time.time()
         store = hx.backward_run(
             case, out / f"bwd_{name}", n_particles=args.n_back, n_members=args.members,
             seed=1000 * args.seed + 1, n_substeps=args.n_substeps, column_shift_m=args.shift,
-            device=args.device,
+            eulerian=args.eulerian_release, device=args.device,
         )  # fmt: skip
         rec["backward"] = {}
         for pname, patch in case.patches.items():

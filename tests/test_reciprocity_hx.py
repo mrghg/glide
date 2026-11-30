@@ -117,8 +117,8 @@ class HxCase:
     receptor_t: tuple[float, float] = (3 * 3600.0, 4 * 3600.0)
     patches: dict[str, Patch] = field(
         default_factory=lambda: {
-            "upwind": Patch(lon=(-0.5875, -0.4625)),
-            "downwind": Patch(lon=(-0.1625, -0.0875)),
+            "upwind": Patch(lon=(-0.2375, -0.1375)),
+            "downwind": Patch(lon=(-0.0625, -0.0125)),
         }
     )
     flux_mol_m2_s: float = 1.0e-6
@@ -128,20 +128,20 @@ class HxCase:
     shf: float = 150.0
     h_mid: float = 700.0
     h_amp: float = 300.0
-    x_c_m: float = -20_000.0
-    width_m: float = 5_000.0
-    met_dlon: float = 0.04
+    x_c_m: float = -7_000.0
+    width_m: float = 1_250.0
+    met_dlon: float = 0.01
     met_hours: int = 4
     # Output grid: 0.025° cells, the receptor at a cell centre.
-    lon_bounds: tuple[float, float] = (-0.8375, 0.0625)
+    lon_bounds: tuple[float, float] = (-0.3375, 0.0625)
     lat_bounds: tuple[float, float] = (44.7, 45.3)
     cell_deg: float = 0.025
     z_edges: tuple[float, ...] = (0.0, 40.0, 1000.0, 4000.0)
     time_bin_s: int = 900
-    length_s: int = 3 * 3600
+    length_s: int = 5400
     dt_s: int = 60
     # Forward receptor box along x (m).
-    box_m: float = 1000.0
+    box_m: float = 500.0
 
     @property
     def n_x(self) -> int:
@@ -157,6 +157,19 @@ class HxCase:
 
 
 HX = HxCase()
+# The first design (``far``): the transition 20 km upwind of the receptor, 11 km wide.
+# The deep layer is well mixed long before the receptor, so the receptor is insensitive
+# to where the transition is (docs/VALIDATION.md §3); kept as a mass-budget check.
+HX_FAR = HxCase(
+    patches={"upwind": Patch(lon=(-0.5875, -0.4625)), "downwind": Patch(lon=(-0.1625, -0.0875))},
+    x_c_m=-20_000.0,
+    width_m=5_000.0,
+    met_dlon=0.04,
+    lon_bounds=(-0.8375, 0.0625),
+    length_s=3 * 3600,
+    box_m=1000.0,
+)
+CASES = {"near": HX, "far": HX_FAR}
 
 
 def hx_windows(case: HxCase = HX) -> list[HourlyMetTensors]:
@@ -225,19 +238,49 @@ def column_shift(shift_m: float):
         HannaScheme._interp_surface_field = original
 
 
+@contextlib.contextmanager
+def eulerian_release(enabled: bool = True):
+    """Diagnostic, not production: within the block, backward releases start from
+    the Eulerian Gaussian instead of u′ = v′ = w′ = 0. ``initialize_state`` draws
+    standard normals with ``sigma_last`` = 1 m/s, so the first step's carry
+    (``_carry_velocities``: × σ(now)/σ_last) scales them to the local σ at the
+    particle's first position: the start the reciprocity theorem assumes."""
+
+    if not enabled:
+        yield
+        return
+    original = HannaScheme.initialize_state
+
+    def init(self, n_particles, *, device, dtype):
+        state = original(self, n_particles, device=device, dtype=dtype)
+        for name in ("u_prime", "v_prime", "w_prime"):
+            state[name] = torch.randn(n_particles, device=device, dtype=dtype)
+        state["sigma_last"] = torch.ones_like(state["sigma_last"])
+        return state
+
+    HannaScheme.initialize_state = init
+    try:
+        yield
+    finally:
+        HannaScheme.initialize_state = original
+
+
 # ---------------------------------------------------------------------------
 # backward: the production run path, writing footprints.zarr
 # ---------------------------------------------------------------------------
 
 
-def backward_run(case: HxCase, out: Path, *, column_shift_m: float = 0.0, **kw) -> Path:
+def backward_run(
+    case: HxCase, out: Path, *, column_shift_m: float = 0.0, eulerian: bool = False, **kw
+) -> Path:
     """GLIDE backward through ``lpdm.main._run``; returns the footprint store.
-    ``column_shift_m`` plants the shifted-column fault (CPU path only)."""
+    ``column_shift_m`` plants the shifted-column fault (CPU path only);
+    ``eulerian`` starts the releases from the Eulerian Gaussian (diagnostic)."""
 
     cfg = pulse_config(case, str(out), **kw)  # type: ignore[arg-type]
     if column_shift_m and kw.get("device", "cpu") != "cpu":
         raise ValueError("the planted fault patches the dynamic (CPU) step path only")
-    with column_shift(column_shift_m):
+    with column_shift(column_shift_m), eulerian_release(eulerian):
         meta = _run(cfg, reader=WindowReader(hx_windows(case)))
     assert meta["runtime"]["status"] == "completed"
     return out / "footprints.zarr"
@@ -499,21 +542,26 @@ def hx_comparisons(
     n_fwd: int,
     n_substeps: int,
     seed: int,
-    column_shift_m: float = 0.0,
+    column_shifts: tuple[float, ...] = (0.0,),
     device: str = "cpu",
-) -> dict[str, HxComparison]:
-    """One backward run (``column_shift_m`` planted in it) against a production
-    forward run from each patch."""
+) -> dict[float, dict[str, HxComparison]]:
+    """For each shift in ``column_shifts`` (0 is production; others plant the
+    shifted-column fault), one backward run, compared per patch with one
+    production forward run from that patch (shared by every shift)."""
 
-    store = backward_run(
-        case, tmp_path / f"bwd_shift{column_shift_m:g}", n_particles=n_back, n_members=members,
-        seed=1000 * seed + 1, n_substeps=n_substeps, column_shift_m=column_shift_m, device=device,
-    )  # fmt: skip
-    out = {}
-    for i, (name, patch) in enumerate(case.patches.items()):
-        fwd = forward_steady(case, patch, n_particles=n_fwd, n_substeps=n_substeps,
-                             seed=1000 * seed + 2 + i, device=device)  # fmt: skip
-        out[name] = HxComparison(predict_steady(store, case, patch), fwd)
+    fwd = {
+        name: forward_steady(case, patch, n_particles=n_fwd, n_substeps=n_substeps,
+                             seed=1000 * seed + 2 + i, device=device)
+        for i, (name, patch) in enumerate(case.patches.items())
+    }  # fmt: skip
+    out: dict[float, dict[str, HxComparison]] = {}
+    for shift in column_shifts:
+        store = backward_run(
+            case, tmp_path / f"bwd_shift{shift:g}", n_particles=n_back, n_members=members,
+            seed=1000 * seed + 1, n_substeps=n_substeps, column_shift_m=shift, device=device,
+        )  # fmt: skip
+        out[shift] = {name: HxComparison(predict_steady(store, case, patch), fwd[name])
+                      for name, patch in case.patches.items()}  # fmt: skip
     return out
 
 
@@ -528,27 +576,30 @@ slow = pytest.mark.skipif(
 )
 
 
-def test_hx_met_has_the_transition_on_the_grid_and_is_otherwise_uniform() -> None:
-    """Default suite, no particles: h on the met grid is 400–401.4 m under the
-    upwind patch, 978–1000 m under the downwind one and at the receptor, its
-    10–90% rise spans 3–4 met cells, it varies only in x, and the scheme reads
-    it at each particle's own position (the planted shift moves what it reads)."""
+@pytest.mark.parametrize("case_name", list(CASES))
+def test_hx_met_has_the_transition_on_the_grid_and_is_otherwise_uniform(case_name: str) -> None:
+    """Default suite, no particles: h on the met grid is within 10 m of 400 m
+    under the upwind patch and within 35 m of 1,000 m from the downwind patch to
+    the receptor, its 10–90% rise spans 3–4 met cells, it varies only in x, and
+    the scheme reads it at each particle's own position (the planted shift by one
+    met cell moves what it reads by one cell)."""
 
-    w = hx_windows()[0]
+    case = CASES[case_name]
+    w = hx_windows(case)[0]
     blh = w.hour_start[CHANNELS.index("blh"), 0]
     assert torch.equal(blh, blh[:1].expand_as(blh))  # uniform in y
     lon = np.asarray(w.metadata.lon)
     h = blh[0].numpy()
-    up, down = HX.patches["upwind"].lon, HX.patches["downwind"].lon
-    sel = (lon >= up[0] - 0.04) & (lon <= up[1] + 0.04)
-    assert h[sel].min() > 399.9 and h[sel].max() < 402.0
-    sel = (lon >= down[0] - 0.04) & (lon <= 0.1)
+    up, down = case.patches["upwind"].lon, case.patches["downwind"].lon
+    sel = (lon >= up[0]) & (lon <= up[1])
+    assert h[sel].min() > 399.9 and h[sel].max() < 410.0
+    sel = (lon >= down[0]) & (lon <= case.receptor_lon)
     assert h[sel].min() > 965.0 and h[sel].max() < 1000.0
     rise = (h > 460.0) & (h < 940.0)
     assert 3 <= int(rise.sum()) <= 4
     engine = GPUEngine(device="cpu", dtype=torch.float32)
     frame = engine.frame
-    x = torch.tensor([-0.25, 0.0], dtype=torch.float32)
+    x = torch.tensor([case.x_c_m / M_PER_DEG_LON + 0.003, 0.0], dtype=torch.float32)
     y = torch.full_like(x, LAT0)
 
     def read() -> np.ndarray:
@@ -558,15 +609,15 @@ def test_hx_met_has_the_transition_on_the_grid_and_is_otherwise_uniform() -> Non
 
     h0 = read()
     np.testing.assert_allclose(h0, np.interp(x.numpy(), lon, h), rtol=1e-5)
-    with column_shift(3150.0):
-        np.testing.assert_allclose(read(), np.interp(x.numpy() + 0.04, lon, h), rtol=1e-4)
+    with column_shift(case.met_dlon * M_PER_DEG_LON):
+        np.testing.assert_allclose(read(), np.interp(x.numpy() + case.met_dlon, lon, h), rtol=1e-4)
     np.testing.assert_allclose(read(), h0)
 
 
 SLOW_COUNTS = {"n_back": 25_000, "members": 8, "n_fwd": 200_000, "n_substeps": 64, "seed": 0}
-# The planted fault: h read one met cell (0.04°, 3.15 km) east of the particle, in the
+# The planted fault: h read one met cell (0.01°, 787 m) east of the particle, in the
 # backward run only. Measured effect at 64 sub-steps: docs/VALIDATION.md §3.
-FAULT_SHIFT_M = 0.04 * M_PER_DEG_LON
+FAULT_SHIFT_M = HX.met_dlon * M_PER_DEG_LON
 
 
 @slow
@@ -577,12 +628,11 @@ def test_hx_steady_enhancement_backward_equals_forward_on_both_sides(tmp_path: P
     tracer within its 95% noise range; with h read one met cell downwind in the
     backward run, the comparison fails."""
 
-    res = hx_comparisons(tmp_path, **SLOW_COUNTS)
-    for name, c in res.items():
-        print(name, verdict(c), c.summary())
-    for name, c in res.items():
+    res = hx_comparisons(tmp_path, **SLOW_COUNTS, column_shifts=(0.0, FAULT_SHIFT_M))
+    for shift, by_patch in res.items():
+        for name, c in by_patch.items():
+            print(f"shift {shift:g} m", name, verdict(c), c.summary())
+    for name, c in res[0.0].items():
         assert verdict(c) == "pass", (name, c.summary())
-    bad = hx_comparisons(tmp_path, **SLOW_COUNTS, column_shift_m=FAULT_SHIFT_M)
-    for name, c in bad.items():
-        print("fault", name, verdict(c), c.summary())
-    assert verdict(bad["upwind"]) == "fail", bad["upwind"].summary()
+    bad = res[FAULT_SHIFT_M]["upwind"]
+    assert verdict(bad) == "fail", bad.summary()
