@@ -261,13 +261,17 @@ relevant docs page with its consequence.
   receptor passes in 2 of 3 seeds and the surface receptor fails (sum 1–3%
   high, as in a steady control: the near-surface error). Same code, 9 runs
   per count (surface, entrained, steady-control surface; seeds 0–2; task
-  A6-32): 5, 4 and 1 fail at 16, 32 and 64, against about 1.2 expected by
-  chance (null false-fail rate 9–14% per run; P = 0.003, 0.017, 0.72 for at
-  least the observed count; derived). The surface sum excess is +1.9%,
-  +2.0% and +0.1% at 16, 32 and 64 (3-seed means, ±0.6%). Pooled with the
-  steady control it is consistent with first order (χ² P = 0.18; second
-  order P = 0.013) but shows no measurable fall from 16 to 32, and at 32 it
-  is 1.4 ± 0.6% above 64 (derived): not shown to be within 1%. Its planted faults
+  A6-32): 5, 4 and 1 fail at 16, 32 and 64 (measured; the counts and
+  failure modes are the evidence; about 1.2 of 9 would fail by chance if
+  cells and runs were independent, which they are not, so that figure is
+  illustrative). The surface backward/forward sum excess, a reciprocity
+  diagnostic on each run's selected cells, is +1.9%, +2.0% and +0.1% at 16,
+  32 and 64 (3-seed means, ±0.6%). Pooled with the steady control it is
+  consistent with first order (χ² P = 0.18; second order P = 0.013) but
+  shows no measurable fall from 16 to 32, and at 32 the ratio is 1.4 ± 0.6%
+  above 64 (derived). That is not the change in a prediction: for one
+  prescribed pulse the backward enhancement at 32 is −0.7% against 64
+  (PR #89). Its planted faults
   (carry removed; met time axis reversed in the backward run) fail clearly,
   at 16 and at 32, but the cell test resolves only shifts of ~10% per cell or ~2% in the sum
   (a carry weakened to ratio^0.75 is not detected). A **row-level diagnostic

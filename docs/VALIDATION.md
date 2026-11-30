@@ -471,15 +471,21 @@ horizontally uniform column.
   count), 5 fail at 16, 4 at 32 and 1 at 64 (measured). At 32 the surface
   receptor fails in 2 of 3 seeds (seed 0 on the sum, 1.034; seed 2 on the
   cells, 0.853), the entrained receptor in 1 of 3 (seed 0 on the sum, 0.967)
-  and the steady control in 1 of 3 (cells, 0.896 of 48).
-  **Against chance:** under an exact null each run fails with probability
-  13–14% at 33–49 cells and 8.6% at 50 (the 90% cell rule, binomial with
-  each cell outside with probability 0.05, and the sum's 5%, taken as
-  independent), so about 1.1–1.2 of 9 runs fail by chance. The probability
-  of at least the observed number of failures is 0.003 at 16 (5 of 9), 0.017
-  at 32 (4 of 9) and 0.72 at 64 (1 of 9) (derived, assuming independent
-  cells and runs; the cells of a row share their forward particles, and the
-  surface and entrained receptors share their forward runs).
+  and the steady control in 1 of 3 (cells, 0.896 of 48). These counts and
+  failure modes are the evidence.
+  **Chance rates, illustrative only.** If cells, the cell and sum checks,
+  and runs were independent, each run would fail under an exact null with
+  probability 13–14% at 33–49 cells and 8.6% at 50 (the 90% cell rule,
+  binomial with each cell outside with probability 0.05, and the sum's 5%),
+  about 1.1–1.2 of 9 runs, and at least the observed number would fail with
+  probability 0.003 at 16 (5 of 9), 0.017 at 32 (4 of 9) and 0.72 at 64
+  (1 of 9). None of those independences holds: cells share trajectories,
+  the sum is taken over the same cells, and the two receptors share their
+  forward runs. So these are not calibrated significance levels. A
+  calibrated failure rate would need whole forward realisations resampled
+  jointly across receptors, with the selection and verdicts recomputed, or
+  many more independent seed blocks; three seeds give little leverage on a
+  tail probability.
   Seed 0's two sum misses at 32 go in opposite directions and come from the
   forward runs the two receptors share: against the three-seed mean its
   forward sum over the tested cells is 1.3% low at the surface receptor and
@@ -497,10 +503,20 @@ horizontally uniform column.
   bootstrap range as the noise). So the data are consistent with first
   order but do not show the halving from 16 to 32: the 32 mean is as high as
   the 16 one, and three seeds per count cannot fix the order.
-  **Within 1% of 64?** At 32 the surface sum is 1.4 ± 0.6% above 64 pooled
+  **Within 1% of 64?** This compares the reciprocity diagnostic, not a
+  prediction: the surface receptor's backward/forward sum ratio over each
+  run's selected cells. Both the forward estimate and the selected cells
+  move with the sub-step count, so a change in this ratio is not the change
+  in a backward prediction. At 32 the ratio is 1.4 ± 0.6% above 64 pooled
   (moving alone 1.9 ± 0.8%, steady 0.9 ± 0.8%; derived). The estimate is
-  above 1%, but 1% is within 1σ of it, so these runs neither show 32 within
-  1% of 64 nor exclude it.
+  above 1%, but 1% is within 1σ of it, so on this diagnostic these runs
+  neither show 32 within 1% of 64 nor exclude it. The like-for-like
+  comparison of a prediction, the same prescribed source, receptor and
+  support at both counts, is the emission-pulse case below (PR #89): there
+  the backward enhancement at 32 is −0.7% against 64. The two can
+  legitimately differ in sign, since one is the change in a ratio of two
+  estimates that both move with the step and the other the change in one
+  backward estimate.
 - **The 16-sub-step failures: the near-surface error is the leading
   explanation, not a proven one.** The surface sum is 1–3% high at 16
   sub-steps and 1.00 at 64. Two arguments (argued, from these runs). First,
