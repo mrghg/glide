@@ -1,5 +1,12 @@
 # Task A01 comparison run (model-oldfields), to separate the level change from the met-source change:
 # as model.yaml (40-level default grid) but reading /projects/u6za/glide-data/era5-model/EUROPE_*_ml.zarr.
+#
+# HISTORICAL, NOT RUNNABLE AS IS (30 Nov 2026). The era5-model stores it reads
+# (GLIDE's own ERA5 model-level download) were deleted once met-bazarr's ERA5-ARCO
+# stores replaced them: B1's equivalence check is done (PR #39). The A01 results
+# that used this config are recorded in decision 0017 and the A01 outputs. To
+# rerun, re-download with scripts/download_era5.sh --levels model. This config
+# also predates decisions 0033 and 0034 (closure_c no longer applies).
 batch:
   max_releases_per_batch: 72
 convection:
