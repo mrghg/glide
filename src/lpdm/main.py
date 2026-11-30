@@ -1413,6 +1413,7 @@ def _deposit_trapezoid_node(
     particle_density: ParticleDryAirDensity | None,
     met_window: HourlyMetTensors,
     engine: GPUEngine,
+    before_window: HourlyMetTensors | None = None,
 ) -> None:
     """Deposit the trapezoid's two half steps that meet at one node in one go.
 
@@ -1426,14 +1427,44 @@ def _deposit_trapezoid_node(
     a step keeps that step's end half (it is active in it), and one released at the
     node gets only the start half. Per step, this replaces `_deposit_step`'s two
     trapezoid deposits, and gives the same footprint up to the order of float
-    additions; the density at a node on a met-window edge comes from the window of
-    the step after it (the separate halves used each step's own window, which at
-    that time hold the same hour's fields).
+    additions. ``met_window`` is the window of the step after the node and
+    ``before_window`` that of the step before it (None: the same). Each half takes
+    its density from its own step's window, as the separate deposits did: at a
+    node inside one window that is one lookup; at a node on a window edge (once per
+    met interval) the two halves are deposited separately, each with its window's
+    density, since two windows need not agree at their shared time (a reader that
+    holds fields constant per window).
     """
 
     if gridder.frame != engine.frame:
         raise ValueError(f"gridder frame {gridder.frame} differs from the engine's {engine.frame}")
     if before is None and after is None:
+        return
+    if before is not None and before_window is None:
+        before_window = met_window
+    if after is None:
+        met_window = before_window
+    if (
+        before is not None
+        and after is not None
+        and particle_density is not None
+        and before_window.metadata.time_start != met_window.metadata.time_start
+    ):
+        # A node on a window edge: each half with its own step's window.
+        for half, window in ((before, before_window), (after, met_window)):
+            _deposit_trapezoid_node(
+                gridder,
+                xyz=xyz,
+                weights=weights,
+                release_idx=release_idx,
+                before=half if half is before else None,
+                after=half if half is after else None,
+                time_bin_s=time_bin_s,
+                t_node_s=t_node_s,
+                particle_density=particle_density,
+                met_window=window,
+                engine=engine,
+            )
         return
     if before is None:
         mask = after.mask
@@ -2349,6 +2380,7 @@ def _run(
                             particle_density=particle_density,
                             met_window=met_window,
                             engine=engine,
+                            before_window=pending_window,
                         )
                     pending_half = _HalfStep(active_mask, elapsed_s + half_s, half_s)
                     pending_window = met_window
@@ -2450,6 +2482,7 @@ def _run(
                                 particle_density=particle_density,
                                 met_window=met_window,
                                 engine=engine,
+                                before_window=pending_window,
                             )
                         pending_half = _HalfStep(active_mask, elapsed_s + half_s, half_s)
                         pending_window = met_window
