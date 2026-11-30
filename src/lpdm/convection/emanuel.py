@@ -186,10 +186,10 @@ EXPM_MAX_SQUARINGS = 12
 EXPM_COURANT_MAX = EXPM_THETA * 2.0**EXPM_MAX_SQUARINGS
 
 # Column chunking of the transition matrices (task CONVMEM). Building them holds
-# about 15 float64 [U, Z, Z] temporaries at once (measured), so the columns are
-# processed in chunks of TRANSITION_CHUNK_ELEMENTS // Z**2: about 256 MiB per
-# temporary and ~4 GiB in all, whatever U is (20,971 columns at Z = 40, 5,242 at
-# 80, 1,787 at 137).
+# about ten float64 [U, Z, Z] temporaries at once (measured on the GH200; nine
+# since `rate` is released early), so the columns are processed in chunks of
+# TRANSITION_CHUNK_ELEMENTS // Z**2: 256 MiB per temporary and ~2.5 GiB in all,
+# whatever U is (20,971 columns at Z = 40, 5,242 at 80, 1,787 at 137).
 TRANSITION_CHUNK_ELEMENTS = 2**25
 
 

@@ -21,6 +21,7 @@ import time
 
 import torch
 
+from lpdm.convection import emanuel as em
 from lpdm.convection.emanuel import ColumnConvection, EmanuelReducedConvection
 
 
@@ -87,6 +88,11 @@ def main() -> None:
     ap.add_argument("--cols", type=int, nargs="+", default=[5000])
     ap.add_argument("--levels", type=int, nargs="+", default=[40])
     ap.add_argument("--dtype", default="float32")
+    ap.add_argument(
+        "--compare",
+        action="store_true",
+        help="also check the chunked result equals the unchunked one (chunked code only)",
+    )
     args = ap.parse_args()
     dtype = getattr(torch, args.dtype)
     scheme = EmanuelReducedConvection()
@@ -96,6 +102,22 @@ def main() -> None:
             # Warm-up on a small batch (kernels, allocator) outside the measurement.
             scheme.transition_matrices(cols, torch.arange(min(n_col, 64), device=args.device))
             print(json.dumps(measure(scheme, cols, args.device, n_col, n_lev)), flush=True)
+            if args.compare:
+                idx = torch.arange(n_col, device=args.device)
+                one = EmanuelReducedConvection()
+                one.chunk_columns = n_col
+                ref = one.transition_matrices(cols, idx)
+                out = scheme.transition_matrices(cols, idx)
+                rec = {
+                    "compare": True,
+                    "U": n_col,
+                    "Z": n_lev,
+                    "chunk_columns": em.transition_chunk_columns(n_lev),
+                    "bit_identical": bool(torch.equal(out, ref)),
+                    "max_abs_diff": float((out.double() - ref.double()).abs().max()),
+                }
+                print(json.dumps(rec), flush=True)
+                del ref, out
             del cols
 
 
