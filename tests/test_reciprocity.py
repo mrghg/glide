@@ -964,3 +964,30 @@ def row_transfer(case: RowCase, *, fd_drift_gradient_only: bool = False) -> dict
     pooled = ratio(b.sum(1), f.sum(0))
     return {"pooled": pooled, "rows": rows, "column": case.column, "seed": case.seed,
             "n_substeps": case.n_substeps, "fd_drift_gradient_only": fd_drift_gradient_only}  # fmt: skip
+
+
+# Calibration (scripts/validation/reciprocity/run_moving_h.py --rows; outputs in
+# outputs/agents/A6/v2/rows/ of the main checkout), this procedure at the default
+# 16 sub-steps, 20,000 particles backward and per forward row, thin-floor column:
+# seeds 0-9 give 1.068-1.199, mean 1.130, seed sd 0.038 (decision 0030's
+# backward-only gate: 1.149, sd 0.042, at 40,000 per row). ROW_BAND is that mean
+# ± 4 sd; it contains 1, the short-sub-step limit. With the drift gradient before
+# decision 0030 (`_fd_drift_gradient_only`) seeds 0-2 give 3.04, 3.78 and 3.39.
+ROW_CASE = RowCase("stable_thin_floor", n_back=20_000, n_fwd=20_000)
+ROW_BAND = (0.98, 1.28)
+
+
+@slow
+def test_row_level_reciprocity_across_a_stable_top() -> None:
+    """Backward from the row just above a stable h, forward from the four
+    boundary-layer rows below it, summed over columns: the pooled ratio
+    b·dz_R / (f·dz_S) lies in ROW_BAND around its calibrated value (about 1.13
+    at 16 sub-steps; 1 in the limit of short sub-steps), and leaves it with the
+    drift gradient before decision 0030. About 70 s per run on 4 CPU threads."""
+
+    res = row_transfer(ROW_CASE)
+    print(res)
+    assert ROW_BAND[0] <= res["pooled"][0] <= ROW_BAND[1], res
+    old = row_transfer(ROW_CASE, fd_drift_gradient_only=True)
+    print(old)
+    assert old["pooled"][0] > ROW_BAND[1], old

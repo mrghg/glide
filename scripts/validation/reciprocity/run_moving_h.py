@@ -57,6 +57,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--seeds", nargs="*", type=int, default=[0])
     ap.add_argument("--n-per-row", type=int, default=20_000)
     ap.add_argument("--fd-only", action="store_true")
+    ap.add_argument("--steady", action="store_true",
+                    help="control: the same cases with the met held at its t_r values")  # fmt: skip
     ap.add_argument("--threads", type=int, default=8)
     a = ap.parse_args(argv)
     torch.set_num_threads(a.threads)
@@ -80,9 +82,12 @@ def main(argv: list[str] | None = None) -> int:
 
     for name in a.cases:
         case = dataclasses.replace(mh.MOVING_CASES[name], n_substeps=a.n_substeps, seed=a.seed)
+        if a.steady:
+            case = dataclasses.replace(case, profile=mh.STEADY)
         t0 = time.time()
         res = mh.moving_reciprocity(case)
-        _save(a.out, f"{name}_n{a.n_substeps}_s{a.seed}", res,
+        tag = "steady_" if a.steady else ""
+        _save(a.out, f"{tag}{name}_n{a.n_substeps}_s{a.seed}", res,
               {"seconds": round(time.time() - t0, 1)})  # fmt: skip
     for fault in a.faults:
         case = dataclasses.replace(
