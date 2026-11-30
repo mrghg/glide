@@ -176,7 +176,44 @@ scheme has none, and with one the split above and the rescale would change
   decision 0032 (degrees, metric, bf16; uniform and sheared wind) pass with the
   correction on.
 
-**Effect** (*measured*): see the PR; filled in below.
+**Effect** (*measured*; paired runs, same seed with and without the correction,
+CPU, 20,000 particles, 24 h backward, code e56b6eb; the change is the correction
+minus the A/B switch; seed noise is the rms difference between seeds with the
+correction, which is √2 times one run's noise):
+
+| | Mace Head smoke, 10 m, 1 Jan 2024 00 UTC (3 seeds) | Tacolneston 185 m, stable night 31 Jan 2024 03 UTC (3 seeds) |
+| --- | --- | --- |
+| 0–40 m footprint | +0.04, +0.05, −0.09% (mean +0.00 ± 0.08) | −0.20, +0.09, −0.43% (mean −0.18 ± 0.26) |
+| seed to seed, 0–40 m (rms) | 0.48% | 0.50% |
+| total footprint | −0.01, −0.01, +0.01% | 0.00, −0.01, 0.00% |
+| seed to seed, total (rms) | 0.04% | 0.01% |
+| 0–40 m plume width, major / minor (footprint-weighted principal-axis s.d.) | +0.00 ± 0.02% / +0.09 ± 0.08% (seed rms 0.22 / 0.61%) | −0.18 ± 0.18% / +0.09 ± 0.37% (seed rms 0.50 / 0.34%) |
+| endpoint spread at 24 h, major / minor | −0.12 ± 0.17% / −0.17 ± 0.08% (seed rms 0.44 / 0.33%) | −0.01 ± 0.74% / −0.24 ± 0.68% (seed rms 0.46 / 0.97%) |
+| 0–40 m cell-by-cell L1, paired / seed to seed | 0.007 / 0.042 | 0.016 / 0.031 |
+
+Every change is within seed noise (`outputs/agents/HTURB/logs/compare_mhd.log`,
+`compare_tac.log`; configs `outputs/agents/HTURB/configs/`, runs
+`outputs/agents/HTURB/runs/`). At 24 h on a 0.35° grid the horizontal spread
+comes from the resolved wind and the meander, and Hanna's horizontal $K$ adds
+little to it (decision 0032). Where the boundary-layer turbulence itself sets the
+spread the effect is a few per cent: in the idealised stable column (no mean
+wind, 3 seed pairs, `outputs/agents/HTURB/logs/column_spread.log`) the s.d. of
+the horizontal displacement after 1 h is 2–4% smaller with the correction for
+particles started below $0.75h$ (along-wind 0.963–0.977, cross-wind 0.974–0.984
+of the uncorrected value, pair-to-pair s.d. ≤ 0.003) and 2–4% larger at 10–30 min
+for those started in the top quarter (which the old code moved downwards with the
+small $u'$ of the top); in the neutral column, within ±1.5%. The uncorrected code
+over-dispersed horizontally because particles carried large $u'$ upwards, and
+under-dispersed the ones that carried small $u'$ downwards; the net at the scale
+of a footprint is noise in both cases tried.
+
+Cost: no new profile evaluations; one division and one multiply per component
+per sub-step. CPU smoke wall times were 396–463 s with and without the
+correction on a shared node (not a benchmark). Compiled GPU smoke
+(`GLIDE_COMPILE=1`, `configs/smoke_mhd_single_release.yaml`, `horizontal_frame:
+wind`, correction on, code 295b014): `compiles=2`, no "WON'T CONVERT", exit 0,
+7 min 50 s wall including about 5 min of compilation
+(`outputs/agents/HTURB/runs/gpu-compiled-smoke.log`).
 
 **Rejected alternatives.**
 - *A drift term* $u'w'\,\partial_z\ln\sigma_u$ added to the OU update with a
