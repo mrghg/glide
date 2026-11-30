@@ -532,7 +532,8 @@ def _vortex_run(
         nc = 40_000
         gen = torch.Generator().manual_seed(seed + 2)
         pc = _particles(nc, torch.rand(nc, generator=gen) * blh)
-        # A fresh scheme: its per-window field cache is keyed by the window's time.
+        # A fresh scheme (needed before the window caches were keyed by the window
+        # object as well as its time, tests/test_window_cache.py).
         companion = HannaScheme(horizontal_frame=frame, static_substeps=False)
         pc, _ = _run(
             companion, _met(5.0, 0.0, regime=regime), pc, steps=steps, dt=dt, seed=seed + 3

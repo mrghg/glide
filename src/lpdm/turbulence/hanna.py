@@ -24,7 +24,6 @@ from __future__ import annotations
 import logging
 import os
 from collections.abc import Callable
-from datetime import datetime
 from typing import ClassVar
 
 import numpy as np
@@ -38,7 +37,7 @@ from lpdm.gpu_engine import (
     use_static_step_path,
 )
 from lpdm.local_frame import HorizontalFrame
-from lpdm.met_reader import HourlyMetTensors
+from lpdm.met_reader import HourlyMetTensors, MetWindowRef
 from lpdm.turbulence.base import TurbulenceScheme, TurbulenceState, register_scheme
 
 # Escape hatch for the perf-#1 static-address marking (GH200 diagnosis
@@ -744,7 +743,10 @@ class HannaScheme(TurbulenceScheme):
         # (profiled 2026-06-18). We instead build each stack at the window's two
         # time endpoints once per window and time-interpolate per step. See
         # `_cached_window_field`. One entry per field key (the current window).
-        self._window_field_cache: dict[str, tuple[datetime, torch.Tensor]] = {}
+        # Entries are keyed by the window OBJECT (`MetWindowRef`) as well as its
+        # start time, device and dtype: the time alone let a second met source
+        # with the same window times read the first one's fields.
+        self._window_field_cache: dict[str, tuple[MetWindowRef, tuple, torch.Tensor]] = {}
 
         # Per-window cache of the RAW met already moved to the device: the surface
         # hour-start/end slices, the 3D u/v/w wind, and the level array. These are
@@ -753,7 +755,8 @@ class HannaScheme(TurbulenceScheme):
         # allocation EVERY step (~60/window) — the latter was a driver of the
         # caching-allocator fragmentation (dev_reserved >> dev_alloc). `_gather_static_inputs`
         # then only does the cheap per-step time interpolation of the surface fields.
-        self._raw_met_cache: tuple[datetime, dict] | None = None
+        # Keyed like `_window_field_cache` (window object + time, device, dtypes).
+        self._raw_met_cache: tuple[MetWindowRef, tuple, dict] | None = None
         # Persistent, address-stable buffers for the compiled-core inputs (perf
         # review 2026-07-16 #1). Cudagraph replay copies every input whose ADDRESS
         # changed since capture into the graph's staging buffers — and the fresh
@@ -1154,7 +1157,8 @@ class HannaScheme(TurbulenceScheme):
     def _cached_raw_device_met(
         self, met_window, device, dtype, wind_dtype: torch.dtype | None = None
     ) -> dict:
-        """Raw met moved to the device ONCE per window (keyed by window start time).
+        """Raw met moved to the device ONCE per window (keyed by the window object
+        and its start time, the device and the dtypes).
 
         Returns the surface hour-start/end slices (as (start, end) pairs, for the
         per-step time interpolation), the raw 3D u/v/w wind (hour-start/end), the
@@ -1168,11 +1172,10 @@ class HannaScheme(TurbulenceScheme):
         """
 
         wind_dtype = dtype if wind_dtype is None else wind_dtype
-        ts = met_window.metadata.time_start
-        key = (ts, wind_dtype)
+        key = (met_window.metadata.time_start, device, dtype, wind_dtype)
         entry = self._raw_met_cache
-        if entry is not None and entry[0] == key:
-            return entry[1]
+        if entry is not None and entry[1] == key and entry[0].matches(met_window):
+            return entry[2]
 
         def _surf_pair(name, lev):
             cs, ce = met_window.channel(name)
@@ -1207,7 +1210,7 @@ class HannaScheme(TurbulenceScheme):
             # pressure-level ORDER is genuinely constant, so it stays a plain bool.
             ascending=bool(level[-1] > level[0]),
         )
-        self._raw_met_cache = (key, bundle)
+        self._raw_met_cache = (MetWindowRef(met_window), key, bundle)
         return bundle
 
     def _gather_static_inputs(
@@ -2238,15 +2241,19 @@ class HannaScheme(TurbulenceScheme):
         met_window: HourlyMetTensors,
         key: str,
         build: Callable[[], torch.Tensor],
+        device: torch.device,
+        dtype: torch.dtype,
     ) -> torch.Tensor:
         """Build a grid field stack once per met window and reuse it all window.
 
         ``build()`` computes the stack ``[C, Z, Y, X]`` from the window met
-        evaluated at its MIDPOINT (``t_alpha = 0.5``); we cache it keyed by
-        ``metadata.time_start`` and return the same tensor for every step in that
-        window (~60 at dt=60). Because ``step`` walks the met windows
-        monotonically, a single cached entry per ``key`` suffices — a new window
-        overwrites it.
+        evaluated at its MIDPOINT (``t_alpha = 0.5``); we cache it keyed by the
+        window object (``MetWindowRef``) and its ``metadata.time_start``, with the
+        ``device`` and ``dtype`` it was built for, and return the same tensor for
+        every step in that window (~60 at dt=60). Because ``step`` walks the met
+        windows monotonically, a single cached entry per ``key`` suffices — a new
+        window overwrites it. The time alone is not enough: a second met source
+        whose windows share the times would get the first source's stacks.
 
         This replaces the previous per-step recompute of the grid-wide
         ``avg_pool2d`` / vertical-gradient stacks (~18% of runtime, profiled
@@ -2259,16 +2266,16 @@ class HannaScheme(TurbulenceScheme):
         change (per-window field caching, perf 2026-06-18).
         """
 
-        ts = met_window.metadata.time_start
+        window_key = (met_window.metadata.time_start, device, dtype)
         entry = self._window_field_cache.get(key)
-        if entry is None or entry[0] != ts:
+        if entry is None or entry[1] != window_key or not entry[0].matches(met_window):
             # Route the freshly-built stack through its static buffer so the
             # compiled core sees a stable address across windows (perf #1); the
             # copy happens once per window, not per step.
             stack = self._to_static_buffer(f"winfield.{key}", build())
-            self._window_field_cache[key] = (ts, stack)
+            self._window_field_cache[key] = (MetWindowRef(met_window), window_key, stack)
             return stack
-        return entry[1]
+        return entry[2]
 
     @staticmethod
     def _device_matches(buf_device: torch.device, requested: torch.device) -> bool:
@@ -2400,7 +2407,7 @@ class HannaScheme(TurbulenceScheme):
             # the unresolved-mesoscale "meander" horizontal term is separate.
             return torch.stack([sigma_w_ft, sigma_w_ft, t_lw_ft, t_lw_ft], dim=0)
 
-        fields = self._cached_window_field(met_window, "freetrop", _build)
+        fields = self._cached_window_field(met_window, "freetrop", _build, device, dtype)
         return fields, self._grid_bounds(met_window, frame)
 
     def _density_fields(
@@ -2435,7 +2442,7 @@ class HannaScheme(TurbulenceScheme):
             drho_dz = self._vertical_gradient(rho, height)
             return torch.stack([rho, drho_dz], dim=0)
 
-        return self._cached_window_field(met_window, "density", _build)
+        return self._cached_window_field(met_window, "density", _build, device, dtype)
 
     def _meander_sigma_fields(
         self,
@@ -2462,7 +2469,7 @@ class HannaScheme(TurbulenceScheme):
             sigma_v = self.meander_coefficient * self._windowed_std(v_field, r)
             return torch.stack([sigma_u, sigma_v], dim=0)
 
-        fields = self._cached_window_field(met_window, "meander", _build)
+        fields = self._cached_window_field(met_window, "meander", _build, device, dtype)
         return fields, self._grid_bounds(met_window, frame)
 
     @staticmethod

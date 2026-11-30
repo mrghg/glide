@@ -220,6 +220,17 @@ by well under a percent across an hour, and FLEXPART-class models likewise
 refresh their turbulence fields once per meteorology step rather than once per
 particle step. It removed roughly 18% of an earlier CPU profile.
 
+The scheme's per-window caches (these derived fields, and the raw wind and
+surface fields it has moved to the device), and the dry-air density's channel
+stack, recognise a window by the window object as well as its start time
+(`MetWindowRef` in `lpdm.met_reader`). The start time alone is not enough: two
+met sources can share their window times and differ in data, and until 30 Nov
+2026 an instance reused with a second source returned the first one's fields.
+Within a run one reader feeds the scheme, so this never changed a run's output;
+a window that is re-fetched after leaving the window cache is rebuilt once more.
+The rebuilt fields are copied into the same persistent buffers, so their
+addresses stay fixed for the CUDA graph (§5).
+
 While the GPU works on the current hour, a **background thread fetches the next
 one**, so the waiting for data happens underneath the computation instead of
 between steps. This requires the meteorology to be held in ordinary CPU memory
