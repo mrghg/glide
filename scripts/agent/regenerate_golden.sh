@@ -32,7 +32,9 @@
 #
 # CUDA steps take the shared GPU lock (GLIDE_GPU_LOCK, default
 # <main checkout>/outputs/agents/gpu.lock) and are wrapped in `timeout`
-# (GLIDE_GPU_TIMEOUT_S, default 1500 s per step). CPU steps use
+# (GLIDE_GPU_TIMEOUT_S, default 1500 s per step; the ref step takes
+# GLIDE_REF_GPU_TIMEOUT_S if set, since at 32 sub-steps it needs a longer agreed
+# hold than the others). CPU steps use
 # OMP_NUM_THREADS (default 8). The environment is the main checkout's
 # scripts/gpu_env.sh (GLIDE_ENV_ROOT), and the model is always run from this
 # checkout's src/ (golden_common.run_glide sets PYTHONPATH).
@@ -94,9 +96,9 @@ cuda_env() {
   export GLIDE_COMPILE=1
 }
 
-gpu() {  # run a command under the GPU lock and the timeout
+gpu() {  # run a command under the GPU lock and the timeout (GPU_STEP_TIMEOUT if set)
   echo "$(stamp) waiting for $LOCK"
-  flock "$LOCK" timeout -k 60 "$GPU_TIMEOUT" "$@"
+  flock "$LOCK" timeout -k 60 "${GPU_STEP_TIMEOUT:-$GPU_TIMEOUT}" "$@"
 }
 
 for step in "$@"; do
@@ -125,7 +127,7 @@ for step in "$@"; do
       refuse_existing tests/golden/ab_multisite_perf/cuda
       run_rev=$(git rev-parse HEAD)
       export GLIDE_PHASE_TIMERS_SYNC=1
-      gpu "$PY" scripts/agent/benchmark.py --config $REF --device cuda --output "$OUT/ref" \
+      GPU_STEP_TIMEOUT=${GLIDE_REF_GPU_TIMEOUT_S:-$GPU_TIMEOUT} gpu "$PY" scripts/agent/benchmark.py --config $REF --device cuda --output "$OUT/ref" \
         --json "$OUT/ref.bench.json" > "$OUT/ref.bench.md" || { cat "$OUT/ref.bench.md"; exit 1; }
       cat "$OUT/ref.bench.md"
       unset GLIDE_PHASE_TIMERS_SYNC
