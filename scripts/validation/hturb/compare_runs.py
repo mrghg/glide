@@ -91,6 +91,16 @@ def main() -> None:
             d = root / f"{stem}.{v}.s{s}"
             if (d / "run_metadata.json").exists():
                 runs[(v, s)] = metrics(d)
+    # Every requested seed needs both variants; a partial set is an error, not a
+    # smaller sample.
+    missing = [
+        f"{stem}.{v}.s{s}"
+        for s in seeds
+        for v in ("corrected", "uncorrected")
+        if (v, s) not in runs
+    ]
+    if missing:
+        sys.exit(f"compare_runs: missing run(s): {', '.join(missing)}")
     paired = {}
     print(f"== {stem}: corrected vs uncorrected, same seed (% change)")
     for s in seeds:
