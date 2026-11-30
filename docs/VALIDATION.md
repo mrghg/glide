@@ -349,7 +349,7 @@ Measured (`scripts/validation/reciprocity/run_moving_h.py --rows`; outputs
   backward only, 1.149 ± 0.042 at 40,000 per row) and agrees with it; what it
   adds is the forward-mode leg and the reciprocity harness's counting. A
   second default-suite copy would add about a minute and no coverage, so
-  this one is slow (about 2.5 minutes on 4 threads for both runs).
+  this one is slow (about 2 minutes on 4 threads for both runs).
 - **The pooled ratio hides a resolved asymmetry of the deeper rows at 16
   sub-steps.** It is dominated by row 9, the row touching $h$ (1.05); rows
   6–8, 40–160 m below $h$, give 1.29–1.36 in the thin-floor column (10 seeds,

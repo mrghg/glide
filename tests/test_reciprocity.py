@@ -918,6 +918,10 @@ class RowCase:
     @property
     def grid(self) -> Grid:
         # Rows h/10 deep up to 1.3 h; one column wider than any trajectory (no k).
+        # Particles then start spread far beyond the met grid in longitude; the
+        # column is horizontally uniform and every field is sampled at the grid's
+        # border outside it, so they see the same column (checked: σ and 1/ρ
+        # identical at 0° and 5000° E).
         h = ROW_COLUMNS[self.column][0]
         edges = tuple(float(v) for v in np.arange(0.0, 1.3 * h + 1e-6, h / 10))
         return Grid(edges, 1.0e9, 0, 0)
@@ -985,7 +989,7 @@ def test_row_level_reciprocity_across_a_stable_top() -> None:
     boundary-layer rows below it, summed over columns: the pooled ratio
     b·dz_R / (f·dz_S) lies in ROW_BAND around its calibrated value (about 1.13
     at 16 sub-steps; 1 in the limit of short sub-steps), and leaves it with the
-    drift gradient before decision 0030. About 70 s per run on 4 CPU threads."""
+    drift gradient before decision 0030. About 2 minutes for both runs on 4 CPU threads."""
 
     res = row_transfer(ROW_CASE)
     print(res)
