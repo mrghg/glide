@@ -13,7 +13,15 @@
   - `scripts/validation/cpu_gpu_parity.py` + `cpu_gpu_parity_run.sh`: the parity check.
   - Tests updated for the new defaults: `test_default_position_is_trapezoid`, the float64/auto accumulation test, a new `test_auto_accumulation_is_float64_except_on_mps`; the model-top removal test parametrised over both rules (expected per-layer residence derived for each); the uniform-wind tracer benchmark kept on `endpoint` (as calibrated) with a strict-xfail `trapezoid` case (see follow-ups).
   - Fixtures regenerated: smoke CPU and CUDA (committed), reference CUDA (manifest committed; data in the main checkout's `outputs/golden/ab_multisite_perf/cuda`, backed up to `/projects/u6za/glide-data/golden-fixtures/ab_multisite_perf/cuda`; the superseded data kept beside both as `cuda-superseded-392816c`).
-- verified: (in progress)
+- verified:
+  - CPU suite (988cbbc, 8 threads, CUDA hidden): 871 passed, 31 skipped, 2 xfailed (the new strict xfail), 0 failed (`outputs/agents/FIXREGEN/logs/cpu-suite-988cbbc.log`). At cb6223f, before the test updates: 865 passed, 4 failed (model-top x2, tracer benchmark x2: the old-default assumptions above).
+  - Golden CPU smoke: made at cb6223f, rerun at 206e38e (same src): bit-identical footprint and endpoints (`regen-cb6223f/smoke-cpu-check.txt`).
+  - Golden CUDA smoke: made at 1689bb1 (src = cb6223f), compiled static path, compiles=2; repeat: CUDA_CHECK_PENDING.
+  - Golden reference: from the benchmark run at cb6223f; repeat (ref-check): REF_CHECK_PENDING.
+  - New vs superseded fixtures (measured; all output changes since 24 Nov, not the counting rule alone): smoke CPU total -6.5%, 0-40 m +98%, 40-1000 m +226%, 1-5 km -50%; reference median per release total -4.6%, 0-40 m +52.6% (summed per site MHD +44.5%, RGL +41.3%, TAC +42.5%), 40-1000 m +107% summed, 1-5 km -32% summed (`logs/ref-new-vs-old.txt`, `smoke-cpu-new-vs-old`: printed in this file's history).
+  - CPU/GPU parity (smoke, seeds 42-45 on each device): every summary's device difference within 1 SE of the seed scatter (|z| <= 0.96; 0-40 m +0.10 +- 0.17%, receptor cell -0.32 +- 0.34%, total -0.006 +- 0.020%); cell-wise 0-40 m L1 CPU vs CUDA 3.86% against 3.96% between seeds on one device (`parity/parity.md`, `parity.json`).
+  - Benchmark (GH200, synced timers, shared node): 1,486.7 s, 0.0969 fp/s against CONVMEM's 1,238.4 s, 0.1163; the difference is the gridder (378.0 vs 194.6 s) plus gc (+38 s) and mask_liveness (+12 s); met_fetch and step unchanged (`regen-cb6223f/ref.bench.md`). True per-batch device peaks 3.38 / 3.14 GiB (log `peak=`), run_metadata says 0.85 GiB (the known under-report, not fixed).
+  - Graph capture: compiles=2 in the reference run and every CUDA smoke run (trapezoid, single bin), no recompilation logged (TORCH_LOGS=recompiles in the parity runs).
 - docs: decision 0029 (adopted; the `auto` choice and rejected alternatives); decisions/README; physics.md §7; README.
 - handoff:
 - proposed follow-ups:
