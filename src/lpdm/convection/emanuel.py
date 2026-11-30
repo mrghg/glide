@@ -185,6 +185,20 @@ EXPM_TAYLOR_DEGREE = 12
 EXPM_MAX_SQUARINGS = 12
 EXPM_COURANT_MAX = EXPM_THETA * 2.0**EXPM_MAX_SQUARINGS
 
+# Column chunking of the transition matrices (task CONVMEM). Building them holds
+# about 15 float64 [U, Z, Z] temporaries at once (measured), so the columns are
+# processed in chunks of TRANSITION_CHUNK_ELEMENTS // Z**2: about 256 MiB per
+# temporary and ~4 GiB in all, whatever U is (20,971 columns at Z = 40, 5,242 at
+# 80, 1,787 at 137).
+TRANSITION_CHUNK_ELEMENTS = 2**25
+
+
+def transition_chunk_columns(n_lev: int) -> int:
+    """Columns per chunk of `EmanuelReducedConvection.transition_matrices`."""
+
+    return max(1, TRANSITION_CHUNK_ELEMENTS // (n_lev * n_lev))
+
+
 # Numerical floors / ceilings.
 P_MIN_PA = 1.0
 T_MIN_K = 150.0
@@ -1229,6 +1243,8 @@ class EmanuelReducedConvection(ConvectionScheme):
         self.min_cloud_depth_m = float(min_cloud_depth_m)
         # Per-instance state for logging (avoid spamming the log).
         self._last_log_t_alpha: float | None = None
+        # Columns per chunk of `transition_matrices`; None: `transition_chunk_columns`.
+        self.chunk_columns: int | None = None
 
     def required_met_keys(self) -> tuple[str, ...]:
         # Specific humidity is the only key not in the baseline already (t/sp
@@ -1395,7 +1411,58 @@ class EmanuelReducedConvection(ConvectionScheme):
         ``idx``, [U, Z, Z], in the pressure dtype (``float64`` intermediates for
         ``exponential``). Row i is the destination distribution of a particle in
         layer i: backward (the runtime) or forward (diagnostics). ``interval_s``
-        overrides the met interval (diagnostics of cadence)."""
+        overrides the met interval (diagnostics of cadence).
+
+        Built in chunks of ``chunk_columns`` columns (`transition_chunk_columns`)
+        so the float64 temporaries stay bounded however many columns fire. Every
+        chunk has the same shape: the last one is padded with copies of the first
+        column, whose results are dropped. ``U`` is already known on the host, so
+        chunking adds no synchronisation. Each matrix depends only on its own
+        column, so the result equals the unchunked one."""
+
+        n_use = int(idx.numel())
+        n_lev = cols.pressure_pa.shape[1]
+        chunk = self.chunk_columns or transition_chunk_columns(n_lev)
+        if n_use <= chunk:
+            return self._transition_matrices(cols, idx, interval_s=interval_s, backward=backward)
+        n_chunks = -(-n_use // chunk)
+        pad = n_chunks * chunk - n_use
+        idx_padded = torch.cat([idx, idx[:1].expand(pad)]) if pad else idx
+        out = torch.empty(
+            (n_use, n_lev, n_lev), dtype=cols.pressure_pa.dtype, device=cols.pressure_pa.device
+        )
+        courant = []
+        for c in range(n_chunks):
+            lo = c * chunk
+            n_real = min(chunk, n_use - lo)
+            part = self._transition_matrices(
+                cols,
+                idx_padded[lo : lo + chunk],
+                interval_s=interval_s,
+                backward=backward,
+                courant_out=courant,
+            )
+            out[lo : lo + n_real] = part[:n_real]
+            if courant:
+                courant[-1] = courant[-1][:n_real]
+            del part
+        if courant:
+            self._record_courant(torch.cat(courant))
+        return out
+
+    def _transition_matrices(
+        self,
+        cols: ColumnConvection,
+        idx: torch.Tensor,
+        *,
+        interval_s: float | None,
+        backward: bool,
+        courant_out: list[torch.Tensor] | None = None,
+    ) -> torch.Tensor:
+        """`transition_matrices` for one batch of columns, unchunked. The
+        exponential path's Courant numbers go to ``courant_out`` when it is given
+        (the chunked caller records them once per event), else to the run
+        diagnostics directly."""
 
         dt = cols.interval_s if interval_s is None else float(interval_s)
         p = cols.pressure_pa[idx]
@@ -1407,8 +1474,13 @@ class EmanuelReducedConvection(ConvectionScheme):
                 p.double(), lcl, lnb, mb.double(), cfl_max_outflux_frac=None
             )
             q = rate_generator(rate, layer_mass.double(), backward=backward)
+            del rate
             if backward:
-                self._record_courant(generator_courant(q, dt))
+                courant = generator_courant(q, dt)
+                if courant_out is None:
+                    self._record_courant(courant)
+                else:
+                    courant_out.append(courant)
             return generator_exponential(q, dt).to(dtype)
         n = self.n_substeps if self.application == "substeps" else 1
         fmass = compute_mass_flux_matrices(p, lcl, lnb, (mb * (dt / n)).to(dtype))

@@ -540,3 +540,69 @@ def test_options_the_selected_closure_ignores_are_warned() -> None:
     legacy = {"closure": "cape_velocity", "application": "substeps", "closure_c": 0.03}
     legacy["trigger"] = "glide"
     assert _convection_option_warnings(_run_config({**legacy, "n_substeps": 2})) == []
+
+
+# ---------------------------------------------------------------------------
+# Column chunking of the transition matrices (task CONVMEM)
+# ---------------------------------------------------------------------------
+
+
+def _many_columns(n_col: int, n_lev: int, dtype: torch.dtype) -> em.ColumnConvection:
+    """``n_col`` distinct firing columns: varied surface pressure, cloud and M_b."""
+
+    g = torch.Generator().manual_seed(7)
+    z = torch.linspace(0.0, 15000.0, n_lev, dtype=torch.float64)
+    p_sfc = 98000.0 + 5000.0 * torch.rand(n_col, 1, generator=g, dtype=torch.float64)
+    p = (p_sfc * torch.exp(-z / 8000.0)).to(dtype)
+    lcl = torch.randint(1, n_lev // 4, (n_col,), generator=g)
+    lnb = lcl + torch.randint(2, n_lev // 2, (n_col,), generator=g)
+    m_b = 0.2 * torch.rand(n_col, generator=g, dtype=torch.float64)
+    zero = torch.zeros(n_col, dtype=dtype)
+    prof = torch.zeros(n_col, n_lev, dtype=dtype)
+    return em.ColumnConvection(
+        t=prof,
+        q=prof,
+        pressure_pa=p,
+        height_m=z.to(dtype).expand(n_col, n_lev).clone(),
+        ascending=True,
+        i_lcl=lcl,
+        i_lnb=lnb,
+        cape=zero,
+        dtv_lcl_plus_1=zero,
+        cloud_depth_m=zero,
+        fires=torch.ones(n_col, dtype=torch.bool),
+        m_b=m_b,
+        interval_s=3600.0,
+    )
+
+
+@pytest.mark.parametrize("application", ["exponential", "substeps", "cfl_scaled"])
+@pytest.mark.parametrize("dtype", [torch.float32, torch.float64])
+@pytest.mark.parametrize("backward", [True, False])
+def test_chunked_transition_matrices_are_bit_identical(
+    application: str, dtype: torch.dtype, backward: bool
+) -> None:
+    """Chunked over columns (fixed-size chunks, the last padded) the matrices and
+    the run's Courant diagnostics equal the unchunked ones exactly."""
+
+    cols = _many_columns(37, 24, dtype)
+    idx = torch.tensor([0, 2, 3, 5, 8, 9, 10, 13, 17, 20, 21, 22, 25, 26, 29, 31, 33, 34, 36])
+    whole = EmanuelReducedConvection(application=application)
+    whole.chunk_columns = 1000
+    chunked = EmanuelReducedConvection(application=application)
+    chunked.chunk_columns = 4  # 19 columns: 5 chunks, the last padded with 1
+    ref = whole.transition_matrices(cols, idx, backward=backward)
+    out = chunked.transition_matrices(cols, idx, backward=backward)
+    assert out.shape == ref.shape == (19, 24, 24) and out.dtype == ref.dtype == dtype
+    assert torch.equal(out, ref)
+    assert chunked.run_diagnostics() == whole.run_diagnostics()
+
+
+def test_transition_chunk_size_bounds_the_temporaries() -> None:
+    """The default chunk holds about TRANSITION_CHUNK_ELEMENTS float64 per [K, Z, Z]
+    temporary at any level count, and at least one column."""
+
+    for n_lev in (23, 40, 80, 137):
+        k = em.transition_chunk_columns(n_lev)
+        assert k * n_lev**2 <= em.TRANSITION_CHUNK_ELEMENTS < (k + 1) * n_lev**2
+    assert em.transition_chunk_columns(10**5) == 1

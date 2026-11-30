@@ -90,13 +90,13 @@ def transition_matrices(self, cols, idx, **k):
     return out
 
 
-def maybe_convect(self, particles, st, met_window, **k):
-    state["cur"] = {"t": str(met_window.metadata.time_start), "U": 0}
+def maybe_convect(self, **k):
+    state["cur"] = {"t": str(k["met_window"].metadata.time_start), "U": 0}
     base = _begin()
     state["cur"]["base_bytes"] = int(base)
     state["cur"]["n_active"] = int(k["active_mask"].sum())
     t0 = time.perf_counter()
-    out = _orig_mc(self, particles, st, met_window, **k)
+    out = _orig_mc(self, **k)
     d = _end(base)
     state["cur"].update(mc_peak_bytes=int(d), mc_s=time.perf_counter() - t0)
     fh.write(json.dumps(state["cur"]) + "\n")
