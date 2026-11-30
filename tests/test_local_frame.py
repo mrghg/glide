@@ -106,6 +106,40 @@ def test_met_domain_check_is_the_same_box_in_either_frame() -> None:
     assert torch.equal(inside_deg, inside_m)
 
 
+def test_nearest_convection_column_is_the_same_in_either_frame() -> None:
+    """Convection looks up each particle's column with particle and grid positions
+    both in the engine's frame (`EmanuelReducedConvection.apply`); the frame is
+    affine, so the column is the one found in degrees. ERA5's 0.25 degree EUROPE
+    grid, latitude descending, float32 particles as in the runtime; particles within
+    1e-3 of a cell's half-way line (where float32 rounding may pick either column)
+    are left out, and particles beyond the grid get the edge column in both."""
+
+    from lpdm.convection.emanuel import nearest_column_index
+
+    grid_lon = np.arange(-98.0, 39.5 + 1e-9, 0.25)
+    grid_lat = np.arange(79.0, 10.75 - 1e-9, -0.25)
+    gen = torch.Generator().manual_seed(0)
+    n = 20000
+    lon = -100.0 + 142.0 * torch.rand(n, generator=gen, dtype=torch.float64)
+    lat = 8.0 + 73.0 * torch.rand(n, generator=gen, dtype=torch.float64)
+
+    def off_half_way(v: torch.Tensor, first: float) -> torch.Tensor:
+        frac = ((v - first) / 0.25) % 1.0
+        return (frac - 0.5).abs() > 1e-3
+
+    keep = off_half_way(lon, -98.0) & off_half_way(lat, 79.0)
+    lon, lat = lon[keep], lat[keep]
+    p = torch.stack([lon, lat, torch.zeros_like(lon), torch.ones_like(lon)], 1).float()
+    idx_deg = nearest_column_index(p[:, 0], p[:, 1], grid_lon, grid_lat)
+    pm = METRIC.to_frame(p.double()).float()
+    idx_m = nearest_column_index(
+        pm[:, 0], pm[:, 1], METRIC.x_from_lon(grid_lon), METRIC.y_from_lat(grid_lat)
+    )
+    assert int(keep.sum()) > 19000
+    assert bool(((lon < -98.0) | (lat < 10.75)).any())  # some beyond the grid
+    assert torch.equal(idx_deg, idx_m)
+
+
 # --------------------------------------------------------------------------- met
 
 

@@ -36,9 +36,11 @@ def _with_position(cfg, position: str):
     return cfg.model_copy(update={"output_grid": og.model_copy(update={"deposition": dep})})
 
 
-def test_default_position_is_endpoint() -> None:
+def test_default_position_is_trapezoid() -> None:
+    # Decision 0029: trapezoid counting, with the float64 accumulator (`auto`).
     cfg = _make_run_config()
-    assert cfg.output_grid.deposition.position == "endpoint"
+    assert cfg.output_grid.deposition.position == "trapezoid"
+    assert cfg.output_grid.accumulation_dtype == "auto"
 
 
 @pytest.mark.parametrize("position", ["start", "midpoint", "step_mean"])
@@ -440,13 +442,13 @@ def test_trapezoid_time_ago_bins_match_endpoint_totals(
 
 
 def test_float64_accumulation_matches_float32_and_writes_float32(tmp_path: Path) -> None:
-    """`output_grid.accumulation_dtype: float64` (prototype, off by default) sums in
-    double precision and rounds once at write: the store stays float32, the default
-    is float32, and on a short run the two agree to float32 rounding."""
+    """`output_grid.accumulation_dtype: float64` sums in double precision and rounds
+    once at write: the store stays float32, and on a short run the two agree to
+    float32 rounding. The default `auto` is float64 on CPU and is recorded as the
+    dtype it resolved to (decision 0029)."""
 
-    assert _make_run_config().output_grid.accumulation_dtype == "float32"
     fps = {}
-    for dtype in ("float32", "float64"):
+    for dtype in ("float32", "float64", "auto"):
         cfg = _make_run_config(output_uri=str(tmp_path / dtype), simulation_length_seconds=3600)
         og = cfg.output_grid.model_copy(update={"accumulation_dtype": dtype})
         cfg = _with_position(cfg.model_copy(update={"output_grid": og}), "trapezoid")
@@ -455,8 +457,11 @@ def test_float64_accumulation_matches_float32_and_writes_float32(tmp_path: Path)
         assert fp.dtype == np.float32
         fps[dtype] = fp.values.astype(np.float64)
         meta = json.loads((tmp_path / dtype / "run_metadata.json").read_text())
-        assert meta["footprint_units"]["accumulation_dtype"] == dtype
+        resolved = "float64" if dtype == "auto" else dtype
+        assert meta["footprint_units"]["accumulation_dtype"] == resolved
+        assert meta["config"]["output_grid"]["accumulation_dtype"] == resolved
     assert fps["float32"].sum() > 0
+    np.testing.assert_array_equal(fps["auto"], fps["float64"])
     np.testing.assert_allclose(
         fps["float64"], fps["float32"], rtol=1e-5, atol=1e-6 * fps["float32"].max()
     )

@@ -34,6 +34,7 @@ from lpdm.config import (
     N_SUBSTEPS_DEFAULT,
     ConcreteRelease,
     RunConfig,
+    resolve_accumulation_dtype,
 )
 from lpdm.convection import (
     ConvectionScheme,
@@ -306,6 +307,28 @@ def _check_device_dtypes(cfg: RunConfig, device_str: str) -> None:
 
     if torch.device(device_str).type == "mps" and cfg.output_grid.accumulation_dtype == "float64":
         raise PreflightValidationError(MPS_FLOAT64_ACCUMULATION_MESSAGE)
+
+
+def _with_resolved_accumulation_dtype(cfg: RunConfig, device_str: str) -> RunConfig:
+    """``cfg`` with ``output_grid.accumulation_dtype: auto`` replaced by the dtype the
+    run uses on ``device_str`` (float64, or float32 on MPS; decision 0029), so the
+    logs, run_metadata.json and the gridder all see the concrete dtype."""
+
+    setting = cfg.output_grid.accumulation_dtype
+    device_type = torch.device(device_str).type
+    resolved = resolve_accumulation_dtype(setting, device_type)
+    if setting == "auto" and resolved != "float64":
+        LOGGER.warning(
+            "output_grid.accumulation_dtype: auto -> %s on %s (no float64 tensors there); "
+            "the footprint is summed in float32, whose rounding reaches ~1%% in the largest "
+            "cells of a trapezoid run (decision 0029)",
+            resolved,
+            device_type,
+        )
+    if resolved == setting:
+        return cfg
+    og = cfg.output_grid.model_copy(update={"accumulation_dtype": resolved})
+    return cfg.model_copy(update={"output_grid": og})
 
 
 def _current_rss_bytes() -> int | None:
@@ -1725,6 +1748,8 @@ def _run(
     out_grid = cfg.output_grid
     device_str = _resolve_device(sim.device)
     _check_device_dtypes(cfg, device_str)
+    cfg = _with_resolved_accumulation_dtype(cfg, device_str)
+    out_grid = cfg.output_grid
 
     if scheme is None:
         scheme = get_scheme(cfg.turbulence.scheme, **_scheme_kwargs(cfg))
@@ -1835,8 +1860,8 @@ def _run(
             compile_core=use_static and bool(getattr(engine, "_compile_requested", False)),
         )
     LOGGER.info("footprint density weighting: %s", cfg.output_grid.density_weighting)
-    # Where each step's residence is counted (task A2, decision 0029): the endpoint
-    # (default) or half at each end of the step (`_deposit_step`). The runtime keeps
+    # Where each step's residence is counted (task A2, decision 0029): half at each
+    # end of the step (`trapezoid`, default) or the endpoint (`_deposit_step`). The runtime keeps
     # the start, outside the captured step, so the step's graph and its outputs are
     # the same for both.
     deposition_position = cfg.output_grid.deposition.position
@@ -2106,7 +2131,10 @@ def _run(
                         met_window, t_cursor, delta_s, device, particles.dtype, wind_mean_cache
                     )
                 # Start-of-step positions (a copy, so nothing below can alias them).
-                start_xyz = particles[:, :3].clone() if keep_step_start else None
+                # The whole row is copied and then sliced, so the start half has the
+                # same stride as the end half (`particles[:, :3]`) and the compiled
+                # density core is not recompiled for a second stride (A4 follow-up).
+                start_xyz = particles.clone()[:, :3] if keep_step_start else None
                 if not scheme.step_includes_advection(engine):
                     with phase_timer.phase("advect"):
                         advected_full = _advect_active_particles(
@@ -2186,7 +2214,8 @@ def _run(
                     with phase_timer.phase("exceedance_poll"):
                         exceedance.poll(met_window.metadata.time_start)
                     # Start-of-step positions; `particles` is updated in place below.
-                    start_xyz = particles[:, :3].clone() if keep_step_start else None
+                    # Copied whole and sliced, so its stride matches the end half's.
+                    start_xyz = particles.clone()[:, :3] if keep_step_start else None
                     with phase_timer.phase("advect"):
                         advected_active, t_alpha, wind_mean = _advect_active_particles(
                             engine,
