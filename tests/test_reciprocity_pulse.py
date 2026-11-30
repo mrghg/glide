@@ -655,7 +655,10 @@ def test_pulse_prediction_matches_forward_and_planted_faults_fail_quick(tmp_path
     enhancement; reading the footprint one age bin too old, or dividing a
     dry_air footprint by the density again, is outside it. QUICK_BAND is about
     3 times the forward–backward noise at these counts (2.5%, measured), and
-    the faults move the prediction by 17–18% (measured, docs/VALIDATION.md §3)."""
+    the faults move the prediction by 17–18% (measured, docs/VALIDATION.md §3).
+    A fault in the writing of the age bins moves this pulse by about 5%, which
+    only the slow test resolves
+    (``scripts/validation/reciprocity/pulse_planted_faults.py``)."""
 
     res = pulse_comparisons(tmp_path, **QUICK)
     for name, c in res.items():
