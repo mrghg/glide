@@ -1,0 +1,121 @@
+#!/bin/bash
+# Regenerate the golden fixtures and the benchmark baseline at this checkout's
+# HEAD (docs/VALIDATION.md §8). Run from the repository root on the GPU node, with
+# src/ committed (the manifests record the rev and whether src/ is dirty).
+#
+#   scripts/agent/regenerate_golden.sh <out dir> <step>...
+#
+# Steps, in the order they are usually run:
+#   cpu-smoke         make tests/golden/smoke_mhd_single_release/cpu
+#   cpu-smoke-check   rerun it and require bit identity (compare_golden.py)
+#   cuda-smoke        make tests/golden/smoke_mhd_single_release/cuda
+#   cuda-smoke-check  rerun it against the CUDA tolerance
+#   ref               benchmark configs/ab_multisite_perf.yaml on CUDA (phase timers,
+#                     GPU synchronised) and make the reference fixture from that run
+#                     (manifest in tests/golden, data under <outputs>/golden)
+#   ref-check         rerun the reference config against the new fixture
+#
+# Each run's output and log go under <out dir>. Before a fixture is overwritten
+# its data are copied beside it as <dir>-superseded-<old rev> (and the same for
+# the reference data's directory), so nothing is lost until the copy is deleted
+# by hand. Back the reference data up to /projects/.../golden-fixtures yourself
+# (see the PR that last regenerated them).
+#
+# CUDA steps take the shared GPU lock (GLIDE_GPU_LOCK, default
+# <main checkout>/outputs/agents/gpu.lock) and are wrapped in `timeout`
+# (GLIDE_GPU_TIMEOUT_S, default 1500 s per step). CPU steps use
+# OMP_NUM_THREADS (default 8). The environment is the main checkout's
+# scripts/gpu_env.sh (GLIDE_ENV_ROOT), and the model is always run from this
+# checkout's src/ (golden_common.run_glide sets PYTHONPATH).
+set -u
+OUT=$(readlink -f "$1"); shift
+ROOT=$(git rev-parse --show-toplevel)
+MAIN=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
+ENV_ROOT=${GLIDE_ENV_ROOT:-$MAIN}
+LOCK=${GLIDE_GPU_LOCK:-$MAIN/outputs/agents/gpu.lock}
+GPU_TIMEOUT=${GLIDE_GPU_TIMEOUT_S:-1500}
+export OMP_NUM_THREADS=${OMP_NUM_THREADS:-8}
+PY=${GLIDE_PYTHON:-$ENV_ROOT/.venv/bin/python}
+SMOKE=configs/smoke_mhd_single_release.yaml
+REF=configs/ab_multisite_perf.yaml
+mkdir -p "$OUT"
+cd "$ROOT" || exit 1
+
+if ! git diff --quiet HEAD -- src; then
+  echo "src/ has uncommitted changes; commit first (the manifests record the rev)" >&2
+  exit 1
+fi
+"$PY" - <<EOF || exit 1
+import os, sys
+sys.path.insert(0, "$ROOT/src")
+import lpdm
+assert lpdm.__file__.startswith("$ROOT/src"), lpdm.__file__
+EOF
+
+stamp() { date -u +%Y-%m-%dT%H:%M:%SZ; }
+
+keep_superseded() {  # <dir holding manifest.json and/or data>
+  local d=$1
+  [ -f "$d/manifest.json" ] || return 0
+  local rev
+  rev=$("$PY" -c "import json,sys; print(json.load(open(sys.argv[1]))['git_rev'][:7])" "$d/manifest.json")
+  local keep="$d-superseded-$rev"
+  if [ -e "$keep" ]; then echo "kept already: $keep"; return 0; fi
+  cp -a "$d" "$keep" && echo "kept superseded copy: $keep"
+}
+
+cuda_env() {
+  # shellcheck disable=SC1091
+  source "$ENV_ROOT/scripts/gpu_env.sh" || exit 1
+  export GLIDE_COMPILE=1
+}
+
+gpu() {  # run a command under the GPU lock and the timeout
+  echo "$(stamp) waiting for $LOCK"
+  flock "$LOCK" timeout -k 60 "$GPU_TIMEOUT" "$@"
+}
+
+for step in "$@"; do
+  echo "$(stamp) start $step at $(git rev-parse --short HEAD)"
+  case $step in
+    cpu-smoke)
+      keep_superseded tests/golden/smoke_mhd_single_release/cpu
+      CUDA_VISIBLE_DEVICES="" "$PY" scripts/agent/make_golden.py --config $SMOKE --device cpu \
+        --run-dir "$OUT/smoke-cpu" --overwrite ;;
+    cpu-smoke-check)
+      CUDA_VISIBLE_DEVICES="" "$PY" scripts/agent/compare_golden.py \
+        tests/golden/smoke_mhd_single_release/cpu --run-dir "$OUT/smoke-cpu-check" \
+        --json "$OUT/smoke-cpu-check.json" | tee "$OUT/smoke-cpu-check.txt" ;;
+    cuda-smoke)
+      cuda_env
+      keep_superseded tests/golden/smoke_mhd_single_release/cuda
+      gpu "$PY" scripts/agent/make_golden.py --config $SMOKE --device cuda \
+        --run-dir "$OUT/smoke-cuda" --overwrite ;;
+    cuda-smoke-check)
+      cuda_env
+      gpu "$PY" scripts/agent/compare_golden.py tests/golden/smoke_mhd_single_release/cuda \
+        --run-dir "$OUT/smoke-cuda-check" --json "$OUT/smoke-cuda-check.json" \
+        | tee "$OUT/smoke-cuda-check.txt" ;;
+    ref)
+      cuda_env
+      run_rev=$(git rev-parse HEAD)
+      export GLIDE_PHASE_TIMERS_SYNC=1
+      gpu "$PY" scripts/agent/benchmark.py --config $REF --device cuda --output "$OUT/ref" \
+        --json "$OUT/ref.bench.json" > "$OUT/ref.bench.md" || { cat "$OUT/ref.bench.md"; exit 1; }
+      cat "$OUT/ref.bench.md"
+      unset GLIDE_PHASE_TIMERS_SYNC
+      keep_superseded tests/golden/ab_multisite_perf/cuda
+      data_dir=${GLIDE_AGENT_OUTPUTS:-$MAIN/outputs}/golden/ab_multisite_perf/cuda
+      keep_superseded "$data_dir"
+      "$PY" scripts/agent/make_golden.py --config $REF --device cuda --large \
+        --from-output "$OUT/ref" --run-rev "$run_rev" --overwrite ;;
+    ref-check)
+      cuda_env
+      gpu "$PY" scripts/agent/compare_golden.py tests/golden/ab_multisite_perf/cuda \
+        --run-dir "$OUT/ref-check" --json "$OUT/ref-check.json" | tee "$OUT/ref-check.txt" ;;
+    *) echo "unknown step $step" >&2; exit 2 ;;
+  esac
+  rc=${PIPESTATUS[0]}
+  echo "$(stamp) end $step rc=$rc"
+  [ "$rc" -eq 0 ] || exit "$rc"
+done
