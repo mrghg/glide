@@ -66,8 +66,15 @@ step (0.6 s), u′/σ_u, v′/σ_v, w′/σ_w (σ at the end position) have mean
 stable and a convective column, in the wind and grid frames; the planted zero
 start leaves their variance below 0.5; the static and dynamic paths agree; a
 particle released a step late keeps its draw and is N(0, 1) once it moves. The
-HXREC case with the production path: see `dev/agent/progress/FREEZE.md`
-(rerun only if time allowed).
+HXREC uniform-$h$ case with the production path (`_run` at this code, so the
+random start of this decision; 32 sub-steps, 400,000 backward particles, CPU,
+one seed; HXREC's `run_hx.py --case uniform --no-forward`; outputs
+`outputs/agents/FREEZE/hx/uni32/`): downwind patch 5.263 ± 0.017 (×10⁻⁹)
+against HXREC's forward 5.283 ± 0.021 at 64 sub-steps, **−0.4% ± 0.5%**, where
+the zero start gave 4.437 (−16.0%); upwind patch −2.1% ± 0.5% (HXREC's
+Eulerian-release diagnostic at 64: −1.1%). The forward is HXREC's and at 64
+sub-steps, so this pairs counts 32 and 64 (decision 0027: about −0.5% on the
+downwind patch, HXREC tables).
 
 **Consequences.** Every footprint changes; most near an elevated inlet's nearby
 sources. The golden fixtures and the benchmark are regenerated with this change
