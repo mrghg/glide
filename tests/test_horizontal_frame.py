@@ -293,7 +293,8 @@ def test_static_and_dynamic_paths_agree_in_the_wind_frame(
     static = HannaScheme(horizontal_frame="wind", static_substeps=True)
     dynamic = HannaScheme(horizontal_frame="wind", static_substeps=False)
     st_s = static.initialize_state(256, device=torch.device("cpu"), dtype=torch.float32)
-    st_d = dynamic.initialize_state(256, device=torch.device("cpu"), dtype=torch.float32)
+    # The same random start for both paths (decision 0037 draws it per call).
+    st_d = {k: v.clone() for k, v in st_s.items()}
     p_s, p_d = p0.clone(), p0.clone()
     active = torch.ones(256, dtype=torch.bool)
     for k in range(3):

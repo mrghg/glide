@@ -1,16 +1,34 @@
 # FREEZE — last physics PR before the v0-physics freeze
 
-- status: IN PROGRESS
-- queue: A (coordinator's FREEZE task, approved by Matt 30 Nov 2026)   model: claude-opus-5-5   branch: agent/FREEZE (from agent/FIXREGEN, PR #87 at d414218)
+- status: PR OPEN #91 (draft) — see "state at push" below
+- queue: A (coordinator's FREEZE task, approved by Matt 30 Nov 2026)   model: claude-opus-5-5   branch: agent/FREEZE (from agent/FIXREGEN d414218; main merged after #87/#88/#89 landed)
 - started: 2026-11-30   updated: 2026-11-30
-- plan: (2) merge the trapezoid half-deposits into one deposit per node, verified equal to the unmerged rule on CPU before anything else changes; (1) release timing, decision 0036; (3) default `n_substeps` 32, decision 0027 revised; (4) regenerate the fixtures and the benchmark once at 32 with `regenerate_golden.sh --overwrite`, CPU/GPU parity. Outputs under `outputs/agents/FREEZE/` of the main checkout.
+- plan: (2) merge the trapezoid half-deposits, verified equal on CPU first; (1) release timing, decision 0036; (+) random starting velocities, decision 0037 (added by the coordinator mid-task); (3) default `n_substeps` 32, decision 0027 revised; (4) regenerate fixtures and benchmark once at 32, CPU/GPU parity. Outputs under `outputs/agents/FREEZE/` of the main checkout.
 - done:
-- verified:
-- docs:
+  - Merged trapezoid deposit (4d0b9ba): one deposit per node, `(a_prev·dt_prev + a_now·dt_now)/2` per particle, one density lookup and one spatial index per node (`FootprintGridder.accumulate_pieces`), exact int64-tick age-bin split; no start-position clone. `_deposit_step` kept as the per-step reference; `tests/test_trapezoid_nodes.py`.
+  - Release timing (f2cc143, decision 0036): `trapezoid` starts each particle at the nearest step boundary, capped at its window end; counted for steps with upper ends in (node − length, node]; `endpoint` unchanged.
+  - Random start (74a0e76, decision 0037): `initialize_state` draws standard normals with `sigma_last` = 1, so the first step's σ carry gives N(0, σ²) from the step's own evaluation; `_zero_start` private for tests; `tests/test_random_start.py`.
+  - 32 sub-steps by default (bd92da1, 0d68257, 74a0e76): decision 0027 revised (observable and reference named; paired pulse numbers from #92; predates 0036/0037); moving-h surface receptor an expected failure at the default; Codex integrator study on the post-v1 roadmap.
+  - `regenerate_golden.sh`: `GLIDE_REF_GPU_TIMEOUT_S` for the ref step (9741a29); #87's verified archive merged (bc40cc4 via main).
+- verified (all *measured*):
+  - Merged deposit equals the unmerged rule: CPU smoke (vs FIXREGEN's smoke-cpu run, same src as the fixture), the 24-bin multibin config and a misaligned-window multibin variant (window 3590 s, 5,000 particles; ages 50 s off the step grid and a 50 s first step): 0 cells differ, endpoints identical (`outputs/agents/FREEZE/merge/cmp-*.txt`). The full reference config on CUDA at 16 sub-steps: 0 of 49,491,216 cells differ from FIXREGEN's reference run (`merge/cmp-ref16-cuda.txt`). Unit test: nodes vs per-step half deposits to 1e-13 with releases, escapes, a short first step, off-grid ages, narrow bins.
+  - Merged deposit timing (reference benchmark, GH200, synced timers, 16 sub-steps, src 4d0b9ba, shared node, one run): gridder 146.3 s against 378.0 s (FIXREGEN), wall 1,241.5 s against 1,486.7 s, **0.1160 fp/s against 0.0969** (`merge/bench16/ref.bench.md`).
+  - Release timing, tracer benchmark (`timing/before.txt`, `after.txt`): trapezoid 1.0°, 60 s, samples 2/3 against the continuous answer +0.547/+1.888% → +0.043/+0.133%; 0.25°, 10 s +0.183/+1.579% → −0.221/+0.035%; endpoint unchanged. GLIDE still matches its discretised model to 1e-6 on both paths.
+  - Release timing on the real-met smoke (CPU, 16 sub-steps, one seed, a different realisation since the active sets differ): layer totals +0.21% (0–40 m), −0.73%, +0.83% (`timing/cmp-smoke16-timing.txt`); not separable from seed noise with one seed.
+  - Random start: `tests/test_random_start.py` 8 passed (N(0,1) by band in both frames; zero start fails; static = dynamic).
+- docs: decisions 0036, 0037 (new), 0027 (revised), 0029 unchanged; decisions/README; docs/physics.md §6, §7, §7.2, §8 and the reciprocity start note; docs/turbulence.md §9; docs/VALIDATION.md (moving-h row, checklist); STATUS.md; dev/roadmap.md §5.
 - handoff:
 - proposed follow-ups:
+  - `scripts/validation/reciprocity/pulse_planted_faults.py` (#89) plants its faults by patching `lpdm.main._deposit_step`; the runtime's trapezoid path now calls `_deposit_trapezoid_node`, so those faults no longer reach a trapezoid run. Port the faults to the node deposit before using the script again.
+  - Re-measure the pulse sub-step study on this code (it predates 0036 and 0037).
+  - Meander velocities still start at 0 (decision 0037 covers u′, v′, w′ only).
+  - PR #88's seed-0 entrained miss at 32: the slow moving-h test will read it; more seeds.
 - reference issues: none
 - incidents:
+  - Process, own: a background "wait" loop matched "passed" in ruff's "All checks passed!" and reported a test run finished while it was still running; caught on reading the output.
+  - Process, own: a `pkill -f` pattern matched my own shell and killed it (no other process affected).
+  - Process: the coordinator added decision 0037 and the #87 archive fix mid-task; the first 32-sub-step smoke fixtures (9741a29) were stopped before completion and nothing was written to tests/golden.
 - question:
 - handled:
   - in-session: 2026-11-30 coordinator: FREEZE task (Matt approved the three changes and one GPU hold of up to 35 min for the 32-sub-step reference regeneration).
+  - in-session: 2026-11-30 coordinator: hold the large regeneration for the #87 archive fix (merged bc40cc4, then main); 0027 to name the observable/reference and use #92's paired numbers; add decision 0037 (random start); retarget to main.

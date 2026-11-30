@@ -1533,6 +1533,9 @@ def test_carry_is_one_in_a_steady_column_and_tracks_a_moving_h(shf: float) -> No
     def run(met, alphas) -> None:
         torch.manual_seed(3)
         scheme = HannaScheme(n_substeps=4)
+        # The carry from a step's end, not the random start (decision 0037), whose
+        # first step multiplies by sigma / 1.
+        scheme._zero_start = True
         carry = scheme._carry_velocities
 
         def spy(u, v, w, last, su, sv, sw):
