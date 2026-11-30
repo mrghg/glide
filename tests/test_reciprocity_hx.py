@@ -117,7 +117,7 @@ from test_reciprocity_moving_h import CHANNELS, _levels, _thermo
 from test_reciprocity_pulse import M_AIR, WindowReader, pulse_config
 
 from lpdm.air_density import ParticleDryAirDensity
-from lpdm.gpu_engine import GPUEngine
+from lpdm.gpu_engine import GPUEngine, use_static_step_path
 from lpdm.main import _advect_active_particles, _run, _scheme_kwargs
 from lpdm.met_reader import HourlyMetTensors, MetFieldMetadata
 from lpdm.turbulence import HannaScheme, get_scheme
@@ -335,7 +335,8 @@ def backward_run(
     ``eulerian`` starts the releases from the Eulerian Gaussian (diagnostic)."""
 
     cfg = pulse_config(case, str(out), **kw)  # type: ignore[arg-type]
-    if (column_shift_m or fixed_column_lon is not None) and kw.get("device", "cpu") != "cpu":
+    planted = column_shift_m or fixed_column_lon is not None
+    if planted and use_static_step_path(torch.device(kw.get("device", "cpu"))):
         raise ValueError("the planted fault patches the dynamic (CPU) step path only")
     with column_shift(column_shift_m, fixed_lon=fixed_column_lon), eulerian_release(eulerian):
         meta = _run(cfg, reader=WindowReader(hx_windows(case)))
@@ -434,7 +435,7 @@ def forward_steady(
     velocities, and are stepped forward until all have passed the receptor box.
 
     ``column_shift_m`` shifts the column the forward turbulence reads (as the
-    planted fault does); ``-U·Δt`` makes the forward step the exact reversal of the
+    planted fault does); ``-U·Δt`` makes the forward step the reversal of the
     backward one (turbulence from the start-of-step column). ``boxes_m`` returns a
     result per receptor box width. ``chunk`` runs the particles in pieces (memory)."""
 
@@ -619,7 +620,7 @@ def hx_comparisons(
     count per patch). ``eulerian`` starts the backward releases from the
     Eulerian Gaussian (the theorem's premise; production starts at rest, which the
     study measures separately); ``fwd_column_shift_m`` = −U·Δt makes the forward
-    step the exact reversal of the backward one (see ``forward_steady``)."""
+    step the reversal of the backward one's advective ordering (``forward_steady``)."""
 
     fwd = {
         name: forward_steady(case, patch, n_substeps=n_substeps,
@@ -716,7 +717,7 @@ def test_hx_steady_enhancement_backward_equals_forward_on_both_sides(tmp_path: P
     64 sub-steps, the near case with the theorem's start (Eulerian release
     velocities): for the patch under the shallow layer and the patch under the
     deep one, the enhancement predicted from footprints.zarr agrees with the
-    forward tracer (the exact reversal of the backward step) within its 95% noise
+    forward tracer (the backward step's advective ordering reversed) within its 95% noise
     range plus SYSTEMATIC_REL; with h frozen at the receptor's column in the
     backward run, the upwind comparison fails."""
 

@@ -235,7 +235,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--case", choices=sorted(hx.CASES), default="near")
     ap.add_argument("--shift", type=float, default=0.0)
     ap.add_argument("--fwd-shift", type=float, default=0.0)
-    ap.add_argument("--boxes", default="1000")
+    ap.add_argument(
+        "--boxes", default=None, help="comma-separated box widths (m); default the case's"
+    )
     ap.add_argument("--no-backward", action="store_true")
     ap.add_argument("--no-forward", action="store_true")
     ap.add_argument("--keep-store", action="store_true")
@@ -277,7 +279,7 @@ def main(argv: list[str] | None = None) -> int:
         print(name, "backward", json.dumps({k: v["mean"] for k, v in rec["backward"].items()}),
               f"{rec['backward_s']:.0f}s", flush=True)  # fmt: skip
     if not args.no_forward:
-        boxes = tuple(float(b) for b in args.boxes.split(","))
+        boxes = tuple(float(b) for b in (args.boxes or f"{case.box_m:g}").split(","))
         rec["forward"] = {}
         t0 = time.time()
         for i, (pname, patch) in enumerate(case.patches.items()):

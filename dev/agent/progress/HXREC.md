@@ -36,7 +36,12 @@
     cell +0.6% ± 0.5% (unresolved: design insensitive).
 - verified: default-suite tests pass; slow test passes (14 min 55 s, 8 CPU threads; upwind
   −0.23% ± 0.84%, downwind −3.26% ± 1.01% within 95% + 1.5%; fault upwind +9.0% fails);
-  ruff clean. No src/ change, so no golden/parity/capture runs.
+  ruff clean. No src/ change, so no golden/parity/capture runs. Independent fresh-context review
+  (subagent): forward normalisation consistent with the backward prediction (derived), the
+  Eulerian-release patch correct on both step paths (measured); fixes applied: "exact reversal"
+  reworded (the reversed read still differs by the step's turbulent displacement, ~60 m, first
+  order averages out), the planted-fault guard now checks the static path (GLIDE_STATIC_SUBSTEPS),
+  run_hx.py box default follows the case.
 - docs: docs/VALIDATION.md §3 (new section), docs/physics.md §4 (paragraph) and §8 (zero-start row).
 - handoff:
 - proposed follow-ups:

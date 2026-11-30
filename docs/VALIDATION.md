@@ -818,7 +818,9 @@ What the numbers say (measured unless marked):
   answer lies between, so each direction is about 0.6% from it, a
   first-order error in $\Delta t$ that the sub-step count does not touch
   (derived from the two measurements). Against a forward run with the
-  reversed read (the exact reversal of the backward step) the Eulerian
+  reversed read (the backward step's advective ordering reversed; the two
+  still differ by the step's own turbulent displacement, about 60 m, whose
+  first-order effect averages out, argued) the Eulerian
   backward is 0.80% ± 0.17% low on the upwind patch and 1.02% ± 0.32% on the
   downwind one (2 × 2 million forward particles). (ii) The remainder is about −1%, and the uniform
   control has it too (−1.1% ± 0.3% on the upwind patch), unchanged with
