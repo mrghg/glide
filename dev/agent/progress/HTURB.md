@@ -3,10 +3,15 @@
 - status: CLAIMED
 - queue: A   model: claude-opus-5-5   branch: agent/HTURB-gradient
 - started: 2026-11-29   updated: 2026-11-30
-- plan: Requested by Matt (approved 29 Nov 2026; follow-up from decision 0032 and the ROT review). Rescale u′, v′ by σ(z_new)/σ(z_old) every sub-step (Thomson's u′w′·∂lnσ/∂z term, integrated exactly), on both step paths through the shared sub-step loop, along/cross by their own σ in the wind frame; the interface rule stops scaling u′, v′ when the correction is on (no double count at h); the end-of-step σ is reused as `sigma_last` (no extra evaluations). Private A/B switch for the old behaviour. Files: src/lpdm/turbulence/hanna.py, tests/test_horizontal_gradient.py (new), small test updates, dev/decisions/0035 (new) + README index, docs/physics.md, docs/turbulence.md, STATUS.md. Effect: paired CPU runs (Mace Head smoke, Tacolneston stable night; ≥ 3 seeds); compiled GPU smoke under the GPU lock (~5 min, < 10 GB). Outputs: outputs/agents/HTURB/.
+- plan: Requested by Matt (approved 29 Nov 2026; follow-up from decision 0032 and the ROT review). Rescale u′, v′ by σ(z_new)/σ(z_old) every sub-step (Thomson's u′w′·∂lnσ/∂z term, integrated exactly), on both step paths through the shared sub-step loop, along/cross by their own σ in the wind frame; the interface rule stops scaling u′, v′ when the correction is on (no double count at h); the end-of-step σ is reused as `sigma_last` (no extra evaluations). Private A/B switch for the old behaviour. Files: src/lpdm/turbulence/hanna.py, tests/test_horizontal_gradient.py (new), small test updates, dev/decisions/0035 (new) + README index, docs/physics.md, docs/turbulence.md, STATUS.md. Effect: paired CPU runs (Mace Head smoke, Tacolneston stable night; 3 seeds); compiled GPU smoke under the GPU lock (~8 min, ~1 GB). Outputs: outputs/agents/HTURB/.
 - done:
-- verified:
-- docs:
+  - `HannaScheme._integrate_vertical_substeps`: after each sub-step's displacement (interface rule and ground reflection included) u′ → u′·σ_u(z_new)/σ_u(z_old), v′ likewise; σ(z_new) is the next sub-step's coefficient evaluation; after the last sub-step it is σ at the end position from a new `sigmas_at` callable (the evaluation the step already made for `sigma_last`, moved into the loop and returned as a 7th element, then stored as `sigma_last`). No new profile evaluations. Shared by the dynamic and static paths; static shapes, no host sync.
+  - Wind frame: along/cross rescaled by their own σ (axes fixed within the step). Interface: `_cross_interface` still decides transmission/reflection and scales w′ and the overshoot; its u′, v′ outputs are used only under the A/B switch (the rescale contains the jump at h).
+  - Private switch `HannaScheme._no_horizontal_gradient_correction` (False = production): bit-identical to main 124e9ad (both paths, both frames, stable and neutral columns; outputs/agents/HTURB/logs/legacy_identity.log).
+  - Tests: tests/test_horizontal_gradient.py (new, 15 cases); tests/test_hanna.py: the loop stand-in returns the 7th element and the zip-based parity test allows None (signature change, explained in the PR).
+  - Decision 0035 (derivation from Thomson 1987 for independent Gaussian components, well-mixed argument, tests, effect, rejected alternatives); 0032's "Related" note points to it; decisions README row; docs/physics.md §3.3 (replaces "Horizontal components carry no drift"), §3.4, §5 (interface, carry), §8 row; docs/turbulence.md §4 note and §6 interface sentence; STATUS.md bullet.
+- verified: (see PR body; filled at PR time)
+- docs: dev/decisions/0035 (new), README index; docs/physics.md; docs/turbulence.md; STATUS.md.
 - handoff:
 - proposed follow-ups:
 - reference issues:

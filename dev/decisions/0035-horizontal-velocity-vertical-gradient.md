@@ -29,7 +29,7 @@ evaluated and $z_{\rm new}$ the height after the displacement, the interface
 rule and the ground reflection. In `HannaScheme._integrate_vertical_substeps`:
 
 - **Both step paths.** The dynamic (CPU) and static (CUDA-graph) paths share the
-  sub-step loop, so one implementation serves both. Two elementwise multiplies
+  sub-step loop, so one implementation serves both. One division and one multiply
   per component per sub-step; static shapes, no host synchronisation
   (decision 0004). With every particle active the paths stay bit-identical
   (test). Inactive particles on the static path have $\Delta t = 0$, so $z$ does
