@@ -276,7 +276,10 @@ def predict_from_store(
     mole-fraction enhancement is Σ f · (F / h_sfc) · M_air over the source cells
     of that layer and the time-ago bins, each bin weighted by the fraction of its
     absolute interval [window_end − age_end, window_end − age_start) that the
-    pulse covers. No cell area enters: f already integrates over the cell.
+    pulse covers. No cell area enters: f already integrates over the cell. The
+    fractional weight assumes the sensitivity is uniform within a bin: a store of
+    bin totals holds no finer time profile, so a pulse covering part of a bin is
+    exact only where the footprint is constant across it.
 
     Planted faults (for the test's teeth only): ``age_bin_shift`` reads the
     footprint ``age_bin_shift`` bins older than the pulse; ``treat_as_plain_seconds``
@@ -532,17 +535,35 @@ class PulseComparison:
 
         return abs(self.diff) <= float(t.ppf(0.975, self.dof)) * self.diff_se
 
+    @property
+    def n_reaching(self) -> int:
+        """Forward particles in the receptor volume at one or more sample times."""
+
+        return int((self.forward.a_left > 0).sum())
+
     def summary(self) -> dict:
-        return {
+        """Diagnostics; the relative ones are None when no forward particle
+        arrived (forward mean 0), so a failed run still reports why."""
+
+        out = {
             "backward": self.backward.mean,
             "backward_se": self.backward.se,
             "forward": self.forward.mean,
             "forward_se": self.forward.se,
-            "ratio": self.ratio,
-            "diff_rel": self.diff / self.forward.mean,
-            "diff_se_rel": self.diff_se / self.forward.mean,
-            "agrees": self.agrees,
+            "n_reaching": self.n_reaching,
+            "ratio": None,
+            "diff_rel": None,
+            "diff_se_rel": None,
+            "agrees": None,
         }
+        if self.forward.mean > 0:
+            out.update(
+                ratio=self.ratio,
+                diff_rel=self.diff / self.forward.mean,
+                diff_se_rel=self.diff_se / self.forward.mean,
+                agrees=self.agrees,
+            )
+        return out
 
 
 # ---------------------------------------------------------------------------
@@ -679,6 +700,7 @@ def test_pulse_prediction_matches_forward_and_planted_faults_fail_quick(tmp_path
     for name, c in res.items():
         print(name, c.summary())
     prod = res["production"]
+    assert prod.n_reaching >= 1000, prod.summary()  # before any division by the forward mean
     assert prod.diff_se / prod.forward.mean < 0.04, prod.summary()
     assert abs(prod.ratio - 1.0) <= QUICK_BAND, prod.summary()
     for name in FAULTS:
@@ -696,9 +718,10 @@ MIN_REACHING = 10_000
 
 
 def _verdict(c: PulseComparison) -> str:
-    if c.diff_se / c.forward.mean > MAX_DIFF_SE_REL:
+    # Arrivals first: with none, forward.mean is 0 and the relative noise undefined.
+    if c.n_reaching < MIN_REACHING:
         return "insufficient"
-    if int((c.forward.a_left > 0).sum()) < MIN_REACHING:
+    if c.diff_se / c.forward.mean > MAX_DIFF_SE_REL:
         return "insufficient"
     return "pass" if c.agrees else "fail"
 
@@ -719,3 +742,22 @@ def test_pulse_enhancement_from_the_written_footprint_equals_the_forward_tracer(
     assert _verdict(res["production"]) == "pass", res["production"].summary()
     for name in FAULTS:
         assert _verdict(res[name]) == "fail", (name, res[name].summary())
+
+
+def test_verdict_with_no_forward_arrivals_is_insufficient() -> None:
+    """Default suite, no particles: a forward run in which no particle reaches the
+    receptor is "insufficient" (not a division by zero), and its summary still
+    reports the counts that explain it."""
+
+    fwd = ForwardResult(a_left=np.zeros(50_000), a_trap=np.zeros(50_000), n_steps=120)
+    c = PulseComparison(Prediction(np.full(8, 2.7e-8) * (1 + 0.01 * np.arange(8))), fwd)
+    assert _verdict(c) == "insufficient"
+    s = c.summary()
+    assert s["n_reaching"] == 0 and s["forward"] == 0.0
+    assert s["ratio"] is None and s["diff_rel"] is None and s["agrees"] is None
+    # A few arrivals, below MIN_REACHING: still insufficient, with finite diagnostics.
+    a = np.zeros(50_000)
+    a[:100] = 1e-6
+    c2 = PulseComparison(c.backward, ForwardResult(a_left=a, a_trap=a, n_steps=120))
+    assert _verdict(c2) == "insufficient"
+    assert c2.summary()["n_reaching"] == 100 and c2.summary()["ratio"] is not None
