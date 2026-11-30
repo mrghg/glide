@@ -31,9 +31,11 @@ per case in ``CASES``.
 step is, bit for bit, the forward step with w′ → −w′
 (``test_backward_step_is_the_forward_step_with_the_velocity_negated``). So
 beyond the sign construction the comparison tests the transfer symmetry of the
-scheme both directions share; it cannot assign an error to one direction. A
-moving-h, time-varying case remains the outstanding test of the backward
-formulation itself.
+scheme both directions share; it cannot assign an error to one direction. The
+test of the backward formulation itself, with time-varying meteorology and a
+moving h, is ``tests/test_reciprocity_moving_h.py``. The row-level check at
+the end of this file sees the boundary-layer source rows that the cell-level
+stable above-h case drops.
 
 **Results at the defaults** (seed 0, ``scripts/validation/reciprocity/run_cases.py``;
 outputs/agents/A6/revise/main/; docs/VALIDATION.md §3): the slow cases are an

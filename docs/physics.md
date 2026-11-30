@@ -565,9 +565,8 @@ What this can and cannot show:
   the transfer symmetry of the one discrete scheme both directions use:
   $\rho_s K(s \to r) = \rho_r K(r \to s)$ between cells (derived). A failure
   cannot be assigned to the forward or the backward side.
-- **It does not test the backward formulation where time matters.** The
-  column is steady with a fixed $h$. A moving-$h$, time-varying case is the
-  outstanding test of the backward construction itself.
+- **In a steady column it does not test the backward formulation where
+  time matters.** That is the job of the moving-$h$ case below.
 - **Its start is not production's.** The harness starts both directions
   from the equilibrium (Eulerian) turbulent velocities, as the theorem
   assumes; production releases start at $w' = 0$.
@@ -576,10 +575,60 @@ At the shipped 60 s step and 16 sub-steps the test does not pass the
 validation plan's criteria in every case: near the ground by the scheme's
 near-surface well-mixed error, and for receptors near a stable
 boundary-layer top by the drift defect where $\sigma_w$ reaches its floor
-(decision 0030, proposed in PR #75, not yet merged; with it merged in, the
-stable-top cells move most of the way to agreement and one stable case still
-fails narrowly, away from $h$). Results and the open acceptance are in
+(decision 0030, since merged: measured on a scratch merge, the stable-top
+cells move most of the way to agreement and one stable case still fails
+narrowly, away from $h$). A row-level check across a stable $h$
+(`row_transfer`) sees the boundary-layer source rows the cell test drops; it
+gives 3.0–3.8 with the drift gradient before 0030 against 1.13 now, and 1 in
+the limit of short sub-steps. Results and the open acceptance are in
 [VALIDATION.md §3](VALIDATION.md#3-the-analytic-verification-tests).
+
+**Reciprocity when the meteorology varies in time**
+(`tests/test_reciprocity_moving_h.py`). Let $p$ be the forward transition
+density of the (position, velocity) process and
+$P_a(\mathbf{x}, \mathbf{u}, t) = \rho(\mathbf{x})\,g(\mathbf{u}; \mathbf{x}, t)$
+the well-mixed state, $g$ Gaussian with the local, time-dependent $\sigma$.
+Thomson's well-mixed condition with its non-stationary term (in GLIDE the
+velocity carry, `_carry_velocities`, §5) makes $P_a$ a solution of the
+forward Kolmogorov equation at every $t$, provided $\rho$ itself satisfies
+continuity (steady $\rho$ with no mean vertical motion in the test). The
+backward model is the time reversal of the forward process about $P_a$:
+
+$$
+q(\mathbf{x}_s, \mathbf{u}_s, t_s \mid \mathbf{x}_r, \mathbf{u}_r, t_r)
+= p(\mathbf{x}_r, \mathbf{u}_r, t_r \mid \mathbf{x}_s, \mathbf{u}_s, t_s)\,
+\frac{P_a(\mathbf{x}_s, \mathbf{u}_s, t_s)}{P_a(\mathbf{x}_r, \mathbf{u}_r, t_r)},
+\qquad t_s < t_r .
+$$
+
+Integrating over velocities drawn from $g$ at each start ($g(\cdot\,; t_s)$
+forward, $g(\cdot\,; t_r)$ backward), with particles started uniformly in a
+receptor cell $R$ at $t_r$ (backward) or a source cell $S$ at $t_s$
+(forward), gives (derived)
+
+$$
+V_R\;\mathrm{E}_b\!\left[\frac{\mathbf{1}\{X(t_s) \in S\}}{\rho(X(t_s))}\right]
+= V_S\;\mathrm{E}_f\!\left[\frac{\mathbf{1}\{X(t_r) \in R\}}{\rho(X(t_r))}\right].
+$$
+
+It relates one source time to one receptor time. In steady meteorology both
+sides depend only on $t_r - t_s$, so residence times summed over the run
+(the steady test's maps) compare too; with time-varying meteorology they do
+not, since a forward run fixes $t_s$ and a backward run fixes $t_r$, so the
+moving-$h$ case compares snapshots, the positions at the other end time. Both
+directions step the same piecewise meteorology: the step between $t$ and
+$t + \Delta t$ uses the met at $t + \Delta t/2$ (the production backward
+runtime's choice, `main._advection_alpha_wind_mean`), so the backward run
+meets it in reverse order. Then the backward run is no longer the mirror of
+the forward one (bit for bit they part within 20 steps;
+`test_backward_is_not_the_mirror_of_forward_when_h_moves`), and the
+comparison tests the time reversal itself: the order in which the met is
+read and the carry across a moving $h$. In a morning column ($h$ 450 →
+1,350 m in 3 h, free-troposphere $\sigma$ changing between windows) it passes
+the plan's criteria in 5 of 6 runs at 64 sub-steps; at the shipped 16 a
+surface receptor fails by the near-surface well-mixed error that a steady
+control shows too, and removing the carry or reading the met in the wrong
+order fails clearly (measured; [VALIDATION.md §3](VALIDATION.md#3-the-analytic-verification-tests)).
 
 **Mass bookkeeping.** Each particle carries a weight $m_p = 1/N$, where $N$ is
 the number of particles in that release — so one particle represents $1/N$ of the

@@ -47,6 +47,15 @@ selection runs in both directions with their own seeds keep the cells at least
 particles, and the case passes if at least 90% of the tested cells agree within
 their 95% noise range and so does the sum. Results are in docs/VALIDATION.md §3
 and ``scripts/validation/reciprocity/run_moving_h.py``.
+
+**Results** (40,000 backward and 10,000 forward particles per row, 3 seeds;
+outputs/agents/A6/v2/moving_h/; measured): at 64 sub-steps 5 of 6 runs pass
+(the sixth one cell short); at the default 16 the entrained receptor passes in
+2 of 3 seeds and the surface receptor in none, its sum 1–3% high, as in the
+same procedure with the met held steady (the near-surface well-mixed error,
+not the time handling). Without the carry 0.38 of the cells agree; with the
+met read in the wrong order 0.12. The slow tests are a release check, like
+those of ``test_reciprocity.py``; nothing is tuned to make them pass.
 """
 
 from __future__ import annotations
@@ -565,6 +574,11 @@ FAULT_CASE = "moving_h_entrained"
 @slow
 @pytest.mark.parametrize("name", list(MOVING_CASES))
 def test_moving_h_backward_footprint_equals_forward_concentration(name: str) -> None:
+    """Validation plan §3, Tier 0, on the moving-h column at the default 16
+    sub-steps: at least 90% of the tested cells agree within their 95% noise
+    range, and so does the sum. Fails for the surface receptor at 16 sub-steps
+    (module docstring)."""
+
     res = moving_reciprocity(MOVING_CASES[name])
     print(name, res.summary())
     assert res.passes, res.summary()
@@ -573,6 +587,9 @@ def test_moving_h_backward_footprint_equals_forward_concentration(name: str) -> 
 @slow
 @pytest.mark.parametrize("fault", ["no_carry", "met_time_reversed"])
 def test_moving_h_reciprocity_fails_when_the_time_handling_is_broken(fault: str) -> None:
+    """The same procedure fails without the velocity carry (both directions) and
+    with the backward run reading the met in forward order."""
+
     case = MOVING_CASES["moving_h_entrained"]
     if fault == "no_carry":
         res = moving_reciprocity(case, variant="no_carry")

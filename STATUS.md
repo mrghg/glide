@@ -231,16 +231,27 @@ relevant docs page with its consequence.
   are untested. The golden fixtures (made with `grid`) are stale and are
   regenerated in the planned single regeneration PR. On the Mace Head smoke run (near-westerly flow, so the frames nearly
   coincide) the change was within particle noise (0–40 m +0.36% / −0.11% over two seeds, total ≤ 0.06%), on a stable night at Tacolneston 0–40 m −0.5%, and in a cross-grid (southerly) Tacolneston case, reviewed independently, within noise with the cross-wind spread 0.2–0.9% narrower ([docs/physics.md](docs/physics.md) §3.4).
-- **Forward/backward reciprocity test** (task A6, `tests/test_reciprocity.py`;
-  open). The backward *sign construction* is confirmed exactly: in a steady
-  column the backward step is the forward step with w′ → −w′, bit for bit.
-  Beyond that the test checks the shared scheme's transfer symmetry, and at
-  16 sub-steps the plan's criteria fail near the ground (the near-surface
-  well-mixed error, ~2%) and near a stable boundary-layer top (the drift
-  defect at the σ_w floor, decision 0030 / PR #75; with #75 merged in, three
-  of five cases still fail, one narrowly). The slow cases are a
-  release check; a moving-h case is still needed
-  ([docs/VALIDATION.md](docs/VALIDATION.md) §3).
+- **Forward/backward reciprocity test** (task A6, `tests/test_reciprocity.py`,
+  `tests/test_reciprocity_moving_h.py`; **open**). The backward *sign
+  construction* is confirmed exactly: in a steady column the backward step is
+  the forward step with w′ → −w′, bit for bit. The **moving-h case** (time-varying
+  h, u*, heat flux, wind and free-troposphere σ; the backward run reads the met
+  in reverse, so it is not the mirror of the forward run) tests the backward
+  formulation itself: at 64 sub-steps 5 of 6 runs (2 receptors, 3 seeds)
+  pass the plan's criteria, the sixth by one cell short; at 16 the entrained
+  receptor passes in 2 of 3 seeds and the surface receptor fails (sum 1–3%
+  high, as in a steady control: the near-surface error). Its planted faults
+  (carry removed; met time axis reversed in the backward run) fail clearly.
+  A **row-level check across a stable h** sees the boundary-layer source rows
+  the cell test drops: 1.13 (seed sd 0.04) at 16 sub-steps, 0.96–0.98 at 64,
+  3.0–3.8 with the pre-0030 drift gradient. Still outstanding against the
+  plan's criteria at the shipped 16 sub-steps: the near-surface well-mixed
+  error (surface sums 1–3% high, steady and moving), a first-order sub-step
+  asymmetry of 1.3 for boundary-layer rows 40–160 m below a stable h, the
+  tight 90% criterion (null calibration 92–97%), and a rerun of the five
+  steady cases at current main (last run on a scratch merge with #75). Slow
+  cases are a release check (`GLIDE_SLOW_TESTS=1`;
+  [docs/VALIDATION.md](docs/VALIDATION.md) §3).
 - **The source of u\*.** From the surface stresses for v1; ERA5's `zust` is
   the alternative, about half as large over land. To compare against the
   tracer experiments and radon after v1 (roadmap §5).

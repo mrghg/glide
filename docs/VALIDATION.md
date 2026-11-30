@@ -66,7 +66,8 @@ share no state and run order is irrelevant. Stochastic tests are seeded.
 | `test_diffusion_pde.py` | Langevin diffusion limit vs a PDE reference | 2 |
 | `test_near_surface_well_mixed.py` | Near-surface well-mixed gate through the production Hanna scheme at $\Delta t = 60$ s, three regimes | 3 |
 | `test_bl_top_well_mixed.py` | Boundary-layer-top well-mixed gate: open column uniform in $[0, 2h]$ through the production Hanna scheme at $\Delta t = 60$ s, three regimes; a full-strength copy is slow (`GLIDE_SLOW_TESTS=1`) | 3 + 3 slow |
-| `test_reciprocity.py` | Forward–backward reciprocity through the production Hanna scheme (forward-in-time test mode; exact pathwise check of the backward sign construction; the plan's criteria and companions are a slow release check, `GLIDE_SLOW_TESTS=1`) | 8 (+8 slow) |
+| `test_reciprocity.py` | Forward–backward reciprocity through the production Hanna scheme (forward-in-time test mode; exact pathwise check of the backward sign construction; the plan's criteria, companions and a row-level check across a stable $h$ are a slow release check, `GLIDE_SLOW_TESTS=1`) | 12 (+9 slow) |
+| `test_reciprocity_moving_h.py` | Reciprocity with time-varying meteorology and a moving $h$ (snapshot maps, the backward run on the reversed met; the cases and planted faults are a slow release check) | 1 (+4 slow) |
 | `test_cape_cloud_top.py` | CAPE bounded at the diagnosed cloud top (decision 0031): the review's two soundings (35 J/kg in the cloud, one with 30 J/kg more above its top) neither fires at 50 J/kg; scalar and batched CAPE agree and equal the cloud's positive buoyancy; edge cases (no LNB, LCL at the top level, a weak one-level dip ends the cloud) | 10 |
 | `test_convection_closure.py` | Decision 0033: the matrix exponential of the rate generator equals the true exponential, is non-negative, row-stochastic and keeps layer masses stationary; backward = time reversal of forward and the small-step limit of the Euler backward matrix (T1 cycle); 3 h = three 1 h; the scheme's hourly transport within 15% on 23/40/79 levels (old closure ×1.5+ per step); production defaults; the pre-0033 options reproduce the old matrix; Courant numbers beyond the squaring cap counted; the production path runs backward (upper-cloud rows reach the sub-cloud layers backward, not forward); substeps use Δt/n; config and kwargs wiring; ignored options warned | 28 |
 | `test_convection_trigger.py` | Decision 0034: the default (FLEXPART cloud-base) trigger fires exactly where the Decision 6 study's did on a fixture of 229 real ERA5 columns (40 levels, stratified near its thresholds), and `glide` where the pre-0034 trigger did; `glide` bit-identical to the pre-0034 expression on 12–80 levels; each FLEXPART skip condition on its own; a parcel 0.5 K colder than the environment at ICB fires and 1.0 K colder does not; glide-only options warned and recorded in run_metadata.json; config default and validation | 16 |
@@ -175,8 +176,8 @@ an error is "forward" or "backward". Two limits:
 - The harness starts both directions from the equilibrium (Eulerian)
   turbulent velocities, as the theorem assumes. Production releases start at
   $w' = 0$; what that does near the receptor is not measured.
-- The column is steady with a fixed $h$. A moving-$h$, time-varying case is
-  the outstanding test of the backward formulation itself.
+- The column is steady with a fixed $h$. The test of the backward
+  formulation itself is the moving-$h$, time-varying case below.
 
 | Test | Asserts |
 | --- | --- |
@@ -212,7 +213,7 @@ range.
 | companion: stencil straddling $h$ (convective, above $h$) | 182 / 32 | 32 | 0.844 | 0.9968 | fail, but only just (below) |
 
 With PR #75 merged in (decision 0030, the analytic drift gradient at the
-$\sigma_w$ floor; not merged into main or into this branch: a scratch merge of
+$\sigma_w$ floor; since merged into main; at the time a scratch merge of
 `agent/SF-sigma-floor-gradient` 505177c with this branch, same seeds, outputs
 in `outputs/agents/A6/revise/pr75/`, measured). The last column repeats each
 case's agreement over the cells the backward selection alone keeps (the
@@ -259,7 +260,7 @@ What the failures are:
   drift stencil puts a drift inside that floor layer, where the floored
   profile has none, and over-states it 5.5 times at its edge (measured,
   `outputs/agents/A6/review/drift_profile.log`). This is the defect that
-  decision 0030 (PR #75, not yet merged) addresses: a defect of the
+  decision 0030 (PR #75, since merged) addresses: a defect of the
   production drift, not a tall-tower question. At row level (cells
   summed along the wind, 40,000 particles per row) the scheme's transfer
   across $h$ is asymmetric: between each of the boundary-layer rows 6–8 and
@@ -308,6 +309,166 @@ What the failures are:
   several points between repeats, and the bootstrap may under-cover a little.
   A correct model therefore fails the 90% criterion now and then at these
   counts.
+
+#### Row-level reciprocity across a stable $h$
+
+The cell-level stable above-$h$ case is blind to the boundary-layer rows
+(above). Summed along the wind, a source row has thousands of particles, so
+`row_transfer` (`tests/test_reciprocity.py`) compares, for the receptor row
+$h$ … $h$ + 40 m, the backward footprint of each boundary-layer row
+$S$ = $h$ − 160 … $h$ with the forward concentration from it,
+$b(S)\,\Delta z_R / (f(S \to R)\,\Delta z_S)$ (1 for exact reciprocity),
+pooled over the four rows; both directions count $\Delta t/\rho$ for 2 h
+through the production step, 20,000 particles backward and per forward row.
+In a steady column this is decision 0030's downward/upward transfer ratio,
+here with the forward mode for the upward leg.
+
+Measured (`scripts/validation/reciprocity/run_moving_h.py --rows`; outputs
+`outputs/agents/A6/v2/rows/*.jsonl`, `rows.calib.log`, `rows.n64.log`):
+
+| Column | Drift gradient | Sub-steps | Seeds | Pooled ratio | Rows 6 / 7 / 8 / 9 (mean over seeds) |
+| --- | --- | --- | --- | --- | --- |
+| thin floor ($h$ 400 m, $u_*$ 0.45, $H$ −60 W m⁻², floor layer 0.68 m) | production (0030) | 16 | 10 | 1.130 (1.068–1.199), seed sd 0.038 | 1.29 / 1.36 / 1.33 / 1.05 (s.e. 0.04–0.05, 0.01) |
+| | production | 64 | 2 | 0.956, 0.979 | 0.98–1.14 / 1.03–1.10 / 0.88–1.01 / 0.90–0.99 |
+| | before 0030 (`_fd_drift_gradient_only`) | 16 | 3 | 3.04, 3.78, 3.39 | 8.9 / 7.6 / 5.0 / 2.4 |
+| reciprocity column ($h$ 400 m, $u_*$ 0.25, $H$ −20 W m⁻², floor layer 1.23 m) | production | 16 | 5 | 1.021 (0.968–1.063), seed sd 0.035 | 1.11 / 1.26 / 1.07 / 0.99 |
+| | production | 64 | 2 | 0.929, 0.931 (s.e. 0.043 each) | 0.76–1.08 / 0.93–1.08 / 0.79–0.97 / 0.90–0.96 |
+| | before 0030 | 16 | 5 | 1.229 (1.180–1.269), seed sd 0.033 | 1.64 / 1.76 / 1.41 / 1.15 |
+
+- **The check sees the boundary-layer rows and the pre-0030 defect.** In the
+  thin-floor column the old drift gradient gives 3.0–3.8, 50–70 seed sd
+  above the production mean; in the reciprocity's own column it gives
+  1.18–1.27 against 0.97–1.06, a smaller defect (that column's floor layer
+  is thicker than the ±1 m stencil) but separated in every seed.
+- **The tolerance** (`ROW_BAND` = 0.98–1.28, the thin-floor mean ± 4 seed sd at
+  16 sub-steps; contains 1) is asserted by the slow
+  `test_row_level_reciprocity_across_a_stable_top`, together with the
+  pre-0030 run falling above it. It is the same column and statistic as
+  decision 0030's default-suite gate
+  (`test_sigma_floor_gradient.py::test_exchange_across_a_stable_top_is_symmetric`,
+  backward only, 1.149 ± 0.042 at 40,000 per row) and agrees with it; what it
+  adds is the forward-mode leg and the reciprocity harness's counting. A
+  second default-suite copy would add about a minute and no coverage, so
+  this one is slow (about 2.5 minutes on 4 threads for both runs).
+- **The pooled ratio hides a resolved asymmetry of the deeper rows at 16
+  sub-steps.** It is dominated by row 9, the row touching $h$ (1.05); rows
+  6–8, 40–160 m below $h$, give 1.29–1.36 in the thin-floor column (10 seeds,
+  s.e. ≤ 0.05) and 1.07–1.26 in the reciprocity column. At 64 sub-steps they
+  fall to 0.88–1.14 (thin floor, 2 seeds, s.e. about 0.1 each), so we read it
+  (argued) as decision 0027's first-order sub-step error, larger for the
+  exchange that has to pass through the 0.68 m floor layer. It is the
+  row-level counterpart of the cell disagreements in the stable cases above.
+  At 64 sub-steps the pooled ratio is 0.93–0.98 in both columns (4 runs, s.e.
+  0.04–0.05 each): consistent with 1 seed by seed, though all four lie below
+  it; two seeds per column do not resolve whether a few-percent residual
+  remains.
+
+### Forward–backward reciprocity with a moving $h$ — `test_reciprocity_moving_h.py`
+
+The steady cases above cannot test the backward formulation itself: in a
+steady column backward is the mirrored forward process. Here the meteorology
+varies in time, so the backward run from $t_r$ meets it in reverse order and
+is no longer the mirror of the forward run from $t_s$ (bit for bit, the two
+part within 20 steps; with the met held steady they agree exactly,
+`test_backward_is_not_the_mirror_of_forward_when_h_moves`, default suite).
+What reciprocity requires then is derived in
+[physics.md §4](physics.md#4-running-backward-in-time): it relates one source
+time to one receptor time,
+$V_R\,\mathrm{E}_b[\mathbf{1}\{X(t_s) \in S\}/\rho] = V_S\,\mathrm{E}_f[\mathbf{1}\{X(t_r) \in R\}/\rho]$,
+so the maps are snapshots at the other end time, not residence times.
+
+**Set-up** (`MORNING` in the test). A horizontally uniform column, three
+hourly windows read as the runtime reads them (linear in time within an
+hour): $h$ = 450, 650, 1050, 1350 m at the hours, $u_*$ 0.2 → 0.4 m s⁻¹,
+heat flux 40 → 220 W m⁻², a westerly wind of 2–4 m s⁻¹ at the ground and
+4–7 m s⁻¹ at $h$, and a sheared layer at 1,400–1,700 m (above every $h$)
+whose shear moves the free-troposphere closure from its floor
+($\sigma_w$ = 0.045 m s⁻¹) in the first hour to about 1 m s⁻¹ in the next two.
+At 50 m $\sigma_w$ rises from 0.35 to 0.90 m s⁻¹ over the three hours, and
+at a height that $h$ passes it jumps from 0.045 to 0.6–1.0 m s⁻¹ (measured,
+`eulerian_sigmas`).
+Temperature and pressure are held fixed (θ mixed to 300 m, $N$ = 0.01 s⁻¹
+above), so $\rho$ is steady and the theorem applies without mean vertical
+motion. The step between $t$ and $t + 60$ s uses the met at $t$ + 30 s in
+both directions (the production backward convention,
+`main._advection_alpha_wind_mean`); velocities start from the Eulerian
+Gaussian at the start time and position. Cells are 100 m rows to 1,700 m and
+6 km columns; 40,000 backward particles, 10,000 forward particles per source
+row (17 rows), 3 h; the plan's procedure with both selection runs, 400
+bootstrap resamples. Two receptor rows at $t_r$: 0–100 m (surface) and
+700–800 m, which was in the free troposphere at $t_s$ and is in the
+boundary layer at $t_r$ (entrained).
+
+**Planted faults** (both on the entrained receptor): `no_carry`, the velocity
+carry of decision 0028 removed in both directions; `met_time_reversed`, the
+backward run reading the met in forward order.
+
+Results (`scripts/validation/reciprocity/run_moving_h.py`; outputs in
+`outputs/agents/A6/v2/moving_h/` and `outputs/agents/A6/v2/*.log`; measured).
+"Agree" is the fraction of tested cells inside their 95% range (34 cells in
+each case; 33 for the reversed met); "sum" is backward over forward summed
+over them, with its 95% noise range.
+
+| Run | Sub-steps | Seed | Agree | Sum (95% range) | Plan criteria |
+| --- | --- | --- | --- | --- | --- |
+| surface receptor | 16 | 0 | 0.912 | 1.026 (−0.017, +0.020) | fail (sum) |
+| | 16 | 1 | 0.912 | 1.019 (−0.018, +0.017) | fail (sum) |
+| | 16 | 2 | 0.882 | 1.011 (±0.018) | fail (cells) |
+| | 64 | 0 | 0.971 | 0.996 (±0.019) | pass |
+| | 64 | 1 | 0.886 (35 cells) | 1.010 (±0.020) | fail (cells) |
+| | 64 | 2 | 0.971 | 0.997 (±0.019) | pass |
+| entrained receptor | 16 | 0 | 0.912 | 0.996 (±0.020) | pass |
+| | 16 | 1 | 0.939 (33 cells) | 0.989 (−0.019, +0.018) | pass |
+| | 16 | 2 | 0.882 | 0.987 (±0.018) | fail (cells) |
+| | 64 | 0 | 0.971 | 0.996 (±0.019) | pass |
+| | 64 | 1 | 0.912 | 0.994 (±0.019) | pass |
+| | 64 | 2 | 0.971 | 1.013 (±0.019) | pass |
+| fault: no carry (entrained) | 16 | 0 | 0.382 | 0.982 (±0.019) | fail, as it must |
+| fault: met time axis reversed (entrained) | 16 | 0 | 0.121 | 0.885 (±0.020) | fail, as it must |
+| control, met held steady: surface | 16 | 0 | 0.957 (47 cells) | 1.028 (±0.018) | fail (sum) |
+| control, met held steady: entrained | 16 | 0 | 1.000 (42 cells) | 1.016 (−0.022, +0.019) | pass |
+
+- **The backward formulation passes where the sub-step error is small.**
+  At 64 sub-steps 5 of 6 runs pass the plan's criteria, with every sum
+  within 1.3% of 1 and inside its range; the sixth misses the cell
+  criterion by one cell (0.886, 4 of 35 outside). At the default 16 the
+  entrained receptor passes in 2 of 3 seeds and the surface receptor in none.
+  No row or cell pattern points at the time handling: the cells outside
+  their range are scattered, mostly at the upwind and downwind edges of the
+  tested columns.
+- **The 16-sub-step failures are not the time handling.** The surface sum is
+  1–3% high at 16 sub-steps and 1.00 at 64. The same snapshot procedure with the
+  meteorology held at its $t_r$ values (a steady column, where backward is the
+  mirrored forward process) gives the same excess: surface 0.957 of 47 cells
+  agree, sum 1.028 (range ±1.8%), fails on the sum; entrained 1.000 of 42
+  cells, sum 1.016, passes (`steady_n16_s0.log`). So the excess is the
+  scheme's near-surface well-mixed error at 16 sub-steps, seen in the steady
+  convective surface case above (sum 1.016), not the reversal of
+  time-varying meteorology (argued from these runs). The other misses at 16
+  are the per-cell fraction falling to 0.88 (3 or 4 of 34 cells outside);
+  with 34 cells one cell is 3 points, and the null calibration above found
+  92–97% for an exact null, so 90% is tight at these counts.
+- **The planted faults fail by a wide margin.** Without the carry the
+  per-row ratio is 1.31 in the lowest 400 m and 0.67–0.85 at 700–1,300 m;
+  0.38 of the cells agree. With the met read in the wrong order 0.12 agree and
+  the sum is 0.88.
+- **What it does not test.** The harness, not `main._run`, chooses each
+  step's window and cursor (the production code computes the time weight from
+  them); the reversed-met fault shows the comparison would catch a backward
+  run that reads the meteorology in the wrong order, not that the runtime
+  does not (argued). The column is horizontally uniform, so a moving $h$ in
+  space (a particle advected into a column with a different $h$) is not
+  exercised; nor is mean vertical motion, or a $\rho$ that varies in time.
+
+| Test | Asserts |
+| --- | --- |
+| `test_backward_is_not_the_mirror_of_forward_when_h_moves` | default suite, about 10 s: with the met held steady the backward run is bit for bit the mirrored forward run; with the moving-$h$ met the two differ (median height difference > 10 m after 20 steps) |
+| `test_moving_h_backward_footprint_equals_forward_concentration` (slow, 2 receptors) | **release check**, the plan's criteria at the default 16 sub-steps; fails for the surface receptor at 16 (above) |
+| `test_moving_h_reciprocity_fails_when_the_time_handling_is_broken` (slow, 2 faults) | the criteria fail without the carry and with the met's time axis reversed in the backward run |
+
+On 4 threads the two slow cases take about 6 and 2 minutes at 16 sub-steps
+(the forward runs are shared), 22 and 6 at 64; the no-carry fault about 6
+(its own forward runs), the reversed met about 2.
 
 ### A note on scope
 
@@ -387,9 +548,14 @@ symmetry of the scheme both directions share, and at the shipped 16 sub-steps
 that does not pass the validation plan's criteria in every case: near the
 ground by the scheme's near-surface well-mixed error (about 2%), and near a
 stable boundary-layer top by the drift defect at the $\sigma_w$ floor that
-decision 0030 (PR #75) addresses. The slow cases are a release check; A6 is
-open (§3). A moving-$h$, time-varying case is still needed to test the
-backward formulation itself.
+decision 0030 (merged) addresses; at row level a first-order sub-step
+error remains there. The moving-$h$ case, which tests the backward
+formulation itself (time-varying meteorology read in reverse, the carry
+across a moving $h$), passes in 5 of 6 runs at 64 sub-steps (the sixth by
+one cell); at 16 it fails for a surface receptor by the same near-surface
+error, and its planted faults (no carry,
+met time axis reversed) fail clearly. The slow cases are a release check;
+A6 is open (§3).
 
 **Sequencing caveat.** Both the terrain-following coordinate and the move to
 native model levels change footprint magnitudes *everywhere*, not only over
