@@ -52,6 +52,7 @@ share no state and run order is irrelevant. Stochastic tests are seeded.
 | `test_main_config.py` | Config schema, release expansion, batching | 39 |
 | `test_main_runtime.py` | End-to-end on synthetic met: trajectories, well-mixed through the production scheme, static/dynamic parity, graph guards, outputs, memory-guard aborts | 37 |
 | `test_hanna.py` | Regime formulae, stability classification, meander, sub-step machinery, per-window caches, compile gating, static/dynamic equivalence | 36 |
+| `test_window_cache.py` | Per-window caches keyed by the window, not its start time alone: a reused `HannaScheme` (both step paths, and through `_run`) and `ParticleDryAirDensity` match fresh instances on a second met source with the same times; static buffer addresses unchanged | 6 |
 | `test_vertical_grid.py` | Terrain-following resample kernels: AGL regrid, sub-surface exclusion, slope correction, hydrostatic model-level pressure | 24 |
 | `test_download_sample_cube.py` | Meteorology download helper | 23 |
 | `test_convection.py` | Emanuel: thermodynamics, LCL/LNB/CAPE, mass-flux matrix non-divergence and well-mixedness | 21 |
