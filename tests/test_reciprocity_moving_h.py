@@ -82,9 +82,11 @@ from test_reciprocity import (
     LAT0,
     LON0,
     M_PER_DEG_LON,
+    MIN_TESTED_CELLS,
     P0_PA,
     T0,
     THETA0_K,
+    CoverageVerdict,
     Grid,
     _negated_wind,
     _release_heights,
@@ -330,33 +332,8 @@ class MovingCase:
         return Grid(edges, self.dx_m, self.k_min, self.k_max)
 
 
-# Minimum coverage for a verdict (PROVISIONAL: to be agreed before release
-# validation; docs/VALIDATION.md §3, docs/validation-plan.md §3). A comparison
-# with less coverage is "insufficient": neither a pass nor a detected fault.
-# - MIN_TESTED_CELLS: the plan's rule (>= 90% of cells inside their 95% range)
-#   only tolerates chance failures when it allows more than one cell outside.
-#   With N cells it allows floor(0.1 N); under an exact null N·0.05 cells fall
-#   outside on average. At N >= 20 the rule allows at least two cells outside,
-#   twice the null expectation, and the chance of a null failure by the cell
-#   rule is about 8% (binomial; derived). Below 10 cells it allows none, so a
-#   single edge cell decides the verdict.
-# - MAX_EXCLUDED_SENSITIVITY: the forward-50 rule drops cells that too few
-#   forward particles reach. For a PASS the cells it drops must not carry more
-#   than 10% of the backward sensitivity of the backward-selected set, so the
-#   scored cells (and the sum criterion) represent at least 90% of the footprint
-#   the backward run assigns, and a transport error that stops forward
-#   particles reaching the receptor from part of the domain cannot hide more
-#   than that behind a pass. It does not gate a FAIL: a disagreement found on
-#   at least MIN_TESTED_CELLS adequately sampled cells is evidence whatever was
-#   excluded, and dropping cells cannot manufacture one. (A large excluded
-#   fraction is itself either a discrepancy or under-sampling; it can only make
-#   a comparison that otherwise passes "insufficient".)
-MIN_TESTED_CELLS = 20
-MAX_EXCLUDED_SENSITIVITY = 0.10
-
-
 @dataclass
-class MovingResult:
+class MovingResult(CoverageVerdict):
     case: MovingCase
     backward: np.ndarray  # [rows, k]: V_R · E_b[1{X(t_s) in S} / ρ] for source cell (row, k)
     forward: np.ndarray  # [rows, k]: V_S · E_f[1{X(t_r) in R} / ρ] from source cell (row, k)
@@ -367,101 +344,6 @@ class MovingResult:
     sum_hi: float
     tested_backward: np.ndarray
     tested_forward: np.ndarray
-
-    @property
-    def diff(self) -> np.ndarray:
-        return self.backward - self.forward
-
-    @property
-    def agree(self) -> np.ndarray:
-        return (self.diff >= self.lo) & (self.diff <= self.hi)
-
-    @property
-    def frac_agree(self) -> float:
-        return float(self.agree[self.tested].mean()) if self.tested.any() else float("nan")
-
-    @property
-    def sum_diff(self) -> float:
-        return float(self.diff[self.tested].sum())
-
-    @property
-    def sum_ok(self) -> bool:
-        return self.sum_lo <= self.sum_diff <= self.sum_hi
-
-    @property
-    def sum_ratio(self) -> float:
-        t = self.tested
-        f = float(self.forward[t].sum())
-        return float(self.backward[t].sum()) / f if f > 0 else float("nan")
-
-    @property
-    def sum_ratio_backward_selected(self) -> float:
-        """Backward/forward summed over every backward-selected cell (descriptive:
-        some of these cells have too few forward particles for the formal test)."""
-
-        t = self.tested_backward
-        f = float(self.forward[t].sum())
-        return float(self.backward[t].sum()) / f if f > 0 else float("nan")
-
-    @property
-    def n_tested(self) -> int:
-        return int(self.tested.sum())
-
-    @property
-    def excluded_fraction(self) -> float:
-        """Fraction of the backward sensitivity on the backward-selected cells
-        that the forward-50 rule leaves untested (NaN if there is none)."""
-
-        sel = self.tested_backward
-        total = float(self.backward[sel].sum())
-        if not total > 0.0:
-            return float("nan")
-        return float(self.backward[sel & ~self.tested].sum()) / total
-
-    @property
-    def coverage_ok(self) -> bool:
-        return (self.n_tested >= MIN_TESTED_CELLS
-                and self.excluded_fraction <= MAX_EXCLUDED_SENSITIVITY)  # fmt: skip
-
-    @property
-    def verdict(self) -> str:
-        """ "insufficient" if fewer than MIN_TESTED_CELLS cells are tested
-        (checked first, before any scoring); otherwise "fail" if the plan's
-        criteria are not met; otherwise "pass" if the forward rule excluded at
-        most MAX_EXCLUDED_SENSITIVITY of the backward-selected sensitivity, and
-        "insufficient" if it excluded more."""
-
-        if self.n_tested < MIN_TESTED_CELLS:
-            return "insufficient"
-        if not (self.frac_agree >= 0.90 and self.sum_ok):
-            return "fail"
-        return "pass" if self.coverage_ok else "insufficient"
-
-    @property
-    def passes(self) -> bool:
-        return self.verdict == "pass"
-
-    @property
-    def detects_fault(self) -> bool:
-        """A planted fault counts as detected only on an adequately sampled
-        comparison that fails the criteria."""
-
-        return self.verdict == "fail"
-
-    def coverage_by_row(self) -> list[dict]:
-        """Per source row: backward-selected cells, jointly selected (tested)
-        cells, and the fraction of the row's backward-selected sensitivity the
-        forward-50 rule excludes."""
-
-        out = []
-        for r in range(self.tested.shape[0]):
-            sel = self.tested_backward[r]
-            total = float(self.backward[r, sel].sum())
-            excl = float(self.backward[r, sel & ~self.tested[r]].sum())
-            out.append(dict(row=r, n_backward_selected=int(sel.sum()),
-                            n_tested=int(self.tested[r].sum()),
-                            excluded_fraction=round(excl / total, 4) if total > 0 else None))  # fmt: skip
-        return out
 
     def row_ratios(self) -> list[float | None]:
         """Backward / forward summed over each source row's tested cells."""

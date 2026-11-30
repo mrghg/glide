@@ -67,7 +67,7 @@ share no state and run order is irrelevant. Stochastic tests are seeded.
 | `test_diffusion_pde.py` | Langevin diffusion limit vs a PDE reference | 2 |
 | `test_near_surface_well_mixed.py` | Near-surface well-mixed gate through the production Hanna scheme at $\Delta t = 60$ s, three regimes | 3 |
 | `test_bl_top_well_mixed.py` | Boundary-layer-top well-mixed gate: open column uniform in $[0, 2h]$ through the production Hanna scheme at $\Delta t = 60$ s, three regimes; a full-strength copy is slow (`GLIDE_SLOW_TESTS=1`) | 3 + 3 slow |
-| `test_reciprocity.py` | Forward–backward reciprocity through the production Hanna scheme (forward-in-time test mode; exact pathwise check of the backward sign construction; the plan's criteria and companions are a slow release check, `GLIDE_SLOW_TESTS=1`; a row-level diagnostic across a stable $h$) | 12 (+8 slow) |
+| `test_reciprocity.py` | Forward–backward reciprocity through the production Hanna scheme (forward-in-time test mode; exact pathwise check of the backward sign construction; the plan's criteria and companions are a slow release check, `GLIDE_SLOW_TESTS=1`; a row-level diagnostic across a stable $h$; the coverage verdict, shared with the moving-$h$ file) | 13 (+8 slow) |
 | `test_reciprocity_moving_h.py` | Reciprocity with time-varying meteorology and a moving $h$ (snapshot maps, the backward run on the reversed met; the cases and planted faults are a slow release check; the coverage-verdict logic in the default suite) | 4 (+4 slow) |
 | `test_cape_cloud_top.py` | CAPE bounded at the diagnosed cloud top (decision 0031): the review's two soundings (35 J/kg in the cloud, one with 30 J/kg more above its top) neither fires at 50 J/kg; scalar and batched CAPE agree and equal the cloud's positive buoyancy; edge cases (no LNB, LCL at the top level, a weak one-level dip ends the cloud) | 10 |
 | `test_convection_closure.py` | Decision 0033: the matrix exponential of the rate generator equals the true exponential, is non-negative, row-stochastic and keeps layer masses stationary; backward = time reversal of forward and the small-step limit of the Euler backward matrix (T1 cycle); 3 h = three 1 h; the scheme's hourly transport within 15% on 23/40/79 levels (old closure ×1.5+ per step); production defaults; the pre-0033 options reproduce the old matrix; Courant numbers beyond the squaring cap counted; the production path runs backward (upper-cloud rows reach the sub-cloud layers backward, not forward); substeps use Δt/n; config and kwargs wiring; ignored options warned | 28 |
@@ -188,7 +188,8 @@ an error is "forward" or "backward". Two limits:
 | `test_backward_step_is_the_forward_step_with_the_velocity_negated` (8) | the sign construction, exactly: backward with $\eta$ equals forward with $-\eta$ and negated start velocities, bit for bit (positions after every step, $u', v', w'$ of opposite sign), stable and convective, both step paths, positions in degrees and in the local metric frame (task A4), 30 steps with ground reflection and crossings of $h$; with the backward sign flip removed it breaks (about 5 s each) |
 | `test_removing_the_backward_sign_flip_breaks_reciprocity_quick` | quick companion (about 55 s on 8 threads): without the backward sign flip ≤ 30% of the cells agree (measured 5–8%, 3 seeds), with it ≥ 80% (89–95%) |
 | `test_backward_footprint_equals_forward_concentration` (slow, 5 cases) | **release check**, the plan's criteria; does not pass at the defaults (below) |
-| `test_reciprocity_fails_when_the_physics_is_broken` (slow, 3 companions) | the plan's criteria fail without the sign flip, without the interface rule, and with the drift stencil straddling $h$ |
+| `test_reciprocity_fails_when_the_physics_is_broken` (slow, 3 companions) | the plan's criteria fail without the sign flip, without the interface rule, and with the drift stencil straddling $h$, on an adequately sampled comparison (verdict "fail"; the coverage verdict of the moving-$h$ section below applies to these cases too) |
+| `test_steady_result_with_an_empty_selection_is_insufficient` | default suite, deterministic: the steady result class gives "insufficient" for an empty selection and for one agreeing cell, so neither a case nor a companion can succeed on no comparison |
 
 **The slow cases are an explicit release check** (`GLIDE_SLOW_TESTS=1`,
 about 15 minutes for all eight on 8 threads), not part of the default suite.
@@ -512,6 +513,16 @@ over them, with its 95% noise range.
   cells. The reversed-met fault excludes 16.1% (30–45% in rows near the
   ground and at 1,100–1,400 m), a symptom of the fault; on its 33 tested
   cells it is a fail. The no-carry fault excludes 4.2%.
+  The same verdict (`CoverageVerdict` in `tests/test_reciprocity.py`) applies
+  to the steady cases and their companions. Re-scored on their saved maps
+  (`outputs/agents/A6/revise/{main,pr75}/`, physics before decisions 0032 and
+  0035; `outputs/agents/A6/v2/recheck_steady_{main,pr75}.jsonl`; measured):
+  no verdict changes. The forward rule excludes under 1% of the backward
+  sensitivity in every steady case; the straddling-stencil companion
+  excludes 11.5% and is a fail on its 32 cells. The cap does not flag the
+  stable above-$h$ case (0.5–0.7% excluded), although the forward rule drops
+  all its boundary-layer cells: they carry little backward sensitivity. The
+  row-level diagnostic is what sees those rows.
 - **What it can resolve.** Each tested cell's 95% range has a half-width of
   8–39% of the forward value (median 12%), and the sum's about 2% (measured,
   the 12 runs' `.npz`). So only per-cell shifts of about 10% or more, or
