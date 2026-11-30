@@ -1,6 +1,6 @@
 # HXREC — reciprocity for an elevated receptor downwind of a horizontal change in h
 
-- status: IN PROGRESS
+- status: PR OPEN #90 (draft)
 - queue: A (ad-hoc, from the Codex reciprocity/sub-step recommendation of 30 Nov 2026, "High
   priority before freeze")   model: claude-opus-5-5   branch: agent/A6-hx (from agent/A6-pulse, PR #89)
 - started: 2026-11-30   updated: 2026-11-30
