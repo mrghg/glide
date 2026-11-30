@@ -20,7 +20,7 @@
       "scheme": "emanuel_reduced"
     },
     "io": {
-      "output_uri": "outputs/agents/FIXREGEN/regen-cb6223f/smoke-cuda",
+      "output_uri": "outputs/agents/FREEZE/regen-a378e73/smoke-cuda",
       "zarr_store": "data/era5-arco/EUROPE_*_ERA5-ARCO.zarr"
     },
     "memory": {
@@ -110,13 +110,14 @@
         "stencil_radius": 1,
         "timescale_seconds": null
       },
-      "n_substeps": 16,
+      "n_substeps": 32,
       "scheme": "hanna_1982",
       "surface_layer_override": false
     }
   },
   "footprint_units": {
     "accumulation_dtype": "float64",
+    "accumulation_dtype_requested": "auto",
     "density_formula": "rho_d = (p - e) / (R_d T), e = q p / (0.622 + 0.378 q), R_d = 287.05 J kg-1 K-1; p = p_s exp(-g z / (R_d Tv(z/2))), Tv = T (1 + 0.6077 q); T, q, p_s interpolated to the particle in the step's met window and time weight",
     "density_weighting": "dry_air",
     "deposition_position": "trapezoid",
@@ -130,10 +131,10 @@
     "value_dimensionality": "(dimensionless mass fraction) \u00d7 s m3 kg-1 \u2014 residence time per unit released mass, divided by the dry-air density"
   },
   "outputs": {
-    "endpoint_particles": "outputs/agents/FIXREGEN/regen-cb6223f/smoke-cuda/endpoint_particles.parquet",
-    "footprints": "outputs/agents/FIXREGEN/regen-cb6223f/smoke-cuda/footprints.zarr",
-    "metadata": "outputs/agents/FIXREGEN/regen-cb6223f/smoke-cuda/run_metadata.json",
-    "trajectory_diagnostics": "outputs/agents/FIXREGEN/regen-cb6223f/smoke-cuda/trajectory_diagnostics.parquet"
+    "endpoint_particles": "outputs/agents/FREEZE/regen-a378e73/smoke-cuda/endpoint_particles.parquet",
+    "footprints": "outputs/agents/FREEZE/regen-a378e73/smoke-cuda/footprints.zarr",
+    "metadata": "outputs/agents/FREEZE/regen-a378e73/smoke-cuda/run_metadata.json",
+    "trajectory_diagnostics": "outputs/agents/FREEZE/regen-a378e73/smoke-cuda/trajectory_diagnostics.parquet"
   },
   "runtime": {
     "convection": {
@@ -142,8 +143,8 @@
       "columns_beyond_courant_cap": 0,
       "courant_max": 1.1741078039122628,
       "expm_courant_max": 2048.0,
-      "exponential_events": 24,
-      "exponential_matrices": 963,
+      "exponential_events": 25,
+      "exponential_matrices": 988,
       "trigger": "flexpart_cloud_base"
     },
     "device": "cuda",
@@ -200,9 +201,9 @@
         "store": "data/era5-arco/EUROPE_20240101-20240131_ERA5-ARCO.zarr"
       }
     ],
-    "peak_device_allocated_bytes": 533952000,
-    "peak_device_reserved_bytes": 1157627904,
-    "peak_rss_bytes": 8691974144,
+    "peak_device_allocated_bytes": 533635584,
+    "peak_device_reserved_bytes": 1220542464,
+    "peak_rss_bytes": 9305260032,
     "physics_warnings": [],
     "position_frame": {
       "kind": "local_metric",
@@ -220,8 +221,8 @@
         "exceeded_fraction": 0.0,
         "over_T_L": 0,
         "over_T_L_fraction": 0.0,
-        "substeps": 292930899,
-        "worst_sub_dt_over_T_Lw": 0.125
+        "substeps": 585175487,
+        "worst_sub_dt_over_T_Lw": 0.0625
       },
       "criterion": "exceeded: sub_dt > exceedance_c * T_Lw; over_T_L: sub_dt > T_Lw; T_Lw at the sub-step's starting height; boundary layer z <= h",
       "exceedance_c": 0.5,
@@ -230,12 +231,12 @@
         "exceeded_fraction": 0.0,
         "over_T_L": 0,
         "over_T_L_fraction": 0.0,
-        "substeps": 167869101,
-        "worst_sub_dt_over_T_Lw": 0.11528142541646957
+        "substeps": 336424513,
+        "worst_sub_dt_over_T_Lw": 0.055279891937971115
       },
       "met_windows_with_exceedance": 0,
-      "n_substeps": 16,
-      "substep_seconds": 3.75,
+      "n_substeps": 32,
+      "substep_seconds": 1.875,
       "unit": "active particle-sub-steps"
     }
   },

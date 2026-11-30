@@ -1,13 +1,13 @@
 {
   "fixture": "smoke_mhd_single_release/cuda",
-  "created_utc": "2026-11-30T14:07:03Z",
+  "created_utc": "2026-11-30T17:03:33Z",
   "config": "configs/smoke_mhd_single_release.yaml",
   "config_file_sha256": "1524c8e63895058ceceab02676541aee5167657f6a27b10fd866222a6ae51854",
-  "resolved_config_sha256": "e730dfa0f4ede9dabbe95b43d1689b9c64f0ba893043b83e386f8169602987da",
+  "resolved_config_sha256": "dd4cdaa585f641e193e601ac8a351d5190f84275c6b725604f4bd74e22c64e7e",
   "device": "cuda",
   "runtime_device": "cuda",
   "seed": 42,
-  "git_rev": "1689bb19482b60c42ccc8f072a91517541c74d15",
+  "git_rev": "f6788391e16c5af2a862bfea73e835ea052fe0fb",
   "src_dirty": false,
   "torch_version": "2.14.1+cu126",
   "torch_num_threads": 8,
@@ -17,16 +17,16 @@
   "data_location": ".",
   "files": {
     "footprint.npz": {
-      "sha256": "9d9b5f31fa178e6f90e1bcac379b24921a2b1c13aec55f904d4da431840156d6",
-      "bytes": 6199
+      "sha256": "b0d551d7dd4d1a75dfbbb5561717a431716be6a60e908594fe3d51d5c3fcf5d0",
+      "bytes": 6169
     },
     "endpoint_particles.parquet": {
-      "sha256": "a7518ce1642c01609379e00c261b19c8d65cab2d69f4df99c98fbc741b363119",
-      "bytes": 353447
+      "sha256": "197164bc3be824aef7c7609ae91614dd1c2f2bab2d31d36e29a6a334f4bbe6af",
+      "bytes": 353315
     },
     "run_metadata.json": {
-      "sha256": "86a00cac6c9d73c857d2b1f642fe8e0c62d66191ae1d07f54ed4b1fe870c8bb3",
-      "bytes": 13827
+      "sha256": "300ba91ff3f9d5f43d1aa2b45857c6016648d64c85a2d04263ee5bc31d9b6129",
+      "bytes": 13864
     }
   },
   "footprint": {
@@ -45,10 +45,10 @@
       "longitude"
     ],
     "dtype": "float32",
-    "nonzero_cells": 963,
-    "total": 76476.73857819289,
-    "per_release_total_min": 76476.73857819289,
-    "per_release_total_max": 76476.73857819289,
+    "nonzero_cells": 960,
+    "total": 76486.19946408947,
+    "per_release_total_min": 76486.19946408947,
+    "per_release_total_max": 76486.19946408947,
     "units": "s m3 kg-1",
     "density_weighting": "dry_air"
   },
@@ -81,15 +81,15 @@
     }
   ],
   "run": {
-    "wall_seconds": 164.0,
-    "max_rss_kb": 9098112,
+    "wall_seconds": 1201.2,
+    "max_rss_kb": 9932608,
     "env": {
       "GLIDE_COMPILE": "1",
       "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True",
       "OMP_NUM_THREADS": "8"
     },
-    "peak_device_allocated_bytes": 533952000,
-    "peak_device_reserved_bytes": 1157627904,
+    "peak_device_allocated_bytes": 533635584,
+    "peak_device_reserved_bytes": 1220542464,
     "steps": 1500
   }
 }
