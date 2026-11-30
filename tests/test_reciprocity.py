@@ -167,10 +167,15 @@ def _negated_wind(met: HourlyMetTensors) -> HourlyMetTensors:
 
 
 def eulerian_sigmas(
-    scheme: HannaScheme, met: HourlyMetTensors, xyz: torch.Tensor, engine: GPUEngine
+    scheme: HannaScheme,
+    met: HourlyMetTensors,
+    xyz: torch.Tensor,
+    engine: GPUEngine,
+    t_alpha: float = 0.5,
 ) -> torch.Tensor:
     """(σ_u, σ_v, σ_w) of the scheme's profile at each particle, [N, 3], with the
-    column inputs gathered as ``HannaScheme.step`` gathers them (dynamic path)."""
+    column inputs gathered as ``HannaScheme.step`` gathers them (dynamic path),
+    at time ``t_alpha`` of the window."""
 
     device, dtype, frame = engine.device, engine.dtype, engine.frame
     # Horizontal position in the engine's frame; latitude in degrees for Coriolis.
@@ -178,13 +183,13 @@ def eulerian_sigmas(
     lat = frame.lat_from_y(y)
 
     def surf(name):
-        return scheme._interp_surface_field(met, name, 0.5, x, y, device, dtype, frame=frame)
+        return scheme._interp_surface_field(met, name, t_alpha, x, y, device, dtype, frame=frame)
 
     blh = scheme._limit_blh(surf("blh"))
     sp = surf("sp")
     ustar = surf("ustar").clamp(min=USTAR_MIN_M_S)
     shf = surf("shf")
-    t_surface = scheme._interp_t_at_lowest_level(met, 0.5, x, y, device, dtype, frame=frame)
+    t_surface = scheme._interp_t_at_lowest_level(met, t_alpha, x, y, device, dtype, frame=frame)
     L = obukhov_length(ustar, shf, t_surface, sp)
     w_star = convective_velocity(blh, shf, t_surface, sp, blh_min_m=scheme.blh_min_m)
     ft_fields, grid_bounds = scheme._free_trop_fields(met, device, dtype, frame=frame)
@@ -871,3 +876,91 @@ def test_reciprocity_fails_when_the_physics_is_broken(variant: str) -> None:
     res = reciprocity(CASES[TEETH_CASES[variant]], backward_variant=variant)
     print(variant, res.summary())
     assert not _passes(res), res.summary()
+
+
+# ---------------------------------------------------------------------------
+# row-level reciprocity across a stable h: sees the boundary-layer source rows
+# ---------------------------------------------------------------------------
+#
+# The cell-level stable above-h case keeps only cells that >= 50 forward
+# particles reach, and few forward particles from the boundary layer cross a
+# stable h: the forward rule drops every boundary-layer source row, so that case
+# cannot see the exchange across h. Summed over the columns, a source row has
+# thousands of particles. For a receptor row R just above h and the
+# boundary-layer rows S below it, reciprocity requires
+# b(S)·dz_R = f(S → R)·dz_S for each row (the cell relation summed over k). In
+# this steady column backward is the mirrored forward process, so the pooled
+# ratio over the boundary-layer rows is the downward/upward transfer ratio of
+# decision 0030, here with the forward mode for the upward leg.
+
+ROW_COLUMNS = {
+    # name: (h m, u* m/s, H W m-2): the reciprocity cases' stable column (floor
+    # layer 1.23 m) and decision 0030's thin-floor column (0.68 m, under the stencil)
+    "stable": REGIMES["stable"],
+    "stable_thin_floor": (400.0, 0.45, -60.0),
+}
+ROW_RECEPTOR = 10  # h ... h + 40 m
+ROW_SOURCES = range(6, 10)  # h − 160 ... h, the boundary-layer rows below it
+
+
+@dataclass(frozen=True)
+class RowCase:
+    column: str
+    n_back: int
+    n_fwd: int  # per boundary-layer source row
+    n_steps: int = 120
+    dt: float = 60.0
+    n_substeps: int = N_SUBSTEPS_DEFAULT
+    seed: int = 0
+
+    @property
+    def grid(self) -> Grid:
+        # Rows h/10 deep up to 1.3 h; one column wider than any trajectory (no k).
+        h = ROW_COLUMNS[self.column][0]
+        edges = tuple(float(v) for v in np.arange(0.0, 1.3 * h + 1e-6, h / 10))
+        return Grid(edges, 1.0e9, 0, 0)
+
+
+def row_transfer(case: RowCase, *, fd_drift_gradient_only: bool = False) -> dict:
+    """Row-level reciprocity across h: backward from the receptor row (h … h+40),
+    forward from each boundary-layer row h−160 … h, both counting ``dt/ρ`` for
+    ``n_steps`` (the cell-level procedure's counting, summed over columns).
+    Returns, per source row and pooled over them, the ratio
+    ``b(S)·dz_R / (f(S → R)·dz_S)`` (1 for exact reciprocity) with its standard
+    error (independent particles, delta method). ``fd_drift_gradient_only``
+    restores the drift gradient before decision 0030 in both directions."""
+
+    grid = case.grid
+    met = reciprocity_met(*ROW_COLUMNS[case.column])
+
+    def scheme() -> HannaScheme:
+        s = HannaScheme(n_substeps=case.n_substeps, static_substeps=False)
+        s._fd_drift_gradient_only = fd_drift_gradient_only
+        return s
+
+    gen = torch.Generator().manual_seed(5000 + case.seed)
+    zb = _release_heights(grid.z_edges, range(ROW_RECEPTOR, ROW_RECEPTOR + 1), case.n_back, gen)
+    zf = _release_heights(grid.z_edges, ROW_SOURCES, case.n_fwd, gen)
+    cb, _ = run_particles(scheme(), met, zb, forward=False, grid=grid, n_steps=case.n_steps,
+                          dt=case.dt, seed=51 + case.seed)  # fmt: skip
+    cf, _ = run_particles(scheme(), met, zf, forward=True, grid=grid, n_steps=case.n_steps,
+                          dt=case.dt, seed=61 + case.seed)  # fmt: skip
+    dz = grid.dz
+    sources = list(ROW_SOURCES)
+    b = cb[:, sources, 0] * dz[ROW_RECEPTOR]  # [N_b, S]
+    f = cf[:, ROW_RECEPTOR, 0].view(len(sources), case.n_fwd)  # [S, N_f]
+    f = f * torch.as_tensor(dz[sources], dtype=f.dtype)[:, None]
+
+    def ratio(num: torch.Tensor, den: torch.Tensor) -> tuple[float, float]:
+        r = float(num.mean() / den.mean())
+        rel = (float(num.var() / num.numel()) / float(num.mean()) ** 2
+               + float(den.var() / den.numel()) / float(den.mean()) ** 2) ** 0.5  # fmt: skip
+        return r, r * rel
+
+    rows = {s: ratio(b[:, i], f[i]) for i, s in enumerate(sources)}
+    # Pooled: Σ_S b(S) over Σ_S f(S → R). The forward rows are independent sets of
+    # n_fwd particles, so the sum of their means is the mean of row sums taken
+    # across them (one particle from each row), with the right variance.
+    pooled = ratio(b.sum(1), f.sum(0))
+    return {"pooled": pooled, "rows": rows, "column": case.column, "seed": case.seed,
+            "n_substeps": case.n_substeps, "fd_drift_gradient_only": fd_drift_gradient_only}  # fmt: skip

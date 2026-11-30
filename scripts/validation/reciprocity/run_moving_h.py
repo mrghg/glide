@@ -1,0 +1,100 @@
+"""Run the moving-h reciprocity cases and the row-level check across a stable h.
+
+    .venv/bin/python scripts/validation/reciprocity/run_moving_h.py OUT_DIR \
+        [--cases NAME ...] [--faults FAULT ...] [--n-substeps N] [--seed S]
+    .venv/bin/python scripts/validation/reciprocity/run_moving_h.py OUT_DIR \
+        --rows COLUMN [--seeds 0 1 ...] [--n-substeps N] [--fd-only]
+
+The first form runs ``tests/test_reciprocity_moving_h.py::MOVING_CASES`` through
+the test's own procedure (``moving_reciprocity``), and with ``--faults`` the
+planted faults (``no_carry``, ``met_time_reversed``) on the entrained-receptor
+case; it writes ``<name>_n<N>_s<S>.json`` (summary, timings) and ``.npz`` (both
+maps, tested cells, 95% ranges). The second runs
+``tests/test_reciprocity.py::row_transfer`` for each seed and writes one JSON
+line per seed to ``rows_<COLUMN>_n<N>[_fdonly].jsonl``. CPU only.
+"""
+
+from __future__ import annotations
+
+import argparse
+import dataclasses
+import json
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+import torch
+
+REPO = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO / "tests"))
+
+import test_reciprocity as tr  # noqa: E402
+import test_reciprocity_moving_h as mh  # noqa: E402
+
+
+def _save(out: Path, name: str, res: mh.MovingResult, extra: dict) -> None:
+    summary = {**res.summary(), **extra}
+    summary["case"] = dataclasses.asdict(res.case)
+    (out / f"{name}.json").write_text(json.dumps(summary, indent=2, default=float) + "\n")
+    np.savez_compressed(
+        out / f"{name}.npz", backward=res.backward, forward=res.forward, tested=res.tested,
+        tested_backward=res.tested_backward, tested_forward=res.tested_forward, lo=res.lo,
+        hi=res.hi, sum_lo=res.sum_lo, sum_hi=res.sum_hi, z_edges=np.asarray(res.case.grid.z_edges),
+    )  # fmt: skip
+    keys = ("frac_agree", "sum_ratio", "sum_range_rel", "n_tested", "passes", "row_ratios")
+    print(name, json.dumps({k: summary[k] for k in keys}), flush=True)
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("out", type=Path)
+    ap.add_argument("--cases", nargs="*", default=list(mh.MOVING_CASES))
+    ap.add_argument("--faults", nargs="*", default=[])
+    ap.add_argument("--n-substeps", type=int, default=16)
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--rows", default=None, help="row-level check on this column instead")
+    ap.add_argument("--seeds", nargs="*", type=int, default=[0])
+    ap.add_argument("--n-per-row", type=int, default=20_000)
+    ap.add_argument("--fd-only", action="store_true")
+    ap.add_argument("--threads", type=int, default=8)
+    a = ap.parse_args(argv)
+    torch.set_num_threads(a.threads)
+    a.out.mkdir(parents=True, exist_ok=True)
+
+    if a.rows:
+        tag = f"rows_{a.rows}_n{a.n_substeps}_p{a.n_per_row}" + ("_fdonly" if a.fd_only else "")
+        with open(a.out / f"{tag}.jsonl", "a") as fh:
+            for seed in a.seeds:
+                t0 = time.time()
+                case = tr.RowCase(a.rows, n_back=a.n_per_row, n_fwd=a.n_per_row,
+                                  n_substeps=a.n_substeps, seed=seed)  # fmt: skip
+                r = tr.row_transfer(case, fd_drift_gradient_only=a.fd_only)
+                r["seconds"] = round(time.time() - t0, 1)
+                r["n_per_row"] = a.n_per_row
+                line = json.dumps(r)
+                fh.write(line + "\n")
+                fh.flush()
+                print(line, flush=True)
+        return 0
+
+    for name in a.cases:
+        case = dataclasses.replace(mh.MOVING_CASES[name], n_substeps=a.n_substeps, seed=a.seed)
+        t0 = time.time()
+        res = mh.moving_reciprocity(case)
+        _save(a.out, f"{name}_n{a.n_substeps}_s{a.seed}", res,
+              {"seconds": round(time.time() - t0, 1)})  # fmt: skip
+    for fault in a.faults:
+        case = dataclasses.replace(
+            mh.MOVING_CASES[mh.FAULT_CASE], n_substeps=a.n_substeps, seed=a.seed
+        )
+        t0 = time.time()
+        kw = {"variant": "no_carry"} if fault == "no_carry" else {"met_time_reversed": True}
+        res = mh.moving_reciprocity(case, **kw)
+        _save(a.out, f"fault_{fault}_n{a.n_substeps}_s{a.seed}", res,
+              {"seconds": round(time.time() - t0, 1), "fault": fault})  # fmt: skip
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
