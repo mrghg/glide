@@ -31,9 +31,11 @@ per case in ``CASES``.
 step is, bit for bit, the forward step with w′ → −w′
 (``test_backward_step_is_the_forward_step_with_the_velocity_negated``). So
 beyond the sign construction the comparison tests the transfer symmetry of the
-scheme both directions share; it cannot assign an error to one direction. A
-moving-h, time-varying case remains the outstanding test of the backward
-formulation itself.
+scheme both directions share; it cannot assign an error to one direction. The
+test of the backward formulation itself, with time-varying meteorology and a
+moving h, is ``tests/test_reciprocity_moving_h.py``. The row-level diagnostic
+at the end of this file (``row_transfer``; no asserting test) sees the
+boundary-layer source rows that the cell-level stable above-h case drops.
 
 **Results at the defaults** (seed 0, ``scripts/validation/reciprocity/run_cases.py``;
 outputs/agents/A6/revise/main/; docs/VALIDATION.md §3): the slow cases are an
@@ -167,10 +169,15 @@ def _negated_wind(met: HourlyMetTensors) -> HourlyMetTensors:
 
 
 def eulerian_sigmas(
-    scheme: HannaScheme, met: HourlyMetTensors, xyz: torch.Tensor, engine: GPUEngine
+    scheme: HannaScheme,
+    met: HourlyMetTensors,
+    xyz: torch.Tensor,
+    engine: GPUEngine,
+    t_alpha: float = 0.5,
 ) -> torch.Tensor:
     """(σ_u, σ_v, σ_w) of the scheme's profile at each particle, [N, 3], with the
-    column inputs gathered as ``HannaScheme.step`` gathers them (dynamic path)."""
+    column inputs gathered as ``HannaScheme.step`` gathers them (dynamic path),
+    at time ``t_alpha`` of the window."""
 
     device, dtype, frame = engine.device, engine.dtype, engine.frame
     # Horizontal position in the engine's frame; latitude in degrees for Coriolis.
@@ -178,13 +185,13 @@ def eulerian_sigmas(
     lat = frame.lat_from_y(y)
 
     def surf(name):
-        return scheme._interp_surface_field(met, name, 0.5, x, y, device, dtype, frame=frame)
+        return scheme._interp_surface_field(met, name, t_alpha, x, y, device, dtype, frame=frame)
 
     blh = scheme._limit_blh(surf("blh"))
     sp = surf("sp")
     ustar = surf("ustar").clamp(min=USTAR_MIN_M_S)
     shf = surf("shf")
-    t_surface = scheme._interp_t_at_lowest_level(met, 0.5, x, y, device, dtype, frame=frame)
+    t_surface = scheme._interp_t_at_lowest_level(met, t_alpha, x, y, device, dtype, frame=frame)
     L = obukhov_length(ustar, shf, t_surface, sp)
     w_star = convective_velocity(blh, shf, t_surface, sp, blh_min_m=scheme.blh_min_m)
     ft_fields, grid_bounds = scheme._free_trop_fields(met, device, dtype, frame=frame)
@@ -385,19 +392,36 @@ class Case:
         return Grid(edges, self.dx_m, self.k_min, self.k_max)
 
 
-@dataclass
-class Result:
-    case: Case
-    backward: np.ndarray  # [rows, k]: footprint of source cell (row, k) at the receptor
-    forward: np.ndarray  # [rows, k]: forward concentration, scaled by dz_S / dz_R
-    tested: np.ndarray  # [rows, k] bool: both selection runs pass the cell
-    lo: np.ndarray  # 95% range of the difference under particle noise alone
-    hi: np.ndarray
-    sum_lo: float
-    sum_hi: float
-    n_boot: int
-    tested_backward: np.ndarray  # [rows, k] bool: >= 50 particles of the backward selection run
-    tested_forward: np.ndarray  # [rows, k] bool: >= 50 particles of the forward selection run
+# Minimum coverage for a verdict (PROVISIONAL: to be agreed before release
+# validation; docs/VALIDATION.md §3, docs/validation-plan.md §3). A comparison
+# with less coverage is "insufficient": neither a pass nor a detected fault.
+# - MIN_TESTED_CELLS: the plan's rule (>= 90% of cells inside their 95% range)
+#   only tolerates chance failures when it allows more than one cell outside.
+#   With N cells it allows floor(0.1 N); under an exact null N·0.05 cells fall
+#   outside on average. At N >= 20 the rule allows at least two cells outside,
+#   twice the null expectation, and the chance of a null failure by the cell
+#   rule is about 8% (binomial; derived). Below 10 cells it allows none, so a
+#   single edge cell decides the verdict.
+# - MAX_EXCLUDED_SENSITIVITY: the forward-50 rule drops cells that too few
+#   forward particles reach. For a PASS the cells it drops must not carry more
+#   than 10% of the backward sensitivity of the backward-selected set, so the
+#   scored cells (and the sum criterion) represent at least 90% of the footprint
+#   the backward run assigns, and a transport error that stops forward
+#   particles reaching the receptor from part of the domain cannot hide more
+#   than that behind a pass. It does not gate a FAIL: a disagreement found on
+#   at least MIN_TESTED_CELLS adequately sampled cells is evidence whatever was
+#   excluded, and dropping cells cannot manufacture one. (A large excluded
+#   fraction is itself either a discrepancy or under-sampling; it can only make
+#   a comparison that otherwise passes "insufficient".)
+MIN_TESTED_CELLS = 20
+MAX_EXCLUDED_SENSITIVITY = 0.10
+
+
+class CoverageVerdict:
+    """The plan's criteria with a coverage check first, shared by the steady
+    (``Result``) and moving-h (``test_reciprocity_moving_h.MovingResult``)
+    comparisons. Needs the attributes ``backward``, ``forward``, ``tested``,
+    ``tested_backward``, ``lo``, ``hi``, ``sum_lo`` and ``sum_hi``."""
 
     @property
     def diff(self) -> np.ndarray:
@@ -409,7 +433,7 @@ class Result:
 
     @property
     def frac_agree(self) -> float:
-        return float(self.agree[self.tested].mean())
+        return float(self.agree[self.tested].mean()) if self.tested.any() else float("nan")
 
     @property
     def sum_diff(self) -> float:
@@ -422,7 +446,92 @@ class Result:
     @property
     def sum_ratio(self) -> float:
         t = self.tested
-        return float(self.backward[t].sum() / self.forward[t].sum())
+        f = float(self.forward[t].sum())
+        return float(self.backward[t].sum()) / f if f > 0 else float("nan")
+
+    @property
+    def sum_ratio_backward_selected(self) -> float:
+        """Backward/forward summed over every backward-selected cell (descriptive:
+        some of these cells have too few forward particles for the formal test)."""
+
+        t = self.tested_backward
+        f = float(self.forward[t].sum())
+        return float(self.backward[t].sum()) / f if f > 0 else float("nan")
+
+    @property
+    def n_tested(self) -> int:
+        return int(self.tested.sum())
+
+    @property
+    def excluded_fraction(self) -> float:
+        """Fraction of the backward sensitivity on the backward-selected cells
+        that the forward-50 rule leaves untested (NaN if there is none)."""
+
+        sel = self.tested_backward
+        total = float(self.backward[sel].sum())
+        if not total > 0.0:
+            return float("nan")
+        return float(self.backward[sel & ~self.tested].sum()) / total
+
+    @property
+    def coverage_ok(self) -> bool:
+        return (self.n_tested >= MIN_TESTED_CELLS
+                and self.excluded_fraction <= MAX_EXCLUDED_SENSITIVITY)  # fmt: skip
+
+    @property
+    def verdict(self) -> str:
+        """ "insufficient" if fewer than MIN_TESTED_CELLS cells are tested
+        (checked first, before any scoring); otherwise "fail" if the plan's
+        criteria are not met; otherwise "pass" if the forward rule excluded at
+        most MAX_EXCLUDED_SENSITIVITY of the backward-selected sensitivity, and
+        "insufficient" if it excluded more."""
+
+        if self.n_tested < MIN_TESTED_CELLS:
+            return "insufficient"
+        if not (self.frac_agree >= 0.90 and self.sum_ok):
+            return "fail"
+        return "pass" if self.coverage_ok else "insufficient"
+
+    @property
+    def passes(self) -> bool:
+        return self.verdict == "pass"
+
+    @property
+    def detects_fault(self) -> bool:
+        """A planted fault counts as detected only on an adequately sampled
+        comparison that fails the criteria."""
+
+        return self.verdict == "fail"
+
+    def coverage_by_row(self) -> list[dict]:
+        """Per source row: backward-selected cells, jointly selected (tested)
+        cells, and the fraction of the row's backward-selected sensitivity the
+        forward-50 rule excludes."""
+
+        out = []
+        for r in range(self.tested.shape[0]):
+            sel = self.tested_backward[r]
+            total = float(self.backward[r, sel].sum())
+            excl = float(self.backward[r, sel & ~self.tested[r]].sum())
+            out.append(dict(row=r, n_backward_selected=int(sel.sum()),
+                            n_tested=int(self.tested[r].sum()),
+                            excluded_fraction=round(excl / total, 4) if total > 0 else None))  # fmt: skip
+        return out
+
+
+@dataclass
+class Result(CoverageVerdict):
+    case: Case
+    backward: np.ndarray  # [rows, k]: footprint of source cell (row, k) at the receptor
+    forward: np.ndarray  # [rows, k]: forward concentration, scaled by dz_S / dz_R
+    tested: np.ndarray  # [rows, k] bool: both selection runs pass the cell
+    lo: np.ndarray  # 95% range of the difference under particle noise alone
+    hi: np.ndarray
+    sum_lo: float
+    sum_hi: float
+    n_boot: int
+    tested_backward: np.ndarray  # [rows, k] bool: >= 50 particles of the backward selection run
+    tested_forward: np.ndarray  # [rows, k] bool: >= 50 particles of the forward selection run
 
     def summary(self) -> dict:
         t = self.tested
@@ -432,13 +541,17 @@ class Result:
             receptor_z_m=self.case.grid.z_edges[
                 self.case.receptor_row : self.case.receptor_row + 2
             ],
-            n_tested=int(t.sum()),
+            verdict=self.verdict,
+            n_tested=self.n_tested,
             n_selected_backward=int(self.tested_backward.sum()),
             n_selected_forward=int(self.tested_forward.sum()),
+            excluded_fraction=round(self.excluded_fraction, 4),
             frac_agree=round(self.frac_agree, 4),
             sum_ratio=round(self.sum_ratio, 5),
-            sum_range_rel=(round(self.sum_lo / f, 5), round(self.sum_hi / f, 5)),
+            sum_ratio_backward_selected=round(self.sum_ratio_backward_selected, 5),
+            sum_range_rel=(round(self.sum_lo / f, 5), round(self.sum_hi / f, 5)) if f > 0 else None,
             sum_ok=self.sum_ok,
+            coverage_by_row=self.coverage_by_row(),
         )
 
 
@@ -821,7 +934,10 @@ TEETH_CASES = {
 
 
 def _passes(res: Result) -> bool:
-    return res.frac_agree >= 0.90 and res.sum_ok
+    """The plan's criteria met on an adequately covered comparison (verdict
+    "pass"; ``CoverageVerdict``)."""
+
+    return res.passes
 
 
 QUICK_CASE = Case("convective", 0, n_back=10_000, n_fwd=2_500, n_steps=60)
@@ -853,12 +969,14 @@ def test_removing_the_backward_sign_flip_breaks_reciprocity_quick() -> None:
 @pytest.mark.parametrize("name", list(CASES))
 def test_backward_footprint_equals_forward_concentration(name: str) -> None:
     """Validation plan §3, Tier 0: at least 90% of the tested cells agree
-    within their 95% noise range, and so does the sum over them."""
+    within their 95% noise range, and so does the sum over them, on an
+    adequately covered comparison (``CoverageVerdict``): insufficient coverage
+    fails."""
 
     res = reciprocity(CASES[name])
     print(name, res.summary())
-    assert res.frac_agree >= 0.90, res.summary()
-    assert res.sum_ok, res.summary()
+    assert res.verdict != "insufficient", f"insufficient coverage: {res.summary()}"
+    assert res.verdict == "pass", res.summary()
 
 
 @slow
@@ -866,8 +984,135 @@ def test_backward_footprint_equals_forward_concentration(name: str) -> None:
 def test_reciprocity_fails_when_the_physics_is_broken(variant: str) -> None:
     """The companions: the same procedure fails with the backward drift's sign
     flip removed (validation plan §3), with the boundary-layer-top crossing
-    rule disabled, and with the drift stencil straddling h (decision 0028)."""
+    rule disabled, and with the drift stencil straddling h (decision 0028). A
+    companion counts as failing only on an adequately sampled comparison
+    (verdict "fail"); insufficient coverage fails this test too."""
 
     res = reciprocity(CASES[TEETH_CASES[variant]], backward_variant=variant)
     print(variant, res.summary())
-    assert not _passes(res), res.summary()
+    assert res.verdict != "insufficient", f"insufficient coverage: {res.summary()}"
+    assert res.detects_fault, res.summary()
+
+
+def test_steady_result_with_an_empty_selection_is_insufficient() -> None:
+    """The steady ``Result`` (its own fields, the shared ``CoverageVerdict``):
+    an empty selection, and a single agreeing cell, are "insufficient", neither
+    a pass nor a detected fault, so a companion cannot succeed on no
+    comparison. Deterministic, no particles."""
+
+    shape = (13, 23)
+    ones = np.ones(shape)
+    none = np.zeros(shape, dtype=bool)
+    one = none.copy()
+    one[0, 0] = True
+
+    def result(tested_backward, tested):
+        return Result(CASES["convective_surface"], ones, ones.copy(), tested, -0.1 * ones,
+                      0.1 * ones, -1.0, 1.0, 1, tested_backward, tested)  # fmt: skip
+
+    for res in (result(np.ones(shape, dtype=bool), none), result(none, none), result(one, one)):
+        assert res.verdict == "insufficient"
+        assert not res.passes and not res.detects_fault and not _passes(res)
+        res.summary()
+    full = np.zeros(shape, dtype=bool)
+    full.flat[:MIN_TESTED_CELLS] = True
+    assert result(full, full).verdict == "pass"
+
+
+# ---------------------------------------------------------------------------
+# row-level reciprocity across a stable h: sees the boundary-layer source rows
+# ---------------------------------------------------------------------------
+#
+# The cell-level stable above-h case keeps only cells that >= 50 forward
+# particles reach, and few forward particles from the boundary layer cross a
+# stable h: the forward rule drops every boundary-layer source row, so that case
+# cannot see the exchange across h. Summed over the columns, a source row has
+# thousands of particles. For a receptor row R just above h and the
+# boundary-layer rows S below it, reciprocity requires
+# b(S)·dz_R = f(S → R)·dz_S for each row (the cell relation summed over k). In
+# this steady column backward is the mirrored forward process, so the pooled
+# ratio over the boundary-layer rows is the downward/upward transfer ratio of
+# decision 0030, here with the forward mode for the upward leg.
+#
+# A diagnostic, not a test: it characterises the same quantity in the same
+# column as ``test_sigma_floor_gradient.py::test_exchange_across_a_stable_top_is_symmetric``
+# (decision 0030's default-suite gate), so a band calibrated on this code would
+# duplicate that gate (and be circular). Its use is the per-row breakdown,
+# which the pooled gate does not show (docs/VALIDATION.md §3). Run it with
+# ``scripts/validation/reciprocity/run_moving_h.py --rows``.
+
+ROW_COLUMNS = {
+    # name: (h m, u* m/s, H W m-2): the reciprocity cases' stable column (floor
+    # layer 1.23 m) and decision 0030's thin-floor column (0.68 m, under the stencil)
+    "stable": REGIMES["stable"],
+    "stable_thin_floor": (400.0, 0.45, -60.0),
+}
+ROW_RECEPTOR = 10  # h ... h + 40 m
+ROW_SOURCES = range(6, 10)  # h − 160 ... h, the boundary-layer rows below it
+
+
+@dataclass(frozen=True)
+class RowCase:
+    column: str
+    n_back: int
+    n_fwd: int  # per boundary-layer source row
+    n_steps: int = 120
+    dt: float = 60.0
+    n_substeps: int = N_SUBSTEPS_DEFAULT
+    seed: int = 0
+
+    @property
+    def grid(self) -> Grid:
+        # Rows h/10 deep up to 1.3 h; one column wider than any trajectory (no k).
+        # Particles then start spread far beyond the met grid in longitude; the
+        # column is horizontally uniform and every field is sampled at the grid's
+        # border outside it, so they see the same column (checked: σ and 1/ρ
+        # identical at 0° and 5000° E).
+        h = ROW_COLUMNS[self.column][0]
+        edges = tuple(float(v) for v in np.arange(0.0, 1.3 * h + 1e-6, h / 10))
+        return Grid(edges, 1.0e9, 0, 0)
+
+
+def row_transfer(case: RowCase, *, fd_drift_gradient_only: bool = False) -> dict:
+    """Row-level reciprocity across h: backward from the receptor row (h … h+40),
+    forward from each boundary-layer row h−160 … h, both counting ``dt/ρ`` for
+    ``n_steps`` (the cell-level procedure's counting, summed over columns).
+    Returns, per source row and pooled over them, the ratio
+    ``b(S)·dz_R / (f(S → R)·dz_S)`` (1 for exact reciprocity) with its standard
+    error (independent particles, delta method). ``fd_drift_gradient_only``
+    restores the drift gradient before decision 0030 in both directions."""
+
+    grid = case.grid
+    met = reciprocity_met(*ROW_COLUMNS[case.column])
+
+    def scheme() -> HannaScheme:
+        s = HannaScheme(n_substeps=case.n_substeps, static_substeps=False)
+        s._fd_drift_gradient_only = fd_drift_gradient_only
+        return s
+
+    gen = torch.Generator().manual_seed(5000 + case.seed)
+    zb = _release_heights(grid.z_edges, range(ROW_RECEPTOR, ROW_RECEPTOR + 1), case.n_back, gen)
+    zf = _release_heights(grid.z_edges, ROW_SOURCES, case.n_fwd, gen)
+    cb, _ = run_particles(scheme(), met, zb, forward=False, grid=grid, n_steps=case.n_steps,
+                          dt=case.dt, seed=51 + case.seed)  # fmt: skip
+    cf, _ = run_particles(scheme(), met, zf, forward=True, grid=grid, n_steps=case.n_steps,
+                          dt=case.dt, seed=61 + case.seed)  # fmt: skip
+    dz = grid.dz
+    sources = list(ROW_SOURCES)
+    b = cb[:, sources, 0] * dz[ROW_RECEPTOR]  # [N_b, S]
+    f = cf[:, ROW_RECEPTOR, 0].view(len(sources), case.n_fwd)  # [S, N_f]
+    f = f * torch.as_tensor(dz[sources], dtype=f.dtype)[:, None]
+
+    def ratio(num: torch.Tensor, den: torch.Tensor) -> tuple[float, float]:
+        r = float(num.mean() / den.mean())
+        rel = (float(num.var() / num.numel()) / float(num.mean()) ** 2
+               + float(den.var() / den.numel()) / float(den.mean()) ** 2) ** 0.5  # fmt: skip
+        return r, r * rel
+
+    rows = {s: ratio(b[:, i], f[i]) for i, s in enumerate(sources)}
+    # Pooled: Σ_S b(S) over Σ_S f(S → R). The forward rows are independent sets of
+    # n_fwd particles, so the sum of their means is the mean of row sums taken
+    # across them (one particle from each row), with the right variance.
+    pooled = ratio(b.sum(1), f.sum(0))
+    return {"pooled": pooled, "rows": rows, "column": case.column, "seed": case.seed,
+            "n_substeps": case.n_substeps, "fd_drift_gradient_only": fd_drift_gradient_only}  # fmt: skip

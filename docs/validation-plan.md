@@ -757,6 +757,23 @@ human before this plan was merged. They are fixed at the pre-registration.
        within its own 95% noise range. A small error of the same sign in
        every cell would pass step 3 and fail here.
 
+    *How the implementation differs (A6; provisional, to be agreed before
+    release validation, not yet a confirmed constant).* The tests
+    (`tests/test_reciprocity.py`, `tests/test_reciprocity_moving_h.py`) also
+    require at least 50 different *forward* particles to reach the receptor
+    from a cell, counted in a separate forward selection run with its own
+    seeds, because the forward map's noise cannot be estimated from a handful
+    of particles either. The verdict is set by the cells that pass both
+    rules (the jointly selected cells). Because the forward rule makes the
+    tested domain depend on transport, the moving-$h$ test records, per
+    source row, the backward-selected cells, the jointly selected cells and
+    the fraction of backward sensitivity the forward rule excludes, and it
+    adds a minimum coverage: fewer than 20 jointly selected cells is
+    "insufficient coverage" (no verdict, which fails both a production case
+    and a planted-fault check); a pass also needs the excluded cells to carry
+    at most 10% of the backward sensitivity of the backward-selected set.
+    The reasoning is in [VALIDATION.md](VALIDATION.md) §3.
+
     A companion test removes the sign change that the backward run needs,
     and must fail (task A6). That shows the test can detect a real error.
   - *Convergence:* the *rate* is the power with which the error changes as
