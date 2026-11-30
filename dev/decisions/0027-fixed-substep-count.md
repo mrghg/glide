@@ -104,30 +104,42 @@ needs $\Delta t/n > 15$ s, i.e. $n < 4$ at 60 s); it is kept for runs with
 **Revised for v1: the default is 32 (30 Nov 2026, Matt; task FREEZE).**
 `turbulence.n_substeps` now defaults to **32**, a 1.875 s sub-step at the 60 s
 outer step. The closed-column criterion above is met at 16 and at 32; what moves
-the default is the error on what an inversion uses, the predicted enhancement.
-- *Measured* (emission-pulse study, PR #89, `outputs/agents/PULSE/tables.md`;
-  7–10 M backward and forward particles per count, CPU and GPU): the predicted
-  enhancement at 32 is **−0.72% against 64** (95% interval −0.96 to −0.48%) and
-  **−0.97 ± 0.14% against 128**; at 16 it is −2.15 ± 0.14% against 64 and
-  −2.40 ± 0.15% against 128; 128 is +0.26 ± 0.14% against 64.
-- *Matt's tolerance:* 1% on the predicted enhancement, relative to 64.
-  32 meets it with a margin of about 0.3%; 16 does not.
-- *Against the converged limit* 32 sits on the line: −0.97 ± 0.14% against 128.
-  So its error is documented as **"about 1%"**, not "within 1%".
-- *Reciprocity at 32* (A6, PR #88, docs/VALIDATION.md §3): the moving-h surface
-  receptor's sum is 1–3% high at 16 and at 32 (pooled excess +1.8% and +1.7%,
-  ±0.4%, against +0.2% at 64), the near-surface well-mixed error that the
-  steady control shows too. Its slow test
-  (`test_moving_h_backward_footprint_equals_forward_concentration`) keeps it an
-  **expected failure** at the default count, with the same disposition as at 16:
-  a regression bound (≥ 0.8 of the cells agree, sum in 0.99–1.05) is asserted
-  before the imperative xfail, and release reporting lists it explicitly. PR #88
-  also records one entrained-receptor miss at 32 on seed 0 (sum 0.967), which it
+the default is the error on what an inversion uses.
+- *The observable and the reference the 1% applies to:* the **predicted receptor
+  enhancement computed from the written footprint** (the store × an emission
+  pulse, in the documented units), for the emission-pulse case of PR #89
+  (merged), **relative to the same prediction at 64 sub-steps**. Matt's
+  tolerance is 1% on that quantity. It is not a statement about any other
+  observable (the reciprocity sum below, cell-wise footprints, other cases).
+- *Measured* (PR #89, `outputs/agents/PULSE/tables.md`; 7–10 M backward and
+  forward particles per count, CPU and GPU): at 32 the prediction is **−0.72%
+  against 64** (95% interval −0.96 to −0.48%); the reviewer's paired analysis
+  gives **−0.70%, 95% interval −0.91 to −0.49%**. At 16 it is −2.15 ± 0.14%
+  against 64. So 32 meets the 1%-of-64 tolerance with about 0.3% to spare and 16
+  does not.
+- *Against 128* (the nearest to a converged limit measured) 32 is
+  **−0.97 ± 0.14%**, an interval that straddles the 1% line; 128 is +0.26 ±
+  0.14% against 64. So 32's error is documented as **"about 1%"**, not "within
+  1%" of the converged answer.
+- *A different observable, a known expected failure* (A6, PR #88,
+  docs/VALIDATION.md §3): the moving-column reciprocity diagnostic measures the
+  **reciprocity sum ratio** (backward footprint against forward concentration
+  over the tested cells), not the predicted enhancement, and 32 misses its
+  criteria. The surface receptor's sum is 1–3% high at 16 and at 32 (pooled
+  excess +1.8% and +1.7%, ±0.4%, against +0.2% at 64; 4 fails of 9 runs at 32
+  against 1 of 9 at 64, the null rate), the near-surface well-mixed error that
+  the steady control shows too. It is recorded as a **known expected failure**
+  at the default count: the slow test
+  (`test_moving_h_backward_footprint_equals_forward_concentration`) asserts a
+  regression bound (≥ 0.8 of the cells agree, sum in 0.99–1.05) before the
+  imperative xfail, and release reporting lists it explicitly. PR #88 also
+  records one entrained-receptor miss at 32 on seed 0 (sum 0.967), which it
   traces to that seed's shared forward runs (forward −1.3% at the surface and
   +1.4% at the entrained receptor against the seed mean, backward within 0.3%);
   the slow test runs seed 0, so at 32 it reads that miss (*not rerun here*).
 - *Fallback:* **64**, if a clearer margin against the converged limit is wanted
-  (−0.25 ± 0.14% against 128, and 1 fail of 9 in A6, the null rate).
+  (−0.25 ± 0.14% against 128, and 1 fail of 9 in A6's reciprocity runs, the
+  null rate).
 - *Cost:* at 32 the step is measured in the reference benchmark regenerated with
   this change (docs/VALIDATION.md §8, `dev/agent/progress/FREEZE.md`).
 - *After v1:* a better integrator could reach the same accuracy with fewer
