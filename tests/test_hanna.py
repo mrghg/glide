@@ -541,8 +541,9 @@ def test_static_and_dynamic_substeps_bit_identical_when_all_active(n_substeps: i
     stat = scheme._integrate_vertical_substeps(
         engine=engine, blh=blh, active_mask=torch.ones(n, dtype=torch.bool), **inp
     )
-    for a, b in zip(dyn, stat):
-        assert torch.equal(a, b)
+    for a, b in zip(dyn, stat, strict=True):
+        # The last element, σ at the end position, is None without `sigmas_at`.
+        assert (a is None and b is None) or torch.equal(a, b)
     assert torch.isfinite(dyn[0]).all()
     assert int(dyn[4][0] + dyn[4][3]) == n * n_substeps  # substeps_bl + substeps_ft
 
