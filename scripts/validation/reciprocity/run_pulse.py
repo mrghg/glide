@@ -4,6 +4,7 @@
         --n-substeps N --seed S [--n-back N_PER_MEMBER --members K] [--n-fwd N] \
         [--deposition trapezoid|endpoint] [--device cpu|cuda] [--zero-start] \
         [--no-backward] [--no-forward] [--tag TAG]
+    PYTHONPATH=src python scripts/validation/reciprocity/run_pulse.py --table [--ref N] DIR [DIR ...]
 
 The backward run goes through the production run path (``lpdm.main._run``)
 and writes ``OUT_DIR/bwd_<name>/footprints.zarr``; the prediction is read from
@@ -31,7 +32,78 @@ sys.path.insert(0, str(REPO / "tests"))
 import test_reciprocity_pulse as tp  # noqa: E402
 
 
+def _pool(values: list[float], ses: list[float], weights: list[float]) -> tuple[float, float]:
+    """Mean of independent run estimates weighted by particle count, and its s.e."""
+
+    w = np.asarray(weights, dtype=float) / np.sum(weights)
+    return float(np.dot(w, values)), float(np.sqrt(np.sum((w * np.asarray(ses)) ** 2)))
+
+
+def table(dirs: list[Path], ref: int = 64, half_width: float = 0.005) -> str:
+    """Pool every ``n<N>_s<S>.json`` (no tag) under ``dirs`` by sub-step count and
+    print the forward–backward difference and the change against ``ref``. Also the
+    backward particles per count for which the 95% half-width of the change
+    against ``ref`` is ``half_width`` (from the measured per-particle spread)."""
+
+    runs: dict[int, list[dict]] = {}
+    for d in dirs:
+        for p in sorted(d.glob("n*_s*.json")):
+            r = json.loads(p.read_text())
+            if r["args"].get("tag") or "backward" not in r or "forward" not in r:
+                continue
+            runs.setdefault(int(r["args"]["n_substeps"]), []).append(r)
+    stats = {}
+    for n, rs in sorted(runs.items()):
+        nb = [int(r["args"]["n_back"]) * int(r["args"]["members"]) for r in rs]
+        nf = [int(r["args"]["n_fwd"]) for r in rs]
+        b, bse = _pool([r["backward"] for r in rs], [r["backward_se"] for r in rs], nb)
+        f, fse = _pool([r["forward"] for r in rs], [r["forward_se"] for r in rs], nf)
+        cv_b = bse / b * np.sqrt(sum(nb))  # per-particle relative spread
+        stats[n] = dict(runs=len(rs), nb=sum(nb), nf=sum(nf), b=b, bse=bse, f=f, fse=fse, cv_b=cv_b)
+    lines = [
+        "| sub-steps | runs | backward particles | forward particles | backward (ppb) | forward (ppb) "
+        f"| (B − F)/F | backward vs {ref} | forward vs {ref} |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
+    r0 = stats.get(ref)
+    for n, s in stats.items():
+        d = s["b"] / s["f"] - 1
+        dse = (1 + d) * np.hypot(s["bse"] / s["b"], s["fse"] / s["f"])
+        cols = [f"{d:+.2%} ± {dse:.2%}"]
+        for key, sek in (("b", "bse"), ("f", "fse")):
+            if r0 is None or n == ref:
+                cols.append("—")
+                continue
+            c = s[key] / r0[key] - 1
+            cse = (1 + c) * np.hypot(s[sek] / s[key], r0[sek] / r0[key])
+            cols.append(f"{c:+.2%} ± {cse:.2%}")
+        lines.append(
+            f"| {n} | {s['runs']} | {s['nb']:,} | {s['nf']:,} | {s['b'] * 1e9:.4f} ± "
+            f"{s['bse'] * 1e9:.4f} | {s['f'] * 1e9:.4f} ± {s['fse'] * 1e9:.4f} | "
+            + " | ".join(cols)
+            + " |"
+        )
+    z = 1.959964
+    for n, s in stats.items():
+        if r0 is None or n == ref:
+            continue
+        need = 2 * (z * max(s["cv_b"], r0["cv_b"]) / half_width) ** 2
+        lines.append(
+            f"\n{n} vs {ref}: per-particle relative spread of the backward prediction "
+            f"{s['cv_b']:.2f} ({ref}: {r0['cv_b']:.2f}); a 95% half-width of "
+            f"{half_width:.1%} on the change needs about {need:,.0f} backward particles per count."
+        )
+    return "\n".join(lines)
+
+
 def main(argv: list[str] | None = None) -> int:
+    if argv is None and len(sys.argv) > 1 and sys.argv[1] == "--table":
+        rest = sys.argv[2:]
+        ref = 64
+        if rest[:1] == ["--ref"]:
+            ref, rest = int(rest[1]), rest[2:]
+        print(table([Path(p) for p in rest], ref=ref))
+        return 0
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("out", type=Path)
     ap.add_argument("--n-substeps", type=int, required=True)

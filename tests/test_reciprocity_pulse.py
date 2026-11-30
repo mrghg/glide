@@ -665,3 +665,39 @@ def test_pulse_prediction_matches_forward_and_planted_faults_fail_quick(tmp_path
     assert abs(prod.ratio - 1.0) <= QUICK_BAND, prod.summary()
     for name in FAULTS:
         assert abs(res[name].ratio - 1.0) > QUICK_BAND, (name, res[name].summary())
+
+
+# The release check: the plan's sum criterion (the difference inside its 95% noise
+# range) on a comparison that resolves differences of a few per cent. A comparison
+# whose relative noise exceeds MAX_DIFF_SE_REL, or that fewer than MIN_REACHING
+# forward particles reach, is insufficient: it fails the production check and the
+# planted-fault check alike (as A6's coverage verdict).
+SLOW_COUNTS = {"n_back": 25_000, "members": 8, "n_fwd": 200_000, "n_substeps": 16, "seed": 0}
+MAX_DIFF_SE_REL = 0.015
+MIN_REACHING = 10_000
+
+
+def _verdict(c: PulseComparison) -> str:
+    if c.diff_se / c.forward.mean > MAX_DIFF_SE_REL:
+        return "insufficient"
+    if int((c.forward.a_left > 0).sum()) < MIN_REACHING:
+        return "insufficient"
+    return "pass" if c.agrees else "fail"
+
+
+@slow
+def test_pulse_enhancement_from_the_written_footprint_equals_the_forward_tracer(
+    tmp_path: Path,
+) -> None:
+    """Release check (GLIDE_SLOW_TESTS=1, a few minutes on 8 threads), at the
+    default 16 sub-steps: the enhancement predicted from footprints.zarr with
+    the documented units agrees with the forward tracer within its 95% noise
+    range; the planted faults (one age bin too old; the density applied
+    twice) are detected on the same, adequately resolved comparison."""
+
+    res = pulse_comparisons(tmp_path, **SLOW_COUNTS)
+    for name, c in res.items():
+        print(name, _verdict(c), c.summary())
+    assert _verdict(res["production"]) == "pass", res["production"].summary()
+    for name in FAULTS:
+        assert _verdict(res[name]) == "fail", (name, res[name].summary())
