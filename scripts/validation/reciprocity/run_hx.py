@@ -5,6 +5,7 @@
         [--device cpu|cuda] [--shift M] [--fwd-shift M] [--boxes 500,1000,2000] \
         [--chunk N] [--no-backward] [--no-forward] [--tag TAG]
     PYTHONPATH=src python scripts/validation/reciprocity/run_hx.py --table [--ref N] DIR [DIR ...]
+    PYTHONPATH=src python scripts/validation/reciprocity/run_hx.py --summary [--ref N] DIR [DIR ...]
 
 The backward run goes through the production run path (``lpdm.main._run``) and
 writes ``OUT_DIR/bwd_<name>/footprints.zarr``; ``--shift`` plants the
@@ -159,6 +160,59 @@ def table(dirs: list[Path], ref: int = 64, eulerian: bool = False) -> str:
     return "\n".join(lines)
 
 
+def summary(dirs: list[Path], ref: int = 64, box: str | None = None) -> str:
+    """Per patch and sub-step count: the backward prediction with production
+    releases (u' = v' = w' = 0) and with Eulerian releases, the production forward
+    (column at each particle, ``box`` m receptor box, the case default if None),
+    their relative differences, and each against ``ref`` sub-steps."""
+
+    prod, eul = _load(dirs, False), _load(dirs, True)
+    prod = [r for r in prod if not r["args"].get("shift") and not r["args"].get("fwd_shift")]
+    case = hx.CASES[(prod or eul)[0]["args"].get("case", "far")]
+    box = box or f"{case.box_m:g}"
+    counts = sorted({int(r["args"]["n_substeps"]) for r in prod + eul})
+
+    def by_n(runs, side, patch, n):
+        return pooled([r for r in runs if int(r["args"]["n_substeps"]) == n], side, patch, box)
+
+    def rel(a, b):
+        if a is None or b is None:
+            return "—"
+        d = a["mean"] / b["mean"] - 1
+        return f"{d:+.2%} ± {(1 + d) * np.hypot(a['se'] / a['mean'], b['se'] / b['mean']):.2%}"
+
+    def ppb(e):
+        if e is None:
+            return "—"
+        return f"{e['mean'] * 1e9:.3f} ± {e['se'] * 1e9:.3f} ({e['n'] / 1e6:.1f} M)"
+
+    lines = []
+    for patch in case.patches:
+        lines += [
+            f"### {patch} patch",
+            "",
+            "| sub-steps | backward, w′=0 release (ppb) | backward, Eulerian release (ppb) "
+            "| forward (ppb) | (B₀ − F)/F | (B_E − F)/F | B₀ vs "
+            f"{ref} | B_E vs {ref} | F vs {ref} |",
+            "|---|---|---|---|---|---|---|---|---|",
+        ]
+        r0 = {
+            "b0": by_n(prod, "backward", patch, ref),
+            "be": by_n(eul, "backward", patch, ref),
+            "f": by_n(prod, "forward", patch, ref),
+        }
+        for n in counts:
+            b0 = by_n(prod, "backward", patch, n)
+            be = by_n(eul, "backward", patch, n)
+            f = by_n(prod, "forward", patch, n)
+            cols = [str(n), ppb(b0), ppb(be), ppb(f), rel(b0, f), rel(be, f)]
+            for e, k in ((b0, "b0"), (be, "be"), (f, "f")):
+                cols.append("—" if n == ref else rel(e, r0[k]))
+            lines.append("| " + " | ".join(cols) + " |")
+        lines.append("")
+    return "\n".join(lines)
+
+
 def _merge(a: dict, b: dict) -> dict:
     m, se = _pool([a["mean"], b["mean"]], [a["se"], b["se"]], [a["n"], b["n"]])
     return {"mean": m, "se": se, "n": a["n"] + b["n"], "runs": a["runs"] + b["runs"]}
@@ -168,6 +222,8 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("dirs", type=Path, nargs="+")
     ap.add_argument("--table", action="store_true")
+    ap.add_argument("--summary", action="store_true")
+    ap.add_argument("--dt", type=int, default=0, help="outer step (s), default the case's")
     ap.add_argument("--ref", type=int, default=64)
     ap.add_argument("--n-substeps", type=int, default=64)
     ap.add_argument("--seed", type=int, default=0)
@@ -186,6 +242,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--eulerian-release", action="store_true")
     ap.add_argument("--tag", default="")
     args = ap.parse_args(argv)
+    if args.summary:
+        print(summary(args.dirs, args.ref))
+        return 0
     if args.table:
         print(table(args.dirs, args.ref, args.eulerian_release))
         return 0
@@ -198,6 +257,8 @@ def main(argv: list[str] | None = None) -> int:
     rec: dict = {"args": vars(args) | {"dirs": [str(d) for d in args.dirs]},
                  "lpdm": lpdm.__file__}  # fmt: skip
     case = hx.CASES[args.case]
+    if args.dt:
+        case = hx.replace(case, dt_s=args.dt)
     if not args.no_backward:
         t0 = time.time()
         store = hx.backward_run(
