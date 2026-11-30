@@ -1,33 +1,33 @@
 {
   "fixture": "ab_multisite_perf/cuda",
-  "created_utc": "2026-11-30T13:19:29Z",
+  "created_utc": "2026-11-30T17:50:53Z",
   "config": "configs/ab_multisite_perf.yaml",
   "config_file_sha256": "dbdd7f45326f41a622e999b17262e1a57c66c37e449746b69b4ecd24f2d903eb",
-  "resolved_config_sha256": "414b090ead71f4074265fd26d9f6a7dbef3844003588194b2bc045a008928593",
+  "resolved_config_sha256": "e4a31c8bb4d2c321a4d5d36acb79f5a62dc45aa3605c9e54b76a1eab6502f375",
   "device": "cuda",
   "runtime_device": "cuda",
   "seed": 42,
-  "git_rev": "cb6223f602bba6000cd4294a426980d0ed844877",
+  "git_rev": "383fb5706f72c8bbfe95a38ec530edec8d84a882",
   "src_dirty": false,
-  "git_rev_fixed_at": "0eaff2c89113abb82309741acb8dc7a55494b6c1",
+  "git_rev_fixed_at": "d3e41c0b1154fc7f7051812e3131d976db1a7aaf",
   "torch_version": "2.14.1+cu126",
-  "torch_num_threads": 72,
+  "torch_num_threads": 8,
   "cuda_version": "12.6",
   "gpu_name": "NVIDIA GH200 120GB",
   "python": "3.11.17",
   "data_location": "outputs/golden/ab_multisite_perf/cuda",
   "files": {
     "footprint.npz": {
-      "sha256": "d25d334097044d9b7f78fe369a699635345269c4695e9409bf30f61e7bfe5f55",
-      "bytes": 19656553
+      "sha256": "10034b9025aa3aea4436a8b39cee21465f858c9d216c7699ca26c3e2859b698d",
+      "bytes": 19655439
     },
     "endpoint_particles.parquet": {
-      "sha256": "389ff0dea5854145ba2106418544973d6bda2beeaf7398df7a041468f2fe53aa",
-      "bytes": 39571360
+      "sha256": "e3f68c4e60d8e0cac5d59fbd6114ed84223ad3c3743e25b6af68601fbc52b30f",
+      "bytes": 39570753
     },
     "run_metadata.json": {
-      "sha256": "96f1ccd90c04bde0dfb609bf3f8bce4b54643be9ca9a6aa6ba02127df62623c3",
-      "bytes": 19155
+      "sha256": "310e965ccb89337144517840d8258ad142a4ec4103848274bd02794bb5d2879a",
+      "bytes": 19166
     }
   },
   "footprint": {
@@ -46,10 +46,10 @@
       "longitude"
     ],
     "dtype": "float32",
-    "nonzero_cells": 4982930,
-    "total": 57207269.54165989,
-    "per_release_total_min": 352170.35345443396,
-    "per_release_total_max": 434336.2648083663,
+    "nonzero_cells": 4982161,
+    "total": 57218224.363490716,
+    "per_release_total_min": 353028.80510913115,
+    "per_release_total_max": 434684.11338957155,
     "units": "s m3 kg-1",
     "density_weighting": "dry_air"
   },
@@ -82,10 +82,14 @@
     }
   ],
   "run": {
-    "from_output": "outputs/agents/FIXREGEN/regen-cb6223f/ref",
-    "env_when_fixed": {},
-    "peak_device_allocated_bytes": 912683520,
-    "peak_device_reserved_bytes": 4699717632,
+    "from_output": "outputs/agents/FREEZE/regen-383fb57/ref",
+    "env_when_fixed": {
+      "GLIDE_COMPILE": "1",
+      "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True",
+      "OMP_NUM_THREADS": "8"
+    },
+    "peak_device_allocated_bytes": 889643520,
+    "peak_device_reserved_bytes": 4972347392,
     "steps": 17280
   }
 }
