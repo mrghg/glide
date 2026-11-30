@@ -4,18 +4,45 @@
 - queue: A (ad-hoc, from the Codex reciprocity/sub-step recommendation of 30 Nov 2026, "High
   priority before freeze")   model: claude-opus-5-5   branch: agent/A6-hx (from agent/A6-pulse, PR #89)
 - started: 2026-11-30   updated: 2026-11-30
-- plan: tests/test_reciprocity_hx.py (steady met with h(x) 400 → 1,000 m along a 5 m/s westerly,
-  receptor 650–750 m, upwind and downwind surface patches; backward through `lpdm.main._run`
-  writing footprints.zarr; steady forward tracer through the production step); 64/32/16 study on
-  the GPU (scripts/validation/reciprocity/run_hx.py); planted shifted-column fault and paired
-  splitting measurement on the CPU (hx_paired.py); outputs/agents/HXREC/.
+- plan: tests/test_reciprocity_hx.py (steady met, uniform 5 m/s westerly, h(x) 400 → 1,000 m along
+  the wind; receptor 650–750 m; a surface patch under the shallow and one under the deep layer);
+  backward through `lpdm.main._run` writing footprints.zarr (PULSE's `WindowReader`, `pulse_config`),
+  steady prediction from the store with the documented units; steady forward tracer through the
+  production step in forward mode, started over the patch in x (the met varies in x) with the y
+  start integrated as PULSE does; GPU study at 16/32/64/128 (run_hx.py), paired CPU runs for the
+  faults and the outer-step splitting (hx_paired.py); outputs/agents/HXREC/.
 - done:
-  - harness and study script (commit 96d976f); smoke at 16 and 64 sub-steps.
-- verified:
-- docs:
+  - harness, study and paired scripts; `near` case (transition 7 km upwind, 2.75 km wide on a 0.01°
+    met grid), `far` case (20 km upwind, 11 km wide, 0.04°: insensitive to the transition, kept as a
+    mass budget), `uniform` control (h = 1,000 m), `uniform_rho` diagnostic (ρ_d constant in the BL).
+  - `eulerian_release` diagnostic (backward releases from the Eulerian Gaussian via
+    `initialize_state` + the first-step carry), `column_shift` planted faults (shift, frozen column).
+  - study: near case 16/32/64/128 sub-steps, production and Eulerian release, 2–8 M particles per
+    count; uniform, uniform_rho, 30 s outer step; far case at 32/64; paired fault/splitting runs.
+- results (measured, near case, 64 sub-steps):
+  - production release (w′ = 0) vs forward: upwind −2.96% ± 0.15%, downwind −16.4% ± 0.2%;
+    with Eulerian release: −1.84% ± 0.16%, −1.18% ± 0.27%. The downwind gap is the release start
+    (uniform control: −16.0% → −0.3%), not the horizontal variation.
+  - outer-step splitting: the column is read after the advection, so forward and backward see the
+    transition U·Δt = 300 m apart: backward read 300 m downwind +1.09% ± 0.32%, forward read 300 m
+    upwind −1.23% ± 0.43% on the upwind patch (paired). Not a sub-step error.
+  - residual ≈ −1% shared with the uniform column; unchanged with ρ_d constant and with Δt = 30 s.
+  - sub-step change of the production prediction vs 64: 32: +0.09% ± 0.15% (up), −0.51% ± 0.27%
+    (down); 16: −0.47%, −1.92%; 128: +0.14%, +0.11%. 32 meets 1%; 16 fails it (downwind).
+  - faults: h frozen at the receptor's column +9.3% (slow test fails it); one met cell (787 m)
+    +2.60% ± 0.27% (paired); start-of-step column +1.09% ± 0.32% (paired).
+- verified: default-suite tests pass; slow test v1 (8 × 25k) passed upwind, downwind
+  "insufficient" → counts raised (v2 running).
+- docs: docs/VALIDATION.md §3 (new section), docs/physics.md §4 (paragraph) and §8 (zero-start row).
 - handoff:
 - proposed follow-ups:
+  - decide the release start before the freeze (Eulerian Gaussian at release vs w′ = 0).
+  - read the column at the advection midpoint (second-order splitting) — a physics change.
+  - isolate the ≈1% elevated-receptor residual with A6's cell-level machinery in a uniform column.
 - reference issues: none
-- incidents:
+- incidents: the first (far) design was insensitive to the transition (deep layer well mixed long
+  before the receptor: a one-cell shift of h moved it +0.6% ± 0.5%); caught by the planted fault,
+  redesigned (near case). A queue-restart wait (`pgrep -f` matching its own command line) idled the
+  GPU for 8 minutes.
 - question:
 - handled:

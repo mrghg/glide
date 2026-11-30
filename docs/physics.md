@@ -678,6 +678,27 @@ while planted unit and age-bin faults move the prediction by 5–22%
 −2.2% at 16 and −0.7% at 32 relative to 64
 ([VALIDATION.md §3](VALIDATION.md#3-the-analytic-verification-tests)).
 
+**Reciprocity across a horizontal change in $h$**
+(`tests/test_reciprocity_hx.py`, task HXREC). In every test above the met is
+horizontally uniform. Here, in a steady uniform wind, $h$ rises from 400 to
+1,000 m over 2.75 km of the wind's path, and the receptor is a 650–750 m inlet
+7 km downwind of the transition, with one surface patch under the shallow
+layer and one under the deep layer; the comparison is the PULSE one (the
+written store with its documented units against a forward tracer), in steady
+state. Three things come out of it (measured). The production release, at
+$u' = v' = w' = 0$, under-predicts the deep-layer patch 1–5 km upwind by 16%,
+the same with $h$ uniform; started from the Eulerian Gaussian, as the
+theorem above assumes, the two directions agree to about 1%. The column is
+read once per outer step, after the advection: forward in time that is the
+step's end and backward its start, so the two directions see a horizontal
+change $U\Delta t$ apart (300 m here), worth about 1.1% on the shallow-layer
+patch: a first-order splitting error in $\Delta t$ that sub-stepping does not
+touch. And a residual of about 1% for this elevated inlet, which the uniform
+column shares, is not yet explained. Reading $h$ with the horizontal
+variation ignored (frozen at the receptor's column) moves the shallow-layer
+patch by 9%, which the test catches; no horizontally uniform case can
+([VALIDATION.md §3](VALIDATION.md#3-the-analytic-verification-tests)).
+
 **Mass bookkeeping.** Each particle carries a weight $m_p = 1/N$, where $N$ is
 the number of particles in that release — so one particle represents $1/N$ of the
 released mass and the weights of a release sum to 1. It is set at release and
@@ -1390,7 +1411,7 @@ Stated plainly, because they bound what the model can be trusted for.
 | Turbulence support fields ($\rho$, free-troposphere $\sigma/T_L$, meander $\sigma$) built once per meteorology hour at the window midpoint | A met-cadence approximation (<1%/hr drift), matching how FLEXPART-class models refresh turbulence fields. Per-particle interpolation through those fields is unchanged. |
 | Deep convection assigns each particle to the nearest meteorology column | Each (lon, lat) column has its own parcel lift, trigger and matrix (task A02), fired once per meteorology interval read from the store. A particle near a column boundary takes the nearest column's matrix rather than a blend. See [convection.md](convection.md) §1 and §7. |
 | Each step's residence is counted from at most two positions: the step's end (`output_grid.deposition.position: endpoint`, the default) or half at each end (`trapezoid`; decision 0029) | The cell indicator is sampled at 60 s, so a particle crossing a cell or bin edge during a step is credited by where its sample points fall, not by when it crossed. Scored against fine-time residence on the same trajectories (§7): `endpoint` misses the first half step at the release point (−10.8% in the receptor's 0–40 m cell and −1.25% on the 0–40 m total of the smoke run) and is otherwise within ±0.2%; the removed `step_mean` undercounted the 0–40 m layer wherever a step's vertical displacement is comparable to it (−3 to −5% outside the receptor's cell on the smoke run, up to −15% in strong turbulence); `trapezoid` is within 0.5% in every region scored. Where cells are only a few steps wide, single crossings leave errors of a few per cent per cell for every rule (±2% with 1 km cells at 3 m s⁻¹), and with deterministic along-wind motion (the analytic plume) they alias. |
-| Initial $u', v', w' = 0$ rather than sampled from the local $\sigma$ | Particles equilibrate within one $T_L$ (typically ~100 s), which is shorter than the release window. |
+| Initial $u', v', w' = 0$ rather than sampled from the local $\sigma$ | Particles equilibrate within one $T_L$ (typically ~100 s), which is shorter than the release window. That does not make it harmless for near-field sources of an elevated inlet: for a 650–750 m inlet in a 1,000 m convective layer, the sensitivity to a surface patch 1–5 km upwind is 16% low against a forward tracer and against the same run started from the Eulerian Gaussian, and about 1% for patches 7–19 km upwind (task HXREC, measured; [VALIDATION.md §3](VALIDATION.md#3-the-analytic-verification-tests)). Open before the freeze. |
 | Virtual temperature approximated as $T$ in the Obukhov length | Humidity correction is small; deferred. |
 | Horizontal turbulence on the grid axes (`turbulence.horizontal_frame: grid`, kept to reproduce runs made before 28 Nov 2026; the default is now `wind`) | Hanna's along-wind statistics are applied east–west and the cross-wind ones north–south, so stable and neutral plume spread depends on the wind direction relative to the grid (§3.4). `wind`, the default, applies them along and across the wind, as FLEXPART does (decision 0032). |
 | No horizontal well-mixed drift, for either frame | Particles collect slowly where horizontal $K$ is small (the meander row below is the same effect). With `wind`, $K$'s orientation follows the wind, which adds a sink at calm points of $2\pi(K_u - K_v)$ times the concentration, a disk of tracer of about 220 m (stable) to 540 m (neutral) radius per hour (decision 0032, derived; measured in a test vortex). In three calm or turning-wind winter cases at UK sites no deficit was found near the receptor or in the plume core (decision 0032, "Calm and turning-wind cases"). |
