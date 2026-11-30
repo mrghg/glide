@@ -764,15 +764,13 @@ with this repository — see [../data/README.md](../data/README.md).
 
 ## 8. Golden fixtures
 
-> **Stale since PR #69 (2026-11-25).** The sub-stepping fix and the
-> boundary-layer-top interface (decisions 0027, 0028) change the output by far
-> more than any tolerance (reference config, 0–40 m: +48%). The fixtures below
-> describe the physics before that change. They will be regenerated once, after
-> the residence-counting decision (A2); until then a comparison against them
-> reports the change, not a pass. The convection decisions 0031, 0033 and 0034
-> (FLEXPART's cloud-base trigger as the default, under which the smoke run now
-> meets convecting columns) also change the output; they are included in the
-> same single regeneration.
+> **Regenerated on 30 Nov 2026 (task FIXREGEN)** with the defaults of that day:
+> trapezoid counting summed in float64 (decision 0029), 16 turbulence sub-steps
+> (0027), the boundary-layer-top interface and its drift gradient (0028, 0030),
+> wind-aligned horizontal turbulence (0032), the convection changes 0031, 0033 and
+> 0034, the u′/v′ σ-ratio rescale (0035) and positions in the local metric frame
+> (A4). Every earlier fixture is superseded. The sub-step count may move to 32 for
+> v1; regenerate then with `scripts/agent/regenerate_golden.sh` (below).
 
 A golden fixture freezes the output of a named configuration at one git rev, on
 one device, with the configuration's fixed seed. Any later change is compared
@@ -793,6 +791,7 @@ Source `scripts/gpu_env.sh` first for a CUDA run.
 | `make_golden.py --config <yaml> --device cpu\|cuda [--large]` | runs the config and stores `footprint.npz` (the dense footprint [release, time_ago, z_bin, lat, lon], float32, compressed, with the release times), `endpoint_particles.parquet`, `run_metadata.json` and `manifest.json` in `tests/golden/<config>/<device>/`. With `--large` only the manifest goes there and the data go to `<outputs>/golden/<config>/<device>/` (`$GLIDE_AGENT_OUTPUTS`, or the main checkout's `outputs/`). `--from-output <run>` builds the fixture from a finished run instead. |
 | `compare_golden.py <fixture dir> [--output <run>]` | runs the fixture's config on its device at the current checkout (or takes a finished run), checks the fixture's checksums, and prints for every release the maximum absolute and relative footprint differences and the difference of the integrated sensitivity (the release's total), the largest value of each criterion, and PASS or FAIL (exit status 0 or 1). |
 | `benchmark.py --config <yaml> --device cuda` | runs with `GLIDE_PHASE_TIMERS=1` and prints, in Markdown, footprints per second (releases ÷ process wall time, start-up, compilation and writing included), the phase table, peak host RSS and peak GPU memory. `--from-log <run>.log` re-reports a finished run. |
+| `regenerate_golden.sh <out dir> <step>...` | regenerates everything in one go, at HEAD with `src/` committed: `cpu-smoke` and `cpu-smoke-check` (make, then rerun and require bit identity), `cuda-smoke` and `cuda-smoke-check`, `ref` (the benchmark run on `ab_multisite_perf`, phase timers with the GPU synchronised, which is also the reference fixture's run) and `ref-check` (a second benchmark run, compared with the new reference fixture). CUDA steps take the shared GPU lock and a timeout. The reference data are copied beside themselves as `<dir>-superseded-<rev>` before they are overwritten. |
 
 The manifest records the git rev (and whether `src/` was modified), the SHA-256
 of the YAML file and of the resolved configuration (paths and device left out),
