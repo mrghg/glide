@@ -69,6 +69,38 @@ matrix memory scales with the occupied columns, not with the firing area. On a
 synthetic EUROPE window with 90% of columns firing and particles in 1,808 of them,
 the event's GPU peak fell from 3.6 to 0.5 GB on the default 40-level grid and from
 41.2 to 1.7 GB on 137 levels (PR #54 review).
+
+**Memory at scale (task CONVMEM).** Since the FLEXPART trigger (decision 0034)
+convection fires in about half of all column-hours, so the occupied firing
+columns U are many more. On `configs/ab_multisite_perf.yaml` (GH200, 1.44
+million particles per batch, January 2024) U was 9,200 per event at the median
+and 28,300 at most, with 50% of the 150,974 EUROPE columns firing. Building the
+matrices holds about ten float64 [U, Z, Z] tensors at once (the rate, the
+generator, its scaled copy, the uniformised matrix, the Taylor term and sum, and
+the squaring's product and selection), so the peak is about 10·U·Z²·8 bytes:
+3.4 GiB at 40 levels and 13.7 GiB at 80 levels (measured; per-event records in
+`outputs/agents/CONVMEM/`; the whole-event peaks `mc_peak_bytes` in the
+`ref40` and `lev80` records are lower bounds, because that probe version reset
+the peak counter inside the event, while the matrix peaks are exact). The worst case is every firing column occupied,
+up to U = 81,742 on this month of EUROPE: 9.7 GiB at 40 levels, 39 GiB at 80,
+114 GiB at 137 levels, which is more than the GH200's 96 GiB. Host memory on the
+CPU path scales the same way: 60,000 columns at 40 levels took 7.46 GiB of RSS
+above the process's 0.63 GiB before the build (sampled RSS, fresh process). The matrices are therefore built in chunks of at most
+`TRANSITION_CHUNK_ELEMENTS // Z²` columns (20,971 at 40 levels, 5,242 at 80,
+1,787 at 137), so each temporary is at most 256 MiB and the transient peak stays
+at 2.1–2.7 GiB plus the result whatever U is (measured on the GH200 with
+synthetic columns: U = 150,974 at 80 levels peaks at 5.9 GiB instead of an
+extrapolated 72 GiB; 60,000 at 80 levels at 3.7 GiB instead of 28.7 GiB, in the
+same time or less; on the CPU the 60,000-column case above takes 3.30 GiB).
+The last chunk is shorter (it is not padded: the
+convection code is not compiled, so a fixed shape would buy nothing and cost up
+to twice the matrix time). U is already known on the host, so chunking adds no
+synchronisation. Each matrix depends only on its own column, so the result is
+bit-identical to the unchunked build (`tests/test_convection_closure.py`). The
+[U, Z, Z] result itself is kept in the working dtype (4·U·Z² bytes in float32:
+10.6 GiB for every EUROPE column at 137 levels), which is the next limit.
+Convection takes 2.6% of the wall time at 40 levels (34 s of 1,325 s, 0.12 s
+per event).
 A particle belongs to the column of the nearest meteorology
 grid point, and its host layer is that column's level nearest its height.
 

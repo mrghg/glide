@@ -54,7 +54,9 @@ def main() -> None:
             rel = a[m] / b[m] - 1.0
             worst[r, z] = rel[np.argmax(np.abs(rel))]
     out = {}
-    print(f"A={args.a}\nB={args.b}\nworst-cell signed rel diff % (A/B-1), cells > {args.frac} of layer max, outside receptor 3x3")
+    print(
+        f"A={args.a}\nB={args.b}\nworst-cell signed rel diff % (A/B-1), cells > {args.frac} of layer max, outside receptor 3x3"
+    )
     for site in sorted(set(sites)):
         sel = sites == site
         for z in range(n_z):

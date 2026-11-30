@@ -106,7 +106,15 @@ wall. What remains:
 - **Convection is not a top consumer.** Re-profiled in task A1 on the same
   run: 16.9 s (1.5% of wall), 58.6 ms per met window, of which the vectorised
   parcel lift is 38.7 ms. (Task A02 measured 63–78 ms per window on the A01
-  comparison config.)
+  comparison config.) Re-measured in task CONVMEM (30 Nov 2026), now that
+  the FLEXPART trigger fires in half of all column-hours: 36.3 s (2.9% of
+  1,231 s), 126 ms per window; up to 28,300 occupied firing columns per event.
+  The transition matrices took up to 3.4 GiB of device memory at 40 levels and
+  13.7 GiB at 80, and would take 114 GiB at 137 levels with every firing
+  column occupied, so they are now built in fixed-size column chunks
+  (bit-identical), which keeps the transient near 2.5 GiB at any size
+  ([docs/convection.md](docs/convection.md) §1). Whole run at main + CONVMEM:
+  1,238 s, 0.116 footprints/s (WM's 16-sub-step baseline: 1,239 s, 0.116).
 
 ---
 
