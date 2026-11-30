@@ -174,38 +174,54 @@ scheme has none, and with one the split above and the rescale would change
 - *Static/dynamic parity*: bit-identical, both switch settings, both frames
   (stable column, particles on both sides of $h$); the wind-frame parity tests of
   decision 0032 (degrees, metric, bf16; uniform and sheared wind) pass with the
-  correction on.
+  correction on. This test uses zero wind with every particle active, so parity
+  for *inactive* particles under the correction is covered by argument only
+  (*argued*): on the static path an inactive particle has $\Delta t = 0$, its
+  $z$ does not move, both $\sigma$s of each ratio are the same evaluation at the
+  same height, so the ratio is exactly 1, and the end-of-step `where` restores its
+  state anyway.
 
 **Effect** (*measured*; paired runs, same seed with and without the correction,
-CPU, 20,000 particles, 24 h backward, code e56b6eb; the change is the correction
-minus the A/B switch; seed noise is the rms difference between seeds with the
-correction, which is √2 times one run's noise):
+CPU, 20,000 particles, 24 h backward, code e56b6eb; each change is the
+correction minus the A/B switch, in per cent. Paired values are given as
+mean ± sd over the 3 seeds, with SE = sd/√3 the standard error of the paired
+mean and t = mean/SE; with 2 degrees of freedom |t| = 4.3 is p = 0.05. Each
+paired mean is judged against its SE, not against the unpaired seed-to-seed
+spread, which is quoted only for scale; `outputs/agents/HTURB/logs/paired_se.log`):
 
-| | Mace Head smoke, 10 m, 1 Jan 2024 00 UTC (3 seeds) | Tacolneston 185 m, stable night 31 Jan 2024 03 UTC (3 seeds) |
+| | Mace Head smoke, 10 m, 1 Jan 2024 00 UTC | Tacolneston 185 m, stable night 31 Jan 2024 03 UTC |
 | --- | --- | --- |
-| 0–40 m footprint | +0.04, +0.05, −0.09% (mean +0.00 ± 0.08) | −0.20, +0.09, −0.43% (mean −0.18 ± 0.26) |
-| seed to seed, 0–40 m (rms) | 0.48% | 0.50% |
-| total footprint | −0.01, −0.01, +0.01% | 0.00, −0.01, 0.00% |
-| seed to seed, total (rms) | 0.04% | 0.01% |
-| 0–40 m plume width, major / minor (footprint-weighted principal-axis s.d.) | +0.00 ± 0.02% / +0.09 ± 0.08% (seed rms 0.22 / 0.61%) | −0.18 ± 0.18% / +0.09 ± 0.37% (seed rms 0.50 / 0.34%) |
-| endpoint spread at 24 h, major / minor | −0.12 ± 0.17% / −0.17 ± 0.08% (seed rms 0.44 / 0.33%) | −0.01 ± 0.74% / −0.24 ± 0.68% (seed rms 0.46 / 0.97%) |
+| 0–40 m footprint, per seed | +0.04, +0.05, −0.09 | −0.20, +0.09, −0.43 |
+| 0–40 m footprint, mean ± sd (SE; t) | +0.00 ± 0.08 (0.05; 0.0) | −0.18 ± 0.26 (0.15; −1.2) |
+| total footprint, mean ± sd (SE; t) | −0.00 ± 0.01 (0.008; −0.2) | −0.00 ± 0.003 (0.002; −0.7) |
+| 0–40 m plume width major, mean ± sd (SE; t) | +0.00 ± 0.02 (0.01; 0.4) | −0.18 ± 0.18 (0.11; −1.7) |
+| 0–40 m plume width minor, mean ± sd (SE; t) | +0.09 ± 0.08 (0.05; 2.0) | +0.09 ± 0.37 (0.22; 0.4) |
+| endpoint spread at 24 h, major, mean ± sd (SE; t) | −0.12 ± 0.17 (0.10; −1.3) | −0.01 ± 0.74 (0.43; 0.0) |
+| endpoint spread at 24 h, minor, mean ± sd (SE; t) | **−0.165 ± 0.079 (0.045; −3.6, p ≈ 0.07)** | −0.24 ± 0.68 (0.39; −0.6) |
+| for scale: seed-to-seed rms, 0–40 m / total | 0.48 / 0.04 | 0.50 / 0.01 |
 | 0–40 m cell-by-cell L1, paired / seed to seed | 0.007 / 0.042 | 0.016 / 0.031 |
 
-Every change is within seed noise (`outputs/agents/HTURB/logs/compare_mhd.log`,
-`compare_tac.log`; configs `outputs/agents/HTURB/configs/`, runs
-`outputs/agents/HTURB/runs/`). At 24 h on a 0.35° grid the horizontal spread
-comes from the resolved wind and the meander, and Hanna's horizontal $K$ adds
-little to it (decision 0032). Where the boundary-layer turbulence itself sets the
-spread the effect is a few per cent: in the idealised stable column (no mean
-wind, 3 seed pairs, `outputs/agents/HTURB/logs/column_spread.log`) the s.d. of
-the horizontal displacement after 1 h is 2–4% smaller with the correction for
-particles started below $0.75h$ (along-wind 0.963–0.977, cross-wind 0.974–0.984
-of the uncorrected value, pair-to-pair s.d. ≤ 0.003) and 2–4% larger at 10–30 min
-for those started in the top quarter (which the old code moved downwards with the
-small $u'$ of the top); in the neutral column, within ±1.5%. The uncorrected code
-over-dispersed horizontally because particles carried large $u'$ upwards, and
-under-dispersed the ones that carried small $u'$ downwards; the net at the scale
-of a footprint is noise in both cases tried.
+(Plume widths are footprint-weighted principal-axis standard deviations; logs
+`outputs/agents/HTURB/logs/compare_mhd.log`, `compare_tac.log`; configs
+`outputs/agents/HTURB/configs/`, runs `outputs/agents/HTURB/runs/`.) The
+footprint effect is **small (≤ 0.2%) and not resolved** by 3 seed pairs: no
+footprint total or 0–40 m width has |t| above 2. The one paired change near
+significance is the Mace Head endpoint minor-axis spread, −0.165 ± 0.079%
+(sd), about 3.6 SE, but p ≈ 0.07 with 2 degrees of freedom; it narrows, the
+direction the idealised column below predicts for most particles. At 24 h on a
+0.35° grid the horizontal spread comes from the resolved wind and the meander,
+and Hanna's horizontal $K$ adds little to it (decision 0032). Where the
+boundary-layer turbulence itself sets the spread the effect is a few per cent:
+in the idealised stable column (no mean wind, 3 seed pairs,
+`outputs/agents/HTURB/logs/column_spread.log`) the s.d. of the horizontal
+displacement after 1 h is 2–4% smaller with the correction for particles started
+below $0.75h$ (along-wind 0.963–0.977, cross-wind 0.974–0.984 of the uncorrected
+value, pair-to-pair sd ≤ 0.003) and 2–4% larger at 10–30 min for those started in
+the top quarter (which the old code moved downwards with the small $u'$ of the
+top); in the neutral column, within ±1.5%. The uncorrected code over-dispersed
+the particles that carried large $u'$ upwards and under-dispersed those that
+carried small $u'$ downwards; at the scale of a footprint the net was not
+resolved in either case tried.
 
 Cost: no new profile evaluations; one division and one multiply per component
 per sub-step. CPU smoke wall times were 396–463 s with and without the
