@@ -447,7 +447,9 @@ over them, with its 95% noise range.
   against 1.026, 1.019 and 1.011 (mean 1.019) for the moving column; the
   steady surface case passes in 2 of 3 seeds (0.96, 0.96, 0.94 of 47–49
   cells agree), the steady entrained case in 3 of 3 (sums 1.016, 0.995,
-  0.991; `steady_n16_s{0,1,2}.log`). So the excess is the scheme's
+  0.991; `steady_n16_s{0,1,2}.log`). At 64 sub-steps the steady
+  surface sum falls to 1.004 (0.94 of 50 cells; entrained 0.905 of 42, sum
+  1.007; both pass; `steady_n64_s0.log`), as the moving column's does. So the excess is the scheme's
   near-surface well-mixed error at 16 sub-steps, seen in the steady
   convective surface case above (sum 1.016), not the reversal of
   time-varying meteorology. The other misses at 16
