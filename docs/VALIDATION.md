@@ -813,7 +813,12 @@ CUDA's `scatter_add_` adds the dry-air-weighted contributions (decision 0022)
 in an order that varies from run to run, so two same-seed GPU runs differ in
 the last bits of the footprint. This was accepted rather than made
 deterministic (24 Nov 2026; QUEUE.md A0). Particle positions are not affected:
-the endpoint particles of repeated CUDA runs were identical. `--exact`, or
+the endpoint particles of repeated CUDA runs were identical. Since the footprint
+is summed in float64 (decision 0029, the default from 30 Nov 2026), repeated
+CUDA runs have been bit-identical in the footprint too (the smoke and the
+reference config, one repeat each, *measured*): the order of the float64 sum
+no longer shows after rounding to float32. The tolerance is kept, since a
+different order can still move a float32 rounding. `--exact`, or
 `--rtol`, `--atol-frac` and `--total-rtol`, override the defaults; a task that
 changes the numerics states its own tolerance in its spec.
 
@@ -849,7 +854,7 @@ in float64 (0029).
 | --- | --- | --- | --- | --- |
 | `smoke_mhd_single_release/cpu` | smoke: MHD, 1 release, 20,000 particles, 1 day back | committed | 0.37 MB | bit-identical (footprint and endpoints) |
 | `smoke_mhd_single_release/cuda` | the same, CUDA static path, compiled | committed | 0.37 MB | bit-identical (footprint and endpoints), against the CUDA tolerance; with the float64 accumulator the run-to-run order of `scatter_add_` no longer shows after rounding to float32 (one repeat; *argued*) |
-| `ab_multisite_perf/cuda` | MHD, RGL, TAC × 48 hourly releases, 20,000 particles, 5 days back, 2 batches | data under `outputs/golden/ab_multisite_perf/cuda` (59 MB; backup in `/projects/u6za/glide-data/golden-fixtures/ab_multisite_perf/cuda`; the superseded 24 Nov data are kept beside both as `cuda-superseded-392816c` until Matt confirms they can go); manifest committed | — | {REF_CHECK} |
+| `ab_multisite_perf/cuda` | MHD, RGL, TAC × 48 hourly releases, 20,000 particles, 5 days back, 2 batches | data under `outputs/golden/ab_multisite_perf/cuda` (59 MB; backup in `/projects/u6za/glide-data/golden-fixtures/ab_multisite_perf/cuda`; the superseded 24 Nov data are kept beside both as `cuda-superseded-392816c` until Matt confirms they can go); manifest committed | — | bit-identical: all 144 releases and the endpoints (a second benchmark run, timers without GPU sync; CUDA tolerance) |
 
 The CPU and CUDA smoke fixtures are not expected to agree with each other bit
 for bit: the two devices draw different random numbers. Over four seeds each they
@@ -939,7 +944,12 @@ deposits per step, each with its own density, into a float64 grid), `gc`
 earlier measurements in decision 0029 (wall times 20:51–22:18 for `trapezoid`
 against 20:36–25:31 for `endpoint`, float64 no cost) did not resolve a cost
 because they did not synchronise the GPU and their spread was ±2–5 min.
-{REF_CHECK_BENCH}
+
+The repeat run for the reference fixture's check (same settings but the phase
+timers *without* GPU synchronisation, 30 Nov 2026, at the same `src/`) took
+1,327.4 s, 0.1085 footprints/s: synchronising the GPU at every phase boundary
+costs about 160 s on this config (*measured*, one pair of runs). Compare like
+with like: the synchronised numbers above with CONVMEM's synchronised 0.1163.
 
 **Device memory.** `run_metadata.json`'s `peak_device_allocated_bytes` (and so
 the table's "peak GPU allocated") is the largest of the sampled *current*
