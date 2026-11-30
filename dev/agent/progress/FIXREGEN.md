@@ -1,0 +1,22 @@
+# FIXREGEN — Trapezoid + float64 defaults; golden fixtures and benchmark regenerated
+
+- status: CLAIMED
+- queue: A   model: claude-opus-5-5   branch: agent/FIXREGEN
+- started: 2026-11-30   updated: 2026-11-30
+- plan: flip the counting defaults (decision 0029: `trapezoid`, float64 accumulator with an MPS-safe `auto`); regenerate the golden fixtures (smoke CPU + CUDA, reference CUDA) at 16 sub-steps with one script; rerun the benchmark baseline (GH200); CPU/GPU multi-seed parity at smoke scale; the small follow-ups (stride clone, nearest-column metric-frame test, multi-bin config). Outputs under `outputs/agents/FIXREGEN/` of the main checkout. GPU: reference ~21-25 min x 2, smoke ~5-10 min x 5, under `flock outputs/agents/gpu.lock` + `timeout`.
+- done:
+  - `output_grid.deposition.position` defaults to `trapezoid`; `output_grid.accumulation_dtype` gains `auto` (default): float64, float32 on MPS with a warning; resolved in `_run` once the device is known (`_with_resolved_accumulation_dtype`), so the log, gridder and run_metadata.json carry the concrete dtype. Explicit float64 on MPS still refused.
+  - Stride clone (A4 follow-up): trapezoid start positions copied as `particles.clone()[:, :3]`, same stride as the end half.
+  - `nearest_column_index` metric-frame test (`tests/test_local_frame.py::test_nearest_convection_column_is_the_same_in_either_frame`); mutation-checked (grid shifted 0.3 cell in x: fails).
+  - `configs/smoke_trapezoid_multibin.yaml` committed (smoke + 24 one-hour bins; the A4/ROT snapshots' file, minus the `closure_c: 0.03` that the smoke config has since dropped).
+  - `scripts/agent/regenerate_golden.sh`: one script for every fixture and the benchmark (steps cpu-smoke, cpu-smoke-check, cuda-smoke, cuda-smoke-check, ref, ref-check).
+  - `scripts/validation/cpu_gpu_parity.py` + `cpu_gpu_parity_run.sh`: the parity check.
+- verified: (in progress)
+- docs: decision 0029 (adopted; the `auto` choice and rejected alternatives); decisions/README; physics.md §7; README.
+- handoff:
+- proposed follow-ups:
+- reference issues: none
+- incidents:
+- question:
+- handled:
+  - in-session: 2026-11-30 coordinator: FIXREGEN task (Matt: n_substeps stays 16 for development; v1 may move to 32, keep regeneration scripted).

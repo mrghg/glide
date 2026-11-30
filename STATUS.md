@@ -78,8 +78,9 @@ boundary-layer-top interface (decisions 0027 and 0028, PR #69) raise the 0–40 
 footprint by a median +48% on the reference multi-site run (40–1,000 m +119%,
 1–5 km −31%, total −4%), because the old code over-filled the lowest layers in
 some regimes and let boundary-layer particles leak into the free troposphere.
-**Every GLIDE footprint made before PR #69, including the golden fixtures and
-the fixtures preview page, predates this and should not be used for magnitudes.**
+**Every GLIDE footprint made before PR #69, including the golden fixtures before
+their regeneration on 30 Nov 2026 and the fixtures preview page, predates this and
+should not be used for magnitudes.**
 
 ---
 
@@ -150,12 +151,11 @@ scope and release gate, and the sequence. The tasks themselves are in
      observations; CI and branch protection on GitHub; an OSF account.
 2. **Before the physics freeze.** Done: the footprint time-bin labels (A00);
    model-level meteorology as the default (A01); golden fixtures and benchmarks
-   (A0, to be regenerated); sub-timing the residual phase (A1); the sub-stepping
-   and boundary-layer-top fixes (decisions 0027, 0028). Next, in order: the
-   residence-counting rule (A2, PR #66: endpoint, step-mean or trapezoid, scored
-   against finely sampled trajectories on the new turbulence); regenerate the
-   golden fixtures and benchmark baseline once; local coordinates and
-   half-precision meteorology (A4); sorting particles for memory locality
+   (A0, regenerated on 30 Nov 2026 with the current defaults, task FIXREGEN);
+   sub-timing the residual phase (A1); the sub-stepping and boundary-layer-top
+   fixes (decisions 0027, 0028); the residence-counting rule (A2: `trapezoid`
+   with a float64 accumulator, the default since 30 Nov 2026, decision 0029);
+   local coordinates and half-precision meteorology (A4). Next: sorting particles for memory locality
    (A4b); convergence studies that set the defaults (A5); the reciprocity test
    (A6); in-batch parameter ensembles (A7). Per-particle time steps (A3) are on
    hold: a step length that depends on a particle's position biases the
@@ -221,7 +221,7 @@ relevant docs page with its consequence.
   fixtures (median over releases, 3 seeds, seed spread 0.2%; total −4.2%) and
   now converged in the sub-step count (8 against 16 sub-steps: 0.4%); the
   Mace Head smoke run's 0–40 m footprint nearly doubles (+94%). The golden
-  fixtures are not yet regenerated.
+  fixtures were regenerated on 30 Nov 2026 (task FIXREGEN).
 - **Orientation of horizontal turbulence: fixed, `wind` is the default since
   28 Nov 2026 (decision 0032).** Hanna's
   along-wind ($\sigma_u$, $T_{Lu}$) and cross-wind ($\sigma_v$, $T_{Lv}$)
@@ -236,8 +236,8 @@ relevant docs page with its consequence.
   cross-wind narrowing in the first hour (plume minor width −3 to −10% at
   Heathfield and Bilsdale, none at Weybourne). The missing horizontal $\nabla\cdot K$
   drift remains a known approximation, and summer, valley and sea-breeze calms
-  are untested. The golden fixtures (made with `grid`) are stale and are
-  regenerated in the planned single regeneration PR. On the Mace Head smoke run (near-westerly flow, so the frames nearly
+  are untested. The golden fixtures were regenerated with `wind` on 30 Nov 2026
+  (task FIXREGEN). On the Mace Head smoke run (near-westerly flow, so the frames nearly
   coincide) the change was within particle noise (0–40 m +0.36% / −0.11% over two seeds, total ≤ 0.06%), on a stable night at Tacolneston 0–40 m −0.5%, and in a cross-grid (southerly) Tacolneston case, reviewed independently, within noise with the cross-wind spread 0.2–0.9% narrower ([docs/physics.md](docs/physics.md) §3.4).
 - **Horizontal turbulent velocities and the vertical gradient of σ_u, σ_v:
   corrected (decision 0035, proposed with PR HTURB).** u′ and v′ had no
