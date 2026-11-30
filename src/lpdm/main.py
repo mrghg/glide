@@ -255,14 +255,22 @@ def _deposition_attrs(cfg: RunConfig) -> dict[str, str]:
     }
 
 
-def _footprint_units_doc(cfg: RunConfig) -> dict[str, object]:
-    """`footprint_units` block of run_metadata.json for the run's weighting."""
+def _footprint_units_doc(
+    cfg: RunConfig, accumulation_dtype_requested: str | None = None
+) -> dict[str, object]:
+    """`footprint_units` block of run_metadata.json for the run's weighting.
+
+    ``accumulation_dtype`` is the dtype the run used (``cfg`` is resolved, see
+    `_with_resolved_accumulation_dtype`); ``accumulation_dtype_requested`` is the
+    configured setting (e.g. ``auto``), recorded beside it when given."""
 
     weighting = cfg.output_grid.density_weighting
     doc: dict[str, object] = dict(FOOTPRINT_UNITS_DOC)
     doc.update(DENSITY_WEIGHTING_ATTRS[weighting])
     doc.update(_deposition_attrs(cfg))
     doc["accumulation_dtype"] = cfg.output_grid.accumulation_dtype
+    if accumulation_dtype_requested is not None:
+        doc["accumulation_dtype_requested"] = accumulation_dtype_requested
     if weighting == "dry_air":
         doc["value"] = (
             "Σ over active particles in cell of (weight_i × dt_step_seconds / rho_d,i), "
@@ -720,6 +728,7 @@ def _write_memory_guard_metadata(
     memory_stats: MemoryStats,
     *,
     reason: str,
+    accumulation_dtype_requested: str | None = None,
     **runtime_extra: object,
 ) -> None:
     writer.write_metadata_json(
@@ -742,7 +751,7 @@ def _write_memory_guard_metadata(
                 "footprints": outputs.footprints,
                 "metadata": outputs.metadata,
             },
-            "footprint_units": _footprint_units_doc(cfg),
+            "footprint_units": _footprint_units_doc(cfg, accumulation_dtype_requested),
         },
     )
 
@@ -760,6 +769,7 @@ def _raise_if_memory_guard_exceeded(
     rss_bytes: int | None,
     allocated: int | None,
     reserved: int | None,
+    accumulation_dtype_requested: str | None = None,
 ) -> None:
     mem = cfg.memory
     guard_checks = (
@@ -808,6 +818,7 @@ def _raise_if_memory_guard_exceeded(
             outputs,
             memory_stats,
             reason=reason,
+            accumulation_dtype_requested=accumulation_dtype_requested,
             **{limit_key: limit_bytes, observed_key: observed_bytes},
         )
         raise MemoryError(
@@ -1748,6 +1759,8 @@ def _run(
     out_grid = cfg.output_grid
     device_str = _resolve_device(sim.device)
     _check_device_dtypes(cfg, device_str)
+    # `auto` is resolved to the dtype the run uses; run_metadata.json keeps both.
+    accumulation_dtype_requested = cfg.output_grid.accumulation_dtype
     cfg = _with_resolved_accumulation_dtype(cfg, device_str)
     out_grid = cfg.output_grid
 
@@ -2350,6 +2363,7 @@ def _run(
                     rss_bytes,
                     allocated,
                     reserved,
+                    accumulation_dtype_requested=accumulation_dtype_requested,
                 )
 
             phase_timer.stop(log_guard_phase)
@@ -2525,7 +2539,7 @@ def _run(
             "metadata": outputs.metadata,
             **({"footprints_sparse": sparse_path} if sparse_path else {}),
         },
-        "footprint_units": _footprint_units_doc(cfg),
+        "footprint_units": _footprint_units_doc(cfg, accumulation_dtype_requested),
     }
     writer.write_metadata_json(outputs.metadata, metadata)
     phase_timer.stop(final_phase)

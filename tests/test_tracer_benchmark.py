@@ -303,23 +303,63 @@ def _uniform_wind_footprint(
     return xr.open_zarr(Path(cfg.io.output_uri) / "footprints.zarr").load()
 
 
-# Trapezoid counting (the default since decision 0029) comes out 0.5% and 1.8-2.4%
-# high on the two samples whose window is cut by the source box's far edge, at 30 and
-# 60 s steps and release seeds 1-3 (0.2% and 0.7% at 10 s), and exact on the uncut
-# sample (FIXREGEN, outputs/agents/FIXREGEN/logs/tracer_*probe*.txt). Argued, not
-# isolated: a particle starts at the step boundary at or before its release time, so
-# its path is older by up to one step (decision 0029); `endpoint`'s own dt/2 age
-# offset largely cancels that here, `trapezoid` has none. A known follow-up, so the
-# trapezoid case is a strict xfail and the test keeps `endpoint`, as calibrated.
-_TRAPEZOID_RELEASE_SNAP = pytest.mark.xfail(
-    strict=True,
-    reason="trapezoid: up to one step of age shift from release-time snapping (FIXREGEN)",
-)
+_SEED = 1  # the release seed of `_uniform_wind_footprint`
+_E0_S = datetime(2024, 1, 1, 10, 0, tzinfo=UTC).timestamp()  # emission 10:00-10:45
+_E1_S = datetime(2024, 1, 1, 10, 45, tzinfo=UTC).timestamp()
 
 
-@pytest.mark.parametrize(
-    "position", ["endpoint", pytest.param("trapezoid", marks=_TRAPEZOID_RELEASE_SNAP)]
-)
+def _emission_overlap(lo: np.ndarray, hi: np.ndarray) -> np.ndarray:
+    return np.clip(np.minimum(hi, _E1_S) - np.maximum(lo, _E0_S), 0.0, None)
+
+
+def _particle_answer(box_deg: float, dt_s: int | None, position: str = "") -> np.ndarray:
+    """Each sample's mean residence (s) in the source box during the emission window,
+    over the run's own particles: the release-time draws of `generate_batch_particles`
+    (seed + release index, float32 uniform over the window), so particle sampling
+    noise is the same as GLIDE's.
+
+    ``dt_s=None``: the particle-exact answer, each particle followed from its own
+    release time with the box crossings at their exact times. Otherwise GLIDE's
+    discretisation, as the runtime does it:
+    * a particle becomes active at the step boundary at or before its release time
+      (``release_time_offsets_s >= cursor_offset_s`` in `main._run`), so its path is
+      up to one step older than its release;
+    * ``trapezoid`` counts dt/2 either side of each step node, ``endpoint`` the step
+      before each node, at the node's position, so the box edge is crossed at a
+      whole node: every particle crosses it at the same point within a step.
+    (Model by the independent review of PR #87.)"""
+
+    import torch
+
+    m_per_deg = 111320.0
+    d_a = (LON_R + box_deg / 2) * m_per_deg / U
+    d_b = max((LON_R - box_deg / 2) * m_per_deg / U, 0.0)
+    t0 = datetime(2024, 1, 1, 12, 0, tzinfo=UTC).timestamp()
+    end = t0 + 2 * 1800 + 3600  # the batch's latest window end, on every step grid
+    out = []
+    for i in range(3):
+        g = torch.Generator()
+        g.manual_seed(_SEED + i)
+        within = torch.empty(20000, dtype=torch.float32).uniform_(0.0, 3600.0, generator=g)
+        r = t0 + 1800 * i + within.double().numpy()
+        if dt_s is None:
+            out.append(_emission_overlap(r - d_a, r - d_b).mean())
+            continue
+        tc = end - np.ceil((end - r) / dt_s) * dt_s
+        ka, kb = d_a / dt_s, d_b / dt_s
+        na = np.floor(ka)
+        if position == "trapezoid":
+            nb = np.ceil(kb) if kb > 0 else 0.0
+            lo_age = (nb - 0.5) * dt_s if nb > 0 else 0.0
+            hi_age = (na + 0.5) * dt_s
+        else:
+            nb = np.ceil(kb) if kb > 0 else 1.0
+            lo_age, hi_age = (nb - 1) * dt_s, na * dt_s
+        out.append(_emission_overlap(tc - hi_age, tc - lo_age).mean())
+    return np.array(out)
+
+
+@pytest.mark.parametrize("position", ["trapezoid", "endpoint"])
 @pytest.mark.parametrize(("box_deg", "dt_s"), [(0.25, 10), (1.0, 60)])
 def test_backward_prediction_matches_the_forward_solution(
     tmp_path: Path, box_deg: float, dt_s: int, position: str
@@ -329,7 +369,20 @@ def test_backward_prediction_matches_the_forward_solution(
 
     Three one-hour samples starting 12:00, 12:30 and 13:00; the source emits
     10:00-10:45, so the first sample sees part of the puff, the others less or
-    none, and the timing is tested where it matters."""
+    none, and the timing is tested where it matters.
+
+    The prediction is checked against the same particles' answer with GLIDE's
+    discretisation written out (`_particle_answer`), to 1e-6 (4e-8 seen): that pins the timing
+    conventions (activation, which ages each deposit stands for, the box-edge
+    crossing) exactly. Against the continuous answer the error has three parts
+    (measured, FIXREGEN and the review of PR #87; outputs/agents/FIXREGEN/review/):
+    the release snap to the step boundary at or before the release time (about dt/2
+    older on average; moving it to the nearest boundary takes `trapezoid` at 1.0°,
+    60 s from +1.89% to +0.13%), the shared position of the edge crossing within a
+    step (which is why 30 and 60 s give the same error), and particle sampling (the
+    particles' own exact answer is +0.81% off the continuous one in the 0.25° case).
+    `endpoint`'s dt/2 age offset happened to cancel most of this at the old
+    tolerance. Here: within 3% of the continuous answer, as a sanity bound."""
 
     ds = _uniform_wind_footprint(tmp_path, box_deg, dt_s, position)
     e = Emission(T("2024-01-01 10:00"), T("2024-01-01 10:45"), mass=2700.0, lat=0.0, lon=0.0)
@@ -340,7 +393,7 @@ def test_backward_prediction_matches_the_forward_solution(
     volume = float(np.sum(w * concentration.cell_area_m2(lat_e, lon_e))) * 40.0
     t0 = datetime(2024, 1, 1, 12, 0, tzinfo=UTC)
     e0, e1 = datetime(2024, 1, 1, 10, 0, tzinfo=UTC), datetime(2024, 1, 1, 10, 45, tzinfo=UTC)
-    expected = np.array(
+    continuous = np.array(
         [
             _forward_answer(t0 + timedelta(minutes=30 * i), 3600.0, e0, e1, box_deg)
             * e.rate
@@ -348,13 +401,21 @@ def test_backward_prediction_matches_the_forward_solution(
             for i in range(3)
         ]
     )
-    assert expected[0] > 0
-    # Observed: within 0.13% (seed 1, 20,000 particles per sample). GLIDE credits a
-    # step's residence, at the step's older position, to the age of its younger end,
-    # a timing offset of dt/2: with 60 s steps the 0.25° case (a 46-minute transit
-    # cut by the puff's edges) comes out 2.3% and 7% low, and 1.0% and 2.8% with
-    # 30 s; hence 10 s there. For hours-long tracer releases the offset is < 0.5%.
-    np.testing.assert_allclose(c, expected, rtol=0.005)
+    discrete = _particle_answer(box_deg, dt_s, position) * e.rate / volume
+    assert continuous[0] > 0 and discrete[0] > 0
+    np.testing.assert_allclose(c, discrete, rtol=1e-6, atol=1e-9 * discrete.max())
+    np.testing.assert_allclose(c, continuous, rtol=0.03, atol=1e-6 * continuous.max())
+
+
+def test_particle_answer_converges_to_the_particle_exact_one() -> None:
+    """The discretised model in the test above tends to the particles' exact answer
+    as the step shrinks (both rules), so it describes a discretisation, not a
+    different answer."""
+
+    exact = _particle_answer(1.0, None)
+    for position in ("trapezoid", "endpoint"):
+        err = [np.abs(_particle_answer(1.0, dt, position) / exact - 1).max() for dt in (60, 6, 1)]
+        assert err[2] < err[0] and err[2] < 2e-3
 
 
 _STATIONARY_T0 = datetime(2024, 1, 1, 12, 0, tzinfo=UTC)

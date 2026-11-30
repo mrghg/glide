@@ -3,7 +3,12 @@
 # HEAD (docs/VALIDATION.md §8). Run from the repository root on the GPU node, with
 # src/ committed (the manifests record the rev and whether src/ is dirty).
 #
-#   scripts/agent/regenerate_golden.sh <out dir> <step>...
+#   scripts/agent/regenerate_golden.sh [--overwrite] <out dir> <step>...
+#
+# Without --overwrite the make steps (cpu-smoke, cuda-smoke, ref) refuse to replace
+# an existing fixture (make_golden.py's own check), so a stray run cannot clobber
+# one. --overwrite replaces them; it is refused while tests/golden has uncommitted
+# changes, so the fixtures being replaced are always recoverable from git.
 #
 # Steps, in the order they are usually run:
 #   cpu-smoke         make tests/golden/smoke_mhd_single_release/cpu
@@ -32,6 +37,9 @@
 # scripts/gpu_env.sh (GLIDE_ENV_ROOT), and the model is always run from this
 # checkout's src/ (golden_common.run_glide sets PYTHONPATH).
 set -u
+OVERWRITE=()
+if [ "${1:-}" = "--overwrite" ]; then OVERWRITE=(--overwrite); shift; fi
+[ $# -ge 2 ] || { echo "usage: $0 [--overwrite] <out dir> <step>..." >&2; exit 2; }
 OUT=$(readlink -f "$1"); shift
 ROOT=$(git rev-parse --show-toplevel)
 MAIN=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
@@ -47,6 +55,11 @@ cd "$ROOT" || exit 1
 
 if ! git diff --quiet HEAD -- src; then
   echo "src/ has uncommitted changes; commit first (the manifests record the rev)" >&2
+  exit 1
+fi
+if [ ${#OVERWRITE[@]} -gt 0 ] && [ -n "$(git status --porcelain -- tests/golden)" ]; then
+  echo "--overwrite: tests/golden has uncommitted changes; commit or restore them first," >&2
+  echo "so that the fixtures replaced here can be recovered from git" >&2
   exit 1
 fi
 "$PY" - <<EOF || exit 1
@@ -68,6 +81,13 @@ keep_superseded() {  # <dir holding manifest.json and/or data>
   cp -a "$d" "$keep" && echo "kept superseded copy: $keep"
 }
 
+refuse_existing() {  # <fixture dir>: stop before a run whose fixture would be refused
+  if [ ${#OVERWRITE[@]} -eq 0 ] && [ -f "$1/manifest.json" ]; then
+    echo "$1 exists; pass --overwrite to replace it" >&2
+    exit 1
+  fi
+}
+
 cuda_env() {
   # shellcheck disable=SC1091
   source "$ENV_ROOT/scripts/gpu_env.sh" || exit 1
@@ -83,16 +103,18 @@ for step in "$@"; do
   echo "$(stamp) start $step at $(git rev-parse --short HEAD)"
   case $step in
     cpu-smoke)
+      refuse_existing tests/golden/smoke_mhd_single_release/cpu
       CUDA_VISIBLE_DEVICES="" "$PY" scripts/agent/make_golden.py --config $SMOKE --device cpu \
-        --run-dir "$OUT/smoke-cpu" --overwrite ;;
+        --run-dir "$OUT/smoke-cpu" "${OVERWRITE[@]}" ;;
     cpu-smoke-check)
       CUDA_VISIBLE_DEVICES="" "$PY" scripts/agent/compare_golden.py \
         tests/golden/smoke_mhd_single_release/cpu --run-dir "$OUT/smoke-cpu-check" \
         --json "$OUT/smoke-cpu-check.json" | tee "$OUT/smoke-cpu-check.txt" ;;
     cuda-smoke)
+      refuse_existing tests/golden/smoke_mhd_single_release/cuda
       cuda_env
       gpu "$PY" scripts/agent/make_golden.py --config $SMOKE --device cuda \
-        --run-dir "$OUT/smoke-cuda" --overwrite ;;
+        --run-dir "$OUT/smoke-cuda" "${OVERWRITE[@]}" ;;
     cuda-smoke-check)
       cuda_env
       gpu "$PY" scripts/agent/compare_golden.py tests/golden/smoke_mhd_single_release/cuda \
@@ -100,6 +122,7 @@ for step in "$@"; do
         | tee "$OUT/smoke-cuda-check.txt" ;;
     ref)
       cuda_env
+      refuse_existing tests/golden/ab_multisite_perf/cuda
       run_rev=$(git rev-parse HEAD)
       export GLIDE_PHASE_TIMERS_SYNC=1
       gpu "$PY" scripts/agent/benchmark.py --config $REF --device cuda --output "$OUT/ref" \
@@ -109,7 +132,7 @@ for step in "$@"; do
       data_dir=${GLIDE_AGENT_OUTPUTS:-$MAIN/outputs}/golden/ab_multisite_perf/cuda
       keep_superseded "$data_dir"
       "$PY" scripts/agent/make_golden.py --config $REF --device cuda --large \
-        --from-output "$OUT/ref" --run-rev "$run_rev" --overwrite ;;
+        --from-output "$OUT/ref" --run-rev "$run_rev" "${OVERWRITE[@]}" ;;
     ref-check)
       cuda_env
       # Phase timers without GPU synchronisation (cheaper), so the run fits the lock.

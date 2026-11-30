@@ -445,7 +445,7 @@ def test_float64_accumulation_matches_float32_and_writes_float32(tmp_path: Path)
     """`output_grid.accumulation_dtype: float64` sums in double precision and rounds
     once at write: the store stays float32, and on a short run the two agree to
     float32 rounding. The default `auto` is float64 on CPU and is recorded as the
-    dtype it resolved to (decision 0029)."""
+    dtype it resolved to, beside the requested setting (decision 0029)."""
 
     fps = {}
     for dtype in ("float32", "float64", "auto"):
@@ -459,6 +459,7 @@ def test_float64_accumulation_matches_float32_and_writes_float32(tmp_path: Path)
         meta = json.loads((tmp_path / dtype / "run_metadata.json").read_text())
         resolved = "float64" if dtype == "auto" else dtype
         assert meta["footprint_units"]["accumulation_dtype"] == resolved
+        assert meta["footprint_units"]["accumulation_dtype_requested"] == dtype
         assert meta["config"]["output_grid"]["accumulation_dtype"] == resolved
     assert fps["float32"].sum() > 0
     np.testing.assert_array_equal(fps["auto"], fps["float64"])
