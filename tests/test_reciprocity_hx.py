@@ -88,7 +88,16 @@ import numpy as np
 import pytest
 import torch
 import xarray as xr
-from test_reciprocity import LAT0, LON0, M_PER_DEG_LON, T0, _negated_wind, eulerian_sigmas
+from test_reciprocity import (
+    GRAVITY,
+    LAT0,
+    LON0,
+    M_PER_DEG_LON,
+    R_D,
+    T0,
+    _negated_wind,
+    eulerian_sigmas,
+)
 from test_reciprocity_moving_h import CHANNELS, _levels, _thermo
 from test_reciprocity_pulse import M_AIR, WindowReader, pulse_config
 
@@ -142,6 +151,10 @@ class HxCase:
     dt_s: int = 60
     # Forward receptor box along x (m).
     box_m: float = 500.0
+    # Diagnostic: > 0 makes the dry-air density constant from the ground to this height
+    # (T falls at g/R_d, the autoconvective lapse rate), so 1/ρ_d is the same at the
+    # source and at the receptor; above it T falls at 6.5 K/km.
+    isopycnic_to_m: float = 0.0
 
     @property
     def n_x(self) -> int:
@@ -172,7 +185,23 @@ HX_FAR = HxCase(
 # A control with the same geometry and h = 1,000 m everywhere (horizontally uniform):
 # what the near case gives without the transition.
 HX_UNIFORM = replace(HX, h_mid=1000.0, h_amp=0.0)
-CASES = {"near": HX, "far": HX_FAR, "uniform": HX_UNIFORM}
+# The uniform control with ρ_d constant through the boundary layer (diagnostic).
+HX_UNIFORM_RHO = replace(HX_UNIFORM, isopycnic_to_m=1000.0)
+CASES = {"near": HX, "far": HX_FAR, "uniform": HX_UNIFORM, "uniform_rho": HX_UNIFORM_RHO}
+
+
+def _isopycnic_thermo(level: np.ndarray, case: HxCase) -> tuple[np.ndarray, np.ndarray]:
+    """T (K) and hydrostatic p (hPa) with ρ_d constant up to ``case.isopycnic_to_m``."""
+
+    z1 = case.isopycnic_to_m
+    t0 = 290.0
+    t1 = t0 - GRAVITY / R_D * z1
+    t_k = np.where(level <= z1, t0 - GRAVITY / R_D * level, t1 - 0.0065 * (level - z1))
+    zf = np.linspace(0.0, float(level[-1]), 20001)
+    tf = np.interp(zf, level, t_k)
+    integ = np.concatenate([[0.0], np.cumsum(0.5 * (1 / tf[1:] + 1 / tf[:-1]) * np.diff(zf))])
+    p = 1.0e5 * np.exp(-GRAVITY / R_D * np.interp(level, zf, integ))
+    return t_k, p / 100.0
 
 
 def hx_windows(case: HxCase = HX) -> list[HourlyMetTensors]:
@@ -180,7 +209,7 @@ def hx_windows(case: HxCase = HX) -> list[HourlyMetTensors]:
     along x on a 0.04° grid and uniform in y; everything else horizontally uniform."""
 
     level = _levels()
-    t_k, p_hpa = _thermo(level)
+    t_k, p_hpa = _thermo(level) if not case.isopycnic_to_m else _isopycnic_thermo(level, case)
     lon = np.round(np.arange(-3.0, 3.0 + 1e-9, case.met_dlon), 10)
     lat = np.linspace(LAT0 - 2.0, LAT0 + 2.0, 4)
     shape = (level.size, lat.size, lon.size)
@@ -561,7 +590,7 @@ def hx_comparisons(
     *,
     n_back: int,
     members: int,
-    n_fwd: int,
+    n_fwd: int | dict[str, int],
     n_substeps: int,
     seed: int,
     faults: dict[str, dict] | None = None,
@@ -570,22 +599,25 @@ def hx_comparisons(
     device: str = "cpu",
 ) -> dict[str, dict[str, HxComparison]]:
     """The production backward run and one per planted fault in ``faults`` (name:
-    ``backward_run`` keywords), each compared per patch with one forward run from
-    that patch (shared). ``eulerian`` starts the backward releases from the
+    ``backward_run`` keywords, and ``n_back`` to override the count), each compared
+    per patch with one forward run from that patch (shared; ``n_fwd`` a count or a
+    count per patch). ``eulerian`` starts the backward releases from the
     Eulerian Gaussian (the theorem's premise; production starts at rest, which the
     study measures separately); ``fwd_column_shift_m`` = −U·Δt makes the forward
     step the exact reversal of the backward one (see ``forward_steady``)."""
 
     fwd = {
-        name: forward_steady(case, patch, n_particles=n_fwd, n_substeps=n_substeps,
+        name: forward_steady(case, patch, n_substeps=n_substeps,
+                             n_particles=n_fwd[name] if isinstance(n_fwd, dict) else n_fwd,
                              seed=1000 * seed + 2 + i, device=device,
                              column_shift_m=fwd_column_shift_m)
         for i, (name, patch) in enumerate(case.patches.items())
     }  # fmt: skip
     out: dict[str, dict[str, HxComparison]] = {}
     for label, kw in {"production": {}, **(faults or {})}.items():
+        kw = dict(kw)
         store = backward_run(
-            case, tmp_path / f"bwd_{label}", n_particles=n_back, n_members=members,
+            case, tmp_path / f"bwd_{label}", n_particles=kw.pop("n_back", n_back), n_members=members,
             seed=1000 * seed + 1, n_substeps=n_substeps, eulerian=eulerian, device=device, **kw,
         )  # fmt: skip
         out[label] = {name: HxComparison(predict_steady(store, case, patch), fwd[name])
@@ -642,13 +674,21 @@ def test_hx_met_has_the_transition_on_the_grid_and_is_otherwise_uniform(case_nam
     np.testing.assert_allclose(read(), h0)
 
 
-SLOW_COUNTS = {"n_back": 25_000, "members": 8, "n_fwd": 200_000, "n_substeps": 64, "seed": 0}
+# The downwind patch's forward is cheap (32 steps) and reaches the receptor less often, so it
+# takes more particles; the fault run needs fewer (its effect is about 9%).
+SLOW_COUNTS = {
+    "n_back": 40_000,
+    "members": 8,
+    "n_fwd": {"upwind": 200_000, "downwind": 500_000},
+    "n_substeps": 64,
+    "seed": 0,
+}
 # The planted fault: h frozen at the receptor's column for every particle of the
 # backward run (a model that ignored the horizontal variation of h along a
 # trajectory). Horizontally uniform met cannot see it. Measured effect on the upwind
 # patch at 64 sub-steps: about +10% (docs/VALIDATION.md §3). A one-met-cell shift
 # (787 m, +2.6%, measured paired) is below this test's resolution.
-FAULTS = {"h_frozen_at_receptor": {"fixed_column_lon": HX.receptor_lon}}
+FAULTS = {"h_frozen_at_receptor": {"fixed_column_lon": HX.receptor_lon, "n_back": 15_000}}
 # The forward step reads the column at the end of its advection, the backward one at
 # the start (in forward time); shifting the forward read by -U·dt makes it the exact
 # reversal (+1.1% on the upwind patch, measured paired, docs/VALIDATION.md §3).
