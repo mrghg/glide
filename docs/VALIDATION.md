@@ -630,6 +630,157 @@ On 4 threads the two slow cases take about 6 and 2 minutes at 16 sub-steps
 (the forward runs are shared), 11 and 3 at 32, 22 and 6 at 64; the no-carry fault about 6
 (its own forward runs), the reversed met about 2.
 
+### A written footprint times an emission pulse — `test_reciprocity_pulse.py`
+
+The cases above compare particle-level sensitivities through their own
+harness: they never read `footprints.zarr`, never apply its documented units
+and never cross an age-bin edge. This case does all three (task PULSE, the
+application-level check the validation plan asks of A6): it multiplies the
+footprint GLIDE writes by a known emission pulse and compares the predicted
+enhancement with an independent forward tracer calculation.
+
+**Set-up** (`PULSE` in the test). The moving-$h$ morning column of the
+section above, here five hourly fields from $T_0$ ($h$ = 450, 450, 650, 1050,
+1350 m; $\rho$ steady). Receptor: a surface inlet, horizontally the point
+(0° E, 45° N), 0–40 m, sampled over $T_0$ + 3 h … 4 h. Source: a 2 × 3 patch
+of the footprint's 0.05° cells in the 0–40 m layer, 9.8–17.7 km upwind,
+emitting $F$ = 10⁻⁶ mol m⁻² s⁻¹ over $T_0$ + 2 h … 2 h 45 min. With 900 s
+age bins counted back from the receptor window's end that is exactly bins
+5–7, so the pulse straddles two age-bin edges, and the plume from it crosses
+the receptor during the window.
+
+- **Backward: the production run path.** `lpdm.main._run` with a
+  `RunConfig` built by the configuration machinery (Hanna with meander as the
+  shipped configurations have it, no convection, `dry_air` weighting,
+  `trapezoid` counting, 60 s steps); `_run` builds the scheme itself. The
+  production reader reads only zarr stores, so the synthetic met enters
+  through a `MetReader` that serves the prebuilt windows (`WindowReader`);
+  everything after the reader is production, including the release
+  generator, the age bins and the writer. Ensemble members are independent
+  releases of the same receptor in one run (`kind: samples`, seeds
+  seed + index).
+- **The prediction reads the store** (`predict_from_store`) with only the
+  documented units ([physics.md §7](physics.md#7-footprint-accumulation)
+  and the store's own attributes): a `dry_air` footprint $f$ is
+  s m³ kg⁻¹; a surface flux $F$ is a source $F/h_{\rm sfc}$ per unit volume
+  in the 0–$h_{\rm sfc}$ layer; so the mole-fraction enhancement is
+  $\sum f\,F\,M_{\rm air}/h_{\rm sfc}$ over the source cells of that layer
+  and the age bins, each bin weighted by the fraction of its absolute
+  interval (window end minus its ages) that the pulse covers. No cell area
+  enters. A default-suite test checks the arithmetic by hand on a synthetic
+  store, including a pulse that covers half of two bins and a release whose
+  window ends a bin later.
+- **Forward: an independent tracer calculation** (`forward_run`) through
+  the production step in forward mode, as the A6 harness (`_forward_in_time`,
+  met at the step's midpoint, the same scheme options). Tracer is emitted on
+  the step grid of the pulse with trapezoid weights (the quadrature that
+  `trapezoid` counting applies to the same time integral), uniformly over
+  0–40 m. The receptor is a point horizontally, as GLIDE's is; the met is
+  horizontally uniform, so each forward particle's horizontal start over the
+  patch is integrated analytically: it contributes when $x_r - D$ lies in the
+  patch, $D$ its displacement, and the release mass
+  $M = F\,|S|\,T_e$ enters as $F\,T_e$ (derived). The mixing ratio is
+  counted with $1/\rho_d$ at each particle
+  ([physics.md §4](physics.md#4-running-backward-in-time)) at the times
+  the production backward run samples the receptor window: a release is
+  started from the step boundary at or below its release time, so the window
+  is sampled at $T_0$ + 3 h + $k$ · 60 s, $k$ = 0…59. Sampling the window by the
+  trapezoid rule instead (the continuous window) lowers the forward value by
+  0.65–0.67% in every run (measured, same particles): the production
+  rounding of release times down to the step grid moves this receptor's
+  sampled window half a step early, which with a plume crossing the inlet is
+  a 0.7% effect on the predicted enhancement. It is a convention of the
+  runtime (physics.md §4, "When a particle stops"), not part of the
+  forward–backward comparison, and is listed under open issues below.
+- **Release velocities.** The production backward release starts at
+  $u' = v' = w' = 0$ (`HannaScheme.initialize_state`); the forward tracer
+  starts from the Eulerian Gaussian at its emission point (the theorem's
+  premise, and what an emitted tracer does). Starting the forward tracer at
+  $u' = 0$ instead changes it by +0.10% (16 sub-steps, same seeds, 500,000
+  particles; within the 0.47% noise of the two runs, so not resolved;
+  measured).
+- **Particles reaching the other end.** 25.0–25.4% of the forward particles
+  are in the receptor volume at one or more sample times (`forward_n_reaching`,
+  every run), and 18.0% of the backward particles are in the source cells'
+  0–40 m layer at the end of a step during the pulse (16 sub-steps,
+  100,000 particles, `pulse_coverage.py`; measured). The per-particle relative
+  spread of the backward prediction is 2.7–3.2.
+- **Counting rule.** With `endpoint` counting instead of `trapezoid` (same
+  seed, so the same trajectories) the prediction is 0.264% ± 0.025% lower
+  (16 sub-steps, 8 × 10,000 particles; measured): the half-step timing offset
+  of `endpoint` at the pulse's two ends (physics.md §7.1).
+
+**Results: sub-step counts 16, 32, 64 (and 128)**, same outer step (60 s),
+met, release and gridding (`scripts/validation/reciprocity/run_pulse.py`;
+outputs in `outputs/agents/PULSE/{cpu,gpu}/`, table in
+`outputs/agents/PULSE/tables.md`; measured). Each run is 20 backward members
+(25,000 particles each on CPU, 50,000 on GPU) and 500,000 or 1,000,000
+forward particles; runs are pooled by particle count, ± is one standard
+error. The forward–backward difference and the change against 64 sub-steps
+are relative.
+
+| Sub-steps | Runs | Backward particles | Predicted (backward), ppb | Forward, ppb | (B − F)/F | Backward vs 64 | Forward vs 64 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 16 | 10 | 7.0 M | 27.324 ± 0.029 | 27.179 ± 0.024 | +0.53% ± 0.14% | −2.15% ± 0.14% | −2.51% ± 0.11% |
+| 32 | 14 | 10.0 M | 27.722 ± 0.024 | 27.619 ± 0.020 | +0.37% ± 0.11% | −0.72% ± 0.12% | −0.93% ± 0.10% |
+| 64 | 13 | 9.5 M | 27.923 ± 0.026 | 27.880 ± 0.021 | +0.16% ± 0.12% | — | — |
+| 128 | 8 | 7.5 M | 27.994 ± 0.031 | 27.971 ± 0.024 | +0.08% ± 0.14% | +0.26% ± 0.14% | +0.33% ± 0.11% |
+
+- **The written footprint, read with the documented units, predicts the
+  forward enhancement** to within 0.53% at every count, and within 0.16% at
+  64 and 128. No units or age-bin error of the size the planted faults
+  produce (5–22%, below) is present.
+- **Against a 1% tolerance on the predicted enhancement relative to 64
+  sub-steps:** 16 sub-steps fails it (−2.15% ± 0.14%; resolved). 32 meets it
+  (−0.72% ± 0.12%; 95% interval −0.96% to −0.48%). 64 is not the converged
+  value: 128 is 0.26% ± 0.14% higher, and against 128 the change at 32 is
+  −0.97% ± 0.14%, on the tolerance. The changes against 128 (−2.40%, −0.97%,
+  −0.25% at 16, 32, 64) fall by a factor 2.5–4 per halving, roughly first
+  order, so the converged value is likely another 0.2–0.3% above 128 and 32
+  about 1.2% below it (argued, from the trend).
+- **A small forward–backward difference remains at 16 and 32 sub-steps,
+  resolved and shrinking with refinement:** +0.53% ± 0.14% and
+  +0.37% ± 0.11%, against +0.16% ± 0.12% at 64 and +0.08% ± 0.14% at 128.
+  At this precision the plan's sum criterion fails at 16 and 32 and passes
+  at 64 and 128, as in the moving-$h$ surface case above. The forward
+  enhancement changes slightly more with the sub-step count than the
+  backward one (−2.51% against −2.15% at 16), so the two directions' sub-step
+  errors differ slightly; we read it as a discretisation difference, not a
+  defect of the reading or of the time reversal, because it shrinks with the
+  sub-step (argued). It is a fifth of the sub-step change itself.
+- **The ensemble needed.** The per-particle relative spread of the backward
+  prediction is 2.7–3.0, so a 95% half-width of 0.5% on the change between
+  two sub-step counts needs about 2.5 million backward particles per count
+  (derived; `run_pulse.py --table` prints it); the study used 7–10 million.
+  A single production-size release (20,000 particles) predicts this pulse to
+  ±2% (one s.e.), so the sub-step effect is below a single footprint's noise
+  but systematic across footprints.
+- CPU (dynamic step path) and GPU (static path) runs agree within their
+  noise (64 sub-steps: 27.886 ± 0.042 and 27.945 ± 0.033 ppb).
+
+**Planted faults.** In reading the store (`FAULTS` in the test): reading the
+footprint one age bin too old moves the prediction by −17.6%, and dividing a
+`dry_air` footprint by the surface density again by −17.9% (slow-test counts,
+16 sub-steps). In the model's own counting
+(`scripts/validation/reciprocity/pulse_planted_faults.py`, patched into
+`_deposit_step` for the run only): every deposit one age bin older, −4.7%;
+residence counted without $1/\rho_d$ while the store says `dry_air`,
++22.3%. All four fail the slow test's criterion (the production prediction
+passes, ratio 1.002 ± 0.007); the quick test's 8% band catches all but the
+writer's age-bin fault, which moves this three-bin pulse by only one bin's
+difference at each end.
+
+| Test | Asserts |
+| --- | --- |
+| `test_prediction_from_a_store_applies_the_documented_units_by_hand` | default suite, no particles: the prediction from a synthetic store by hand, including a pulse half a bin off the edges and a release whose window ends a bin later; the planted reading faults give what they should; a plain-seconds store is refused |
+| `test_pulse_prediction_matches_forward_and_planted_faults_fail_quick` | default suite, about 40 s on 8 threads: the end-to-end chain at small counts (4 × 4,000 backward, 16,000 forward); the production prediction within 8% of the forward value and both reading faults outside it |
+| `test_pulse_enhancement_from_the_written_footprint_equals_the_forward_tracer` (slow) | **release check**, 16 sub-steps, 8 × 25,000 backward and 200,000 forward particles (about 3 minutes): the difference within its 95% range (Student's t, Welch–Satterthwaite degrees of freedom), on a comparison with at most 1.5% relative noise and at least 10,000 forward particles reaching the receptor, else "insufficient"; both reading faults are a "fail". Its 95% range is about ±1.4%, so it does not resolve the 0.5% difference of the table: it is the units and age-bin gate; the sub-step question is the study above |
+
+Not exercised: real meteorology, terrain, convection (off), horizontal
+inhomogeneity of the met. Meander is configured as shipped but does nothing
+here: its σ is proportional to the horizontal variability of the wind, zero
+in a horizontally uniform column.
+
 ### A note on scope
 
 The OU and Taylor tests are verified at the **engine** level with prescribed
@@ -714,7 +865,11 @@ formulation itself (time-varying meteorology read in reverse, the carry
 across a moving $h$), passes in 5 of 6 runs at 64 sub-steps (the sixth by
 one cell); at 16 it fails for a surface receptor by the same near-surface
 error, and its planted faults (no carry,
-met time axis reversed) fail clearly. The slow cases are a release check;
+met time axis reversed) fail clearly. The emission-pulse case (task PULSE)
+reads the written footprint with its documented units and agrees with a
+forward tracer to 0.5% at 16 sub-steps and 0.2% at 64; the sub-step count
+itself moves that predicted enhancement by −2.2% (16) and −0.7% (32)
+against 64. The slow cases are a release check;
 A6 is open (§3).
 
 **Release checklist for reciprocity (A6).** Before sign-off: (1) rerun the
@@ -726,7 +881,11 @@ moving-$h$ surface receptor at 16 sub-steps explicitly, whatever pytest shows
 its verdict, agreement fraction and sum ratio, and whether the excess
 persists; (3) confirm both planted faults still fail on an adequately
 sampled comparison; (4) agree the provisional coverage constants (20 cells,
-10% excluded sensitivity) and record them in the validation plan.
+10% excluded sensitivity) and record them in the validation plan; (5) rerun
+the emission-pulse case (`test_reciprocity_pulse.py`, slow test and the
+sub-step study of `run_pulse.py`) at the release's sub-step count and
+report the forward–backward difference and the change against the finer
+counts.
 
 **Sequencing caveat.** Both the terrain-following coordinate and the move to
 native model levels change footprint magnitudes *everywhere*, not only over

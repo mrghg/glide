@@ -661,6 +661,23 @@ of about 10% and shifts of the sum of about 2%; smaller time-handling errors
 (a carry weakened to $(\sigma_{\rm now}/\sigma_{\rm last})^{0.75}$) pass it
 ([VALIDATION.md §3](VALIDATION.md#3-the-analytic-verification-tests)).
 
+**Reciprocity of the written footprint** (`tests/test_reciprocity_pulse.py`,
+task PULSE). The two tests above compare particle-level sensitivities in their
+own harness. The application uses the footprint *store*: the enhancement at a
+receptor from a surface flux $F$ is
+$\Delta\chi = \sum f\,F\,M_{\rm air}/h_{\rm sfc}$ over the source cells of the
+surface layer and the age bins the emission covers (§7). This test runs the
+production run path (`main._run`, synthetic met through a `MetReader`),
+reads `footprints.zarr`, applies exactly that formula to a pulse that
+straddles two age-bin edges, and compares the result with a forward tracer
+emitted over the same patch and interval and counted at the receptor with
+$1/\rho_d$ at each particle, as the relation above requires. The two agree to
+0.5% at 16 sub-steps and to 0.2% at 64 (millions of particles per count),
+while planted unit and age-bin faults move the prediction by 5–22%
+(measured). The sub-step count changes the predicted enhancement itself by
+−2.2% at 16 and −0.7% at 32 relative to 64
+([VALIDATION.md §3](VALIDATION.md#3-the-analytic-verification-tests)).
+
 **Mass bookkeeping.** Each particle carries a weight $m_p = 1/N$, where $N$ is
 the number of particles in that release — so one particle represents $1/N$ of the
 released mass and the weights of a release sum to 1. It is set at release and
