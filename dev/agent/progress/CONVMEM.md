@@ -1,6 +1,6 @@
 # CONVMEM — convection memory at scale (chunk the transition matrices if needed)
 
-- status: PR OPEN (see PR "CONV: chunked transition matrices (memory)")
+- status: PR OPEN #85
 - queue: A (ad-hoc, approved by Matt 2026-11-29)   model: claude-opus-5-5   branch: agent/CONV-memory
 - started: 2026-11-30   updated: 2026-11-30
 - plan: measure peak device memory, convection time per event and the occupied firing
