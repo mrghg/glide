@@ -406,28 +406,56 @@ carry of decision 0028 removed in both directions; `met_time_reversed`, the
 backward run reading the met in forward order.
 
 Results (`scripts/validation/reciprocity/run_moving_h.py`; outputs in
-`outputs/agents/A6/v2/moving_h/` and `outputs/agents/A6/v2/*.log`; measured).
-"Agree" is the fraction of tested cells inside their 95% range (34 cells in
-each case; 33 for the reversed met); "sum" is backward over forward summed
-over them, with its 95% noise range.
+`outputs/agents/A6/v3_n32/` (32 sub-steps and the planted faults at 32) and
+`outputs/agents/A6/v3_same/` (16 and 64), all on main at 6d3e1f7; measured).
+"Agree" is the fraction of tested cells inside their 95% range (34 cells
+unless stated); "sum" is backward over forward summed
+over them, with its 95% noise range; the verdict is `MovingResult.verdict`.
+The forward rule excludes 2.0–4.0% of the backward sensitivity in every
+production run and the steady surface control (4.6–5.5% in the steady
+entrained control), so no run is insufficient. The 16 and 64 runs
+were first made on the PR #84 branch, before decision 0035 (u′, v′ rescaled
+by σ(z_new)/σ(z_old) each sub-step) and PR #82 (window caches) merged; the
+planted faults at 16 and the steady entrained control are from those runs
+(`outputs/agents/A6/v2/`). Rerun on 6d3e1f7 with the same seeds, the
+surface and steady-control results are identical to five digits and the
+entrained ones differ by at most 1.1 × 10⁻⁴ in the sum and 0.0013 in a row
+ratio, with no verdict changed (measured), so 0035 barely touches this
+horizontally uniform column.
 
 | Run | Sub-steps | Seed | Agree | Sum (95% range) | Plan criteria |
 | --- | --- | --- | --- | --- | --- |
 | surface receptor | 16 | 0 | 0.912 | 1.026 (−0.017, +0.020) | fail (sum) |
 | | 16 | 1 | 0.912 | 1.019 (−0.018, +0.017) | fail (sum) |
 | | 16 | 2 | 0.882 | 1.011 (±0.018) | fail (cells) |
+| | 32 | 0 | 0.941 | 1.034 (−0.020, +0.017) | fail (sum) |
+| | 32 | 1 | 0.971 | 1.013 (−0.019, +0.018) | pass |
+| | 32 | 2 | 0.853 | 1.014 (−0.016, +0.020) | fail (cells) |
 | | 64 | 0 | 0.971 | 0.996 (±0.019) | pass |
 | | 64 | 1 | 0.886 (35 cells) | 1.010 (±0.020) | fail (cells) |
 | | 64 | 2 | 0.971 | 0.997 (±0.019) | pass |
 | entrained receptor | 16 | 0 | 0.912 | 0.996 (±0.020) | pass |
 | | 16 | 1 | 0.939 (33 cells) | 0.989 (−0.019, +0.018) | pass |
 | | 16 | 2 | 0.882 | 0.987 (±0.018) | fail (cells) |
+| | 32 | 0 | 0.971 | 0.967 (−0.018, +0.020) | fail (sum) |
+| | 32 | 1 | 1.000 | 0.992 (±0.019) | pass |
+| | 32 | 2 | 1.000 (33 cells) | 0.986 (±0.019) | pass |
 | | 64 | 0 | 0.971 | 0.996 (±0.019) | pass |
 | | 64 | 1 | 0.912 | 0.994 (±0.019) | pass |
 | | 64 | 2 | 0.971 | 1.013 (±0.019) | pass |
 | fault: no carry (entrained) | 16 | 0 | 0.382 | 0.982 (±0.019) | fail, as it must |
 | fault: met time axis reversed (entrained) | 16 | 0 | 0.121 | 0.885 (±0.020) | fail, as it must |
+| fault: no carry (entrained) | 32 | 0 | 0.400 (35 cells) | 0.972 (−0.018, +0.020) | fail, as it must |
+| fault: met time axis reversed (entrained) | 32 | 0 | 0.121 (33 cells) | 0.866 (±0.018) | fail, as it must |
 | control, met held steady: surface | 16 | 0 | 0.957 (47 cells) | 1.028 (±0.018) | fail (sum) |
+| | 16 | 1 | 0.958 (48 cells) | 1.014 (−0.018, +0.019) | pass |
+| | 16 | 2 | 0.939 (49 cells) | 1.009 (±0.019) | pass |
+| | 32 | 0 | 0.900 (50 cells) | 1.016 (−0.020, +0.018) | pass |
+| | 32 | 1 | 0.896 (48 cells) | 1.009 (±0.019) | fail (cells) |
+| | 32 | 2 | 0.960 (50 cells) | 1.012 (−0.015, +0.018) | pass |
+| | 64 | 0 | 0.940 (50 cells) | 1.004 (−0.019, +0.017) | pass |
+| | 64 | 1 | 0.918 (49 cells) | 1.014 (−0.018, +0.021) | pass |
+| | 64 | 2 | 1.000 (49 cells) | 0.994 (−0.018, +0.019) | pass |
 | control, met held steady: entrained | 16 | 0 | 1.000 (42 cells) | 1.016 (−0.022, +0.019) | pass |
 
 - **The backward formulation passes where the sub-step error is small.**
@@ -438,6 +466,57 @@ over them, with its 95% noise range.
   No row or cell pattern points at the time handling: the cells outside
   their range are scattered, mostly at the upwind and downwind edges of the
   tested columns.
+- **32 sub-steps does not pass (task A6-32).** Counting the surface,
+  entrained and steady-control surface runs over seeds 0–2 (9 runs per
+  count), 5 fail at 16, 4 at 32 and 1 at 64 (measured). At 32 the surface
+  receptor fails in 2 of 3 seeds (seed 0 on the sum, 1.034; seed 2 on the
+  cells, 0.853), the entrained receptor in 1 of 3 (seed 0 on the sum, 0.967)
+  and the steady control in 1 of 3 (cells, 0.896 of 48). These counts and
+  failure modes are the evidence.
+  **Chance rates, illustrative only.** If cells, the cell and sum checks,
+  and runs were independent, each run would fail under an exact null with
+  probability 13–14% at 33–49 cells and 8.6% at 50 (the 90% cell rule,
+  binomial with each cell outside with probability 0.05, and the sum's 5%),
+  about 1.1–1.2 of 9 runs, and at least the observed number would fail with
+  probability 0.003 at 16 (5 of 9), 0.017 at 32 (4 of 9) and 0.72 at 64
+  (1 of 9). None of those independences holds: cells share trajectories,
+  the sum is taken over the same cells, and the two receptors share their
+  forward runs. So these are not calibrated significance levels. A
+  calibrated failure rate would need whole forward realisations resampled
+  jointly across receptors, with the selection and verdicts recomputed, or
+  many more independent seed blocks; three seeds give little leverage on a
+  tail probability.
+  Seed 0's two sum misses at 32 go in opposite directions and come from the
+  forward runs the two receptors share: against the three-seed mean its
+  forward sum over the tested cells is 1.3% low at the surface receptor and
+  1.4% high at the entrained one, its backward sums within 0.3% (measured,
+  `v3_n32/maps/*.npz`), so they look like one forward sampling fluctuation
+  added to the surface excess (argued).
+  **Convergence of the surface sum excess** (mean of 3 seeds, noise of a
+  mean ±0.56% from the per-run bootstrap ranges): moving +1.9%, +2.0%,
+  +0.1% at 16, 32, 64; steady control +1.7%, +1.3%, +0.4%. Pooled (6 runs
+  per count, ±0.40%): +1.8%, +1.7%, +0.2%. A first-order law (excess ∝ 1/N)
+  fitted to the pooled means predicts +2.0%, +1.0%, +0.5%, χ² = 3.4 on 2
+  degrees of freedom (P = 0.18), with the 32 point 1.7σ above halving; a
+  second-order law (∝ 1/N²) fits worse (χ² = 8.7, P = 0.013); a free exponent
+  gives 0.76 ± 0.38 (derived, treating seeds as independent and the
+  bootstrap range as the noise). So the data are consistent with first
+  order but do not show the halving from 16 to 32: the 32 mean is as high as
+  the 16 one, and three seeds per count cannot fix the order.
+  **Within 1% of 64?** This compares the reciprocity diagnostic, not a
+  prediction: the surface receptor's backward/forward sum ratio over each
+  run's selected cells. Both the forward estimate and the selected cells
+  move with the sub-step count, so a change in this ratio is not the change
+  in a backward prediction. At 32 the ratio is 1.4 ± 0.6% above 64 pooled
+  (moving alone 1.9 ± 0.8%, steady 0.9 ± 0.8%; derived). The estimate is
+  above 1%, but 1% is within 1σ of it, so on this diagnostic these runs
+  neither show 32 within 1% of 64 nor exclude it. The like-for-like
+  comparison of a prediction, the same prescribed source, receptor and
+  support at both counts, is the emission-pulse case below (PR #89): there
+  the backward enhancement at 32 is −0.7% against 64. The two can
+  legitimately differ in sign, since one is the change in a ratio of two
+  estimates that both move with the step and the other the change in one
+  backward estimate.
 - **The 16-sub-step failures: the near-surface error is the leading
   explanation, not a proven one.** The surface sum is 1–3% high at 16
   sub-steps and 1.00 at 64. Two arguments (argued, from these runs). First,
@@ -455,7 +534,8 @@ over them, with its 95% noise range.
   cells agree), the steady entrained case in 3 of 3 (sums 1.016, 0.995,
   0.991; `steady_n16_s{0,1,2}.log`). At 64 sub-steps the steady
   surface sum falls to 1.004 (0.94 of 50 cells; entrained 0.905 of 42, sum
-  1.007; both pass; `steady_n64_s0.log`), as the moving column's does. So the leading explanation of the
+  1.007; both pass; `steady_n64_s0.log`; seeds 1 and 2 on 6d3e1f7 give
+  1.014 and 0.994, mean 1.004), as the moving column's does. So the leading explanation of the
   excess is the scheme's near-surface well-mixed error at 16 sub-steps, seen
   in the steady convective surface case above (sum 1.016), rather than the
   reversal of time-varying meteorology; a time-handling error of the size the
@@ -468,7 +548,11 @@ over them, with its 95% noise range.
 - **The planted faults fail by a wide margin.** Without the carry the
   per-row ratio is 1.31 in the lowest 400 m and 0.67–0.85 at 700–1,300 m;
   0.38 of the cells agree. With the met read in the wrong order 0.12 agree and
-  the sum is 0.88.
+  the sum is 0.88. At 32 sub-steps (seed 0) both still fail on adequately
+  sampled comparisons: without the carry 0.40 of 35 cells agree (row ratios
+  1.23–1.36 in the lowest 400 m, 0.73–0.87 at 700–1,300 m); with the met
+  reversed 0.12 of 33 agree, sum 0.87, 15.3% of the backward sensitivity
+  excluded (measured, `v3_n32/faults_n32_s0.log`).
 - **Coverage, and which cells set the verdict.** The plan selects cells with
   at least 50 particles in an independent backward run; the implementation
   also requires at least 50 particles in an independent forward selection
@@ -559,7 +643,7 @@ over them, with its 95% noise range.
 | `test_empty_selection_is_insufficient_not_a_detected_fault`, `test_one_surviving_cell_is_insufficient_even_if_it_agrees`, `test_verdict_needs_cells_and_sensitivity_coverage` | default suite, deterministic (the result class on synthetic maps, no particles): an empty or one-cell selection is "insufficient", neither a pass nor a detected fault; 20 agreeing cells pass and 19 do not; more than 10% excluded sensitivity turns an agreeing comparison into "insufficient" but leaves a disagreeing one a detected fault |
 
 On 4 threads the two slow cases take about 6 and 2 minutes at 16 sub-steps
-(the forward runs are shared), 22 and 6 at 64; the no-carry fault about 6
+(the forward runs are shared), 11 and 3 at 32, 22 and 6 at 64; the no-carry fault about 6
 (its own forward runs), the reversed met about 2.
 
 ### A written footprint times an emission pulse — `test_reciprocity_pulse.py`

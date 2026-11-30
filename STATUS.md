@@ -259,9 +259,21 @@ relevant docs page with its consequence.
   formulation itself: at 64 sub-steps 5 of 6 runs (2 receptors, 3 seeds)
   pass the plan's criteria, the sixth by one cell short; at 16 the entrained
   receptor passes in 2 of 3 seeds and the surface receptor fails (sum 1–3%
-  high, as in a steady control: the near-surface error). Its planted faults
+  high, as in a steady control: the near-surface error). Same code, 9 runs
+  per count (surface, entrained, steady-control surface; seeds 0–2; task
+  A6-32): 5, 4 and 1 fail at 16, 32 and 64 (measured; the counts and
+  failure modes are the evidence; about 1.2 of 9 would fail by chance if
+  cells and runs were independent, which they are not, so that figure is
+  illustrative). The surface backward/forward sum excess, a reciprocity
+  diagnostic on each run's selected cells, is +1.9%, +2.0% and +0.1% at 16,
+  32 and 64 (3-seed means, ±0.6%). Pooled with the steady control it is
+  consistent with first order (χ² P = 0.18; second order P = 0.013) but
+  shows no measurable fall from 16 to 32, and at 32 the ratio is 1.4 ± 0.6%
+  above 64 (derived). That is not the change in a prediction: for one
+  prescribed pulse the backward enhancement at 32 is −0.7% against 64
+  (PR #89). Its planted faults
   (carry removed; met time axis reversed in the backward run) fail clearly,
-  but the cell test resolves only shifts of ~10% per cell or ~2% in the sum
+  at 16 and at 32, but the cell test resolves only shifts of ~10% per cell or ~2% in the sum
   (a carry weakened to ratio^0.75 is not detected). A **row-level diagnostic
   across a stable h** (not a gate: it duplicates decision 0030's gate) sees
   the boundary-layer source rows the cell test drops: pooled 1.13 at 16
