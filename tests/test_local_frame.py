@@ -230,9 +230,10 @@ def _steps(
     scheme = HannaScheme(meander_enabled=True, static_substeps=static, n_substeps=4)
     met = _met(time_varying=time_varying)
     p = frame.to_frame(_particles(n))
+    # Seeded before the state: it draws the random start (decision 0037).
+    torch.manual_seed(11)
     state = scheme.initialize_state(n, device=torch.device("cpu"), dtype=torch.float32)
     active = torch.ones(n, dtype=torch.bool)
-    torch.manual_seed(11)
     t_cursor = met.metadata.time_end
     for _ in range(n_steps):
         alpha, _ = _advection_alpha_wind_mean(met, t_cursor, 60.0, engine.device, torch.float32)
