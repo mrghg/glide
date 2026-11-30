@@ -826,6 +826,14 @@ class HannaScheme(TurbulenceScheme):
     # and leaves a covariance (σ_u² − σ_v²) sinΔ cosΔ after a turn Δ in time,
     # relaxing over T_L.
     _carry_wind_relative: bool = False
+    # PRIVATE, for A/B tests only (no configuration sets it): True restores the
+    # horizontal turbulent velocities before decision 0035, with no correction for
+    # the vertical gradient of σ_u, σ_v inside the outer step (u′, v′ scaled only by
+    # the interface rule at h and the outer-step σ carry). False (production)
+    # rescales u′ → u′·σ_u(z_new)/σ_u(z_old), and v′ likewise, after every
+    # sub-step's displacement: the exact integral of Thomson's (1987) well-mixed
+    # term u′w′·∂ln σ_u/∂z along the displacement.
+    _no_horizontal_gradient_correction: bool = False
 
     def step(
         self,
@@ -993,6 +1001,7 @@ class HannaScheme(TurbulenceScheme):
             w_prime_active,
             exceed_counts,
             exceed_worst,
+            sigma_last_active,
         ) = self._integrate_vertical_substeps(
             active_xyz=active_xyz,
             u_prime_in=u_prime_in,
@@ -1013,12 +1022,14 @@ class HannaScheme(TurbulenceScheme):
             engine=engine,
             interface_sigmas=self._interface_sigmas(**col_kwargs),
             wind_axes=wind_axes,
+            sigmas_at=lambda z: self._sigmas_at(z, **col_kwargs),
         )
         u_prime_active, v_prime_active = self._wind_to_grid(
             u_prime_active, v_prime_active, self._state_axes(wind_axes)
         )
         self._accumulate_exceedance(exceed_counts, exceed_worst)
-        sigma_last_active = self._sigmas_at(moved[:, 2], **col_kwargs)
+        if sigma_last_active is None:  # a test's stand-in for the sub-step loop
+            sigma_last_active = self._sigmas_at(moved[:, 2], **col_kwargs)
 
         if self.meander_enabled:
             meander_fields, meander_bounds = self._meander_sigma_fields(
@@ -1470,6 +1481,7 @@ class HannaScheme(TurbulenceScheme):
             w_prime_new,
             exceed_counts,
             exceed_worst,
+            sigma_last_new,
         ) = self._integrate_vertical_substeps(
             active_xyz=particles,
             u_prime_in=u_prime_in,
@@ -1491,11 +1503,13 @@ class HannaScheme(TurbulenceScheme):
             active_mask=active_mask,
             interface_sigmas=self._interface_sigmas(**col_kwargs),
             wind_axes=wind_axes,
+            sigmas_at=lambda z: self._sigmas_at(z, **col_kwargs),
         )
         u_prime_new, v_prime_new = self._wind_to_grid(
             u_prime_new, v_prime_new, self._state_axes(wind_axes)
         )
-        sigma_last_new = self._sigmas_at(moved[:, 2], **col_kwargs)
+        if sigma_last_new is None:  # a test's stand-in for the sub-step loop
+            sigma_last_new = self._sigmas_at(moved[:, 2], **col_kwargs)
 
         u_meander_new, v_meander_new = u_meander, v_meander
         if self.meander_enabled:
@@ -1656,6 +1670,7 @@ class HannaScheme(TurbulenceScheme):
         active_mask: torch.Tensor | None = None,
         interface_sigmas: torch.Tensor | None = None,
         wind_axes: torch.Tensor | None = None,
+        sigmas_at: Callable[[torch.Tensor], torch.Tensor] | None = None,
     ) -> tuple[torch.Tensor, ...]:
         """The sub-step loop: OU velocity update + displacement + ground reflection,
         ``self.n_substeps`` equal sub-steps of ``dt / n_substeps`` for every particle
@@ -1713,9 +1728,28 @@ class HannaScheme(TurbulenceScheme):
         ``[2, N]`` unit vector of the mean wind, ``_wind_axes``) they are the
         along-wind and cross-wind components and are rotated to east/north for each
         displacement only; without it they are east/north already (decision 0032).
+
+        **Vertical gradient of σ_u, σ_v** (decision 0035). After each sub-step's
+        displacement u′ and v′ are rescaled by σ(z_new)/σ(z_old), each component by
+        its own σ (along-wind σ_u and cross-wind σ_v in the wind frame): the exact
+        integral of Thomson's (1987) term u′w′·∂ln σ_u/∂z, which keeps u′/σ_u at
+        N(0, 1) wherever the particle moves. σ(z_new) is the next sub-step's
+        coefficient evaluation, so this costs no evaluation of its own; after the
+        last sub-step it is ``sigmas_at(z_end)``, which the caller needs anyway as
+        the next step's ``sigma_last``. The rescale covers a crossing of h (σ on
+        each side evaluated at the particle), so the interface rule's own u′, v′
+        scaling is not applied on top of it. Off under the private
+        ``_no_horizontal_gradient_correction``. ``w′`` is untouched: its gradient
+        term is the drift.
+
+        Returns ``(xyz, u′, v′, w′, counts, worst, sigma_end)``; ``sigma_end`` is
+        ``sigmas_at(z_end)`` (``[N, 3]``: σ_u, σ_v, σ_w at the end position) or None
+        without ``sigmas_at``. Without ``sigmas_at`` the last sub-step is not
+        rescaled (the synthetic-input unit tests).
         """
 
         n = self.n_substeps
+        correct_gradient = not self._no_horizontal_gradient_correction
         xyz = active_xyz.clone()
         u_p = u_prime_in.clone()
         v_p = v_prime_in.clone()
@@ -1740,6 +1774,7 @@ class HannaScheme(TurbulenceScheme):
             if coeffs_at is not None and i > 0:
                 # Re-evaluate σ, T_L, ∂σ_w²/∂z and the density drift at the
                 # particle's CURRENT height (docs/physics.md §6).
+                sigma_u_from, sigma_v_from = sigma_u, sigma_v
                 (
                     sigma_u,
                     sigma_v,
@@ -1751,6 +1786,11 @@ class HannaScheme(TurbulenceScheme):
                     half_dsig2_dz_backward,
                     density_drift_backward,
                 ) = coeffs_at(xyz[:, 2])
+                if correct_gradient:
+                    # Decision 0035: carry u′/σ_u, v′/σ_v over the previous
+                    # sub-step's displacement (σ floored > 0, so the ratio is finite).
+                    u_p = u_p * (sigma_u / sigma_u_from)
+                    v_p = v_p * (sigma_v / sigma_v_from)
 
             # Exceedance of this sub-step (inactive particles: sub_dt = 0, never).
             ratio = sub_dt / T_Lw
@@ -1811,13 +1851,27 @@ class HannaScheme(TurbulenceScheme):
             if interface_sigmas is not None and blh is not None:
                 # Boundary-layer top (decision 0028): transmit or reflect the
                 # particles whose displacement crossed h in this sub-step.
-                xyz, w_new, u_new, v_new = self._cross_interface(
+                xyz, w_new, u_cross, v_cross = self._cross_interface(
                     z_from, xyz, w_new, u_new, v_new, blh, interface_sigmas
                 )
+                if not correct_gradient:
+                    # With the correction, the σ(z_new)/σ(z_old) rescale already
+                    # includes the jump of σ_u, σ_v at h (decision 0035): applying the
+                    # interface's σ_B(h)/σ_A(h) as well would count it twice.
+                    u_new, v_new = u_cross, v_cross
             # W&F §6 smooth-wall reflection: joint (z, w') flip on those that
             # crossed the surface within this substep.
             xyz, w_new = engine.reflect_surface(xyz, w_new, z_surface=0.0)
             u_p, v_p, w_p = u_new, v_new, w_new
+
+        sigma_end = None
+        if sigmas_at is not None:
+            # σ at the end position: the next step's `sigma_last` (decision 0028),
+            # and σ(z_new) of the last sub-step's rescale (decision 0035).
+            sigma_end = sigmas_at(xyz[:, 2])
+            if correct_gradient:
+                u_p = u_p * (sigma_end[:, 0] / sigma_u)
+                v_p = v_p * (sigma_end[:, 1] / sigma_v)
 
         if active_mask is not None:
             n_ft = n_ft * active_mask
@@ -1839,7 +1893,7 @@ class HannaScheme(TurbulenceScheme):
             worst = torch.stack([worst_bl.amax(), worst_ft.amax()])
         else:
             worst = torch.zeros(2, dtype=sub_dt.dtype, device=sub_dt.device)
-        return xyz, u_p, v_p, w_p, counts, worst
+        return xyz, u_p, v_p, w_p, counts, worst, sigma_end
 
     def _accumulate_exceedance(self, counts: torch.Tensor, worst: torch.Tensor) -> None:
         """Add one step's exceedance counts to the running device-side totals

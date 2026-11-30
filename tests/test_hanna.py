@@ -1296,7 +1296,7 @@ def test_meander_alone_gives_the_exact_ou_displacement_variance(static: bool, mo
 
     def _no_small_scale_turbulence(*, active_xyz, u_prime_in, v_prime_in, w_prime_in, **_):
         counts = torch.zeros(len(EXCEEDANCE_COUNT_KEYS), dtype=torch.int64)
-        return active_xyz, u_prime_in, v_prime_in, w_prime_in, counts, torch.zeros(2)
+        return active_xyz, u_prime_in, v_prime_in, w_prime_in, counts, torch.zeros(2), None
 
     monkeypatch.setattr(scheme, "_integrate_vertical_substeps", _no_small_scale_turbulence)
 
