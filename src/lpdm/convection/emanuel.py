@@ -188,7 +188,7 @@ EXPM_COURANT_MAX = EXPM_THETA * 2.0**EXPM_MAX_SQUARINGS
 # Column chunking of the transition matrices (task CONVMEM). Building them holds
 # about ten float64 [U, Z, Z] temporaries at once (measured on the GH200; nine
 # since `rate` is released early), so the columns are processed in chunks of
-# TRANSITION_CHUNK_ELEMENTS // Z**2: 256 MiB per temporary and ~2.5 GiB in all,
+# at most TRANSITION_CHUNK_ELEMENTS // Z**2: 256 MiB per temporary and ~2.5 GiB in all,
 # whatever U is (20,971 columns at Z = 40, 5,242 at 80, 1,787 at 137).
 TRANSITION_CHUNK_ELEMENTS = 2**25
 
@@ -1243,7 +1243,8 @@ class EmanuelReducedConvection(ConvectionScheme):
         self.min_cloud_depth_m = float(min_cloud_depth_m)
         # Per-instance state for logging (avoid spamming the log).
         self._last_log_t_alpha: float | None = None
-        # Columns per chunk of `transition_matrices`; None: `transition_chunk_columns`.
+        # Columns per chunk of `transition_matrices` (>= 1; values below 1 raise
+        # there); None: `transition_chunk_columns` of the level count.
         self.chunk_columns: int | None = None
 
     def required_met_keys(self) -> tuple[str, ...]:
@@ -1413,39 +1414,34 @@ class EmanuelReducedConvection(ConvectionScheme):
         layer i: backward (the runtime) or forward (diagnostics). ``interval_s``
         overrides the met interval (diagnostics of cadence).
 
-        Built in chunks of ``chunk_columns`` columns (`transition_chunk_columns`)
-        so the float64 temporaries stay bounded however many columns fire. Every
-        chunk has the same shape: the last one is padded with copies of the first
-        column, whose results are dropped. ``U`` is already known on the host, so
-        chunking adds no synchronisation. Each matrix depends only on its own
-        column, so the result equals the unchunked one."""
+        Built in chunks of at most ``chunk_columns`` columns
+        (`transition_chunk_columns` when it is None) so the float64 temporaries
+        stay bounded however many columns fire; the last chunk is shorter. ``U``
+        is already known on the host, so chunking adds no synchronisation. Each
+        matrix depends only on its own column, so the result equals the
+        unchunked one."""
 
         n_use = int(idx.numel())
         n_lev = cols.pressure_pa.shape[1]
-        chunk = self.chunk_columns or transition_chunk_columns(n_lev)
+        chunk = self.chunk_columns
+        if chunk is None:
+            chunk = transition_chunk_columns(n_lev)
+        elif chunk < 1:
+            raise ValueError(f"chunk_columns must be None or >= 1, got {chunk}")
         if n_use <= chunk:
             return self._transition_matrices(cols, idx, interval_s=interval_s, backward=backward)
-        n_chunks = -(-n_use // chunk)
-        pad = n_chunks * chunk - n_use
-        idx_padded = torch.cat([idx, idx[:1].expand(pad)]) if pad else idx
         out = torch.empty(
             (n_use, n_lev, n_lev), dtype=cols.pressure_pa.dtype, device=cols.pressure_pa.device
         )
-        courant = []
-        for c in range(n_chunks):
-            lo = c * chunk
-            n_real = min(chunk, n_use - lo)
-            part = self._transition_matrices(
+        courant: list[torch.Tensor] = []
+        for lo in range(0, n_use, chunk):
+            out[lo : lo + chunk] = self._transition_matrices(
                 cols,
-                idx_padded[lo : lo + chunk],
+                idx[lo : lo + chunk],
                 interval_s=interval_s,
                 backward=backward,
                 courant_out=courant,
             )
-            out[lo : lo + n_real] = part[:n_real]
-            if courant:
-                courant[-1] = courant[-1][:n_real]
-            del part
         if courant:
             self._record_courant(torch.cat(courant))
         return out

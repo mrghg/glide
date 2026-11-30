@@ -82,14 +82,15 @@ the squaring's product and selection), so the peak is about 10·U·Z²·8 bytes:
 `outputs/agents/CONVMEM/`). The worst case is every firing column occupied,
 up to U = 81,742 on this month of EUROPE: 9.7 GiB at 40 levels, 39 GiB at 80,
 114 GiB at 137 levels, which is more than the GH200's 96 GiB. Host memory on the CPU path
-scales the same way. The matrices are therefore built in fixed-size chunks of
+scales the same way. The matrices are therefore built in chunks of at most
 `TRANSITION_CHUNK_ELEMENTS // Z²` columns (20,971 at 40 levels, 5,242 at 80,
 1,787 at 137), so each temporary is at most 256 MiB and the transient peak stays
 at 2.1–2.7 GiB plus the result whatever U is (measured on the GH200 with
 synthetic columns: U = 150,974 at 80 levels peaks at 5.9 GiB instead of an
 extrapolated 72 GiB; 60,000 at 80 levels at 3.7 GiB instead of 28.7 GiB, in the
-same time or less). The last chunk is padded to the same shape and its
-padding is discarded. U is already known on the host, so chunking adds no
+same time or less). The last chunk is shorter (it is not padded: the
+convection code is not compiled, so a fixed shape would buy nothing and cost up
+to twice the matrix time). U is already known on the host, so chunking adds no
 synchronisation. Each matrix depends only on its own column, so the result is
 bit-identical to the unchunked build (`tests/test_convection_closure.py`). The
 [U, Z, Z] result itself is kept in the working dtype (4·U·Z² bytes in float32:

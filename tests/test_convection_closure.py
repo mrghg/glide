@@ -582,15 +582,15 @@ def _many_columns(n_col: int, n_lev: int, dtype: torch.dtype) -> em.ColumnConvec
 def test_chunked_transition_matrices_are_bit_identical(
     application: str, dtype: torch.dtype, backward: bool
 ) -> None:
-    """Chunked over columns (fixed-size chunks, the last padded) the matrices and
-    the run's Courant diagnostics equal the unchunked ones exactly."""
+    """Chunked over columns (the last chunk shorter) the matrices and the run's
+    Courant diagnostics equal the unchunked ones exactly."""
 
     cols = _many_columns(37, 24, dtype)
     idx = torch.tensor([0, 2, 3, 5, 8, 9, 10, 13, 17, 20, 21, 22, 25, 26, 29, 31, 33, 34, 36])
     whole = EmanuelReducedConvection(application=application)
     whole.chunk_columns = 1000
     chunked = EmanuelReducedConvection(application=application)
-    chunked.chunk_columns = 4  # 19 columns: 5 chunks, the last padded with 1
+    chunked.chunk_columns = 4  # 19 columns: 5 chunks, the last of 3
     ref = whole.transition_matrices(cols, idx, backward=backward)
     out = chunked.transition_matrices(cols, idx, backward=backward)
     assert out.shape == ref.shape == (19, 24, 24) and out.dtype == ref.dtype == dtype
@@ -606,3 +606,12 @@ def test_transition_chunk_size_bounds_the_temporaries() -> None:
         k = em.transition_chunk_columns(n_lev)
         assert k * n_lev**2 <= em.TRANSITION_CHUNK_ELEMENTS < (k + 1) * n_lev**2
     assert em.transition_chunk_columns(10**5) == 1
+
+
+@pytest.mark.parametrize("bad", [0, -3])
+def test_transition_chunk_columns_below_one_raise(bad: int) -> None:
+    scheme = EmanuelReducedConvection()
+    scheme.chunk_columns = bad
+    cols = _many_columns(5, 24, torch.float64)
+    with pytest.raises(ValueError, match="chunk_columns"):
+        scheme.transition_matrices(cols, torch.arange(5))

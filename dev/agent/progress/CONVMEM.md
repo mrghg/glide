@@ -21,9 +21,10 @@
   - Derived worst case (all firing columns occupied, 10·U·Z²·8 B): 9.7 GiB at 40 levels,
     39 GiB at 80 (41% of device), 114 GiB at 137 (exceeds the device); every EUROPE
     column at 80 levels 72 GiB. Host memory on the CPU path scales the same way.
-  - Implemented: `transition_matrices` builds in fixed-size chunks of
-    TRANSITION_CHUNK_ELEMENTS (2^25) // Z² columns, last chunk padded to the same
-    shape, Courant diagnostics recorded once per event over the real columns only;
+  - Implemented: `transition_matrices` builds in chunks of at most
+    TRANSITION_CHUNK_ELEMENTS (2^25) // Z² columns, the last shorter (padding to a
+    fixed shape dropped after review: not compiled, and up to 2x matrix time),
+    `chunk_columns` < 1 raises; Courant diagnostics recorded once per event over the real columns only;
     `rate` released before the exponential (10 -> 9 units).
 - verified:
   - CPU suite (6 threads, 22.8 min): 821 passed, 39 skipped, 0 failed
