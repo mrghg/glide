@@ -819,73 +819,140 @@ changes the numerics states its own tolerance in its spec.
 
 ### The fixtures
 
-Regenerated on 24 Nov 2026 for decision 0025 (Hanna density and potential
-temperature from each column's own pressure, not the met domain's area mean
-per level), on a GH200 (Isambard AI), torch 2.14.1+cu126, CUDA 12.6, ERA5-ARCO
-EUROPE stores built by met-bazarr (surface geopotential repaired by v0.4.0), at
-`src/` of commit 663ac5e (branch `agent/hanna-column-pressure`). The first
-fixtures (A0, `src/` of `main` after PR #59) are superseded; what the change
-did to them:
+Regenerated on 30 Nov 2026 (task FIXREGEN) with `scripts/agent/regenerate_golden.sh`,
+on a GH200 (Isambard AI), torch 2.14.1+cu126, CUDA 12.6, the same ERA5-ARCO EUROPE
+stores as before (met-bazarr, surface geopotential repaired by v0.4.0), at `src/`
+of commit cb6223f (branch `agent/FIXREGEN`; `src/` identical at every later commit
+of that branch), with the default configuration of that day: trapezoid counting
+summed in float64, 16 sub-steps. The runs, logs and comparisons are in
+`outputs/agents/FIXREGEN/regen-cb6223f/` of the main checkout. The CPU fixture was
+made with `OMP_NUM_THREADS=8` and its bit-identity check ran with the same count.
+The reference run is also the benchmark run below (`GLIDE_COMPILE=1`, phase timers
+with the GPU synchronised; neither changes the output).
 
-| fixture | new code vs old fixture |
-| --- | --- |
-| smoke CPU | release total +2.2e-5 relative; 0–40 m total +0.03%; 850 cells differ |
-| smoke CUDA | release total +6.2e-5 relative; 836 cells differ |
-| reference CUDA | release totals: median +3e-4 (MHD), −8e-5 (RGL), +8e-5 (TAC), largest 3.2e-3; 0–40 m totals per release up to 2.5% (median −0.04%, −0.20%, −0.18%), summed over each site's 48 releases −0.03%, −0.29%, −0.18% |
+What the code of 30 Nov 2026 does to the previous fixtures (24 Nov 2026, `src/` of
+663ac5e; *measured*, new fixture against old, same seeds). This is everything that
+changed the output in between, not the counting rule alone (decision 0029 measures
+that: +11.7% in the receptor's 0–40 m cell and +1.25% on the 0–40 m total of the
+smoke run): the sub-stepping fix and the boundary-layer-top interface (0027, 0028,
+0030), wind-aligned horizontal turbulence (0032), the convection changes (0031,
+0033, 0034), the u′/v′ rescale (0035), the metric frame (A4) and trapezoid counting
+in float64 (0029).
 
-The three reference sites are low-lying, so the change is small there and the
-per-cell differences are mostly the particles' trajectories diverging. Over
-high ground it is not small: one release from the Jungfraujoch site (1,000 m
-above ground, 5 days back) lost 18% of its 0–40 m sensitivity, against 0.5%
-seed-to-seed (decision 0025).
+| fixture | release total | 0–40 m | 40–1,000 m | 1–5 km |
+| --- | ---: | ---: | ---: | ---: |
+| smoke CPU | −6.5% | +98.1% | +226% | −49.5% |
+| reference CUDA, median over 144 releases | −4.6% (range −10.7 to +23.7%) | +52.6% (range −17 to +240%) | +124% | −33% |
+| reference CUDA, summed over each site's 48 releases | MHD −3.9%, RGL −4.1%, TAC −3.6% | MHD +44.5%, RGL +41.3%, TAC +42.5% | +107% (all) | −32% (all) |
 
 | fixture | config | where | size | repeat run vs fixture |
 | --- | --- | --- | --- | --- |
 | `smoke_mhd_single_release/cpu` | smoke: MHD, 1 release, 20,000 particles, 1 day back | committed | 0.37 MB | bit-identical (footprint and endpoints) |
-| `smoke_mhd_single_release/cuda` | the same, CUDA static path, compiled | committed | 0.37 MB | max cell \|a−b\|/bound 0.28, max rel 2.9e-6, total 3.5e-8; endpoints identical |
-| `ab_multisite_perf/cuda` | MHD, RGL, TAC × 48 hourly releases, 20,000 particles, 5 days back, 2 batches | data under `outputs/golden/ab_multisite_perf/cuda` (57 MB; backup in `/projects/u6za/glide-data/golden-fixtures/ab_multisite_perf/cuda`; the superseded A0 data are kept beside both as `cuda-A0-superseded`); manifest committed | — | max cell \|a−b\|/bound 0.44, max rel 4.5e-6, total 4.2e-8 (all 144 releases); endpoints identical |
+| `smoke_mhd_single_release/cuda` | the same, CUDA static path, compiled | committed | 0.37 MB | bit-identical (footprint and endpoints), against the CUDA tolerance; with the float64 accumulator the run-to-run order of `scatter_add_` no longer shows after rounding to float32 (one repeat; *argued*) |
+| `ab_multisite_perf/cuda` | MHD, RGL, TAC × 48 hourly releases, 20,000 particles, 5 days back, 2 batches | data under `outputs/golden/ab_multisite_perf/cuda` (59 MB; backup in `/projects/u6za/glide-data/golden-fixtures/ab_multisite_perf/cuda`; the superseded 24 Nov data are kept beside both as `cuda-superseded-392816c` until Matt confirms they can go); manifest committed | — | {REF_CHECK} |
 
 The CPU and CUDA smoke fixtures are not expected to agree with each other bit
-for bit (their totals differ by 2.4e-4 relative); static/dynamic parity is
-checked by the runtime tests, not by the fixtures.
+for bit: the two devices draw different random numbers. Over four seeds each they
+agree within particle noise (*measured*, below); static/dynamic parity is checked
+by the runtime tests.
+
+**CPU/GPU parity over seeds** (smoke config, new defaults; CPU eager seeds 42–45,
+CUDA compiled seeds 42–45; `scripts/validation/cpu_gpu_parity.py`, outputs in
+`outputs/agents/FIXREGEN/parity/`; *measured*). The difference of the device means
+is compared with the seed-to-seed scatter (SE of the difference from the two
+devices' s.d. over 4 seeds):
+
+| summary | CPU mean ± s.d. | CUDA mean ± s.d. | CUDA − CPU | SE of difference | z |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| release total | 76454 ± 0.02% | 76449.3 ± 0.03% | -0.006% | 0.020% | -0.31 |
+| 0–40 m | 1976.37 ± 0.27% | 1978.39 ± 0.20% | +0.102% | 0.170% | +0.60 |
+| 40–1,000 m | 39807.5 ± 0.28% | 39783.6 ± 0.55% | -0.060% | 0.307% | -0.19 |
+| 1–5 km | 34670.2 ± 0.37% | 34687.3 ± 0.71% | +0.049% | 0.399% | +0.12 |
+| receptor's 0–40 m cell | 236.342 ± 0.39% | 235.579 ± 0.54% | -0.323% | 0.335% | -0.96 |
+| 0–40 m ring around it (3 × 3 minus the cell) | 116.674 ± 0.28% | 116.996 ± 1.22% | +0.276% | 0.628% | +0.44 |
+
+| lowest-layer cell-wise L1 (sum abs diff / total) | n pairs | mean | min | max |
+| --- | ---: | ---: | ---: | ---: |
+| CPU vs CUDA (all pairs) | 16 | 0.0386 | 0.0356 | 0.0414 |
+| same device, different seeds | 12 | 0.0396 | 0.0368 | 0.0427 |
+
+Every difference of the means is within 1 SE of the seed scatter (|z| ≤ 0.96),
+and a CPU and a CUDA run differ cell by cell (0–40 m, L1 3.9% of the layer
+total) as much as two seeds on one device do (4.0%). The two fixtures' totals
+(seed 42 each) differ by 2.6e-4.
 
 ### Benchmark baseline
 
 `benchmark.py` on `configs/ab_multisite_perf.yaml`, GH200, `GLIDE_COMPILE=1`,
-192 h met cache on the host, the GPU otherwise idle, 24 Nov 2026, at `src/` of
-663ac5e (decision 0025; regenerated with the fixtures):
+phase timers with the GPU synchronised (`GLIDE_PHASE_TIMERS_SYNC=1`), 192 h met
+cache on the host, 30 Nov 2026, at `src/` of cb6223f (the defaults above;
+`OMP_NUM_THREADS=8`). The node was shared: other agents' CPU jobs ran throughout
+(load average 48–60 of 72 cores), and this task's CPU test suite and parity runs for
+its first 13 minutes. This run is also the reference fixture's run.
 
 | quantity | value |
 | --- | --- |
 | device | cuda |
 | releases (footprints) | 144 in 2 batch(es), 20000 particles each |
 | model steps | 17280 |
-| process wall time | 1149.9 s |
-| **footprints per second** | **0.1252** |
-| peak host RSS | 53.7 GB |
-| peak GPU allocated / reserved | 0.69 / 1.65 GiB |
+| process wall time | 1486.7 s |
+| **footprints per second** | **0.0969** |
+| peak host RSS | 52.7 GB |
+| peak GPU allocated / reserved | 0.85 / 4.38 GiB |
 
-Phase timers: total wall 1134.9 s, 168 met fetches (no CUDA sync: GPU phases under-counted).
+Phase timers: total wall 1478.2 s, 168 met fetches (GPU synchronised).
 
 | phase | total (s) | % wall | calls | ms/call |
 | --- | ---: | ---: | ---: | ---: |
-| met_fetch | 893.94 | 78.8 | 17280 | 51.732 |
-| gridder | 71.78 | 6.3 | 17280 | 4.154 |
-| step | 56.25 | 5.0 | 17280 | 3.255 |
-| convection | 14.56 | 1.3 | 288 | 50.552 |
-| (residual/untimed) | 98.40 | 8.7 |  |  |
+| met_fetch | 562.33 | 38.0 | 17280 | 32.542 |
+| gridder | 378.00 | 25.6 | 17280 | 21.875 |
+| step | 258.24 | 17.5 | 17280 | 14.945 |
+| gc | 107.46 | 7.3 | 345 | 311.492 |
+| mask_liveness | 77.52 | 5.2 | 51840 | 1.495 |
+| loop_overhead | 22.41 | 1.5 | 17280 | 1.297 |
+| convection.lift | 12.62 | 0.9 | 286 | 44.109 |
+| convection.redistribute | 9.70 | 0.7 | 286 | 33.933 |
+| wind_mean | 9.61 | 0.7 | 17280 | 0.556 |
+| convection.matrices | 9.52 | 0.6 | 286 | 33.301 |
+| setup | 8.22 | 0.6 | 1 | 8217.468 |
+| diagnostics | 7.37 | 0.5 | 17280 | 0.427 |
+| output_write | 3.30 | 0.2 | 4 | 824.729 |
+| batch_setup | 2.98 | 0.2 | 2 | 1488.120 |
+| exceedance_poll | 2.69 | 0.2 | 17282 | 0.155 |
+| convection.columns | 1.76 | 0.1 | 286 | 6.144 |
+| log_guard | 1.25 | 0.1 | 17280 | 0.072 |
+| convection | 0.93 | 0.1 | 288 | 3.229 |
+| batch_end | 0.71 | 0.0 | 2 | 354.506 |
+| convection.log | 0.55 | 0.0 | 286 | 1.924 |
+| particle_generation | 0.29 | 0.0 | 2 | 144.078 |
+| batch_diagnostics | 0.11 | 0.0 | 2 | 53.401 |
+| (residual/untimed) | 0.67 | 0.0 |  |  |
 
-The previous baseline (A0, before decision 0025) was 1,217.7 s, 0.1183
-footprints/s, step 3.797 ms/call. The change itself does not make the model
-faster per step beyond removing a host-to-device copy of the level pressures
-that the density and free-troposphere fields made on every step (they are now
-built inside the once-per-window cache); most of the 6% difference is met
-fetch time (51.7 vs 54.6 ms/call), which depends on the shared file system and
-on what else ran on the node (two CPU-only jobs during the A0 run).
 
-This run is also the run the reference fixture was made from (the phase timers do not change the output). Met fetch dominates. The phase timers do not synchronise the GPU, so the step
-and gridder times are under-counted and the residual holds the rest. Compare
-like with like: same node type, same cache settings, nothing else on the GPU.
+**Against the previous baseline** (task CONVMEM, 30 Nov 2026, main + convection
+chunking, `endpoint` counting in float32, same settings): 1,238.4 s, 0.1163
+footprints/s. The new defaults cost 248 s (*measured*, one run each): the
+gridder takes 378.0 s against 194.6 s (21.9 against 11.3 ms per step: two
+deposits per step, each with its own density, into a float64 grid), `gc`
+107.5 s against 69.2 s, `mask_liveness` 77.5 against 65.2 s; met fetch
+(562.3 against 561.2 s) and the step (258.2 against 252.3 s) are unchanged. The
+earlier measurements in decision 0029 (wall times 20:51–22:18 for `trapezoid`
+against 20:36–25:31 for `endpoint`, float64 no cost) did not resolve a cost
+because they did not synchronise the GPU and their spread was ±2–5 min.
+{REF_CHECK_BENCH}
+
+**Device memory.** `run_metadata.json`'s `peak_device_allocated_bytes` (and so
+the table's "peak GPU allocated") is the largest of the sampled *current*
+allocations, not torch's high-water mark, so it under-reports (a known
+follow-up, not fixed here). The log's per-batch `peak=` (torch's
+`max_memory_allocated`, reset at each batch start) gives the true peaks: 3.38 GiB
+(batch 0) and 3.14 GiB (batch 1), against 0.85 GiB in the table.
+`compiles=2` throughout (no recompilation; see the stride note in
+dev/agent/progress/FIXREGEN.md).
+
+The previous baselines: 0.1163 footprints/s (CONVMEM, 30 Nov, 16 sub-steps,
+`endpoint`, float32), 0.1252 (24 Nov, at 663ac5e, before decision 0027's 16
+sub-steps), 0.1183 (A0).
 
 ### Phase breakdown with sub-phases (task A1)
 
