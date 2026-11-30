@@ -1074,12 +1074,15 @@ interval for all its particles. Every particle is followed for
 start of its window reaches an age of the length plus the window's duration.
 `n_time_bins` counts the bins of travel to resolve, and the `time_ago` axis adds
 one bin per started bin width of the longest release window, so that travel
-stays on the axis. (A particle is counted from the step boundary at or below its
-release, so when a window starts between steps its counted ages run up to that
-offset, less than one step, past the length plus the duration; with `trapezoid`,
-which splits each step's ages exactly between bins, the axis also covers that
-offset, which can add one bin; `endpoint` bins each step by its starting age,
-which stays on the axis, so its axis is unchanged.) `time_ago_start_hours` and `time_ago_end_hours` give each
+stays on the axis. (A particle starts from a step boundary, not its exact
+release time: with `trapezoid` the boundary nearest its release, never after its
+window's end, and it is counted for the steps whose upper ends lie in
+(node − length, node]; with `endpoint` the boundary at or below its release
+(decision 0036). So when a window starts between steps its counted ages can run
+up to that offset, less than one step, past the length plus the duration; with
+`trapezoid`, which splits each step's ages exactly between bins, the axis also
+covers that offset, which can add one bin; `endpoint` bins each step by its
+starting age, which stays on the axis, so its axis is unchanged.) `time_ago_start_hours` and `time_ago_end_hours` give each
 bin's edges. With `n_time_bins: 1` all ages collapse into one bin, giving the
 time-integrated footprint the FLEXPART comparison uses. With more bins,
 `n_time_bins × time_bin_seconds` must cover the simulation length; a
@@ -1196,19 +1199,33 @@ $\Delta t$ (every shipped configuration), both rules put every step in one bin.
 
 `endpoint` deposits with $\rho_d$ at the end position and the step's mid-time.
 `trapezoid` deposits each half with its own $\rho_d$, at its own position and time
-(the start at $t$, the end at $t-\Delta t$, in the step's met window). A
+(the start at $t$, the end at $t-\Delta t$). A
 particle's first step is counted half at its release point; a particle that
-leaves the met domain keeps the start half of its last step, and the end half is
-dropped, like `endpoint`'s, if it lies outside the output grid. Vertical layers
+leaves the met domain keeps the end half of its last step, which is dropped,
+like `endpoint`'s, if it lies outside the output grid. Vertical layers
 are half-open, as above, so a release at 0 m is counted in the first layer.
 
-For `trapezoid` the runtime copies the start positions before the step, outside
-the captured graph, so the static (CUDA) step's graph, shapes and outputs are the
-same as for `endpoint` (decision 0004). The copied start positions are in the
-run's horizontal frame (§2), like the end positions: both halves convert to
-degrees at the gridder and look up $\rho_d$ with grid bounds in that frame, and
-the runtime refuses a gridder built in another frame than the engine's. Each half is one scatter per age-bin
-piece ($\lceil(\Delta t/2)/w\rceil + 1$ pieces per half with several bins of width $w$, so two when $w \ge \Delta t/2$ and more for narrower bins; one with a single bin). Kernel
+**One deposit per node** (task FREEZE). The end half of one step and the start
+half of the next are at the same position and time, so the runtime deposits them
+together, at the start of each step before the step moves the particles
+(`lpdm.main._deposit_trapezoid_node`), and the batch's last end half after its
+last step: one $\rho_d$ lookup and one spatial index per node, each particle
+weighted by the halves it is active in, $(a_{k-1}\Delta t_{k-1} + a_k \Delta
+t_k)/2$ with $a$ its active flag in each step, and split exactly between age bins
+(the two halves' age intervals are contiguous; the split is in int64 ticks, so
+each bin's seconds are exact). This gives the footprint of two separate half
+deposits per step (kept as `_deposit_step`, the reference in
+`tests/test_trapezoid_nodes.py`) up to the order of float additions; at a node
+on a met-window edge $\rho_d$ comes from the window of the step after it, which
+holds the same hour's fields at that time (the separate halves took each step's
+own window). The deposit is outside the captured graph, so the static (CUDA)
+step's graph, shapes and outputs are the same as for `endpoint` (decision 0004),
+and positions are in the run's horizontal frame (§2): they convert to degrees at
+the gridder and look up $\rho_d$ with grid bounds in that frame, and the runtime
+refuses a gridder built in another frame than the engine's. Each node computes
+the spatial index once and scatters once per age-bin piece
+($\lceil\Delta t/w\rceil + 1$ pieces with several bins of width $w$, so two
+when $w \ge \Delta t$; one with a single bin). Kernel
 deposition (decision 0012) is deferred to after v1; deposition is a delta at the
 chosen position(s).
 

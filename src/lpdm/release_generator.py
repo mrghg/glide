@@ -216,7 +216,10 @@ class ParticleBatch:
     the single-release scale).
 
     The active-mask check in the runtime cursor loop is a per-particle pair of
-    comparisons:
+    comparisons (with `endpoint` deposition; `trapezoid` compares the particle's
+    release node instead, the step boundary nearest its release time, counting
+    the steps whose upper ends are in (node - length, node]: decision 0036,
+    `lpdm.main._nearest_release_node_offsets`):
 
     * upper bound (cursor has stepped back to the particle's release time):
       ``release_time_offsets_s >= cursor_offset_s``

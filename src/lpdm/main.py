@@ -449,13 +449,14 @@ def _footprint_time_bin_count(cfg: RunConfig, releases: Sequence[ConcreteRelease
     footprint.
 
     With `trapezoid` deposition the axis also covers the counted ages exactly. A
-    particle is counted from the step boundary at or below its release, for the
-    run length, so when a release window starts above the batch's step grid its
-    oldest counted ages run past the length plus the duration by that offset
-    (less than one step); trapezoid splits the step's ages exactly
-    (`_age_bin_pieces`), so the axis adds the largest such offset. `endpoint` bins
-    each step by its starting age, which stays inside the axis, so its axis is
-    unchanged.
+    particle is counted from its release node, the step boundary nearest its
+    release (decision 0036), for the run length, so when a release window starts
+    above the batch's step grid by less than half a step, its oldest counted ages
+    run past the length plus the duration by that offset; trapezoid splits the
+    step's ages exactly (`_age_bin_pieces`), so the axis adds the largest offset of
+    a start above the grid (an upper bound: an offset of half a step or more adds
+    nothing under the nearest boundary). `endpoint` bins each step by its starting
+    age, which stays inside the axis, so its axis is unchanged.
     """
 
     n_time_bins = cfg.output_grid.n_time_bins
@@ -1302,6 +1303,40 @@ def _deposit_step(
     )
 
 
+def _nearest_release_node_offsets(
+    release_offsets_s: torch.Tensor,
+    window_end_offsets_s: torch.Tensor,
+    *,
+    grid_origin_s: float,
+    dt_s: float,
+) -> torch.Tensor:
+    """Each particle's release node under `trapezoid` (decision 0036): the step
+    boundary nearest its release time, but not after its release window's end.
+
+    Offsets are seconds after the batch start, as ``release_offsets_s``. The batch's
+    steps end on ``grid_origin_s`` (its terminus) plus whole steps of ``dt_s``; a
+    short step, when the span is not a whole number of steps, is the first one, at
+    the top, and its upper end is not a node any particle starts from. A release at
+    a step's midpoint goes to the later node. The node is capped at the last
+    boundary at or before the window's end, so no counted age is negative (ages
+    run from the window's end, decision 0016). The particle is then counted for the
+    steps whose upper ends are in (node - length, node], so exactly the run length
+    when the steps are whole: as in the release at or before, which the runtime used
+    before, but without the half step that rule shifted every particle older by on
+    average. The nodes are whole multiples of ``dt_s`` from the origin, exact in
+    float32 for integer seconds, so the comparisons with the cursor are exact. A
+    per-particle tensor op, done once per batch, with no host synchronisation.
+    """
+
+    def steps_from_origin(offsets: torch.Tensor, shift: float) -> torch.Tensor:
+        return torch.floor((offsets - grid_origin_s) / dt_s + shift)
+
+    k = torch.minimum(
+        steps_from_origin(release_offsets_s, 0.5), steps_from_origin(window_end_offsets_s, 0.0)
+    )
+    return grid_origin_s + k * dt_s
+
+
 @dataclass
 class _HalfStep:
     """One half step of residence that meets the others at a trapezoid node.
@@ -2007,6 +2042,10 @@ def _run(
     )
     LOGGER.info("footprint accumulation dtype: %s", cfg.output_grid.accumulation_dtype)
     merged_nodes = deposition_position == "trapezoid"
+    # Release timing (decision 0036): `trapezoid` starts each particle at the step
+    # boundary nearest its release time; `endpoint` keeps the boundary at or before
+    # it, whose half-step offset its end-of-step count was compensating.
+    nearest_release_node = deposition_position == "trapezoid"
     LOGGER.info("footprint deposition position: %s", cfg.output_grid.deposition.position)
     if use_static:
         LOGGER.info("runtime: static-shape per-step path (full-set, mask-gated)")
@@ -2175,6 +2214,18 @@ def _run(
         batch_cursor_terminus = min(rel.release_time for rel in batch.releases) - timedelta(
             seconds=sim_length_s
         )
+        # The node each particle starts from (decision 0036): `trapezoid` starts it at
+        # the step boundary nearest its release time, `endpoint` at the boundary at or
+        # before it (the release time itself, compared with each step's upper end).
+        if nearest_release_node:
+            activation_offsets_s = _nearest_release_node_offsets(
+                release_time_offsets_s,
+                release_window_end_offsets_s,
+                grid_origin_s=batch_cursor_terminus.timestamp() - batch_start_ts,
+                dt_s=float(sim.dt_seconds),
+            )
+        else:
+            activation_offsets_s = release_time_offsets_s
 
         # Turbulence state is re-initialised per batch because the particle count
         # varies between batches (last batch may be smaller than the others).
@@ -2237,16 +2288,25 @@ def _run(
             t_prev = t_cursor - timedelta(seconds=delta_s)
 
             # Per-particle active mask uses both bounds (upper: cursor reached the
-            # release time; lower: cursor still inside the backward window) and the
-            # liveness mask. For a single-release batch with no escapes this is
-            # identical to the pre-kill release-time check.
+            # particle's start; lower: cursor still inside the backward window) and the
+            # liveness mask. `trapezoid` starts each particle at its release node
+            # (decision 0036) and counts it for the steps in (node - length, node];
+            # `endpoint` keeps the release time itself as the start, both bounds
+            # inclusive, as before.
             cursor_offset_s = t_cursor.timestamp() - batch_start_ts
             with phase_timer.phase("mask_liveness"):
-                active_mask = (
-                    (release_time_offsets_s >= cursor_offset_s)
-                    & (release_time_offsets_s - sim_length_s <= cursor_offset_s)
-                    & alive
-                )
+                if nearest_release_node:
+                    active_mask = (
+                        (activation_offsets_s >= cursor_offset_s)
+                        & (activation_offsets_s - sim_length_s < cursor_offset_s)
+                        & alive
+                    )
+                else:
+                    active_mask = (
+                        (release_time_offsets_s >= cursor_offset_s)
+                        & (release_time_offsets_s - sim_length_s <= cursor_offset_s)
+                        & alive
+                    )
             # Per-step body has two device-gated paths (docs/architecture.md S5):
             #   static  - full buffer every step, inactive frozen via torch.where; no
             #             per-step host sync; constant shapes for CUDA-graph capture.
@@ -2637,6 +2697,7 @@ def _run(
         del particles
         del release_idx_local
         del release_time_offsets_s
+        del activation_offsets_s
         del release_window_end_offsets_s
         del turbulence_state
         del convection_state
