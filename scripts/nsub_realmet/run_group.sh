@@ -1,9 +1,10 @@
 #!/bin/bash
 # usage (wrap in the GPU flock): run_group.sh <worktree> <name>...
+# NSUB_DIR overrides the output root (default outputs/agents/NSUB).
 # Runs the named NSUB configs in parallel on CUDA, 6/n CPU threads each (<= 6 total).
 WT=$1; shift
 THR=$(( 6 / $# )); [ $THR -lt 1 ] && THR=1
-N=/home/u6za/chxmr.u6za/code/glide/outputs/agents/NSUB
+N=${NSUB_DIR:-/home/u6za/chxmr.u6za/code/glide/outputs/agents/NSUB}
 cd /home/u6za/chxmr.u6za/code/glide || exit 1
 for name in "$@"; do
   OMP_NUM_THREADS=$THR MKL_NUM_THREADS=$THR TORCHINDUCTOR_COMPILE_THREADS=$THR PYTHONPATH=$WT/src \

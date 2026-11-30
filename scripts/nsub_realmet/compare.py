@@ -13,7 +13,9 @@ Relative change of n vs 64 is (X_n - X_64)/X_64 per seed, then the seed mean.
 Seed noise is (X_64,s43 - X_64,s42)/mean of the two, i.e. the spread of two
 independent 64-substep runs -- the same noise a single n-vs-64 pair carries.
 """
+import re
 import sys
+from datetime import datetime
 from pathlib import Path
 
 import numpy as np
@@ -99,6 +101,35 @@ if len(seeds) >= 3:
             row += [str(len(d)), f"{100 * d.mean():+.2f}% +- {100 * d.std(ddof=1) / np.sqrt(len(d)):.2f}%" if len(d) > 1 else "-"]
         print("| " + " | ".join(row) + " |")
     print()
+# timing from the run logs: stepping = log time of step=100 -> step=1500 (1400
+# steps, met loading included); total = /usr/bin/time elapsed wall clock.
+def timing(n, s):
+    p = runs / f"{case}_n{n}_s{s}.log"
+    if not p.exists():
+        return None
+    t = {}
+    for line in p.read_text().splitlines():
+        m = re.match(r"(\S+ \S+) INFO __main__: batch=0 step=(\d+) ", line)
+        if m and int(m.group(2)) in (100, 1500):
+            t[int(m.group(2))] = datetime.strptime(m.group(1), "%Y-%m-%d %H:%M:%S,%f")
+        m = re.search(r"Elapsed \(wall clock\).*: (\S+)$", line)
+        if m:
+            parts = [float(x) for x in m.group(1).split(":")]
+            t["wall"] = sum(v * 60 ** i for i, v in enumerate(reversed(parts)))
+    if 100 not in t or 1500 not in t:
+        return None
+    return (t[1500] - t[100]).total_seconds(), t.get("wall", np.nan)
+
+
+print("| n_substeps | runs | stepping s (step 100-1500), mean | total wall s, mean | stepping / 64 |")
+print("|---|---|---|---|---|")
+T = {n: [x for x in (timing(n, s) for s in seeds) if x] for n in (16, 32, 64)}
+ref = np.mean([x[0] for x in T[64]]) if T[64] else np.nan
+for n in (16, 32, 64):
+    if T[n]:
+        st, wl = np.mean([x[0] for x in T[n]]), np.mean([x[1] for x in T[n]])
+        print(f"| {n} | {len(T[n])} | {st:.0f} | {wl:.0f} | {st / ref:.2f} |")
+print()
 pairs = [("64 s42 vs 64 s43 (noise)", (64, 42), (64, 43))]
 for n in (16, 32):
     for s in seeds:

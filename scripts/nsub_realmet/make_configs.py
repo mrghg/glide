@@ -1,6 +1,9 @@
 """Write NSUB real-met study configs: n_substeps x seed variants with age bins.
 
-Study only (no model change). Usage: python make_configs.py <out_dir>
+Study only (no model change). Usage: python make_configs.py <out_dir> [v2]
+
+With "v2" (rerun on main 124e9ad, after #79 and #80): only tac, mhd and jfj1d,
+seeds 42-46 for tac and 42-44 for mhd and jfj1d. Without it, the original set.
 """
 import sys
 from pathlib import Path
@@ -17,12 +20,16 @@ CASES = {
 }
 LENGTH = {"jfj1d": 86400}
 out = Path(sys.argv[1])
+V2 = len(sys.argv) > 2 and sys.argv[2] == "v2"
+SEEDS = {"tac": range(42, 47), "mhd": range(42, 45), "jfj1d": range(42, 45)} if V2 else {}
 out.mkdir(parents=True, exist_ok=True)
 for case, (src, nbins, binw) in CASES.items():
+    if V2 and case not in SEEDS:
+        continue
     base = yaml.safe_load(src.read_text())
     base.get("convection", {}).pop("emanuel", None)  # closure_c ignored on main (PR #78)
     for nsub in (16, 32, 64):
-        for seed in (42, 43):
+        for seed in SEEDS.get(case, (42, 43)):
             c = yaml.safe_load(yaml.safe_dump(base))
             c["release"]["seed"] = seed
             c["turbulence"]["n_substeps"] = nsub
