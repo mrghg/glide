@@ -559,13 +559,15 @@ MOVING_CASES: dict[str, MovingCase] = {
     "moving_h_entrained": MovingCase(7, n_back=N_BACK, n_fwd=N_FWD),
 }
 FAULT_CASE = "moving_h_entrained"
-# Expected failures at the default 16 sub-steps, with their regression bound.
-# Measured (outputs/agents/A6/v2/moving_h/, seeds 0-2): surface 0.882-0.912 of
-# the cells agree, sum ratio 1.011-1.026 (the steady control: 1.028); at 64
-# sub-steps 0.996-1.010. The band contains 1 and the measured values.
-EXPECTED_FAIL_AT_16 = {
-    "moving_h_surface": "sum 1-3% high at 16 sub-steps: the near-surface well-mixed error, "
-    "also in the steady control (docs/VALIDATION.md §3)",
+# Expected failures at the default sub-step count (16 until 30 Nov 2026, 32 for
+# v1: decision 0027), with their regression bound. Measured
+# (outputs/agents/A6/v2/moving_h/ and v3_n32/, seeds 0-2): at 16 the surface
+# receptor's sum ratio is 1.011-1.026 (0.882-0.912 of the cells agree; the steady
+# control: 1.028), at 32 1.013-1.034 (PR #88), at 64 0.996-1.010. The band
+# contains 1 and the measured values.
+EXPECTED_FAIL_AT_DEFAULT = {
+    "moving_h_surface": "sum 1-3% high at 16 and 32 sub-steps: the near-surface well-mixed "
+    "error, also in the steady control (docs/VALIDATION.md §3, decision 0027)",
 }
 SURFACE_SUM_BAND = (0.99, 1.05)
 
@@ -573,12 +575,12 @@ SURFACE_SUM_BAND = (0.99, 1.05)
 @slow
 @pytest.mark.parametrize("name", list(MOVING_CASES))
 def test_moving_h_backward_footprint_equals_forward_concentration(name: str) -> None:
-    """Validation plan §3, Tier 0, on the moving-h column at the default 16
-    sub-steps: at least 90% of the tested cells agree within their 95% noise
-    range, and so does the sum.
+    """Validation plan §3, Tier 0, on the moving-h column at the default
+    sub-step count (32; decision 0027): at least 90% of the tested cells agree
+    within their 95% noise range, and so does the sum.
 
-    The surface receptor is an expected failure at 16 sub-steps: its sum is
-    1–3% high, as in the same procedure with the met held steady (the
+    The surface receptor is an expected failure at 16 and 32 sub-steps: its sum
+    is 1–3% high, as in the same procedure with the met held steady (the
     near-surface well-mixed error, module docstring). It is marked xfail
     imperatively (``pytest.xfail``, non-strict: a pass is a pass, so a lucky
     seed cannot flake as XPASS) only after a regression bound in the style of
@@ -592,11 +594,11 @@ def test_moving_h_backward_footprint_equals_forward_concentration(name: str) -> 
     res = moving_reciprocity(MOVING_CASES[name])
     print(name, res.summary())
     assert res.verdict != "insufficient", f"insufficient coverage: {res.summary()}"
-    if name in EXPECTED_FAIL_AT_16:
+    if name in EXPECTED_FAIL_AT_DEFAULT:
         assert res.frac_agree >= 0.8, res.summary()
         assert SURFACE_SUM_BAND[0] <= res.sum_ratio <= SURFACE_SUM_BAND[1], res.summary()
         if res.verdict == "fail":
-            pytest.xfail(EXPECTED_FAIL_AT_16[name])
+            pytest.xfail(EXPECTED_FAIL_AT_DEFAULT[name])
     assert res.verdict == "pass", res.summary()
 
 

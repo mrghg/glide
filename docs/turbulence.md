@@ -540,7 +540,7 @@ nocturnal near-surface layer.
 ```yaml
 turbulence:
   scheme: hanna_1982          # required; or placeholder_constant_ou
-  n_substeps: 16              # sub-steps per outer step, every particle (physics.md §6)
+  n_substeps: 32              # sub-steps per outer step, every particle (physics.md §6)
   flexpart_tl_floors: true    # §5 — leave on
   surface_layer_override: false   # §8 — leave off
   horizontal_frame: wind      # wind | grid; grid reproduces runs before 0032
@@ -563,11 +563,13 @@ matters in stable and neutral conditions only (decision 0032).
 `n_substeps` is the number of equal sub-steps every particle takes in every
 outer step, with every coefficient re-evaluated at the particle's height at the
 start of each (decision 0027, [physics.md](physics.md) §6). It is a physics
-setting: the default keeps the near-surface well-mixed error within the tested
-tolerance at `dt_seconds: 60`. It is a **count, not a length**: the sub-step is
+setting: the default, 32 for v1 (16 until 30 Nov 2026), keeps the near-surface
+well-mixed error within the tested tolerance at `dt_seconds: 60` and the
+predicted enhancement within about 1% of the converged limit (decision 0027). It is a **count, not a length**: the sub-step is
 `dt_seconds / n_substeps`, so changing `dt_seconds` changes it. If you change
-`dt_seconds`, keep `dt_seconds / n_substeps` at or below 3.75 s; the run logs the
-sub-step length, warns when it is longer than 3.75 s, and records it in
+`dt_seconds`, keep `dt_seconds / n_substeps` at or below 1.875 s; the run logs the
+sub-step length, warns when it is longer than 1.875 s (60 s over the default
+count), and records it in
 `run_metadata.json` (`runtime.substep_exceedance.substep_seconds`). The step's GPU cost grows in
 proportion to it. The keys `substep_c` and `max_substeps` of the old per-particle
 adaptive schedule are refused. How often a sub-step is long compared with

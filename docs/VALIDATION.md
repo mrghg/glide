@@ -554,7 +554,7 @@ over them, with its 95% noise range.
 | Test | Asserts |
 | --- | --- |
 | `test_backward_is_not_the_mirror_of_forward_when_h_moves` | default suite, about 10 s: with the met held steady the backward run is bit for bit the mirrored forward run; with the moving-$h$ met the two differ (median height difference > 10 m after 20 steps). It checks the harness's design (that the case is not a mirror), not `src/` |
-| `test_moving_h_backward_footprint_equals_forward_concentration` (slow, 2 receptors) | **release check**, the plan's criteria at the default 16 sub-steps. The surface receptor is an expected failure at 16 (non-strict `pytest.xfail`, called only after a regression bound passes: ≥ 0.8 of the cells agree and the sum ratio in 0.99–1.05, against 0.882–0.912 and 1.011–1.026 measured over 3 seeds) |
+| `test_moving_h_backward_footprint_equals_forward_concentration` (slow, 2 receptors) | **release check**, the plan's criteria at the default sub-step count (32 for v1, decision 0027; 16 before 30 Nov 2026). The surface receptor is an expected failure at 16 and 32 (non-strict `pytest.xfail`, called only after a regression bound passes: ≥ 0.8 of the cells agree and the sum ratio in 0.99–1.05, against 0.882–0.912 and 1.011–1.026 measured over 3 seeds at 16, sums 1.013–1.034 at 32, PR #88). At 32, seed 0 (the test's seed) also has an entrained-receptor sum miss (0.967, PR #88, traced to that seed's shared forward runs), so the entrained case can read "fail" there: report it, do not retune |
 | `test_moving_h_reciprocity_fails_when_the_time_handling_is_broken` (slow, 2 faults) | the criteria fail without the carry and with the met's time axis reversed in the backward run, on an adequately sampled comparison (verdict "fail", not "insufficient") |
 | `test_empty_selection_is_insufficient_not_a_detected_fault`, `test_one_surviving_cell_is_insufficient_even_if_it_agrees`, `test_verdict_needs_cells_and_sensitivity_coverage` | default suite, deterministic (the result class on synthetic maps, no particles): an empty or one-cell selection is "insufficient", neither a pass nor a detected fault; 20 agreeing cells pass and 19 do not; more than 10% excluded sensitivity turns an agreeing comparison into "insufficient" but leaves a disagreeing one a detected fault |
 
@@ -653,7 +653,7 @@ A6 is open (§3).
 steady cases, the moving-$h$ cases and both moving-$h$ planted faults
 together on the final physics (the numbers above predate decision 0035) and
 record every verdict, including any "insufficient coverage"; (2) report the
-moving-$h$ surface receptor at 16 sub-steps explicitly, whatever pytest shows
+moving-$h$ surface receptor at the default sub-step count (32) explicitly, whatever pytest shows
 (it is marked as an expected failure, so a summary line alone would hide it):
 its verdict, agreement fraction and sum ratio, and whether the excess
 persists; (3) confirm both planted faults still fail on an adequately

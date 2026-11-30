@@ -579,6 +579,12 @@ Until B1, GLIDE's existing download scripts stay in use.
   - the source of u\*: from the surface stresses (v1, decision 0020) or from
     ERA5's `zust`, which leaves out sub-grid hill drag and is about half as
     large over land. Compare the two against the tracer experiments and radon.
+  - the turbulence integrator: v1 ships 32 fixed sub-steps (decision 0027,
+    about 1% on the predicted enhancement against the converged limit). Codex's
+    study (`glide-paper/reviews/2026-11-30-turbulence-integrator-study-gpt6-codex.md`)
+    proposes a symmetric (BAOAB-style) splitting and a joint velocity–displacement
+    update, prototyped in one column and compared at 16, 32 and 64 sub-steps,
+    to reach that accuracy with fewer sub-steps.
 - **v2:**
   - Track A in full: footprint derivatives and transport-error estimates
     (2c–2e);

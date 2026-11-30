@@ -30,7 +30,7 @@ on 25 Nov 2026 (coordinator's note `outputs/agents/WM/SUBSTEPPING-SUMMARY.md`
   re-evaluated at the particle's current height. The gradient's two
   finite-difference probes evaluate $\sigma_w$ only, bit-identical to taking it
   from the full profile.
-- **Default $n = 16$**: a 3.75 s sub-step at the shipped 60 s outer step.
+- **Default $n = 16$** (until 30 Nov 2026; **32 for v1**, see "Revised for v1" below): a 3.75 s sub-step at the shipped 60 s outer step.
   Chosen from the accuracy study (physics.md §6): with the boundary-layer top a
   reflecting lid inside every sub-step, 5 seeds of 20,000 particles, the
   lowest 5% and the 0–40 m layer hold 1.035 / 1.035 (stable), 1.006 / 1.008
@@ -101,6 +101,46 @@ The BL half of the exceedance counter is structurally zero under the defaults
 needs $\Delta t/n > 15$ s, i.e. $n < 4$ at 60 s); it is kept for runs with
 `flexpart_tl_floors: false`, a longer step or fewer sub-steps, where it is not.
 
+**Revised for v1: the default is 32 (30 Nov 2026, Matt; task FREEZE).**
+`turbulence.n_substeps` now defaults to **32**, a 1.875 s sub-step at the 60 s
+outer step. The closed-column criterion above is met at 16 and at 32; what moves
+the default is the error on what an inversion uses, the predicted enhancement.
+- *Measured* (emission-pulse study, PR #89, `outputs/agents/PULSE/tables.md`;
+  7–10 M backward and forward particles per count, CPU and GPU): the predicted
+  enhancement at 32 is **−0.72% against 64** (95% interval −0.96 to −0.48%) and
+  **−0.97 ± 0.14% against 128**; at 16 it is −2.15 ± 0.14% against 64 and
+  −2.40 ± 0.15% against 128; 128 is +0.26 ± 0.14% against 64.
+- *Matt's tolerance:* 1% on the predicted enhancement, relative to 64.
+  32 meets it with a margin of about 0.3%; 16 does not.
+- *Against the converged limit* 32 sits on the line: −0.97 ± 0.14% against 128.
+  So its error is documented as **"about 1%"**, not "within 1%".
+- *Reciprocity at 32* (A6, PR #88, docs/VALIDATION.md §3): the moving-h surface
+  receptor's sum is 1–3% high at 16 and at 32 (pooled excess +1.8% and +1.7%,
+  ±0.4%, against +0.2% at 64), the near-surface well-mixed error that the
+  steady control shows too. Its slow test
+  (`test_moving_h_backward_footprint_equals_forward_concentration`) keeps it an
+  **expected failure** at the default count, with the same disposition as at 16:
+  a regression bound (≥ 0.8 of the cells agree, sum in 0.99–1.05) is asserted
+  before the imperative xfail, and release reporting lists it explicitly. PR #88
+  also records one entrained-receptor miss at 32 on seed 0 (sum 0.967), which it
+  traces to that seed's shared forward runs (forward −1.3% at the surface and
+  +1.4% at the entrained receptor against the seed mean, backward within 0.3%);
+  the slow test runs seed 0, so at 32 it reads that miss (*not rerun here*).
+- *Fallback:* **64**, if a clearer margin against the converged limit is wanted
+  (−0.25 ± 0.14% against 128, and 1 fail of 9 in A6, the null rate).
+- *Cost:* at 32 the step is measured in the reference benchmark regenerated with
+  this change (docs/VALIDATION.md §8, `dev/agent/progress/FREEZE.md`).
+- *After v1:* a better integrator could reach the same accuracy with fewer
+  sub-steps; Codex's study
+  (`glide-paper/reviews/2026-11-30-turbulence-integrator-study-gpt6-codex.md`:
+  symmetric splitting, a joint velocity–displacement update) is on the post-v1
+  roadmap ([dev/roadmap.md](../roadmap.md) §5).
+The golden fixtures and the benchmark baseline are regenerated at 32 together
+with decision 0036 and the merged trapezoid deposit (task FREEZE). The
+well-mixed sub-step length the run compares against
+(`main.VALIDATED_SUBSTEP_SECONDS`, 60 s / default) is now 1.875 s, so a run at
+16 sub-steps logs the warning that its sub-step is longer.
+
 **Rejected alternatives.**
 - *The largest per-particle count over the batch* (the WM prototype, commit
   7c756ae). It removed the bias as well, but a release's footprint then depends
@@ -123,7 +163,7 @@ needs $\Delta t/n > 15$ s, i.e. $n < 4$ at 60 s); it is kept for runs with
   Gillespie 1996). Out of scope here; the exceedance counts are the measurement
   that decides it.
 
-**Status.** Accepted, 25 Nov 2026 (task WM). The golden fixtures and the
+**Status.** Accepted, 25 Nov 2026 (task WM); default raised to 32 on 30 Nov 2026 (task FREEZE). The golden fixtures and the
 benchmark baseline are not regenerated here; they are regenerated once, after
 the residence-counting decision (A2), as planned. Docs:
 [physics.md](../../docs/physics.md) §6 and §8,

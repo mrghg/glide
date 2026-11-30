@@ -824,7 +824,7 @@ the same number of equal sub-steps in every outer step (decision 0027):
 
 $$
 \Delta t_{\mathrm{sub}} = \frac{\Delta t}{n},
-\qquad n = \texttt{turbulence.n\_substeps}\ (\text{default } 16)
+\qquad n = \texttt{turbulence.n\_substeps}\ (\text{default } 32)
 $$
 
 Inside the sub-step loop, the OU update, the displacement, and the ground
@@ -884,8 +884,11 @@ seeds; standard errors 0.002–0.008, seed standard deviation 0.002–0.017:
 | **$n = 16$ (3.75 s)** | **1.039 / 1.040** | **1.004 / 1.007** | **0.971 / 0.964** |
 | $n = 32$ (1.875 s) | 1.021 / 1.022 | 1.006 / 1.009 | 0.987 / 0.983 |
 
-(lowest 5% / 0–40 m.) $n = 16$ is the smallest count that meets the target in
-every regime: $n = 8$ leaves the stable lowest 5% at +0.078 ± 0.005 and the
+(lowest 5% / 0–40 m.) **The default is 32 for v1** (decision 0027, revised 30
+Nov 2026): on the predicted enhancement of an emission pulse, 32 is −0.72%
+against 64 (95% interval −0.96 to −0.48%) and −0.97 ± 0.14% against 128, so its
+error is about 1%; 16 is −2.15 ± 0.14% against 64. Below, $n = 16$ is the
+smallest count that meets the closed-column target in every regime: $n = 8$ leaves the stable lowest 5% at +0.078 ± 0.005 and the
 convective 0–40 m at −0.090 ± 0.007. The error is first order in
 $\Delta t_{\mathrm{sub}}$ (it roughly halves from $n = 16$ to 32), positive where
 $\sigma_w$ falls with height (stable) and negative where it rises near the

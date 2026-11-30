@@ -356,7 +356,8 @@ class MeanderConfig(_Frozen):
 
 # Hanna turbulence sub-steps per outer step (decision 0027); the same value as
 # `lpdm.turbulence.hanna.N_SUBSTEPS_DEFAULT` (tests/test_main_config.py checks).
-N_SUBSTEPS_DEFAULT = 16
+# 32 for v1 (decision 0027, revised 30 Nov 2026; 16 before).
+N_SUBSTEPS_DEFAULT = 32
 
 
 class TurbulenceConfig(_Frozen):
