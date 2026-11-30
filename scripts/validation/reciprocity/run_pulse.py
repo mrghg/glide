@@ -49,7 +49,10 @@ def table(dirs: list[Path], ref: int = 64, half_width: float = 0.005) -> str:
     for d in dirs:
         for p in sorted(d.glob("n*_s*.json")):
             r = json.loads(p.read_text())
-            if r["args"].get("tag") or "backward" not in r or "forward" not in r:
+            a = r["args"]
+            if a.get("tag") or "backward" not in r or "forward" not in r:
+                continue
+            if a.get("deposition", "trapezoid") != "trapezoid" or a.get("zero_start") == "True":
                 continue
             runs.setdefault(int(r["args"]["n_substeps"]), []).append(r)
     stats = {}

@@ -617,13 +617,32 @@ the receptor during the window.
   the production backward run samples the receptor window: a release is
   started from the step boundary at or below its release time, so the window
   is sampled at $T_0$ + 3 h + $k$ · 60 s, $k$ = 0…59. Sampling the window by the
-  trapezoid rule instead changes the forward value by RESULTS-TBD.
+  trapezoid rule instead (the continuous window) lowers the forward value by
+  0.66–0.67% in every run (measured, same particles): the production
+  rounding of release times down to the step grid moves this receptor's
+  sampled window half a step early, which with a plume crossing the inlet is
+  a 0.7% effect on the predicted enhancement. It is a convention of the
+  runtime (physics.md §4, "When a particle stops"), not part of the
+  forward–backward comparison, and is listed under open issues below.
 - **Release velocities.** The production backward release starts at
-  $u' = v' = w' = 0$; the forward tracer starts from the Eulerian Gaussian at
-  its emission point (the theorem's premise, and what an emitted tracer
-  does). RESULTS-TBD.
+  $u' = v' = w' = 0$ (`HannaScheme.initialize_state`); the forward tracer
+  starts from the Eulerian Gaussian at its emission point (the theorem's
+  premise, and what an emitted tracer does). Starting the forward tracer at
+  $u' = 0$ instead changes it by +0.10% (16 sub-steps, same seeds, 500,000
+  particles; within the 0.47% noise of the two runs, so not resolved;
+  measured).
+- **Particles reaching the other end.** 25.0–25.4% of the forward particles
+  are in the receptor volume at one or more sample times (`forward_n_reaching`,
+  every run), and 18.0% of the backward particles are in the source cells'
+  0–40 m layer at the end of a step during the pulse (16 sub-steps,
+  100,000 particles, `pulse_coverage.py`; measured). The per-particle relative
+  spread of the backward prediction is 2.7–3.2.
+- **Counting rule.** With `endpoint` counting instead of `trapezoid` (same
+  seed, so the same trajectories) the prediction is 0.264% ± 0.025% lower
+  (16 sub-steps, 8 × 10,000 particles; measured): the half-step timing offset
+  of `endpoint` at the pulse's two ends (physics.md §7.1).
 
-RESULTS-TBD
+PULSE-TABLE
 
 ### A note on scope
 

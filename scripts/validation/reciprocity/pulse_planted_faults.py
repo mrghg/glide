@@ -63,7 +63,7 @@ def main(argv: list[str] | None = None) -> int:
             lm._deposit_step = _ORIGINAL
         c = res["production"]
         quick_ok = abs(c.ratio - 1.0) <= tp.QUICK_BAND
-        row = {"plant": name, "slow_verdict": tp._verdict(c), "quick_band_ok": quick_ok,
+        row = {"plant": name, "slow_verdict": tp._verdict(c) if args.slow else None, "quick_band_ok": quick_ok,
                **c.summary()}  # fmt: skip
         print(json.dumps(row), flush=True)
         rows.append(row)

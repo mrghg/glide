@@ -399,13 +399,17 @@ def forward_run(
     i_r0 = round((case.receptor_t[0] - case.emission_t[0]) / dt)
     i_r1 = round((case.receptor_t[1] - case.emission_t[0]) / dt)
     gen = torch.Generator().manual_seed(1_000_003 * seed + 17)
+    # The same number of particles at every emission time (the remainder dropped),
+    # so the trapezoid weights alone set the emission profile.
+    n_particles -= n_particles % (n_e + 1)
     cohort = torch.arange(n_particles) % (n_e + 1)  # emission time index
     w_emit = torch.where((cohort == 0) | (cohort == n_e), 0.5, 1.0).double()
     w_emit = w_emit / w_emit.mean()
     particles = torch.zeros(n_particles, 4, dtype=torch.float32)
     particles[:, 0] = case.receptor_lon  # any point: only the displacement is used
     particles[:, 1] = case.receptor_lat
-    particles[:, 2] = case.z_edges[0] + torch.rand(n_particles, generator=gen) * case.z_edges[1]
+    z_lo, z_hi = case.z_edges[0], case.z_edges[1]  # the source layer
+    particles[:, 2] = z_lo + torch.rand(n_particles, generator=gen) * (z_hi - z_lo)
     particles[:, 3] = 1.0 / n_particles
     particles = particles.to(dev)
     start_xy = particles[:, :2].clone()
@@ -511,11 +515,22 @@ class PulseComparison:
         return self.backward.mean / self.forward.mean
 
     @property
+    def dof(self) -> float:
+        """Welch–Satterthwaite degrees of freedom: the backward s.e. comes from
+        the spread of a few members, the forward one from many particles."""
+
+        vb, vf = self.backward.se**2, self.forward.se**2
+        nb, nf = self.backward.members.size - 1, self.forward.a_left.size - 1
+        return (vb + vf) ** 2 / (vb**2 / nb + vf**2 / nf)
+
+    @property
     def agrees(self) -> bool:
         """The plan's sum criterion applied to the enhancement: the difference
-        inside its 95% noise range (normal approximation)."""
+        inside its 95% noise range (Student's t with ``dof``)."""
 
-        return abs(self.diff) <= 1.96 * self.diff_se
+        from scipy.stats import t
+
+        return abs(self.diff) <= float(t.ppf(0.975, self.dof)) * self.diff_se
 
     def summary(self) -> dict:
         return {
