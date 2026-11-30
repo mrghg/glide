@@ -5,15 +5,22 @@
     },
     "convection": {
       "emanuel": {
+        "application": "exponential",
+        "buoyancy_mass_flux_per_k": 0.008333333333333335,
+        "closure": "buoyancy",
         "closure_c": 0.03,
         "min_cape_j_kg": 50.0,
         "min_cloud_depth_m": 500.0,
-        "trigger_dtv_k": 0.9
+        "n_substeps": 4,
+        "trigger": "flexpart_cloud_base",
+        "trigger_dtv_k": 0.9,
+        "trigger_height_above_lcl_m": null,
+        "updraft_w_max_m_s": 5.0
       },
       "scheme": "emanuel_reduced"
     },
     "io": {
-      "output_uri": "/run/user/1483808456/claude-1483808456/-home-u6za-chxmr-u6za-code-glide/6e24b093-d7c0-4eba-8750-53dc75bf6263/scratchpad/runs/smoke_cpu_make",
+      "output_uri": "outputs/agents/FIXREGEN/regen-cb6223f/smoke-cpu",
       "zarr_store": "data/era5-arco/EUROPE_*_ERA5-ARCO.zarr"
     },
     "memory": {
@@ -41,7 +48,11 @@
       "vertical_levels": null
     },
     "output_grid": {
+      "accumulation_dtype": "float64",
       "density_weighting": "dry_air",
+      "deposition": {
+        "position": "trapezoid"
+      },
       "drop_older_ages": false,
       "footprint_keep_mantissa_bits": null,
       "footprint_sparse": false,
@@ -84,28 +95,32 @@
       "device": "cpu",
       "dt_seconds": 60,
       "length_seconds": 86400,
-      "start_time": "2024-01-01T00:00:00Z"
+      "start_time": "2024-01-01T00:00:00Z",
+      "wind_gather_dtype": "float32"
     },
     "simulation_start_time": "2023-12-31T00:00:00+00:00",
     "turbulence": {
       "boundary_layer_depth_max_m": null,
       "boundary_layer_depth_min_m": 50.0,
       "flexpart_tl_floors": true,
-      "max_substeps": 6,
+      "horizontal_frame": "wind",
       "meander": {
         "coefficient": 0.16,
         "enabled": true,
         "stencil_radius": 1,
         "timescale_seconds": null
       },
+      "n_substeps": 16,
       "scheme": "hanna_1982",
-      "substep_c": 0.5,
       "surface_layer_override": false
     }
   },
   "footprint_units": {
+    "accumulation_dtype": "float64",
     "density_formula": "rho_d = (p - e) / (R_d T), e = q p / (0.622 + 0.378 q), R_d = 287.05 J kg-1 K-1; p = p_s exp(-g z / (R_d Tv(z/2))), Tv = T (1 + 0.6077 q); T, q, p_s interpolated to the particle in the step's met window and time weight",
     "density_weighting": "dry_air",
+    "deposition_position": "trapezoid",
+    "deposition_position_description": "each step's residence is split in two halves: dt/2 counted at the particle's position at the start of the step and dt/2 at its position at the end (after advection, turbulence and convection); each half is split between time-ago bins by its overlap with them and, with dry-air weighting, uses the density at its own position and time",
     "notes": "Raw residence-time accumulator; downstream code is responsible for converting to a physical sensitivity (e.g. ppm per emission flux), which requires cell volume, mixed-layer thickness, air density, and molar-mass conversions. See Lin et al. 2003 (STILT) or Seibert & Frank 2004 for standard recipes.",
     "particle_weight_convention": "1/n_particles for uniform releases; each particle represents 1/N of the total released mass",
     "to_surface_sensitivity": "M_air / h x (sum over the 0-h m layer) gives m2 s mol-1 of dry air (M_air = 0.02897 kg mol-1); apply no further density",
@@ -115,12 +130,22 @@
     "value_dimensionality": "(dimensionless mass fraction) \u00d7 s m3 kg-1 \u2014 residence time per unit released mass, divided by the dry-air density"
   },
   "outputs": {
-    "endpoint_particles": "/run/user/1483808456/claude-1483808456/-home-u6za-chxmr-u6za-code-glide/6e24b093-d7c0-4eba-8750-53dc75bf6263/scratchpad/runs/smoke_cpu_make/endpoint_particles.parquet",
-    "footprints": "/run/user/1483808456/claude-1483808456/-home-u6za-chxmr-u6za-code-glide/6e24b093-d7c0-4eba-8750-53dc75bf6263/scratchpad/runs/smoke_cpu_make/footprints.zarr",
-    "metadata": "/run/user/1483808456/claude-1483808456/-home-u6za-chxmr-u6za-code-glide/6e24b093-d7c0-4eba-8750-53dc75bf6263/scratchpad/runs/smoke_cpu_make/run_metadata.json",
-    "trajectory_diagnostics": "/run/user/1483808456/claude-1483808456/-home-u6za-chxmr-u6za-code-glide/6e24b093-d7c0-4eba-8750-53dc75bf6263/scratchpad/runs/smoke_cpu_make/trajectory_diagnostics.parquet"
+    "endpoint_particles": "outputs/agents/FIXREGEN/regen-cb6223f/smoke-cpu/endpoint_particles.parquet",
+    "footprints": "outputs/agents/FIXREGEN/regen-cb6223f/smoke-cpu/footprints.zarr",
+    "metadata": "outputs/agents/FIXREGEN/regen-cb6223f/smoke-cpu/run_metadata.json",
+    "trajectory_diagnostics": "outputs/agents/FIXREGEN/regen-cb6223f/smoke-cpu/trajectory_diagnostics.parquet"
   },
   "runtime": {
+    "convection": {
+      "application": "exponential",
+      "closure": "buoyancy",
+      "columns_beyond_courant_cap": 0,
+      "courant_max": 1.1741129479589256,
+      "expm_courant_max": 2048.0,
+      "exponential_events": 25,
+      "exponential_matrices": 952,
+      "trigger": "flexpart_cloud_base"
+    },
     "device": "cpu",
     "flux_accumulation_seconds": 3600,
     "hour_windows": 25,
@@ -177,10 +202,42 @@
     ],
     "peak_device_allocated_bytes": 0,
     "peak_device_reserved_bytes": 0,
-    "peak_rss_bytes": 6996164608,
+    "peak_rss_bytes": 5990383616,
+    "physics_warnings": [],
+    "position_frame": {
+      "kind": "local_metric",
+      "lat0_deg": 44.875,
+      "lon0_deg": -29.25,
+      "x_units_per_deg_lon": 78886.66918431726,
+      "y_units_per_deg_lat": 110540.0
+    },
     "rng_seed": 42,
     "status": "completed",
-    "steps": 1500
+    "steps": 1500,
+    "substep_exceedance": {
+      "boundary_layer": {
+        "exceeded": 0,
+        "exceeded_fraction": 0.0,
+        "over_T_L": 0,
+        "over_T_L_fraction": 0.0,
+        "substeps": 294707873,
+        "worst_sub_dt_over_T_Lw": 0.125
+      },
+      "criterion": "exceeded: sub_dt > exceedance_c * T_Lw; over_T_L: sub_dt > T_Lw; T_Lw at the sub-step's starting height; boundary layer z <= h",
+      "exceedance_c": 0.5,
+      "free_troposphere": {
+        "exceeded": 0,
+        "exceeded_fraction": 0.0,
+        "over_T_L": 0,
+        "over_T_L_fraction": 0.0,
+        "substeps": 166092127,
+        "worst_sub_dt_over_T_Lw": 0.11189231276512146
+      },
+      "met_windows_with_exceedance": 0,
+      "n_substeps": 16,
+      "substep_seconds": 3.75,
+      "unit": "active particle-sub-steps"
+    }
   },
   "schedule": {
     "escaped_met_domain_total": 0,

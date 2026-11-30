@@ -216,12 +216,36 @@ def test_float64_accumulation_is_refused_on_mps_in_config() -> None:
     cfg = _make_run_config()
     data = cfg.model_dump(mode="json")
     data["simulation"]["device"] = "mps"
-    type(cfg).model_validate(data)  # float32 (default) is fine on MPS
+    type(cfg).model_validate(data)  # auto (default) is fine on MPS: float32 there
+    data["output_grid"]["accumulation_dtype"] = "float32"
+    type(cfg).model_validate(data)
     data["output_grid"]["accumulation_dtype"] = "float64"
     with pytest.raises(pydantic.ValidationError, match="no float64"):
         type(cfg).model_validate(data)
     data["simulation"]["device"] = "cuda"
     type(cfg).model_validate(data)
+
+
+def test_auto_accumulation_is_float64_except_on_mps(caplog) -> None:
+    """Decision 0029: the default `auto` sums the footprint in float64, except on
+    MPS (no float64), where it falls back to float32 with a warning; the run sees
+    the resolved dtype. An explicit setting is never changed."""
+
+    cfg = _make_run_config()
+    assert cfg.output_grid.accumulation_dtype == "auto"
+    for device, expected in (("cpu", "float64"), ("cuda:0", "float64"), ("mps", "float32")):
+        caplog.clear()
+        with caplog.at_level("WARNING", logger=lpdm_main.LOGGER.name):
+            out = lpdm_main._with_resolved_accumulation_dtype(cfg, device)
+        assert out.output_grid.accumulation_dtype == expected
+        assert ("auto -> float32 on mps" in caplog.text) == (device == "mps")
+    for setting in ("float32", "float64"):
+        og = cfg.output_grid.model_copy(update={"accumulation_dtype": setting})
+        explicit = cfg.model_copy(update={"output_grid": og})
+        assert lpdm_main._with_resolved_accumulation_dtype(explicit, "cpu") is explicit
+    og32 = cfg.output_grid.model_copy(update={"accumulation_dtype": "float32"})
+    explicit32 = cfg.model_copy(update={"output_grid": og32})
+    assert lpdm_main._with_resolved_accumulation_dtype(explicit32, "mps") is explicit32
 
 
 def test_float64_accumulation_is_refused_when_auto_resolves_to_mps(monkeypatch) -> None:

@@ -388,8 +388,21 @@ def run_config(args) -> None:
     # the caller chose a frame, in which case `_assert_degrees` checks it.
     os.environ.setdefault("GLIDE_POSITION_FRAME", "degrees")
     cfg = RunConfig.from_yaml(args.config).with_overrides(device="cpu", output_uri=args.output_uri)
+    # The rules are scored offline from the hooked trajectories, and the hook on
+    # `FootprintGridder.accumulate` expects one call per step at the end position,
+    # which is how `endpoint` counts. So the hooked run itself counts with `endpoint`
+    # whatever the config says (`trapezoid` is the default since decision 0029). The
+    # counting rule does not touch the trajectories (it draws no random numbers, and
+    # the start copy is outside the step), so the scores are the config's own.
     if cfg.output_grid.deposition.position != "endpoint":
-        raise SystemExit("run the scorer on an endpoint config (the rules are scored offline)")
+        logging.getLogger(__name__).info(
+            "scorer: the hooked run counts with endpoint (config: %s); "
+            "the rules are scored offline",
+            cfg.output_grid.deposition.position,
+        )
+        og = cfg.output_grid
+        dep = og.deposition.model_copy(update={"position": "endpoint"})
+        cfg = cfg.model_copy(update={"output_grid": og.model_copy(update={"deposition": dep})})
     og = cfg.output_grid
     rel = cfg.release
     pt = getattr(rel, "point", None)

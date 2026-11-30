@@ -2385,15 +2385,20 @@ def test_meander_timescale_bound_from_the_met_interval(
     assert scheme.meander_timescale_seconds == expected
 
 
+@pytest.mark.parametrize(
+    ("position", "expected_per_layer"),
+    [("trapezoid", [450.0, 1200.0, 150.0]), ("endpoint", [300.0, 1200.0, 300.0])],
+)
 @pytest.mark.parametrize("static", [False, True], ids=["dynamic", "static"])
 def test_particle_reaching_the_model_top_is_removed(
-    tmp_path: Path, static: bool, monkeypatch
+    tmp_path: Path, static: bool, monkeypatch, position: str, expected_per_layer: list[float]
 ) -> None:
     """docs/physics.md §5: a particle that rises above met_domain.alt_max_m (the top
     of the vertical grid) is removed at the end of the step in which it crosses
     (`_within_met_domain`, applied in `main._run` after the footprint is counted).
-    It is neither reflected nor held at the top. It counts for that last step at
-    the height it reached, then for nothing; its end record keeps that position.
+    It is neither reflected nor held at the top. It counts for that last step (all of
+    it with `endpoint`, its end half with `trapezoid`) at the height it reached, then
+    for nothing; its end record keeps that position.
 
     Still air but for a uniform updraft: backward in time a particle moves by
     -w dt, so w = -1 m/s lifts it 300 m per 300 s step. From 450 m it is at
@@ -2414,6 +2419,9 @@ def test_particle_reaching_the_model_top_is_removed(
         met_alt_max_m=2000.0,
         z_edges_m=(0.0, 1000.0, 2000.0, 3000.0),
     )
+    og = cfg.output_grid
+    dep = og.deposition.model_copy(update={"position": position})
+    cfg = cfg.model_copy(update={"output_grid": og.model_copy(update={"deposition": dep})})
     reader = _make_reader(cfg, wind_fn=lambda _: (0.0, 0.0, -1.0))
 
     metadata = _run(cfg, reader=reader)
@@ -2434,11 +2442,13 @@ def test_particle_reaching_the_model_top_is_removed(
     np.testing.assert_allclose(ends["alt"].to_numpy(), 2250.0, atol=1e-3)
 
     # The footprint counts every step up to and including the crossing one, that one
-    # at 2,250 m in the 2-3 km layer above the top, and nothing after it: one step
-    # at 750 m, four between 1,050 and 1,950 m, one at 2,250 m.
+    # ending at 2,250 m in the 2-3 km layer above the top, and nothing after it.
+    # `endpoint`: one step at 750 m, four between 1,050 and 1,950 m, one at 2,250 m.
+    # `trapezoid` (decision 0029): half steps at the nodes 450 m (release) and
+    # 2,250 m, whole steps at 750 m and at 1,050-1,950 m.
     fp = xr.open_zarr(tmp_path / "out" / "footprints.zarr")["footprint"]
     per_layer = fp.sum(dim=("release", "time_ago", "latitude", "longitude")).values
-    np.testing.assert_allclose(per_layer, [300.0, 1200.0, 300.0], rtol=1e-5)
+    np.testing.assert_allclose(per_layer, expected_per_layer, rtol=1e-5)
 
 
 @pytest.mark.parametrize("static", [False, True], ids=["dynamic", "static"])
