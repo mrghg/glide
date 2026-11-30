@@ -331,7 +331,7 @@ vertical gradient of $\sigma_u$, $\sigma_v$ (found by this record's tests; both
 frames; FLEXPART the same). A cheap exact fix is to rescale them at every
 sub-step by $\sigma(z_{\rm new})/\sigma(z_{\rm old})$, $u' \to
 u'\,\sigma_u(z_{\rm new})/\sigma_u(z_{\rm old})$ and likewise $v'$, the same
-treatment the $\sigma$ carry (0028) gives a change in time; not part of this PR.
+treatment the $\sigma$ carry (0028) gives a change in time; not part of this PR. *Done in [decision 0035](0035-horizontal-velocity-vertical-gradient.md).*
 
 **Status.** Adopted as default, 28 Nov 2026: `turbulence.horizontal_frame`
 defaults to `wind`; `grid` stays available to reproduce earlier runs. Docs: [physics.md](../../docs/physics.md) §3.4,

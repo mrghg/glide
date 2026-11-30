@@ -41,7 +41,7 @@ import torch
 
 from lpdm.gpu_engine import GPUEngine, GridInterpolationBounds, frame_grid_bounds
 from lpdm.local_frame import HorizontalFrame
-from lpdm.met_reader import HourlyMetTensors
+from lpdm.met_reader import HourlyMetTensors, MetWindowRef
 
 GRAVITY_M_S2 = 9.80665
 R_DRY_AIR_J_KG_K = 287.05
@@ -121,6 +121,7 @@ class ParticleDryAirDensity:
         if compile_core and self.device.type == "cuda":
             self._core = torch.compile(self.inverse_density_from_stack, dynamic=False)
         self._window_key = None
+        self._window_ref: MetWindowRef | None = None
         self._stack: torch.Tensor | None = None
         self._level_arr: torch.Tensor | None = None
         self._ascending: bool = True
@@ -131,9 +132,16 @@ class ParticleDryAirDensity:
 
     def _refresh(self, met_window: HourlyMetTensors, frame: HorizontalFrame) -> None:
         # The grid bounds are in the particles' horizontal frame (task A4), a
-        # constant of the run, so the window alone keys the cache.
+        # constant of the run, so the window alone keys the cache: the window
+        # object (`MetWindowRef`) as well as its start time, since another met
+        # source can share the times and differ in data.
         key = (met_window.metadata.time_start, frame)
-        if self._window_key == key and self._stack is not None:
+        if (
+            self._window_key == key
+            and self._stack is not None
+            and self._window_ref is not None
+            and self._window_ref.matches(met_window)
+        ):
             return
         # Copy each channel slice straight to the device (no host-side gather or
         # concatenation of the window; the met cache usually lives on the host).
@@ -164,6 +172,7 @@ class ParticleDryAirDensity:
             dtype=self.dtype,
         ).view(-1, 1)
         self._window_key = key
+        self._window_ref = MetWindowRef(met_window)
 
     def inverse_density(
         self,

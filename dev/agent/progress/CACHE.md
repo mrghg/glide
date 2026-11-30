@@ -1,0 +1,24 @@
+# CACHE — FIX: Hanna window caches keyed by time only
+
+- status: PR OPEN #82
+- queue: ad hoc (coordinator task, approved by Matt 2026-11-29)   model: claude-opus-5-5   branch: agent/FIX-hanna-cache
+- started: 2026-11-29   updated: 2026-11-30
+- plan: reproduce stale per-window caches in `HannaScheme` (`_raw_met_cache`, `_window_field_cache`) and `ParticleDryAirDensity` when one instance sees two met sources with the same window times; key them by the met window's identity as well as its start time; regression test in tests/; full CPU suite; short compiled GPU smoke (compiles=2, no WON'T CONVERT).
+- done:
+  - reproduced (measured, outputs/agents/CACHE/repro_step_main.log): one `HannaScheme` stepped 4 steps on met A then on met B (same times, different wind, BL, shear, T) vs a fresh instance on B: max position difference 492.6 on the static path, 96.1 on the dynamic path (units of the particle array; z in m). Clearing caches one by one: static path is fixed only by clearing `_raw_met_cache` AND the `_window_field_cache` stacks; dynamic path by the free-trop + density stacks (meander stack equal for these uniform-wind windows). `_static_input_buffers` play no part (refilled in place). `ParticleDryAirDensity` reused on window B returned 1/rho 0.7785 vs 0.9814 fresh.
+  - `_run`-level reuse (measured, outputs/agents/CACHE/repro_reuse.py): two 2 h runs sharing one scheme gave identical footprints, because the caches are single-slot and a backward run ends in a different window from where the next one starts; only runs inside one window collide (the new runtime test does this).
+  - fix: `MetWindowRef` (lpdm.met_reader) holds a weak reference to the window; `_raw_met_cache` and `_window_field_cache` key on window object + (time_start, device, dtype[, wind dtype]); `ParticleDryAirDensity._refresh` on window object + (time_start, frame). Static buffers unchanged (same names, refilled in place); no host sync added (a Python identity check).
+  - tests/test_window_cache.py (6 tests; all fail on main, outputs/agents/CACHE/tests_on_main.log).
+- verified: CPU suite 824 passed / 29 skipped / 0 failed (outputs/agents/CACHE/cpu_suite_fix.log); smoke CPU run fix vs main src bit-identical, footprint + endpoints (smoke_cpu_fix_vs_main.txt); synthetic 4-batch static Hanna run bit-identical vs main at met_cache_max_hours 4 and 0 (multibatch.log); golden smoke CPU fixture FAILS identically on main and branch (stale fixture, max|a-b| 380); compiled GPU smoke GH200 exit 0, compiles=2, no WON'T CONVERT (gpu/smoke.log).
+- docs: docs/architecture.md §4 (cache keying), docs/VALIDATION.md test table.
+- handoff: real runs unaffected (one reader + one scheme per `_run`; single-slot caches only collide when two runs share one window). Trade-off: with met_cache_max_hours 0 the stacks rebuild every step (new window object each step); values identical. Suggest regenerating the CPU golden fixture (stale on main).
+- proposed follow-ups: regenerate tests/golden/smoke_mhd_single_release/cpu (fails on main 124e9ad); make compare_golden.py find the main checkout's data/ from a worktree
+- reference issues: none
+- incidents:
+  - `HannaScheme` per-window caches (`_raw_met_cache`, `_window_field_cache`) and `ParticleDryAirDensity` were keyed by window start time only, so an instance reused on a second met source with the same times returned the first source's wind/turbulence fields. Not reachable in `python -m lpdm.main` (one reader and one scheme per run); reached tests/scripts that step one instance on several synthetic windows. Caught by the ROT agent (PR #80) noticing a reused instance differed from a fresh one.
+  - my own: the first `MetWindowRef.matches` returned True for `None` once the window was freed (dead weakref gives None); caught by the new unit test before commit.
+  - the CPU golden fixture smoke_mhd_single_release/cpu (24 Nov) fails bit-identity on main 124e9ad (max|a-b| 380, 956 cells): stale after later physics merges; would mislead any task's golden check. Caught by this task's golden run, confirmed against main src.
+  - process: scripts/agent/compare_golden.py runs the model with cwd = the worktree, where the relative met path `data/era5-arco/...` does not exist; needed a symlink to the main checkout's data (untracked, ignored).
+- question:
+- handled:
+  - in-session: 2026-11-30 resumed after the first session died ~2 min in with nothing committed

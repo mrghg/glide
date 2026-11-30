@@ -415,10 +415,12 @@ def test_wind_turning_through_calm_keeps_velocity_statistics_and_adds_no_drift(
       distribution does not change when the frame turns);
     - both: the plume centre does not move (no spurious mean drift; 5 SE).
 
-    Above ~0.75 h the normalised variance drifts upwards in a steady wind too, in
-    either frame (σ_u, σ_v fall towards h and T_Lu reaches ~30 min there; u′ and v′
-    have no well-mixed correction for the vertical gradient of σ_u and σ_v, as in
-    FLEXPART), so those particles are left out of the velocity checks."""
+    Above ~0.75 h the normalised variance drifted upwards in a steady wind too, in
+    either frame, before decision 0035 (σ_u, σ_v fall towards h and T_Lu reaches
+    ~30 min there, and u′, v′ had no well-mixed correction for the vertical
+    gradient of σ_u and σ_v, as in FLEXPART), so those particles were left out of
+    the velocity checks; the band is kept as it was. The vertical-gradient
+    correction has its own tests (tests/test_horizontal_gradient.py)."""
 
     n, steps = 20_000, 60
     met = _met(5.0, 0.0, u_end=-5.0, v_end=0.6)
@@ -532,7 +534,8 @@ def _vortex_run(
         nc = 40_000
         gen = torch.Generator().manual_seed(seed + 2)
         pc = _particles(nc, torch.rand(nc, generator=gen) * blh)
-        # A fresh scheme: its per-window field cache is keyed by the window's time.
+        # A fresh scheme (needed before the window caches were keyed by the window
+        # object as well as its time, tests/test_window_cache.py).
         companion = HannaScheme(horizontal_frame=frame, static_substeps=False)
         pc, _ = _run(
             companion, _met(5.0, 0.0, regime=regime), pc, steps=steps, dt=dt, seed=seed + 3

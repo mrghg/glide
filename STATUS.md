@@ -231,6 +231,17 @@ relevant docs page with its consequence.
   are untested. The golden fixtures (made with `grid`) are stale and are
   regenerated in the planned single regeneration PR. On the Mace Head smoke run (near-westerly flow, so the frames nearly
   coincide) the change was within particle noise (0–40 m +0.36% / −0.11% over two seeds, total ≤ 0.06%), on a stable night at Tacolneston 0–40 m −0.5%, and in a cross-grid (southerly) Tacolneston case, reviewed independently, within noise with the cross-wind spread 0.2–0.9% narrower ([docs/physics.md](docs/physics.md) §3.4).
+- **Horizontal turbulent velocities and the vertical gradient of σ_u, σ_v:
+  corrected (decision 0035, proposed with PR HTURB).** u′ and v′ had no
+  well-mixed correction for the height variation of σ_u and σ_v, so near a
+  stable top ⟨u′²/σ_u²⟩ grew to about 2 within an hour (as in FLEXPART). They
+  are now rescaled by σ(z_new)/σ(z_old) after every sub-step, the exact
+  integral of Thomson's term, with no new profile evaluations; the interface at
+  h no longer scales them itself. Footprints: the effect is small (≤ 0.2%) and
+  not resolved by 3 paired seeds on the Mace Head smoke and the Tacolneston
+  stable night (0–40 m +0.00 ± 0.05% and −0.18 ± 0.15%, mean ± SE; totals
+  ≤ 0.01%); in an idealised stable column the 1-h horizontal spread changes by
+  2–4%.
 - **Forward/backward reciprocity test** (task A6, `tests/test_reciprocity.py`,
   `tests/test_reciprocity_moving_h.py`; **open**). The backward *sign
   construction* is confirmed exactly: in a steady column the backward step is
@@ -252,8 +263,15 @@ relevant docs page with its consequence.
   error (surface sums 1–3% high, steady and moving), a first-order sub-step
   asymmetry of 1.3 for boundary-layer rows 40–160 m below a stable h, the
   tight 90% criterion (null calibration 92–97%), and a rerun of the five
-  steady cases at current main (last run on a scratch merge with #75). Slow
-  cases are a release check (`GLIDE_SLOW_TESTS=1`;
+  steady cases at current main (last run on a scratch merge with #75). A
+  comparison with too few tested cells (fewer than 20, or more than 10% of the
+  backward sensitivity excluded by the forward-50 rule; provisional, to be
+  agreed before release validation) is reported as insufficient coverage and
+  fails both the production cases and the planted-fault checks. **Before
+  sign-off** the steady and moving cases and both planted faults are rerun
+  together on the final physics (these numbers predate decision 0035), and the
+  surface receptor's expected failure at 16 sub-steps is reported explicitly.
+  Slow cases are a release check (`GLIDE_SLOW_TESTS=1`;
   [docs/VALIDATION.md](docs/VALIDATION.md) §3).
 - **The source of u\*.** From the surface stresses for v1; ERA5's `zust` is
   the alternative, about half as large over land. To compare against the
