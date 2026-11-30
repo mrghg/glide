@@ -562,6 +562,69 @@ On 4 threads the two slow cases take about 6 and 2 minutes at 16 sub-steps
 (the forward runs are shared), 22 and 6 at 64; the no-carry fault about 6
 (its own forward runs), the reversed met about 2.
 
+### A written footprint times an emission pulse — `test_reciprocity_pulse.py`
+
+The cases above compare particle-level sensitivities through their own
+harness: they never read `footprints.zarr`, never apply its documented units
+and never cross an age-bin edge. This case does all three (task PULSE, the
+application-level check the validation plan asks of A6): it multiplies the
+footprint GLIDE writes by a known emission pulse and compares the predicted
+enhancement with an independent forward tracer calculation.
+
+**Set-up** (`PULSE` in the test). The moving-$h$ morning column of the
+section above, here five hourly fields from $T_0$ ($h$ = 450, 450, 650, 1050,
+1350 m; $\rho$ steady). Receptor: a surface inlet, horizontally the point
+(0° E, 45° N), 0–40 m, sampled over $T_0$ + 3 h … 4 h. Source: a 2 × 3 patch
+of the footprint's 0.05° cells in the 0–40 m layer, 9.8–17.7 km upwind,
+emitting $F$ = 10⁻⁶ mol m⁻² s⁻¹ over $T_0$ + 2 h … 2 h 45 min. With 900 s
+age bins counted back from the receptor window's end that is exactly bins
+5–7, so the pulse straddles two age-bin edges, and the plume from it crosses
+the receptor during the window.
+
+- **Backward: the production run path.** `lpdm.main._run` with a
+  `RunConfig` built by the configuration machinery (Hanna with meander as the
+  shipped configurations have it, no convection, `dry_air` weighting,
+  `trapezoid` counting, 60 s steps); `_run` builds the scheme itself. The
+  production reader reads only zarr stores, so the synthetic met enters
+  through a `MetReader` that serves the prebuilt windows (`WindowReader`);
+  everything after the reader is production, including the release
+  generator, the age bins and the writer. Ensemble members are independent
+  releases of the same receptor in one run (`kind: samples`, seeds
+  seed + index).
+- **The prediction reads the store** (`predict_from_store`) with only the
+  documented units ([physics.md §7](physics.md#7-footprint-accumulation)
+  and the store's own attributes): a `dry_air` footprint $f$ is
+  s m³ kg⁻¹; a surface flux $F$ is a source $F/h_{\rm sfc}$ per unit volume
+  in the 0–$h_{\rm sfc}$ layer; so the mole-fraction enhancement is
+  $\sum f\,F\,M_{\rm air}/h_{\rm sfc}$ over the source cells of that layer
+  and the age bins, each bin weighted by the fraction of its absolute
+  interval (window end minus its ages) that the pulse covers. No cell area
+  enters. A default-suite test checks the arithmetic by hand on a synthetic
+  store, including a pulse that covers half of two bins and a release whose
+  window ends a bin later.
+- **Forward: an independent tracer calculation** (`forward_run`) through
+  the production step in forward mode, as the A6 harness (`_forward_in_time`,
+  met at the step's midpoint, the same scheme options). Tracer is emitted on
+  the step grid of the pulse with trapezoid weights (the quadrature that
+  `trapezoid` counting applies to the same time integral), uniformly over
+  0–40 m. The receptor is a point horizontally, as GLIDE's is; the met is
+  horizontally uniform, so each forward particle's horizontal start over the
+  patch is integrated analytically: it contributes when $x_r - D$ lies in the
+  patch, $D$ its displacement, and the release mass
+  $M = F\,|S|\,T_e$ enters as $F\,T_e$ (derived). The mixing ratio is
+  counted with $1/\rho_d$ at each particle
+  ([physics.md §4](physics.md#4-running-backward-in-time)) at the times
+  the production backward run samples the receptor window: a release is
+  started from the step boundary at or below its release time, so the window
+  is sampled at $T_0$ + 3 h + $k$ · 60 s, $k$ = 0…59. Sampling the window by the
+  trapezoid rule instead changes the forward value by RESULTS-TBD.
+- **Release velocities.** The production backward release starts at
+  $u' = v' = w' = 0$; the forward tracer starts from the Eulerian Gaussian at
+  its emission point (the theorem's premise, and what an emitted tracer
+  does). RESULTS-TBD.
+
+RESULTS-TBD
+
 ### A note on scope
 
 The OU and Taylor tests are verified at the **engine** level with prescribed

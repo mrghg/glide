@@ -60,7 +60,7 @@ from __future__ import annotations
 
 import math
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -539,3 +539,129 @@ slow = pytest.mark.skipif(
     not SLOW,
     reason="release check, minutes on CPU: set GLIDE_SLOW_TESTS=1 (docs/VALIDATION.md §3)",
 )
+
+
+def _synthetic_store(case: PulseCase, *, weighting: str = "dry_air") -> xr.Dataset:
+    """A store laid out as ``main._build_footprint_dataset_metadata`` writes it, with
+    k + 1 s m³ kg⁻¹ in age bin k of each source cell of the 0–40 m layer, and large
+    values where the prediction must not look: the next layer up and the cells two
+    columns east of the patch. Release 1's window ends 15 min after release 0's."""
+
+    n_t = 12
+    lon_e = np.linspace(case.lon_bounds[0], case.lon_bounds[1], case.n_x + 1)
+    lat_e = np.linspace(case.lat_bounds[0], case.lat_bounds[1], case.n_y + 1)
+    lon_c, lat_c = 0.5 * (lon_e[1:] + lon_e[:-1]), 0.5 * (lat_e[1:] + lat_e[:-1])
+    in_lon = (lon_c > case.source_lon[0]) & (lon_c < case.source_lon[1])
+    in_lat = (lat_c > case.source_lat[0]) & (lat_c < case.source_lat[1])
+    z_e = np.asarray(case.z_edges)
+    fp = np.zeros((2, n_t, z_e.size - 1, case.n_y, case.n_x), dtype=np.float32)
+    patch = in_lat[:, None] & in_lon[None, :]
+    assert patch.sum() == 6
+    fp[:, :, 0, patch] = (np.arange(n_t, dtype=np.float32) + 1.0)[None, :, None]
+    fp[:, :, 1, patch] = 1e6  # 40-1000 m: not the surface layer
+    fp[:, :, 0, np.roll(patch, 2, axis=1)] += 1e6  # two cells east: outside the patch
+    t_r0 = np.datetime64(T0.replace(tzinfo=None), "ns") + np.timedelta64(3, "h")
+    w = case.time_bin_s / 3600.0
+    units = "s m3 kg-1" if weighting == "dry_air" else "s"
+    attrs = {"density_weighting": weighting, "units": units}
+    dims = ("release", "time_ago", "z_bin", "latitude", "longitude")
+    return xr.Dataset(
+        {"footprint": (dims, fp, attrs)},
+        coords={
+            "release_time": ("release", [t_r0, t_r0 + np.timedelta64(15, "m")]),
+            "release_duration_seconds": ("release", [3600.0, 3600.0]),
+            "time_ago": np.arange(n_t),
+            "time_ago_start_hours": ("time_ago", np.arange(n_t) * w),
+            "time_ago_end_hours": ("time_ago", np.arange(n_t) * w + w),
+            "z_bin": 0.5 * (z_e[1:] + z_e[:-1]),
+            "z_bottom_m": ("z_bin", z_e[:-1]),
+            "z_top_m": ("z_bin", z_e[1:]),
+            "latitude": lat_c,
+            "longitude": lon_c,
+            "latitude_edge": ("latitude_edge", lat_e),
+            "longitude_edge": ("longitude_edge", lon_e),
+        },
+        attrs=attrs,
+    )
+
+
+def test_prediction_from_a_store_applies_the_documented_units_by_hand() -> None:
+    """Default suite, no particles: the prediction from a store, by hand.
+
+    The pulse (T0 + 2 h … 2 h 45 min) is ages 1 h 15 min … 2 h of release 0
+    (window end T0 + 4 h): bins 5, 6, 7, whose cells hold 6, 7, 8 s m³ kg⁻¹; for
+    release 1 (window end 15 min later) bins 6, 7, 8. Each of the 6 cells adds
+    f · F · M_air / 40 m. A pulse moved by half a bin takes half of each end bin.
+    The planted faults give what they should, and a plain-seconds store is refused."""
+
+    ds = _synthetic_store(PULSE)
+    unit = PULSE.flux_mol_m2_s * M_AIR / 40.0 * 6
+    pred = predict_from_store(ds, PULSE)
+    np.testing.assert_allclose(pred.members, [unit * (6 + 7 + 8), unit * (7 + 8 + 9)], rtol=1e-6)
+    e0, e1 = PULSE.emission_t
+    half = replace(PULSE, emission_t=(e0 + 450.0, e1 + 450.0))
+    np.testing.assert_allclose(
+        predict_from_store(ds, half).members,
+        [unit * (0.5 * 5 + 6 + 7 + 0.5 * 8), unit * (0.5 * 6 + 7 + 8 + 0.5 * 9)],
+        rtol=1e-6,
+    )
+    np.testing.assert_allclose(
+        predict_from_store(ds, PULSE, age_bin_shift=1).members,
+        [unit * (7 + 8 + 9), unit * (8 + 9 + 10)],
+        rtol=1e-6,
+    )
+    rho = _surface_density(PULSE)
+    assert 1.1 < rho < 1.3
+    np.testing.assert_allclose(
+        predict_from_store(ds, PULSE, treat_as_plain_seconds=True).members,
+        pred.members / rho,
+        rtol=1e-6,
+    )
+    with pytest.raises(ValueError, match="dry_air"):
+        predict_from_store(_synthetic_store(PULSE, weighting="none"), PULSE)
+
+
+# Planted faults in reading the store (the test's teeth).
+FAULTS = {
+    "age_bin_off_by_one": {"age_bin_shift": 1},
+    "density_applied_twice": {"treat_as_plain_seconds": True},
+}
+
+
+def pulse_comparisons(
+    tmp_path: Path, *, n_back: int, members: int, n_fwd: int, n_substeps: int, seed: int
+) -> dict[str, PulseComparison]:
+    """The production prediction and each planted fault against one forward run."""
+
+    store = backward_run(
+        PULSE, tmp_path / "bwd", n_particles=n_back, n_members=members,
+        seed=1000 * seed + 1, n_substeps=n_substeps,
+    )  # fmt: skip
+    fwd = forward_run(PULSE, n_particles=n_fwd, n_substeps=n_substeps, seed=1000 * seed + 2)
+    out = {"production": PulseComparison(predict_from_store(store, PULSE), fwd)}
+    for name, kw in FAULTS.items():
+        out[name] = PulseComparison(predict_from_store(store, PULSE, **kw), fwd)
+    return out
+
+
+QUICK = {"n_back": 4000, "members": 4, "n_fwd": 16_000, "n_substeps": 16, "seed": 0}
+QUICK_BAND = 0.08
+
+
+def test_pulse_prediction_matches_forward_and_planted_faults_fail_quick(tmp_path: Path) -> None:
+    """Default suite, about a minute on 8 threads: the end-to-end chain at small
+    counts (production run path, written store, documented units, forward
+    tracer). The production prediction is within QUICK_BAND of the forward
+    enhancement; reading the footprint one age bin too old, or dividing a
+    dry_air footprint by the density again, is outside it. QUICK_BAND is about
+    3 times the forward–backward noise at these counts (2.5%, measured), and
+    the faults move the prediction by 17–18% (measured, docs/VALIDATION.md §3)."""
+
+    res = pulse_comparisons(tmp_path, **QUICK)
+    for name, c in res.items():
+        print(name, c.summary())
+    prod = res["production"]
+    assert prod.diff_se / prod.forward.mean < 0.04, prod.summary()
+    assert abs(prod.ratio - 1.0) <= QUICK_BAND, prod.summary()
+    for name in FAULTS:
+        assert abs(res[name].ratio - 1.0) > QUICK_BAND, (name, res[name].summary())
