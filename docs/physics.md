@@ -445,9 +445,27 @@ area-mean pressure of each terrain-following level instead; over terrain above
 1,000 m that made $\rho$ too high by a median 24–31% (up to 56%) and the drift
 term wrong by a median 3–12% (up to 24% at 40 m; measured in PR #61).
 
-**Horizontal components carry no drift.** The inhomogeneity that the well-mixed
-correction addresses is vertical; FLEXPART likewise applies it to the vertical
-only.
+**Horizontal components: an exact rescale, not a drift** (decision 0035).
+$\sigma_u$ and $\sigma_v$ vary with height too, and for Gaussian $u'$
+independent of $w'$ the well-mixed condition adds $u'w'\,\partial_z\ln\sigma_u$
+to the $u'$ equation (likewise $v'$). Along the displacement $dz = w'\,dt$ that
+term integrates exactly to
+
+$$
+u' \to u'\,\frac{\sigma_u(z_{\rm new})}{\sigma_u(z_{\rm old})},
+$$
+
+so GLIDE applies it as a rescale after every sub-step's displacement (interface
+rule and reflection included), each component by its own $\sigma$ (along-wind
+and cross-wind in the `wind` frame, §3.4). It keeps $u'/\sigma_u$ at
+$N(0, 1)$ at every height whatever the vertical scheme does, depends only on the
+end points (so it is the same backward in time), and needs no new evaluation:
+$\sigma(z_{\rm new})$ is the next sub-step's coefficient evaluation, and after
+the last sub-step the end-of-step $\sigma$ that the carry (§5) stores anyway.
+Without it a particle carried its $u'$ into heights with a different
+$\sigma_u$: near a stable top $\langle u'^2/\sigma_u^2\rangle$ grew to about 2
+within an hour. FLEXPART has no such term. There is still no *horizontal*
+well-mixed drift (for horizontal gradients of $K$; §3.4, decision 0032).
 
 Both terms are gated by well-mixed tests that run in CI: a uniform ensemble stays
 uniform under constant $\rho$
@@ -470,8 +488,9 @@ convective conditions and the free troposphere. `turbulence.horizontal_frame`
   was GLIDE's behaviour before decision 0032 and is kept to reproduce earlier
   runs.
 - `wind` (the default since 28 Nov 2026): inside each outer step $u'$ and $v'$ are the along-wind and cross-wind
-  components; the OU update, the $\sigma$ carry, the boundary-layer-top
-  interface and the $4\sigma$ clip act on them, and each horizontal displacement
+  components; the OU update, the sub-step $\sigma$ rescale (§3.3), the
+  $\sigma$ carry, the boundary-layer-top interface and the $4\sigma$ clip act on
+  them, and each horizontal displacement
   rotates them to east/north by the direction of the mean wind at the particle
   (one direction per particle per outer step). Between steps the carried $u'$,
   $v'$ are east/north. Where the mean wind is no faster than $\sigma_u$ the
@@ -651,9 +670,13 @@ the displacement and before the ground reflection, a particle whose
 displacement crossed $h$ from side $A$ to side $B$ is
 
 - **transmitted** with probability $\min(1, \sigma_{wB}/\sigma_{wA})$, with
-  $w'$ scaled by $\sigma_{wB}/\sigma_{wA}$, $u'$ and $v'$ by their own ratios,
-  and the part of the displacement beyond $h$ by $\sigma_{wB}/\sigma_{wA}$ (the
-  rest of the sub-step flown at the new speed);
+  $w'$ scaled by $\sigma_{wB}/\sigma_{wA}$ and the part of the displacement
+  beyond $h$ by $\sigma_{wB}/\sigma_{wA}$ (the rest of the sub-step flown at the
+  new speed); $u'$ and $v'$ are rescaled by the sub-step rescale of §3.3,
+  $\sigma(z_{\rm new})/\sigma(z_{\rm old})$ with each $\sigma$ on its own side,
+  which contains the jump $\sigma_B(h)/\sigma_A(h)$ (before decision 0035 the
+  interface applied that jump itself and nothing rescaled for the profile on
+  either side);
 - otherwise **reflected**: $z \to 2h - z$, $w' \to -w'$.
 
 $\sigma_A$ and $\sigma_B$ are the one-sided limits at $h$: the boundary-layer
@@ -681,7 +704,10 @@ with that step's meteorology (`sigma_last` in the scheme state). This is the
 exact integral of the nonstationary term $(w'/2\sigma_w^2)\,\partial_t\sigma_w^2$
 of the Gaussian well-mixed drift (Thomson 1987) over the change between steps;
 it also covers changes of regime, $u_\ast$ or $w_\ast$ and convective
-redistribution. In a steady column the ratio is 1 to within $10^{-4}$.
+redistribution. In a steady column the ratio is 1 to within $10^{-4}$. Within
+the step, changes of $\sigma_u$, $\sigma_v$ with height are taken by the
+sub-step rescale of §3.3 (decision 0035), which ends at the same end-of-step
+$\sigma$ the carry starts from, so no change is counted twice.
 
 **Domain edges: drop and count.** A particle leaving the horizontal `met_domain`
 bounding box, or rising above `met_domain.alt_max_m`, has no valid meteorology —
@@ -1290,7 +1316,7 @@ Stated plainly, because they bound what the model can be trusted for.
 | Virtual temperature approximated as $T$ in the Obukhov length | Humidity correction is small; deferred. |
 | Horizontal turbulence on the grid axes (`turbulence.horizontal_frame: grid`, kept to reproduce runs made before 28 Nov 2026; the default is now `wind`) | Hanna's along-wind statistics are applied east–west and the cross-wind ones north–south, so stable and neutral plume spread depends on the wind direction relative to the grid (§3.4). `wind`, the default, applies them along and across the wind, as FLEXPART does (decision 0032). |
 | No horizontal well-mixed drift, for either frame | Particles collect slowly where horizontal $K$ is small (the meander row below is the same effect). With `wind`, $K$'s orientation follows the wind, which adds a sink at calm points of $2\pi(K_u - K_v)$ times the concentration, a disk of tracer of about 220 m (stable) to 540 m (neutral) radius per hour (decision 0032, derived; measured in a test vortex). In three calm or turning-wind winter cases at UK sites no deficit was found near the receptor or in the plume core (decision 0032, "Calm and turning-wind cases"). |
-| $u'$, $v'$ carry no correction for the vertical gradient of $\sigma_u$, $\sigma_v$ | Near a stable boundary-layer top, where $\sigma_{u,v} \to 0$ and $T_{Lu}$ reaches ~30 min, a particle's horizontal velocity relative to the local $\sigma$ grows (its mean square reached about 2 at $z > 0.75h$ in a test column within an hour); the horizontal spread there is somewhat overstated. Same in FLEXPART. Found by the decision-0032 tests; not yet quantified for footprints. A cheap exact fix, not yet made: rescale $u'$, $v'$ at every sub-step by $\sigma(z_{\rm new})/\sigma(z_{\rm old})$, as the $\sigma$ carry does for changes in time (decision 0028). |
+| $u'$, $v'$ rescaled for the vertical gradient of $\sigma_u$, $\sigma_v$ by end points only | Exact for Hanna's independent Gaussian components (decision 0035); would need revisiting if a $u'w'$ covariance were added. Before decision 0035 there was no correction, and near a stable top $\langle u'^2/\sigma_u^2\rangle$ grew to about 2 within an hour (as in FLEXPART). |
 | Free-troposphere horizontal turbulence treated as isotropic with the vertical | The unresolved-mesoscale horizontal spread is carried separately by the meander process. |
 | Meander process has no drift correction for its spatially varying $\sigma_m$ | Particles collect slowly where $\sigma_m$ is small: after 10 days, 0.8–1.9% systematic unevenness in 0.25° cells and 0.35–0.75% in 1° cells, below particle noise at validation particle counts (task A03; [turbulence.md §7](turbulence.md#7-meander-unresolved-mesoscale-motion)). Left uncorrected in v1 (decision of 24 Nov 2026). |
 
