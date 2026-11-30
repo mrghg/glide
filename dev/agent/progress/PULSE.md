@@ -1,6 +1,6 @@
 # PULSE — application-level reciprocity: written footprint × emission pulse
 
-- status: PR OPEN (see PR on branch agent/A6-pulse)
+- status: PR OPEN #89
 - queue: A (ad-hoc, from the Codex reciprocity/sub-step recommendation of 30 Nov 2026)   model: claude-opus-5-5   branch: agent/A6-pulse
 - started: 2026-11-30   updated: 2026-11-30
 - plan: tests/test_reciprocity_pulse.py (harness + tests), scripts/validation/reciprocity/run_pulse.py
