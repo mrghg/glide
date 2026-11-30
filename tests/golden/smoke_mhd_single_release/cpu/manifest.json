@@ -1,13 +1,13 @@
 {
   "fixture": "smoke_mhd_single_release/cpu",
-  "created_utc": "2026-11-30T16:54:18Z",
+  "created_utc": "2026-11-30T17:20:28Z",
   "config": "configs/smoke_mhd_single_release.yaml",
   "config_file_sha256": "1524c8e63895058ceceab02676541aee5167657f6a27b10fd866222a6ae51854",
   "resolved_config_sha256": "dd4cdaa585f641e193e601ac8a351d5190f84275c6b725604f4bd74e22c64e7e",
   "device": "cpu",
   "runtime_device": "cpu",
   "seed": 42,
-  "git_rev": "f6788391e16c5af2a862bfea73e835ea052fe0fb",
+  "git_rev": "383fb5706f72c8bbfe95a38ec530edec8d84a882",
   "src_dirty": false,
   "torch_version": "2.14.1+cu126",
   "torch_num_threads": 4,
@@ -23,7 +23,7 @@
       "bytes": 353479
     },
     "run_metadata.json": {
-      "sha256": "41964c77cea845b4f48dae93cb1cae215a64b668342c7f870c5434d8ea98f73d",
+      "sha256": "16682b31eeaa4faeca7437603f2ff0b2c929ba59a973ffd232071b0f5a35de4b",
       "bytes": 13839
     }
   },
@@ -79,8 +79,8 @@
     }
   ],
   "run": {
-    "wall_seconds": 651.2,
-    "max_rss_kb": 7524992,
+    "wall_seconds": 668.1,
+    "max_rss_kb": 7601664,
     "env": {
       "OMP_NUM_THREADS": "4"
     },
