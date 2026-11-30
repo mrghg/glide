@@ -1,34 +1,43 @@
 # FREEZE — last physics PR before the v0-physics freeze
 
-- status: PR OPEN #91 (draft) — see "state at push" below
+- status: PR OPEN #91 (draft, against main). Code, decisions, docs, smoke and reference fixtures and benchmark: done and pushed. CPU/GPU parity: done (4 seeds per device; one summary at z = −2.27, see below). Not done: a repeat reference run (ref-check).
 - queue: A (coordinator's FREEZE task, approved by Matt 30 Nov 2026)   model: claude-opus-5-5   branch: agent/FREEZE (from agent/FIXREGEN d414218; main merged after #87/#88/#89 landed)
 - started: 2026-11-30   updated: 2026-11-30
-- plan: (2) merge the trapezoid half-deposits, verified equal on CPU first; (1) release timing, decision 0036; (+) random starting velocities, decision 0037 (added by the coordinator mid-task); (3) default `n_substeps` 32, decision 0027 revised; (4) regenerate fixtures and benchmark once at 32, CPU/GPU parity. Outputs under `outputs/agents/FREEZE/` of the main checkout.
+- plan: (2) merge the trapezoid half-deposits, verified equal on CPU first; (1) release timing, decision 0036; (+) random starting velocities, decision 0037 (added mid-task); (3) default `n_substeps` 32, decision 0027 revised; (4) regenerate fixtures and benchmark once at 32, CPU/GPU parity. Outputs under `outputs/agents/FREEZE/` of the main checkout.
 - done:
-  - Merged trapezoid deposit (4d0b9ba): one deposit per node, `(a_prev·dt_prev + a_now·dt_now)/2` per particle, one density lookup and one spatial index per node (`FootprintGridder.accumulate_pieces`), exact int64-tick age-bin split; no start-position clone. `_deposit_step` kept as the per-step reference; `tests/test_trapezoid_nodes.py`.
+  - Merged trapezoid deposit (4d0b9ba; window-edge fix 383fb57): one deposit per node, `(a_prev·dt_prev + a_now·dt_now)/2`, one density lookup and one spatial index (`FootprintGridder.accumulate_pieces`), exact int64-tick age-bin split; at a met-window-edge node the two halves keep their own window's density (two lookups once per met interval). `_deposit_step` kept as the per-step reference; `tests/test_trapezoid_nodes.py`.
   - Release timing (f2cc143, decision 0036): `trapezoid` starts each particle at the nearest step boundary, capped at its window end; counted for steps with upper ends in (node − length, node]; `endpoint` unchanged.
-  - Random start (74a0e76, decision 0037): `initialize_state` draws standard normals with `sigma_last` = 1, so the first step's σ carry gives N(0, σ²) from the step's own evaluation; `_zero_start` private for tests; `tests/test_random_start.py`.
-  - 32 sub-steps by default (bd92da1, 0d68257, 74a0e76): decision 0027 revised (observable and reference named; paired pulse numbers from #92; predates 0036/0037); moving-h surface receptor an expected failure at the default; Codex integrator study on the post-v1 roadmap.
-  - `regenerate_golden.sh`: `GLIDE_REF_GPU_TIMEOUT_S` for the ref step (9741a29); #87's verified archive merged (bc40cc4 via main).
-- verified (all *measured*):
-  - Merged deposit equals the unmerged rule: CPU smoke (vs FIXREGEN's smoke-cpu run, same src as the fixture), the 24-bin multibin config and a misaligned-window multibin variant (window 3590 s, 5,000 particles; ages 50 s off the step grid and a 50 s first step): 0 cells differ, endpoints identical (`outputs/agents/FREEZE/merge/cmp-*.txt`). The full reference config on CUDA at 16 sub-steps: 0 of 49,491,216 cells differ from FIXREGEN's reference run (`merge/cmp-ref16-cuda.txt`). Unit test: nodes vs per-step half deposits to 1e-13 with releases, escapes, a short first step, off-grid ages, narrow bins.
-  - Merged deposit timing (reference benchmark, GH200, synced timers, 16 sub-steps, src 4d0b9ba, shared node, one run): gridder 146.3 s against 378.0 s (FIXREGEN), wall 1,241.5 s against 1,486.7 s, **0.1160 fp/s against 0.0969** (`merge/bench16/ref.bench.md`).
-  - Release timing, tracer benchmark (`timing/before.txt`, `after.txt`): trapezoid 1.0°, 60 s, samples 2/3 against the continuous answer +0.547/+1.888% → +0.043/+0.133%; 0.25°, 10 s +0.183/+1.579% → −0.221/+0.035%; endpoint unchanged. GLIDE still matches its discretised model to 1e-6 on both paths.
-  - Release timing on the real-met smoke (CPU, 16 sub-steps, one seed, a different realisation since the active sets differ): layer totals +0.21% (0–40 m), −0.73%, +0.83% (`timing/cmp-smoke16-timing.txt`); not separable from seed noise with one seed.
-  - Random start: `tests/test_random_start.py` 8 passed (N(0,1) by band in both frames; zero start fails; static = dynamic).
-- docs: decisions 0036, 0037 (new), 0027 (revised), 0029 unchanged; decisions/README; docs/physics.md §6, §7, §7.2, §8 and the reciprocity start note; docs/turbulence.md §9; docs/VALIDATION.md (moving-h row, checklist); STATUS.md; dev/roadmap.md §5.
-- handoff:
+  - Random start (74a0e76, decision 0037): `initialize_state` draws standard normals with `sigma_last` = 1; the first step's σ carry gives N(0, σ²); `_zero_start` for tests; `tests/test_random_start.py`.
+  - 32 sub-steps by default (bd92da1 and later docs): decision 0027 revised (observable and reference named; #92's paired numbers; predate 0036/0037); moving-h surface receptor a known expected failure at the default; Codex integrator study on the post-v1 roadmap.
+  - `regenerate_golden.sh`: `GLIDE_REF_GPU_TIMEOUT_S` for the ref step; #87's verified archive (bc40cc4) merged via main.
+  - Fixtures: smoke CPU (d3e41c0, 8 threads), smoke CUDA (a378e73; checked bit-identical at d3e41c0), reference CUDA (383fb57), benchmark; reference data backed up to /projects with `cuda-superseded-cb6223f` kept beside both copies.
+- verified (all *measured* unless labelled):
+  - Merged deposit = unmerged: CPU smoke, 24-bin multibin, misaligned-window multibin: 0 cells differ, endpoints identical; full reference config on CUDA at 16 sub-steps: 0 of 49,491,216 cells differ from FIXREGEN's run (`merge/cmp-*.txt`). The window-edge fix leaves the real-met CPU smoke bit-identical (`cmp-smoke-a378e73-383fb57.txt`).
+  - Merged deposit timing (16 sub-steps, synced, one run): gridder 146.3 s vs 378.0 s; 1,241.5 s vs 1,486.7 s; 0.1160 vs 0.0969 fp/s (`merge/bench16/ref.bench.md`).
+  - Benchmark at 32 sub-steps with everything (383fb57, synced, one run): 1,331.1 s, 0.1082 fp/s; step 423.4 s (24.5 ms), met_fetch 414.6 s, gridder 160.5 s (`regen-383fb57/ref.bench.md`). The cold compile at 32 sub-steps takes about 17 min, so the reference hold was preceded by a 25-min warm-up hold (the same config, 2 h long; `warm/`) and then ran warm (compile 18 s).
+  - Release timing, tracer benchmark: trapezoid 1.0°/60 s edge-cut samples +0.547/+1.888% → +0.043/+0.133% against the continuous answer; 0.25°/10 s +0.183/+1.579% → −0.221/+0.035%; GLIDE matches its discretised model to 1e-6 on both paths.
+  - Random start: `tests/test_random_start.py` (N(0,1) by band, both frames; zero start fails; static = dynamic; late release). HXREC uniform-h case through `_run` (32 sub-steps, 400k particles, CPU): downwind −0.4% ± 0.5% against HXREC's forward at 64 (zero start: −16.0%); upwind −2.1% ± 0.5% (`hx/uni32/`).
+  - New vs FIXREGEN fixtures (single seeds): smoke CPU 0–40 m +0.79%, 40–1,000 m −0.37%, 1–5 km +0.40%; smoke CUDA +0.16 / −0.14 / +0.18%; reference summed over 144 releases −0.33 / −0.22 / +0.21%.
+  - CPU suite at f678839 (4 threads, 42 min): 893 passed, 34 skipped, 5 failed; all 5 fixed after (density review cases: the window-edge fix 383fb57 and 1 s release windows; local frame: seed before the state) and their files rerun: 45 passed. Other test changes rerun per file (Hanna, frame, gradient, random start, tracer, deposition, runtime).
+  - CPU/GPU parity (smoke, seeds 42–45 per device; `parity/parity.md`): total −0.016% (z −0.61), 0–40 m +0.37% (z +1.62), 40–1,000 m +0.32% (z +0.97), 1–5 km −0.42% (z −0.96), receptor cell −0.13% (z −0.28), 0–40 m ring −1.95% ± 0.86% (z −2.27); cell-wise 0–40 m L1 CPU vs CUDA 4.13% vs 4.16% between seeds. The ring is flagged, not resolved with 4 seeds. `compiles=2` in every CUDA run. CUDA smoke check at d3e41c0: bit-identical. CPU smoke fixture remade at 8 threads (d3e41c0): bit-identical to the 4-thread runs.
+- docs: decisions 0036, 0037 (new), 0027 (revised); decisions/README; docs/physics.md §6, §7, §7.2, §8 and the reciprocity start note; docs/turbulence.md §9; docs/VALIDATION.md §3 (moving-h row, checklist) and §8 (FREEZE fixtures, benchmark, parity); STATUS.md; dev/roadmap.md §5.
+- handoff: v0-physics candidate: trapezoid with merged nodes, release at the nearest step boundary (0036), random start (0037), 32 sub-steps (0027). Fixtures and benchmark regenerated at 32 (0.1082 fp/s synced). Not done: a repeat reference run (ref-check), the full suite rerun after the last fixes (the failing files were rerun), the pulse study rerun on this code.
 - proposed follow-ups:
-  - `scripts/validation/reciprocity/pulse_planted_faults.py` (#89) plants its faults by patching `lpdm.main._deposit_step`; the runtime's trapezoid path now calls `_deposit_trapezoid_node`, so those faults no longer reach a trapezoid run. Port the faults to the node deposit before using the script again.
-  - Re-measure the pulse sub-step study on this code (it predates 0036 and 0037).
-  - Meander velocities still start at 0 (decision 0037 covers u′, v′, w′ only).
+  - `scripts/validation/reciprocity/pulse_planted_faults.py` (#89) patches `lpdm.main._deposit_step`; the trapezoid runtime now calls `_deposit_trapezoid_node`, so port the faults before using it again.
+  - Re-measure the pulse sub-step study on this code (0036 and 0037 change the start).
+  - Meander velocities still start at 0 (decision 0037 covers u′, v′, w′).
   - PR #88's seed-0 entrained miss at 32: the slow moving-h test will read it; more seeds.
+  - A repeat reference run (ref-check, ~23 min warm) and cuda-smoke-check at 383fb57+.
+  - Cold torch.compile at 32 sub-steps is ~17 min per shape: worth a persistent cache note in the GPU runbook, or splitting the sub-step loop out of the compiled graph.
 - reference issues: none
 - incidents:
-  - Process, own: a background "wait" loop matched "passed" in ruff's "All checks passed!" and reported a test run finished while it was still running; caught on reading the output.
-  - Process, own: a `pkill -f` pattern matched my own shell and killed it (no other process affected).
-  - Process: the coordinator added decision 0037 and the #87 archive fix mid-task; the first 32-sub-step smoke fixtures (9741a29) were stopped before completion and nothing was written to tests/golden.
+  - Own, caught by the CPU suite: the merged deposit took the later step's window for both halves at a met-window-edge node, which failed `test_density_weighting`'s review cases (a reader holding fields constant per window); real met was unaffected (bit-identical). Fixed in 383fb57 before the reference regeneration.
+  - Own: several tests compared two separately drawn random starts or seeded after `initialize_state`; fixed.
+  - Process, own: a background wait matched "passed" in ruff's "All checks passed!" and reported a test run finished early; caught on reading the output.
+  - Process, own: two `pkill -f` / `pgrep -f` patterns matched my own shells and killed them (and once a regen driver script that I meant to stop anyway); no other agent's process affected.
+  - Process: the coordinator added decision 0037 and the #87 archive fix mid-task; the first 32-sub-step fixture attempts (9741a29, a378e73 ref) were stopped before writing anything to tests/golden or outputs/golden.
+  - Process, own: the 25-min warm-up hold ended in its timeout (rc 124) during its second batch, after both compiles had been cached, as intended.
 - question:
 - handled:
   - in-session: 2026-11-30 coordinator: FREEZE task (Matt approved the three changes and one GPU hold of up to 35 min for the 32-sub-step reference regeneration).
-  - in-session: 2026-11-30 coordinator: hold the large regeneration for the #87 archive fix (merged bc40cc4, then main); 0027 to name the observable/reference and use #92's paired numbers; add decision 0037 (random start); retarget to main.
+  - in-session: 2026-11-30 coordinator: hold the large regeneration for the #87 archive fix (merged bc40cc4, then main); 0027 to name the observable/reference and use #92's paired numbers; add decision 0037 (random start); retarget to main; unique scratch names.

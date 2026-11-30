@@ -1067,6 +1067,66 @@ changes the numerics states its own tolerance in its spec.
 
 ### The fixtures
 
+**Regenerated again on 30 Nov 2026 (task FREEZE, PR #91)** with decisions 0036
+(release at the nearest step boundary), 0037 (random starting velocities), 0027
+revised (32 sub-steps) and the merged trapezoid deposit, by
+`regenerate_golden.sh --overwrite`, on the same GH200, torch, CUDA and stores as
+below. Runs, logs and comparisons: `outputs/agents/FREEZE/regen-a378e73/` and
+`regen-383fb57/` of the main checkout. *Measured*:
+
+| fixture | made at | check | against the FIXREGEN fixture (same seed) |
+| --- | --- | --- | --- |
+| smoke CPU | `src/` of d3e41c0 (= 383fb57), `OMP_NUM_THREADS=8` | bit-identical to the 4-thread runs at 383fb57 and a378e73 (a378e73's rerun check: PASS, bit-identical) | 0–40 m +0.79%, 40–1,000 m −0.37%, 1–5 km +0.40% |
+| smoke CUDA | `src/` of a378e73, compiled static path | `cuda-smoke-check` at d3e41c0 (= 383fb57): bit-identical | 0–40 m +0.16%, 40–1,000 m −0.14%, 1–5 km +0.18% |
+| reference CUDA | `src/` of 383fb57, the benchmark run (warm compile cache) | no repeat (ref-check) in this allocation | summed over all 144 releases: 0–40 m −0.33%, 40–1,000 m −0.22%, 1–5 km +0.21% |
+
+The reference data are in `outputs/golden/ab_multisite_perf/cuda`, backed up to
+`/projects/u6za/glide-data/golden-fixtures/ab_multisite_perf/cuda`; the FIXREGEN
+data are kept beside both as `cuda-superseded-cb6223f` (copies verified by
+`golden_archive.sh` and `diff -r`). Single seeds: these changes are of the order
+of the seed scatter (the parity table below).
+
+**Benchmark at 32 sub-steps** (`ab_multisite_perf`, GH200, synced timers, `src/`
+of 383fb57, one run, shared node; `regen-383fb57/ref.bench.md`): 1,331.1 s,
+**0.1082 fp/s**; step 423.4 s (24.5 ms/step), met fetch 414.6 s, gridder 160.5 s.
+The merged deposit alone at 16 sub-steps gave 1,241.5 s, 0.1160 fp/s, gridder
+146.3 s, step 231.6 s (`outputs/agents/FREEZE/merge/bench16/ref.bench.md`),
+against FIXREGEN's 1,486.7 s, 0.0969 fp/s, gridder 378.0 s (below). So the merge
+saves about 230 s of gridder time and 32 sub-steps add about 190 s of step time.
+
+**CPU/GPU parity at 32 sub-steps** (smoke config; CPU eager seeds 42–45, seed 42
+the CPU fixture's run at 383fb57, 43–45 at 383fb57; CUDA compiled seeds 42–45,
+seed 42 the CUDA fixture's run at a378e73, 43–45 at d3e41c0/192ba00 (the same
+`src/` as 383fb57); `outputs/agents/FREEZE/parity/`; *measured*; layer0–2 are
+0–40 m, 40–1,000 m, 1–5 km; ring1 the 0–40 m ring around the receptor's cell):
+
+| summary | CPU mean ± s.d. | CUDA mean ± s.d. | CUDA − CPU | SE of difference | z |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| total | 76472.5 ± 0.01% | 76460.4 ± 0.05% | -0.016% | 0.026% | -0.61 |
+| layer0 | 1980.73 ± 0.30% | 1988.11 ± 0.35% | +0.373% | 0.229% | +1.62 |
+| layer1 | 39608.5 ± 0.20% | 39735.1 ± 0.62% | +0.320% | 0.328% | +0.97 |
+| layer2 | 34883.2 ± 0.26% | 34737.2 ± 0.84% | -0.419% | 0.436% | -0.96 |
+| receptor_cell | 228.606 ± 0.47% | 228.317 ± 0.77% | -0.127% | 0.449% | -0.28 |
+| ring1 | 118.755 ± 1.57% | 116.435 ± 0.73% | -1.954% | 0.862% | -2.27 |
+
+| lowest-layer cell-wise L1 (sum abs diff / total) | n pairs | mean | min | max |
+| --- | ---: | ---: | ---: | ---: |
+| CPU vs CUDA (all pairs) | 16 | 0.0413 | 0.0377 | 0.0455 |
+| same device, different seeds | 12 | 0.0416 | 0.0364 | 0.0444 |
+
+Five of six summaries are within 1.7 SE of the seed scatter; the 0–40 m ring
+around the receptor is at z = −2.27 (CUDA 1.95% ± 0.86% below CPU; FIXREGEN had
++0.28%, z = 0.44). With six summaries one |z| > 2 is expected about a quarter of
+the time by chance, and the cell-wise L1 between devices (4.13%) equals that
+between seeds on one device (4.16%), so this is not read as a device
+difference, but it is not resolved with four seeds. The CUDA smoke check at
+d3e41c0 against the fixture: bit-identical. Graph capture: `compiles=2` in
+every CUDA run.
+
+The tables below are FIXREGEN's (16 sub-steps, before these changes), kept for
+the record.
+
+
 Regenerated on 30 Nov 2026 (task FIXREGEN) with `scripts/agent/regenerate_golden.sh`,
 on a GH200 (Isambard AI), torch 2.14.1+cu126, CUDA 12.6, the same ERA5-ARCO EUROPE
 stores as before (met-bazarr, surface geopotential repaired by v0.4.0), at `src/`

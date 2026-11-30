@@ -123,6 +123,12 @@ wall. What remains:
   21.9 ms a step) against 195 s (11.3 ms) under `endpoint` in float32; met fetch
   (562 s) and the step (258 s) are unchanged; single runs
   ([docs/VALIDATION.md](docs/VALIDATION.md) §8).
+- **The freeze candidate** (task FREEZE, PR #91, 30 Nov 2026: merged trapezoid
+  deposit, release at the nearest step boundary (decision 0036), random starting
+  velocities (0037), 32 sub-steps (0027)): 1,331 s, **0.108 footprints/s**,
+  synced, one run; the gridder 161 s (the merge alone, at 16 sub-steps: 146 s
+  against 378 s, 0.116 footprints/s), the step 423 s (24.5 ms a step at 32
+  sub-steps against 13.4 ms at 16). Fixtures regenerated at 32 (VALIDATION §8).
 
 ---
 

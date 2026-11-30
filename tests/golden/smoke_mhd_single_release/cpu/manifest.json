@@ -1,16 +1,16 @@
 {
   "fixture": "smoke_mhd_single_release/cpu",
-  "created_utc": "2026-11-30T17:20:28Z",
+  "created_utc": "2026-11-30T18:02:31Z",
   "config": "configs/smoke_mhd_single_release.yaml",
   "config_file_sha256": "1524c8e63895058ceceab02676541aee5167657f6a27b10fd866222a6ae51854",
   "resolved_config_sha256": "dd4cdaa585f641e193e601ac8a351d5190f84275c6b725604f4bd74e22c64e7e",
   "device": "cpu",
   "runtime_device": "cpu",
   "seed": 42,
-  "git_rev": "383fb5706f72c8bbfe95a38ec530edec8d84a882",
+  "git_rev": "192ba00a6b3b18284dd60cea0ce9af1f88ac2b36",
   "src_dirty": false,
   "torch_version": "2.14.1+cu126",
-  "torch_num_threads": 4,
+  "torch_num_threads": 8,
   "python": "3.11.17",
   "data_location": ".",
   "files": {
@@ -23,8 +23,8 @@
       "bytes": 353479
     },
     "run_metadata.json": {
-      "sha256": "16682b31eeaa4faeca7437603f2ff0b2c929ba59a973ffd232071b0f5a35de4b",
-      "bytes": 13839
+      "sha256": "e9e2ccb7f8e09d67fb6defaab1145738c488a3b662e26d2a1cf5db073985b2ed",
+      "bytes": 13864
     }
   },
   "footprint": {
@@ -79,10 +79,10 @@
     }
   ],
   "run": {
-    "wall_seconds": 668.1,
-    "max_rss_kb": 7601664,
+    "wall_seconds": 618.6,
+    "max_rss_kb": 7583104,
     "env": {
-      "OMP_NUM_THREADS": "4"
+      "OMP_NUM_THREADS": "8"
     },
     "peak_device_allocated_bytes": 0,
     "peak_device_reserved_bytes": 0,

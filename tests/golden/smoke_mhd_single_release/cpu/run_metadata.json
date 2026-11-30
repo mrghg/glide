@@ -20,7 +20,7 @@
       "scheme": "emanuel_reduced"
     },
     "io": {
-      "output_uri": "outputs/agents/FREEZE/regen-383fb57/smoke-cpu",
+      "output_uri": "outputs/agents/FREEZE/regen-d3e41c0-omp8/smoke-cpu",
       "zarr_store": "data/era5-arco/EUROPE_*_ERA5-ARCO.zarr"
     },
     "memory": {
@@ -131,10 +131,10 @@
     "value_dimensionality": "(dimensionless mass fraction) \u00d7 s m3 kg-1 \u2014 residence time per unit released mass, divided by the dry-air density"
   },
   "outputs": {
-    "endpoint_particles": "outputs/agents/FREEZE/regen-383fb57/smoke-cpu/endpoint_particles.parquet",
-    "footprints": "outputs/agents/FREEZE/regen-383fb57/smoke-cpu/footprints.zarr",
-    "metadata": "outputs/agents/FREEZE/regen-383fb57/smoke-cpu/run_metadata.json",
-    "trajectory_diagnostics": "outputs/agents/FREEZE/regen-383fb57/smoke-cpu/trajectory_diagnostics.parquet"
+    "endpoint_particles": "outputs/agents/FREEZE/regen-d3e41c0-omp8/smoke-cpu/endpoint_particles.parquet",
+    "footprints": "outputs/agents/FREEZE/regen-d3e41c0-omp8/smoke-cpu/footprints.zarr",
+    "metadata": "outputs/agents/FREEZE/regen-d3e41c0-omp8/smoke-cpu/run_metadata.json",
+    "trajectory_diagnostics": "outputs/agents/FREEZE/regen-d3e41c0-omp8/smoke-cpu/trajectory_diagnostics.parquet"
   },
   "runtime": {
     "convection": {
@@ -203,7 +203,7 @@
     ],
     "peak_device_allocated_bytes": 0,
     "peak_device_reserved_bytes": 0,
-    "peak_rss_bytes": 5636751360,
+    "peak_rss_bytes": 5614272512,
     "physics_warnings": [],
     "position_frame": {
       "kind": "local_metric",
