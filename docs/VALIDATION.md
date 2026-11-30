@@ -406,22 +406,22 @@ carry of decision 0028 removed in both directions; `met_time_reversed`, the
 backward run reading the met in forward order.
 
 Results (`scripts/validation/reciprocity/run_moving_h.py`; outputs in
-`outputs/agents/A6/v2/moving_h/` and `outputs/agents/A6/v2/*.log`, and for
-32 sub-steps `outputs/agents/A6/v3_n32/`; measured).
+`outputs/agents/A6/v3_n32/` (32 sub-steps and the planted faults at 32) and
+`outputs/agents/A6/v3_same/` (16 and 64), all on main at 6d3e1f7; measured).
 "Agree" is the fraction of tested cells inside their 95% range (34 cells
 unless stated); "sum" is backward over forward summed
-over them, with its 95% noise range. The verdicts are `MovingResult.verdict`
-(the 16 and 64 rows re-scored from their saved maps,
-`recheck_coverage.jsonl`); the forward rule excludes 2.0–5.5% of the
-backward sensitivity in every production and control run, so no run is
-insufficient. The 32-sub-step rows were run later, on main at 6d3e1f7,
-which includes decision 0035 (u′, v′ rescaled by σ(z_new)/σ(z_old) each
-sub-step) and the window-cache fix of PR #82; the 16 and 64 rows predate
-both. #82 does not reach this harness (the scheme always receives the same
-window objects; argued from the code). 0035 changes only the horizontal
-velocities, so in this horizontally uniform column it moves particles
-between 6 km columns, not between heights; it can change which cells are
-tested and their sums, not the vertical transport (argued, not rerun).
+over them, with its 95% noise range; the verdict is `MovingResult.verdict`.
+The forward rule excludes 2.0–4.0% of the backward sensitivity in every
+production run and the steady surface control (4.6–5.5% in the steady
+entrained control), so no run is insufficient. The 16 and 64 runs
+were first made on the PR #84 branch, before decision 0035 (u′, v′ rescaled
+by σ(z_new)/σ(z_old) each sub-step) and PR #82 (window caches) merged; the
+planted faults at 16 and the steady entrained control are from those runs
+(`outputs/agents/A6/v2/`). Rerun on 6d3e1f7 with the same seeds, the
+surface and steady-control results are identical to five digits and the
+entrained ones differ by at most 1.1 × 10⁻⁴ in the sum and 0.0013 in a row
+ratio, with no verdict changed (measured), so 0035 barely touches this
+horizontally uniform column.
 
 | Run | Sub-steps | Seed | Agree | Sum (95% range) | Plan criteria |
 | --- | --- | --- | --- | --- | --- |
@@ -454,6 +454,8 @@ tested and their sums, not the vertical transport (argued, not rerun).
 | | 32 | 1 | 0.896 (48 cells) | 1.009 (±0.019) | fail (cells) |
 | | 32 | 2 | 0.960 (50 cells) | 1.012 (−0.015, +0.018) | pass |
 | | 64 | 0 | 0.940 (50 cells) | 1.004 (−0.019, +0.017) | pass |
+| | 64 | 1 | 0.918 (49 cells) | 1.014 (−0.018, +0.021) | pass |
+| | 64 | 2 | 1.000 (49 cells) | 0.994 (−0.018, +0.019) | pass |
 | control, met held steady: entrained | 16 | 0 | 1.000 (42 cells) | 1.016 (−0.022, +0.019) | pass |
 
 - **The backward formulation passes where the sub-step error is small.**
@@ -464,32 +466,41 @@ tested and their sums, not the vertical transport (argued, not rerun).
   No row or cell pattern points at the time handling: the cells outside
   their range are scattered, mostly at the upwind and downwind edges of the
   tested columns.
-- **32 sub-steps does not pass (task A6-32).** 4 of the 9 runs fail
-  (measured): the surface receptor in 2 of 3 seeds (seed 0 on the sum,
-  1.034; seed 2 on the cells, 0.853), the entrained receptor in 1 of 3
-  (seed 0 on the sum, 0.967) and the steady control's surface case in 1 of 3
-  (cells, 0.896 of 48). Seed 0's two sum misses go in opposite directions
-  and come from the forward runs the two receptors share: against the
-  three-seed mean its forward sum over the tested cells is 1.3% low at the
-  surface receptor and 1.4% high at the entrained one, its backward sums
-  within 0.3% (measured, `v3_n32/maps/*.npz`), so they look like
-  one forward sampling fluctuation added to the surface excess (argued).
-  The surface sum excess (mean of 3 seeds, noise of a mean about ±0.6%,
-  from the per-run bootstrap ranges) is +1.9% at 16, +2.0% at 32 and +0.1%
-  at 64 sub-steps; the steady control's +1.7%, +1.3% and +0.4% (64: one
-  seed). Pooling the two surface cases (+1.8%, +1.7%, +0.2%, noise ±0.4–0.5%),
-  a first-order law (excess ∝ 1/N) predicts +2.0%, +1.0%, +0.5%:
-  χ² = 3.4 on 2 degrees of freedom (P = 0.18), with the 32 point 1.7σ
-  above halving; a second-order law (∝ 1/N²) fits worse (χ² = 8.7,
-  P = 0.01); a free exponent gives 0.7 ± 0.4 (derived, treating seeds as
-  independent and the bootstrap range as the noise). So the data are
-  consistent with first order but do not show the halving from 16 to 32:
-  the 32 mean is as high as the 16 one, and three seeds per point cannot
-  fix the order. Against the 64 reference the 32 surface sum is 1.5 ± 0.6%
-  high pooled (1.9% for the moving case alone; derived), so on this test 32
-  is not within 1% of 64. The 32 rows also differ from the 16 and 64 rows
-  by decision 0035 (above), which this comparison does not separate from
-  the sub-step count.
+- **32 sub-steps does not pass (task A6-32).** Counting the surface,
+  entrained and steady-control surface runs over seeds 0–2 (9 runs per
+  count), 5 fail at 16, 4 at 32 and 1 at 64 (measured). At 32 the surface
+  receptor fails in 2 of 3 seeds (seed 0 on the sum, 1.034; seed 2 on the
+  cells, 0.853), the entrained receptor in 1 of 3 (seed 0 on the sum, 0.967)
+  and the steady control in 1 of 3 (cells, 0.896 of 48).
+  **Against chance:** under an exact null each run fails with probability
+  13–14% at 33–49 cells and 8.6% at 50 (the 90% cell rule, binomial with
+  each cell outside with probability 0.05, and the sum's 5%, taken as
+  independent), so about 1.1–1.2 of 9 runs fail by chance. The probability
+  of at least the observed number of failures is 0.003 at 16 (5 of 9), 0.017
+  at 32 (4 of 9) and 0.72 at 64 (1 of 9) (derived, assuming independent
+  cells and runs; the cells of a row share their forward particles, and the
+  surface and entrained receptors share their forward runs).
+  Seed 0's two sum misses at 32 go in opposite directions and come from the
+  forward runs the two receptors share: against the three-seed mean its
+  forward sum over the tested cells is 1.3% low at the surface receptor and
+  1.4% high at the entrained one, its backward sums within 0.3% (measured,
+  `v3_n32/maps/*.npz`), so they look like one forward sampling fluctuation
+  added to the surface excess (argued).
+  **Convergence of the surface sum excess** (mean of 3 seeds, noise of a
+  mean ±0.56% from the per-run bootstrap ranges): moving +1.9%, +2.0%,
+  +0.1% at 16, 32, 64; steady control +1.7%, +1.3%, +0.4%. Pooled (6 runs
+  per count, ±0.40%): +1.8%, +1.7%, +0.2%. A first-order law (excess ∝ 1/N)
+  fitted to the pooled means predicts +2.0%, +1.0%, +0.5%, χ² = 3.4 on 2
+  degrees of freedom (P = 0.18), with the 32 point 1.7σ above halving; a
+  second-order law (∝ 1/N²) fits worse (χ² = 8.7, P = 0.013); a free exponent
+  gives 0.76 ± 0.38 (derived, treating seeds as independent and the
+  bootstrap range as the noise). So the data are consistent with first
+  order but do not show the halving from 16 to 32: the 32 mean is as high as
+  the 16 one, and three seeds per count cannot fix the order.
+  **Within 1% of 64?** At 32 the surface sum is 1.4 ± 0.6% above 64 pooled
+  (moving alone 1.9 ± 0.8%, steady 0.9 ± 0.8%; derived). The estimate is
+  above 1%, but 1% is within 1σ of it, so these runs neither show 32 within
+  1% of 64 nor exclude it.
 - **The 16-sub-step failures: the near-surface error is the leading
   explanation, not a proven one.** The surface sum is 1–3% high at 16
   sub-steps and 1.00 at 64. Two arguments (argued, from these runs). First,
@@ -507,7 +518,8 @@ tested and their sums, not the vertical transport (argued, not rerun).
   cells agree), the steady entrained case in 3 of 3 (sums 1.016, 0.995,
   0.991; `steady_n16_s{0,1,2}.log`). At 64 sub-steps the steady
   surface sum falls to 1.004 (0.94 of 50 cells; entrained 0.905 of 42, sum
-  1.007; both pass; `steady_n64_s0.log`), as the moving column's does. So the leading explanation of the
+  1.007; both pass; `steady_n64_s0.log`; seeds 1 and 2 on 6d3e1f7 give
+  1.014 and 0.994, mean 1.004), as the moving column's does. So the leading explanation of the
   excess is the scheme's near-surface well-mixed error at 16 sub-steps, seen
   in the steady convective surface case above (sum 1.016), rather than the
   reversal of time-varying meteorology; a time-handling error of the size the
