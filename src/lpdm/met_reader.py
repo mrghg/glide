@@ -18,6 +18,7 @@ import logging
 import math
 import os
 import threading
+import weakref
 from abc import ABC, abstractmethod
 from collections import OrderedDict
 from collections.abc import Mapping, Sequence
@@ -201,6 +202,37 @@ class HourlyMetTensors:
 
         indices = [self._channel_index(name) for name in names]
         return self.hour_start[indices], self.hour_end[indices]
+
+
+class MetWindowRef:
+    """Which met window a per-window cache entry was built from.
+
+    Schemes cache fields derived from a window for all the steps in it. The
+    window's start time alone does not identify it: two met sources (or two
+    synthetic windows) can share their times and differ in data, and a cache keyed
+    by time then returns the first source's fields for the second. This holds a
+    weak reference to the window object, so it matches only that object and keeps
+    nothing alive; a window that has been freed never matches a later one, even
+    if Python reuses its ``id``. The window's tensors are treated as read-only:
+    changing them in place is not detected.
+    """
+
+    __slots__ = ("_ref", "_strong")
+
+    def __init__(self, window: object) -> None:
+        try:
+            self._ref = weakref.ref(window)
+            self._strong = None
+        except TypeError:  # an object without weakref support: hold it
+            self._ref = None
+            self._strong = window
+
+    def matches(self, window: object) -> bool:
+        """True if ``window`` is the object this reference was made from."""
+
+        held = self._strong if self._ref is None else self._ref()
+        # A dead weak reference gives None, which must not match a None window.
+        return held is not None and held is window
 
 
 #: Tolerance (degrees) for deciding that a grid point lies on a domain bound.
