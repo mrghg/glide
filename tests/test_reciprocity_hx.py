@@ -13,21 +13,27 @@ mixed up; under the deep layer it is mixed up directly. The case probes
 advection across a turbulence-regime change, and the sampling of h (and of
 every column coefficient) at each particle's own horizontal position.
 
-**Set-up** (``HX``). Steady met (every hourly window the same): u = U = 5 m/s
-at every height, v = w = 0, u* 0.35 m/s, sensible heat flux 150 W m⁻²
-(h/L −16 to −39: the unstable regime throughout), θ and pressure as
-``test_reciprocity_moving_h`` (horizontally uniform, so ρ is steady and the
-flow non-divergent), and h(x) = 700 + 300·tanh((x − x_c)/w) m on a met grid of
-0.04° in longitude (3.15 km), x_c = −20 km and w = 5 km from the receptor, so
-h rises from 10% to 90% of its change over 11 km (3.5 met cells) and is
-400.0–401.4 m from 35 km upwind and 978–999.6 m from 12 km upwind on. The met
-varies in x only, never in y. Receptor: the point (0°E, 45°N), 650–750 m above
-ground, a one-hour window. Two source patches in the 0–40 m layer, whole cells
-of the 0.025° footprint grid and 0.5° (56 km) wide in latitude, far wider
-than the plume:
+**Set-up** (``HX``, the ``near`` case). Steady met (every hourly window the
+same): u = U = 5 m/s at every height, v = w = 0, u* 0.35 m/s, sensible heat
+flux 150 W m⁻² (h/L −16 to −39: the unstable regime throughout), θ and
+pressure as ``test_reciprocity_moving_h`` (horizontally uniform, so ρ is steady
+and the flow non-divergent), and h(x) = 700 + 300·tanh((x − x_c)/w) m on a met
+grid of 0.01° in longitude (787 m), x_c = −7 km and w = 1.25 km from the
+receptor, so h rises from 10% to 90% of its change over 2.75 km (3.5 met
+cells). The met varies in x only, never in y. Receptor: the point (0°E, 45°N),
+650–750 m above ground, a one-hour window. Two source patches in the 0–40 m
+layer, whole cells of the 0.025° footprint grid and 0.5° (56 km) wide in
+latitude, far wider than the plume:
 
-- ``upwind``: lon −0.575…−0.45 (35.4–45.3 km upwind), under the shallow layer;
-- ``downwind``: lon −0.15…−0.075 (5.9–11.8 km upwind), under the deep layer.
+- ``upwind``: lon −0.2375…−0.1375 (10.8–18.7 km upwind), h 400–401 m;
+- ``downwind``: lon −0.0625…−0.0125 (1.0–4.9 km upwind), h 984–1,000 m.
+
+``HX_FAR`` puts the transition 20 km upwind and 11 km wide (0.04° grid), with
+patches 35–46 km and 7–13 km upwind: the deep layer is well mixed long before
+the receptor there, so that case is a mass budget and hardly sees the
+transition. ``HX_UNIFORM`` is the near geometry with h = 1,000 m everywhere,
+and ``HX_UNIFORM_RHO`` that with ρ_d constant through the boundary layer
+(diagnostics).
 
 **Quantity compared.** The steady-state mole-fraction enhancement at the
 receptor from a constant surface flux F over one patch. Backward
@@ -35,15 +41,15 @@ receptor from a constant surface flux F over one patch. Backward
 (``lpdm.main._run`` via ``test_reciprocity_pulse.WindowReader``) writes
 ``footprints.zarr``; the prediction is Σ f · F · M_air / h_sfc over the
 patch's cells of the 0–40 m layer and *every* age bin (a constant flux), with
-f in s m³ kg⁻¹ (docs/physics.md §7). The run is long enough (3 h) that the
-oldest age bins hold no sensitivity in either patch (``Prediction.tail``).
+f in s m³ kg⁻¹ (docs/physics.md §7). The run is long enough (1.5 h) that the
+oldest age bin holds no sensitivity in either patch (``Prediction.tail``).
 Forward (``forward_steady``): particles start uniformly over the patch in x
 and over 0–40 m in z, with velocities from the Eulerian Gaussian, and are
 stepped with the production step in forward mode (as ``test_reciprocity_pulse``:
 ``main._advect_active_particles`` with the wind negated, then
 ``HannaScheme.step`` with ``_forward_in_time``) until every one has passed
 the receptor. Each particle's residence time in a receptor box (650–750 m,
-x within ±Δx/2 of the receptor, Δx = 1 km), weighted by 1/ρ_d at its
+x within ±Δx/2 of the receptor, Δx = 500 m), weighted by 1/ρ_d at its
 position, gives
 
     χ = F · M_air · L_x / (Δx · Δz) · E[ Σ_k Δt · 1{in box at t_k} / ρ_d ]
@@ -53,9 +59,9 @@ steady, divided by the box's air mass). The y direction is handled as
 ``test_reciprocity_pulse`` does: the met does not depend on y, so a particle
 started at the receptor's y with displacement D_y stands for one started at
 y_r − D_y, and is counted when that lies in the patch. The x direction cannot
-be: the met depends on x. The box averages the forward field over 1 km
-around the receptor; the bias is second order in Δx (``--box`` in the study
-script measures it).
+be: the met depends on x. The box averages the forward field over 500 m
+around the receptor; the bias is second order in Δx (``--boxes`` in the study
+script measures it: under 0.4% between 250 m and 1 km).
 
 **What the forward step samples.** ``HannaScheme.step`` gathers h, u*, H and
 the surface temperature at each particle's own (x, y) (``_interp_surface_field``,
@@ -63,15 +69,24 @@ bilinear), on both paths, after the step's advection: so a forward step uses
 the column at the particle's end-of-step position and the backward step at its
 start-of-step position in forward time. The two are not each other's exact
 reversal: with u = U they sample the column U·Δt (300 m) apart. The study
-measures this (``column_shift_m``) rather than assuming it negligible.
+measures this (``column_shift_m``: about 1.1% on the upwind patch), and the
+slow test runs the forward with the read moved back by U·Δt, the exact
+reversal of the backward step.
+
+**Release velocities.** Production backward releases start at u′ = v′ = w′ = 0;
+the theorem (and the forward tracer) start from the Eulerian Gaussian. For
+this elevated inlet that matters (−16% on the downwind patch, measured), so
+the slow test starts the backward releases from the Eulerian Gaussian
+(``eulerian_release``, a diagnostic patch) and the study reports both.
 
 **Planted faults** (``column_shift``): h is sampled at a horizontally shifted
-position in the backward run only. Horizontally uniform met is blind to every
-such fault, so none of the other reciprocity cases can catch it.
+position, or frozen at the receptor's column, in the backward run only.
+Horizontally uniform met is blind to every such fault, so none of the other
+reciprocity cases can catch it. Results: docs/VALIDATION.md §3.
 
 What this does not test: horizontal gradients of σ_u, σ_v (GLIDE has no
 horizontal well-mixed drift; argued small here, the σ_u change is spread over
-11 km), wind shear across the transition (the wind is uniform), terrain,
+kilometres), wind shear across the transition (the wind is uniform), terrain,
 convection (off), and a time-varying h (``test_reciprocity_moving_h``).
 """
 

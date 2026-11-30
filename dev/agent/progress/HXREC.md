@@ -19,20 +19,24 @@
     `initialize_state` + the first-step carry), `column_shift` planted faults (shift, frozen column).
   - study: near case 16/32/64/128 sub-steps, production and Eulerian release, 2–8 M particles per
     count; uniform, uniform_rho, 30 s outer step; far case at 32/64; paired fault/splitting runs.
-- results (measured, near case, 64 sub-steps):
-  - production release (w′ = 0) vs forward: upwind −2.96% ± 0.15%, downwind −16.4% ± 0.2%;
-    with Eulerian release: −1.84% ± 0.16%, −1.18% ± 0.27%. The downwind gap is the release start
+- results (measured, near case, 64 sub-steps; tables in outputs/agents/HXREC/tables.md):
+  - production release (w′ = 0) vs forward: upwind −2.81% ± 0.11%, downwind −16.5% ± 0.2%;
+    with Eulerian release: −1.80% ± 0.12%, −1.36% ± 0.22%. The downwind gap is the release start
     (uniform control: −16.0% → −0.3%), not the horizontal variation.
   - outer-step splitting: the column is read after the advection, so forward and backward see the
     transition U·Δt = 300 m apart: backward read 300 m downwind +1.09% ± 0.32%, forward read 300 m
-    upwind −1.23% ± 0.43% on the upwind patch (paired). Not a sub-step error.
-  - residual ≈ −1% shared with the uniform column; unchanged with ρ_d constant and with Δt = 30 s.
-  - sub-step change of the production prediction vs 64: 32: +0.09% ± 0.15% (up), −0.51% ± 0.27%
-    (down); 16: −0.47%, −1.92%; 128: +0.14%, +0.11%. 32 meets 1%; 16 fails it (downwind).
-  - faults: h frozen at the receptor's column +9.3% (slow test fails it); one met cell (787 m)
-    +2.60% ± 0.27% (paired); start-of-step column +1.09% ± 0.32% (paired).
-- verified: default-suite tests pass; slow test v1 (8 × 25k) passed upwind, downwind
-  "insufficient" → counts raised (v2 running).
+    upwind −1.23% ± 0.43% on the upwind patch (paired). Eulerian backward vs the reversed-read
+    forward: −0.80% ± 0.17% (upwind), −1.02% ± 0.32% (downwind).
+  - residual ≈ −1% shared with the uniform column (−1.1% ± 0.3% upwind); unchanged with ρ_d
+    constant (−1.4%) and with Δt = 30 s at the same sub-step length (−1.4%). Unexplained.
+  - sub-step change of the production prediction vs 64: 32: −0.10% ± 0.11% (up), −0.66% ± 0.19%
+    (down); 16: −0.61%, −1.94%; 128: +0.03%, +0.39%. 32 meets 1%; 16 fails it (downwind).
+  - faults: h frozen at the receptor's column +9.0–9.3% (slow test fails it); one met cell (787 m)
+    +2.60% ± 0.27% (paired); start-of-step column +1.09% ± 0.32% (paired). Far case: one 3.15 km
+    cell +0.6% ± 0.5% (unresolved: design insensitive).
+- verified: default-suite tests pass; slow test passes (14 min 55 s, 8 CPU threads; upwind
+  −0.23% ± 0.84%, downwind −3.26% ± 1.01% within 95% + 1.5%; fault upwind +9.0% fails);
+  ruff clean. No src/ change, so no golden/parity/capture runs.
 - docs: docs/VALIDATION.md §3 (new section), docs/physics.md §4 (paragraph) and §8 (zero-start row).
 - handoff:
 - proposed follow-ups:
