@@ -26,8 +26,9 @@ from lpdm.met_reader import HourlyMetTensors, MetFieldMetadata
 from lpdm.turbulence import HannaScheme
 
 STABLE = (400.0, 0.3, -20.0)  # h (m), u* (m/s), sensible heat flux (W m-2)
-# Neutral σ_u, σ_v fall as exp(−2fz/u*): at 55° N, u* = 0.3 m/s, h = 800 m they fall
-# to 0.53 of their surface value at h (Hanna 1982); at the equator they are flat.
+# Neutral σ_u ∝ exp(−3fz/u*) and σ_v ∝ exp(−2fz/u*) (Hanna 1982): at 55° N, u* = 0.3 m/s,
+# h = 800 m they fall to 0.38 and 0.53 of their surface values at h; at the equator
+# they are flat.
 NEUTRAL = (800.0, 0.3, 0.0)
 LAT0 = 55.0
 WIND = (3.0, 4.0)  # along-wind (0.6, 0.8): the wind frame is not the grid's
@@ -195,7 +196,7 @@ def test_normalised_horizontal_variance_stays_one_in_a_sheared_sigma_column(
 ) -> None:
     """Particles start in equilibrium in [10 m, 0.95 h] of a horizontally uniform
     column whose σ_u, σ_v vary with height (stable: 2u*(1 − z/h) and 1.3u*(1 − z/h);
-    neutral at 55° N: ∝ exp(−2fz/u*)) and run 1 h with the top open. With the
+    neutral at 55° N: ∝ exp(−3fz/u*) and exp(−2fz/u*)) and run 1 h with the top open. With the
     correction, ⟨u′²/σ_u²⟩ and ⟨v′²/σ_v²⟩ at every step's end, over all particles and
     in each z/h band with ≥ 1,000 particles (the free troposphere included), stay at
     1 within 6 standard errors. In the wind frame the components are along/cross.

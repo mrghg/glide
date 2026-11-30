@@ -248,6 +248,16 @@ The two $\sigma_w$ contributions are the convective ($w_\ast$) and shear ($u_\as
 scalings: near the surface the second dominates, in the mid mixed layer the
 first.
 
+**Height-varying $\sigma_u$, $\sigma_v$.** In the stable and neutral regimes
+$\sigma_u$ and $\sigma_v$ fall with height. After every sub-step's vertical
+displacement the scheme rescales $u'$ and $v'$ by
+$\sigma(z_{\rm new})/\sigma(z_{\rm old})$, each by its own $\sigma$, the exact
+integral of Thomson's well-mixed term $u'w'\,\partial_z\ln\sigma_u$ for these
+independent Gaussian components (decision 0035, [physics.md](physics.md)
+§3.3). It reuses the profile evaluations the sub-steps make anyway. The private
+switch `HannaScheme._no_horizontal_gradient_correction` turns it off for A/B
+comparisons (the behaviour before 0035, and FLEXPART's).
+
 ---
 
 ## 5. The Lagrangian-timescale floors
@@ -357,9 +367,11 @@ at $h$: in a convective boundary layer $\sigma_w$ drops from about 0.7 to
 to the closure's value. GLIDE does not smooth the jump. It treats $h$ as an
 interface (decision 0028, [physics.md §5](physics.md)): the drift is differenced on each
 side separately, a particle crossing $h$ inside a sub-step is transmitted with
-probability $\min(1, \sigma_{wB}/\sigma_{wA})$ (velocities scaled by the ratio
-of the $\sigma$ on the two sides) or reflected, and velocities are carried as
-$u'/\sigma$ across outer steps so that a moving $h$ rescales them. The $\sigma$
+probability $\min(1, \sigma_{wB}/\sigma_{wA})$ ($w'$ scaled by the ratio of
+the $\sigma_w$ on the two sides; $u'$, $v'$ by the sub-step rescale
+$\sigma(z_{\rm new})/\sigma(z_{\rm old})$ of decision 0035, which contains the
+jump) or reflected, and velocities are carried as $u'/\sigma$ across outer
+steps so that a moving $h$ rescales them. The $\sigma$
 on each side of $h$ come from `_interface_sigmas`, once per outer step.
 
 **At a stable $h$ the floor is the exchange.** There $\sigma_w$ just below $h$

@@ -2181,7 +2181,8 @@ class HannaScheme(TurbulenceScheme):
         Between the end of one outer step and the start of the next, σ at a
         particle changes because the meteorology was interpolated to a new time
         and the particle was advected by the mean wind; within a step σ changes
-        only along the turbulent displacement, which the drift accounts for.
+        only along the turbulent displacement, which the drift (w′) and the
+        sub-step rescale (u′, v′; decision 0035) account for.
         Scaling each velocity by σ(now)/σ(end of last step) is the exact
         integral of the nonstationary term (w/2σ²)·∂σ²/∂t of the Gaussian
         well-mixed drift (Thomson 1987) over that change, and it is the
@@ -2260,6 +2261,11 @@ class HannaScheme(TurbulenceScheme):
         w' → −w', u' and v' unchanged. The rule uses only the direction of the
         displacement and |w'|, so it is the same in backward time, where the
         displacement is −w'·dt. Particles that did not cross are untouched.
+
+        The returned u', v' are used only under the private
+        ``_no_horizontal_gradient_correction``: in production the sub-step rescale
+        σ(z_new)/σ(z_old) of decision 0035, with σ on each side at the particle,
+        already contains the jump σ_B(h)/σ_A(h).
         """
 
         z_to = xyz[:, 2]
