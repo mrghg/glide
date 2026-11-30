@@ -671,7 +671,12 @@ production run path (`main._run`, synthetic met through a `MetReader`),
 reads `footprints.zarr`, applies exactly that formula to a pulse that
 straddles two age-bin edges, and compares the result with a forward tracer
 emitted over the same patch and interval and counted at the receptor with
-$1/\rho_d$ at each particle, as the relation above requires. PULSE-RESULT
+$1/\rho_d$ at each particle, as the relation above requires. The two agree to
+0.5% at 16 sub-steps and to 0.2% at 64 (millions of particles per count),
+while planted unit and age-bin faults move the prediction by 5–22%
+(measured). The sub-step count changes the predicted enhancement itself by
+−2.2% at 16 and −0.7% at 32 relative to 64
+([VALIDATION.md §3](VALIDATION.md#3-the-analytic-verification-tests)).
 
 **Mass bookkeeping.** Each particle carries a weight $m_p = 1/N$, where $N$ is
 the number of particles in that release — so one particle represents $1/N$ of the
