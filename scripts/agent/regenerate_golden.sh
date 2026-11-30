@@ -22,8 +22,9 @@
 #
 # Each run's output and log go under <out dir>. The committed fixtures are kept by
 # git; before the reference data (outside git) are overwritten they are copied
-# beside themselves as <dir>-superseded-<old rev>, so nothing is lost until the
-# copy is deleted by hand. Back the reference data up to
+# beside themselves as <dir>-superseded-<old rev> and the copy is verified
+# (scripts/agent/golden_archive.sh); the step stops if that fails, and nothing is
+# lost until the copy is deleted by hand. Back the reference data up to
 # /projects/.../golden-fixtures yourself (see the PR that last regenerated them).
 #
 # `ref-check` reruns the benchmark (phase timers, here without GPU
@@ -71,15 +72,10 @@ EOF
 
 stamp() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
-keep_superseded() {  # <dir holding manifest.json and/or data>
-  local d=$1
-  [ -f "$d/manifest.json" ] || return 0
-  local rev
-  rev=$("$PY" -c "import json,sys; print(json.load(open(sys.argv[1]))['git_rev'][:7])" "$d/manifest.json")
-  local keep="$d-superseded-$rev"
-  if [ -e "$keep" ]; then echo "kept already: $keep"; return 0; fi
-  cp -a "$d" "$keep" && echo "kept superseded copy: $keep"
-}
+# keep_superseded: verified archive of the reference data before they are
+# overwritten (copy to a temporary sibling, verify, rename; see the helper).
+# shellcheck source=scripts/agent/golden_archive.sh
+source "$ROOT/scripts/agent/golden_archive.sh"
 
 refuse_existing() {  # <fixture dir>: stop before a run whose fixture would be refused
   if [ ${#OVERWRITE[@]} -eq 0 ] && [ -f "$1/manifest.json" ]; then
@@ -121,16 +117,20 @@ for step in "$@"; do
         --run-dir "$OUT/smoke-cuda-check" --json "$OUT/smoke-cuda-check.json" \
         | tee "$OUT/smoke-cuda-check.txt" ;;
     ref)
-      cuda_env
       refuse_existing tests/golden/ab_multisite_perf/cuda
+      # Archive the reference data (outside git) before the 25-min run, and stop if
+      # the archive cannot be made and verified: they are then the only copy.
+      data_dir=${GLIDE_AGENT_OUTPUTS:-$MAIN/outputs}/golden/ab_multisite_perf/cuda
+      keep_superseded "$data_dir" || { echo "$(stamp) archive failed; nothing overwritten" >&2; exit 1; }
+      cuda_env
       run_rev=$(git rev-parse HEAD)
       export GLIDE_PHASE_TIMERS_SYNC=1
       gpu "$PY" scripts/agent/benchmark.py --config $REF --device cuda --output "$OUT/ref" \
         --json "$OUT/ref.bench.json" > "$OUT/ref.bench.md" || { cat "$OUT/ref.bench.md"; exit 1; }
       cat "$OUT/ref.bench.md"
       unset GLIDE_PHASE_TIMERS_SYNC
-      data_dir=${GLIDE_AGENT_OUTPUTS:-$MAIN/outputs}/golden/ab_multisite_perf/cuda
-      keep_superseded "$data_dir"
+      # Re-check right before the overwrite: the archive must still match the data.
+      keep_superseded "$data_dir" || { echo "$(stamp) archive check failed; nothing overwritten" >&2; exit 1; }
       "$PY" scripts/agent/make_golden.py --config $REF --device cuda --large \
         --from-output "$OUT/ref" --run-rev "$run_rev" "${OVERWRITE[@]}" ;;
     ref-check)
