@@ -1,6 +1,6 @@
 # FIXREGEN — Trapezoid + float64 defaults; golden fixtures and benchmark regenerated
 
-- status: CLAIMED
+- status: PR OPEN #87 (draft)
 - queue: A   model: claude-opus-5-5   branch: agent/FIXREGEN
 - started: 2026-11-30   updated: 2026-11-30
 - plan: flip the counting defaults (decision 0029: `trapezoid`, float64 accumulator with an MPS-safe `auto`); regenerate the golden fixtures (smoke CPU + CUDA, reference CUDA) at 16 sub-steps with one script; rerun the benchmark baseline (GH200); CPU/GPU multi-seed parity at smoke scale; the small follow-ups (stride clone, nearest-column metric-frame test, multi-bin config). Outputs under `outputs/agents/FIXREGEN/` of the main checkout. GPU: reference ~21-25 min x 2, smoke ~5-10 min x 5, under `flock outputs/agents/gpu.lock` + `timeout`.
@@ -11,6 +11,8 @@
   - `configs/smoke_trapezoid_multibin.yaml` committed (smoke + 24 one-hour bins; the A4/ROT snapshots' file, minus the `closure_c: 0.03` that the smoke config has since dropped).
   - `scripts/agent/regenerate_golden.sh`: one script for every fixture and the benchmark (steps cpu-smoke, cpu-smoke-check, cuda-smoke, cuda-smoke-check, ref, ref-check).
   - `scripts/validation/cpu_gpu_parity.py` + `cpu_gpu_parity_run.sh`: the parity check.
+  - Tests updated for the new defaults: `test_default_position_is_trapezoid`, the float64/auto accumulation test, a new `test_auto_accumulation_is_float64_except_on_mps`; the model-top removal test parametrised over both rules (expected per-layer residence derived for each); the uniform-wind tracer benchmark kept on `endpoint` (as calibrated) with a strict-xfail `trapezoid` case (see follow-ups).
+  - Fixtures regenerated: smoke CPU and CUDA (committed), reference CUDA (manifest committed; data in the main checkout's `outputs/golden/ab_multisite_perf/cuda`, backed up to `/projects/u6za/glide-data/golden-fixtures/ab_multisite_perf/cuda`; the superseded data kept beside both as `cuda-superseded-392816c`).
 - verified: (in progress)
 - docs: decision 0029 (adopted; the `auto` choice and rejected alternatives); decisions/README; physics.md §7; README.
 - handoff:

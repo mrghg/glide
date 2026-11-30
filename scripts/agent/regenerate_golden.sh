@@ -21,9 +21,9 @@
 # copy is deleted by hand. Back the reference data up to
 # /projects/.../golden-fixtures yourself (see the PR that last regenerated them).
 #
-# `ref-check` reruns the benchmark (phase timers do not change the output) and
-# compares that run with the fixture, so it is also a second benchmark run, with
-# the compile cache warm.
+# `ref-check` reruns the benchmark (phase timers, here without GPU
+# synchronisation; they do not change the output) and compares that run with the
+# fixture, so it is also a second, unsynchronised benchmark run.
 #
 # CUDA steps take the shared GPU lock (GLIDE_GPU_LOCK, default
 # <main checkout>/outputs/agents/gpu.lock) and are wrapped in `timeout`
@@ -112,12 +112,11 @@ for step in "$@"; do
         --from-output "$OUT/ref" --run-rev "$run_rev" --overwrite ;;
     ref-check)
       cuda_env
-      export GLIDE_PHASE_TIMERS_SYNC=1
+      # Phase timers without GPU synchronisation (cheaper), so the run fits the lock.
       gpu "$PY" scripts/agent/benchmark.py --config $REF --device cuda --output "$OUT/ref-check" \
         --json "$OUT/ref-check.bench.json" > "$OUT/ref-check.bench.md" \
         || { cat "$OUT/ref-check.bench.md"; exit 1; }
       cat "$OUT/ref-check.bench.md"
-      unset GLIDE_PHASE_TIMERS_SYNC
       "$PY" scripts/agent/compare_golden.py tests/golden/ab_multisite_perf/cuda \
         --output "$OUT/ref-check" --json "$OUT/ref-check.json" | tee "$OUT/ref-check.txt" ;;
     *) echo "unknown step $step" >&2; exit 2 ;;

@@ -5,7 +5,7 @@ what GLIDE is, see [README.md](README.md); for the physics and engineering, see
 [docs/](docs/); for why the major choices were made, see
 [dev/decisions/](dev/decisions/). Narrative history lives in git.
 
-_Last updated: 2026-11-25._
+_Last updated: 2026-11-30._
 
 > **Research code under active development. The physics has not been validated
 > against other models or observations. Not for production use.**
@@ -116,6 +116,13 @@ wall. What remains:
   (bit-identical), which keeps the transient near 2.5 GiB at any size
   ([docs/convection.md](docs/convection.md) §1). Whole run at main + CONVMEM:
   1,238 s, 0.116 footprints/s (WM's 16-sub-step baseline: 1,239 s, 0.116).
+- **The current baseline** (task FIXREGEN, 30 Nov 2026, trapezoid counting summed
+  in float64, the defaults since then): 1,487 s, **0.097 footprints/s** on the
+  same config and settings, GPU synchronised, on a shared node. The gridder,
+  now two deposits per step into a float64 grid, takes 378 s (25.6% of wall,
+  21.9 ms a step) against 195 s (11.3 ms) under `endpoint` in float32; met fetch
+  (562 s) and the step (258 s) are unchanged; single runs
+  ([docs/VALIDATION.md](docs/VALIDATION.md) §8).
 
 ---
 
