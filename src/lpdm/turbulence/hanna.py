@@ -799,20 +799,50 @@ class HannaScheme(TurbulenceScheme):
         device: torch.device,
         dtype: torch.dtype,
     ) -> TurbulenceState:
+        """Per-particle turbulence state for ``n_particles`` not yet released.
+
+        **Random start** (decision 0037). Each particle starts with its turbulent
+        velocities drawn from the local Eulerian distribution, u′ ~ N(0, σ_u²),
+        v′ ~ N(0, σ_v²), w′ ~ N(0, σ_w²), with σ evaluated at the particle when it
+        first moves, by the step's own coefficient evaluation. The state holds
+        u′, v′, w′ as multiples of σ (standard normal draws ξ) with ``sigma_last``
+        = 1 until the particle's first step; that step's σ carry
+        (`_carry_velocities`, decision 0028) multiplies them by σ(now) / 1, so the
+        velocities that enter its first sub-step are ξ·σ, at its position and the
+        step's meteorology. The draws are east/north; with the wind frame the step
+        rotates them to along/cross-wind before the carry, and an isotropic pair of
+        standard normals stays one under a rotation, so along-wind u′ ~ N(0, σ_u²)
+        and cross-wind v′ ~ N(0, σ_v²) in either frame. The draws use the default
+        generator of ``device`` (seeded by the run, decision 0021), once per batch,
+        outside the step: no host sync, the same on the static and dynamic paths
+        and in either direction. Before this decision every particle started at
+        u′ = v′ = w′ = 0 (kept under the private ``_zero_start``, for tests).
+        """
+
+        if self._zero_start:
+            u_p, v_p, w_p = (torch.zeros(n_particles, device=device, dtype=dtype) for _ in range(3))
+            sigma_last = torch.zeros(n_particles, 3, device=device, dtype=dtype)
+        else:
+            u_p, v_p, w_p = torch.randn(3, n_particles, device=device, dtype=dtype).unbind(0)
+            sigma_last = torch.ones(n_particles, 3, device=device, dtype=dtype)
         state = {
-            "u_prime": torch.zeros(n_particles, device=device, dtype=dtype),
-            "v_prime": torch.zeros(n_particles, device=device, dtype=dtype),
-            "w_prime": torch.zeros(n_particles, device=device, dtype=dtype),
+            "u_prime": u_p.contiguous(),
+            "v_prime": v_p.contiguous(),
+            "w_prime": w_p.contiguous(),
             # (σ_u, σ_v, σ_w) at the particle's position at the end of its last
-            # step, with that step's meteorology; 0 before its first step
-            # (decision 0028, `_carry_velocities`).
-            "sigma_last": torch.zeros(n_particles, 3, device=device, dtype=dtype),
+            # step, with that step's meteorology (decision 0028,
+            # `_carry_velocities`); before its first step 1, with u′, v′, w′ in
+            # units of σ (random start, decision 0037), or 0 under `_zero_start`.
+            "sigma_last": sigma_last,
         }
         if self.meander_enabled:
             state["u_meander"] = torch.zeros(n_particles, device=device, dtype=dtype)
             state["v_meander"] = torch.zeros(n_particles, device=device, dtype=dtype)
         return state
 
+    # PRIVATE, for A/B tests only (no configuration sets it): True starts every
+    # particle at u′ = v′ = w′ = 0, as before decision 0037.
+    _zero_start: bool = False
     # Finite-difference step (m) for the well-mixed drift's ∂σ_w²/∂z.
     DRIFT_FD_DELTA_M: ClassVar[float] = 1.0
     # PRIVATE, for A/B tests only (no configuration sets it): True restores the

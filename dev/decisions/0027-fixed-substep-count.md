@@ -111,16 +111,21 @@ the default is the error on what an inversion uses.
   (merged), **relative to the same prediction at 64 sub-steps**. Matt's
   tolerance is 1% on that quantity. It is not a statement about any other
   observable (the reciprocity sum below, cell-wise footprints, other cases).
-- *Measured* (PR #89, `outputs/agents/PULSE/tables.md`; 7–10 M backward and
-  forward particles per count, CPU and GPU): at 32 the prediction is **−0.72%
-  against 64** (95% interval −0.96 to −0.48%); the reviewer's paired analysis
-  gives **−0.70%, 95% interval −0.91 to −0.49%**. At 16 it is −2.15 ± 0.14%
-  against 64. So 32 meets the 1%-of-64 tolerance with about 0.3% to spare and 16
-  does not.
-- *Against 128* (the nearest to a converged limit measured) 32 is
-  **−0.97 ± 0.14%**, an interval that straddles the 1% line; 128 is +0.26 ±
-  0.14% against 64. So 32's error is documented as **"about 1%"**, not "within
-  1%" of the converged answer.
+- *Measured* (PR #89, with the paired analysis of PR #92,
+  `outputs/agents/PULSE/tables.md`; 7–10 M backward and forward particles per
+  count, CPU and GPU). Paired differences of the predicted enhancement:
+  - **32 vs 64: −0.70% ± 0.09%, 95% interval −0.91 to −0.49%.** So 32 meets
+    the 1%-of-64 tolerance with about 0.1% to spare at the interval's edge.
+  - **32 vs 128: −0.96% ± 0.20%, 95% interval −1.46 to −0.45%**: it straddles
+    the 1% line, so 32's error against the finest count measured is documented
+    as **"about 1%"**, not "within 1%".
+  - 64 vs 128: −0.10% ± 0.17%, not resolved by the paired analysis; nothing here
+    shows 64 to be unconverged against 128.
+  - 16 vs 64 (unpaired, PR #89): −2.15 ± 0.14%, outside the tolerance.
+- *These pulse numbers predate decision 0036 (release at the nearest step
+  boundary) and decision 0037 (random starting velocities)*, both in the same
+  PR as this revision; they compare sub-step counts on the code of PR #89 and
+  have not been re-measured on the new release handling.
 - *A different observable, a known expected failure* (A6, PR #88,
   docs/VALIDATION.md §3): the moving-column reciprocity diagnostic measures the
   **reciprocity sum ratio** (backward footprint against forward concentration
@@ -137,9 +142,8 @@ the default is the error on what an inversion uses.
   traces to that seed's shared forward runs (forward −1.3% at the surface and
   +1.4% at the entrained receptor against the seed mean, backward within 0.3%);
   the slow test runs seed 0, so at 32 it reads that miss (*not rerun here*).
-- *Fallback:* **64**, if a clearer margin against the converged limit is wanted
-  (−0.25 ± 0.14% against 128, and 1 fail of 9 in A6's reciprocity runs, the
-  null rate).
+- *Fallback:* **64**, if a clearer margin is wanted (paired −0.10 ± 0.17%
+  against 128, and 1 fail of 9 in A6's reciprocity runs, the null rate).
 - *Cost:* at 32 the step is measured in the reference benchmark regenerated with
   this change (docs/VALIDATION.md §8, `dev/agent/progress/FREEZE.md`).
 - *After v1:* a better integrator could reach the same accuracy with fewer

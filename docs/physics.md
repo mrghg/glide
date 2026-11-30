@@ -885,9 +885,10 @@ seeds; standard errors 0.002–0.008, seed standard deviation 0.002–0.017:
 | $n = 32$ (1.875 s) | 1.021 / 1.022 | 1.006 / 1.009 | 0.987 / 0.983 |
 
 (lowest 5% / 0–40 m.) **The default is 32 for v1** (decision 0027, revised 30
-Nov 2026): on the predicted enhancement of an emission pulse, 32 is −0.72%
-against 64 (95% interval −0.96 to −0.48%) and −0.97 ± 0.14% against 128, so its
-error is about 1%; 16 is −2.15 ± 0.14% against 64. Below, $n = 16$ is the
+Nov 2026): on the predicted receptor enhancement of an emission pulse (paired,
+PRs #89 and #92), 32 is −0.70 ± 0.09% against 64 (95% interval −0.91 to −0.49%)
+and −0.96 ± 0.20% against 128 (−1.46 to −0.45%), so its error is about 1%; 16 is
+−2.15 ± 0.14% against 64. (Measured before decisions 0036 and 0037.) Below, $n = 16$ is the
 smallest count that meets the closed-column target in every regime: $n = 8$ leaves the stable lowest 5% at +0.078 ± 0.005 and the
 convective 0–40 m at −0.090 ± 0.007. The error is first order in
 $\Delta t_{\mathrm{sub}}$ (it roughly halves from $n = 16$ to 32), positive where
