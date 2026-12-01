@@ -428,17 +428,22 @@ STEP_GRID_EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 _STEP_GRID_TOLERANCE_US = 1000  # 1 ms, as `_backward_step_seconds`
 
 
+def _epoch_us(t: datetime) -> int:
+    """Whole microseconds of ``t`` since ``STEP_GRID_EPOCH`` (naive taken as UTC)."""
+
+    if t.tzinfo is None:
+        t = t.replace(tzinfo=UTC)
+    delta = t - STEP_GRID_EPOCH
+    return (delta.days * 86_400 + delta.seconds) * 1_000_000 + delta.microseconds
+
+
 def _step_grid_offset_us(t: datetime, dt_s: float) -> int:
     """Microseconds by which ``t`` lies above the last step boundary at or before it
     on the global step grid (``STEP_GRID_EPOCH`` plus whole steps of ``dt_s``); 0
     within 1 ms of a boundary, either side. Integer arithmetic, so exact."""
 
-    if t.tzinfo is None:
-        t = t.replace(tzinfo=UTC)
-    delta = t - STEP_GRID_EPOCH
-    t_us = (delta.days * 86_400 + delta.seconds) * 1_000_000 + delta.microseconds
     dt_us = round(dt_s * 1_000_000)
-    off = t_us % dt_us
+    off = _epoch_us(t) % dt_us
     if off < _STEP_GRID_TOLERANCE_US or dt_us - off < _STEP_GRID_TOLERANCE_US:
         return 0
     return off
@@ -450,6 +455,31 @@ def _step_grid_floor(t: datetime, dt_s: float) -> datetime:
 
     off = _step_grid_offset_us(t, dt_s)
     return t if off == 0 else t - timedelta(microseconds=off)
+
+
+def _short_window_node(release: ConcreteRelease, dt_s: float) -> datetime | None:
+    """The release node of a window with no step boundary in it (decision 0036,
+    amended): the boundary nearest the window's midpoint, a midpoint exactly
+    halfway between two going to the later one. ``None`` when the window
+    [start, end] contains a boundary (to 1 ms); its particles then take the
+    boundary nearest each one's release time, capped at the window's end
+    (`_nearest_release_node_offsets`). Integer microseconds, so exact.
+
+    Such a window lies inside one step. Capping its particles at the last boundary
+    at or before its end moves all of them earlier, by up to a whole step (239 s
+    of 300 s in the #91 review's case), always the same way; the midpoint's node
+    moves the window by at most half a step, either way, so over window phases
+    the shift has zero mean. When the node is after the window's end, the first
+    seconds counted have negative ages, which go to the youngest bin
+    (`_trapezoid_node_pieces`), so no residence is lost."""
+
+    start = release.release_time
+    end = start + timedelta(seconds=release.duration_seconds)
+    if _step_grid_floor(end, dt_s) >= start:
+        return None
+    dt_us = round(dt_s * 1_000_000)
+    k = (_epoch_us(start) + _epoch_us(end) + dt_us) // (2 * dt_us)
+    return STEP_GRID_EPOCH + timedelta(microseconds=k * dt_us)
 
 
 def _met_interval(reader: MetReader) -> timedelta:
@@ -1337,9 +1367,13 @@ def _nearest_release_node_offsets(
     *,
     grid_origin_s: float,
     dt_s: float,
+    short_window_steps: torch.Tensor | None = None,
 ) -> torch.Tensor:
     """Each particle's release node under `trapezoid` (decision 0036): the step
-    boundary nearest its release time, but not after its release window's end.
+    boundary nearest its release time, but not after its release window's end;
+    for a window with no boundary in it, the boundary nearest the window's
+    midpoint (``short_window_steps``: per particle, that node's whole steps from
+    the origin, NaN for a window with a boundary; `_short_window_node`).
 
     Offsets are seconds after the batch start, as ``release_offsets_s``. The batch's
     steps end on ``grid_origin_s`` (its terminus, a boundary of the global step grid,
@@ -1364,6 +1398,8 @@ def _nearest_release_node_offsets(
     k = torch.minimum(
         steps_from_origin(release_offsets_s, 0.5), steps_from_origin(window_end_offsets_s, 0.0)
     )
+    if short_window_steps is not None:
+        k = torch.where(torch.isnan(short_window_steps), k, short_window_steps)
     return grid_origin_s + k * dt_s
 
 
@@ -1399,7 +1435,9 @@ def _trapezoid_node_pieces(
     additions. The two intervals are contiguous ([a, a + h1) then [a + h1, a + h1 +
     h2)) because consecutive ages differ by the step (whole seconds, exact in
     float32), so ceil((h1 + h2) / width) + 1 pieces cover both; the count depends
-    only on the step lengths and the bin width, so the shapes are static.
+    only on the step lengths and the bin width, so the shapes are static. Seconds at
+    negative ages go to bin 0: only a short window whose node is after its end
+    has them (`_short_window_node`), by less than half a step.
     """
 
     halves = [h for h in (before, after) if h is not None]
@@ -1427,7 +1465,9 @@ def _trapezoid_node_pieces(
             overlap = (torch.minimum(hi, bin_lo + width) - torch.maximum(lo, bin_lo)).clamp_(min=0)
             overlap = overlap * mask
             ticks = overlap if ticks is None else ticks + overlap
-        yield first + j, ticks.to(dtype) * (1.0 / _AGE_TICKS_PER_S)
+        # Negative ages (a short window's node after its end, `_short_window_node`)
+        # are counted in the youngest bin.
+        yield (first + j).clamp_(min=0), ticks.to(dtype) * (1.0 / _AGE_TICKS_PER_S)
 
 
 def _deposit_trapezoid_node(
@@ -2279,20 +2319,40 @@ def _run(
         # particle's (node - length, node] is walked; each particle's own mask still
         # limits it to the run length. The cursor starts at the latest window end and
         # takes any short step first, so all other steps end on the global grid,
-        # whichever releases share the batch.
-        batch_cursor_start = max(batch_window_ends)
+        # whichever releases share the batch. Under `trapezoid` a window with no
+        # boundary in it starts from the boundary nearest its midpoint, which can be
+        # after its end: the cursor then starts there (a whole step, on the grid).
+        short_nodes = (
+            [_short_window_node(rel, float(sim.dt_seconds)) for rel in batch.releases]
+            if nearest_release_node
+            else []
+        )
+        batch_cursor_start = max(batch_window_ends + [n for n in short_nodes if n is not None])
         batch_cursor_terminus = _step_grid_floor(
             min(rel.release_time for rel in batch.releases), float(sim.dt_seconds)
         ) - timedelta(seconds=sim_length_s)
         # The node each particle starts from (decision 0036): `trapezoid` starts it at
-        # the step boundary nearest its release time, `endpoint` at the boundary at or
-        # before it (the release time itself, compared with each step's upper end).
+        # the step boundary nearest its release time (or its short window's
+        # midpoint), `endpoint` at the boundary at or before it (the release time
+        # itself, compared with each step's upper end).
         if nearest_release_node:
+            short_window_steps = None
+            if any(n is not None for n in short_nodes):
+                steps = [
+                    math.nan
+                    if n is None
+                    else round((n - batch_cursor_terminus).total_seconds() / sim.dt_seconds)
+                    for n in short_nodes
+                ]
+                short_window_steps = torch.tensor(
+                    steps, dtype=release_time_offsets_s.dtype, device=release_idx_local.device
+                )[release_idx_local]
             activation_offsets_s = _nearest_release_node_offsets(
                 release_time_offsets_s,
                 release_window_end_offsets_s,
                 grid_origin_s=batch_cursor_terminus.timestamp() - batch_start_ts,
                 dt_s=float(sim.dt_seconds),
+                short_window_steps=short_window_steps,
             )
         else:
             activation_offsets_s = release_time_offsets_s
@@ -2404,7 +2464,9 @@ def _run(
                     )
                 if merged_nodes:
                     with phase_timer.phase("mask_liveness"):
-                        elapsed_s = (release_window_end_offsets_s - cursor_offset_s).clamp_(min=0.0)
+                        # Not clamped: a short window's node can be after its end
+                        # (negative ages, counted in bin 0 by the node deposit).
+                        elapsed_s = release_window_end_offsets_s - cursor_offset_s
                     half_s = 0.5 * delta_s
                     with phase_timer.phase("gridder"):
                         _deposit_trapezoid_node(
@@ -2504,9 +2566,9 @@ def _run(
                         exceedance.poll(met_window.metadata.time_start)
                     if merged_nodes:
                         with phase_timer.phase("mask_liveness"):
-                            elapsed_s = (release_window_end_offsets_s - cursor_offset_s).clamp_(
-                                min=0.0
-                            )
+                            # Not clamped: a short window's node can be after its end
+                            # (negative ages, counted in bin 0 by the node deposit).
+                            elapsed_s = release_window_end_offsets_s - cursor_offset_s
                         half_s = 0.5 * delta_s
                         with phase_timer.phase("gridder"):
                             _deposit_trapezoid_node(

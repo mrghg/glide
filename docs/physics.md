@@ -1119,10 +1119,15 @@ start of its window reaches an age of the length plus the window's duration.
 `n_time_bins` counts the bins of travel to resolve, and the `time_ago` axis adds
 one bin per started bin width of the longest release window, so that travel
 stays on the axis. (A particle starts from a step boundary, not its exact
-release time: with `trapezoid` the boundary nearest its release, never after its
-window's end, and it is counted for the steps whose upper ends lie in
-(node − length, node]; with `endpoint` the boundary at or below its release
-(decision 0036). So when a window starts between steps its counted ages can run
+release time. The boundaries are one global grid, whole steps since
+1970-01-01 UTC, whatever releases share a batch. With `trapezoid` a particle
+starts from the boundary nearest its release, never after its window's end; a
+window with no boundary in it (shorter than a step) starts all its particles
+from the boundary nearest its midpoint, which can be up to half a step after
+its end, and those first seconds, at negative ages, are counted in the youngest
+bin. The particle is counted for the steps whose upper ends lie in
+(node − length, node]. With `endpoint` it starts from the boundary at or below
+its release (decision 0036). So when a window starts between steps its counted ages can run
 up to that offset, less than one step, past the length plus the duration; with
 `trapezoid`, which splits each step's ages exactly between bins, the axis also
 covers that offset, which can add one bin; `endpoint` bins each step by its

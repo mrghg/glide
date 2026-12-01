@@ -641,14 +641,18 @@ def _release_node_model(released: np.ndarray, start: float, end: float, dt: floa
     """Decision 0036's release node, on the global step grid (Unix seconds, whole
     steps of ``dt`` since 1970), in float64: the boundary nearest each release
     time, a midpoint going to the later one, capped at the last boundary at or
-    before the window's end."""
+    before the window's end; for a window with no boundary in it, the boundary
+    nearest its midpoint, for every particle."""
 
+    if np.floor(end / dt) * dt < start:
+        return np.full_like(released, np.floor((start + end) / (2 * dt) + 0.5) * dt)
     return np.minimum(np.floor(released / dt + 0.5), np.floor(end / dt)) * dt
 
 
 def _exact_two_sample_seconds(cfg: RunConfig, n_bins: int) -> np.ndarray:
     """Exact residence per (release, 60 s age bin) of stationary particles counted
-    for the run length from their release nodes: ages [end - node, end - node + L)."""
+    for the run length from their release nodes: ages [end - node, end - node + L),
+    any negative ages (a node after the window's end) in the youngest bin."""
 
     from lpdm.release_generator import generate_batch_particles
 
@@ -672,8 +676,46 @@ def _exact_two_sample_seconds(cfg: RunConfig, n_bins: int) -> np.ndarray:
                 0.0,
                 None,
             )
+            overlap[:, 0] += np.clip(-lo[:, 0], 0.0, length)
             out.append((weight[sel, None] * overlap).sum(axis=0))
     return np.array(out)
+
+
+def test_short_window_node_is_the_boundary_nearest_the_midpoint() -> None:
+    """A window with no step boundary in it starts from the boundary nearest its
+    midpoint (decision 0036, amended): over 300 phases of a short window in a
+    300 s step the node moves the window by at most half a step, with zero mean
+    (the cap at the window's end moved it 149 s earlier on average). A window
+    containing a boundary, at either end too, keeps the per-particle rule."""
+
+    from lpdm.config import ConcreteRelease
+    from lpdm.main import _short_window_node
+
+    def release(offset_s: float, duration_s: int) -> ConcreteRelease:
+        return ConcreteRelease(
+            release_idx=0,
+            release_time=_STATIONARY_T0 + timedelta(seconds=offset_s),
+            duration_seconds=duration_s,
+            lon=0.0,
+            lat=0.0,
+            alt_agl_m=20.0,
+            n_particles=1,
+            seed=None,
+        )
+
+    shifts = []
+    for phase in range(300):
+        # An instantaneous window half a second past each whole-second phase, so
+        # the phases sample the step evenly and none is on a boundary.
+        midpoint = _STATIONARY_T0 + timedelta(seconds=600 + phase + 0.5)
+        node = _short_window_node(release(600 + phase + 0.5, 0), 300.0)
+        shift = (node - midpoint).total_seconds()
+        assert -150.0 < shift <= 150.0 and node.timestamp() % 300 == 0
+        shifts.append(shift)
+    assert np.mean(shifts) == pytest.approx(0.0, abs=1e-9)
+    assert _short_window_node(release(239, 1), 300.0) == _STATIONARY_T0 + timedelta(seconds=300)
+    for offset, duration in ((0, 1), (299, 1), (10, 290), (280, 280)):
+        assert _short_window_node(release(offset, duration), 300.0) is None
 
 
 @pytest.mark.parametrize("static", [False, True], ids=["dynamic", "static"])
