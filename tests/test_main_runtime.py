@@ -2196,6 +2196,105 @@ def test_memory_guard_trip_aborts_and_writes_diagnostics(tmp_path: Path) -> None
     assert "guard_observed_rss_bytes" in text
 
 
+# --- run_metadata.json device memory peaks ------------------------------------
+
+GIB = 2**30
+
+
+class _FakeAllocator:
+    """CUDA's allocator counters, scripted. ``memory_allocated`` (sampled at step
+    boundaries) stays at 0.8 GiB while the high-water mark holds a transient peak per
+    phase: ``phase_peaks_gib`` lists the setup's, then each batch's, and
+    ``reset_peak_memory_stats`` (at each batch start) moves to the next phase. The
+    numbers are those of the FIXREGEN reference run (0.85 GiB recorded, 3.38 GiB real)."""
+
+    def __init__(self, phase_peaks_gib: list[float]) -> None:
+        self.phase_peaks = phase_peaks_gib
+        self.phase = 0
+
+    def current(self, device: torch.device) -> tuple[int, int]:
+        return int(0.8 * GIB), int(5.0 * GIB)
+
+    def peak(self, device: torch.device) -> tuple[int, int]:
+        p = self.phase_peaks[min(self.phase, len(self.phase_peaks) - 1)]
+        return int(p * GIB), int((p + 2.0) * GIB)
+
+    def reset(self, device: torch.device) -> None:
+        self.phase += 1
+
+
+def _install_fake_allocator(monkeypatch, phase_peaks_gib: list[float]) -> _FakeAllocator:
+    import lpdm.main as main
+
+    fake = _FakeAllocator(phase_peaks_gib)
+    monkeypatch.setattr(main, "_device_memory_bytes", fake.current)
+    monkeypatch.setattr(main, "_device_peak_bytes", fake.peak)
+    monkeypatch.setattr(main, "_reset_device_peak", fake.reset)
+    return fake
+
+
+def _with_memory(cfg: RunConfig, **memory: object) -> RunConfig:
+    return cfg.model_copy(update={"memory": cfg.memory.model_copy(update=memory)})
+
+
+@pytest.mark.parametrize("log_every_steps", [0, 1])
+def test_peak_device_memory_is_the_allocator_high_water_mark_over_batches(
+    tmp_path: Path, monkeypatch, log_every_steps: int
+) -> None:
+    """``peak_device_allocated_bytes`` is the largest per-batch high-water mark
+    (``max_memory_allocated``, read before each per-batch reset), not the largest
+    step-boundary sample of ``memory_allocated``, which misses the transients inside a
+    step: it recorded 0.7-0.85 GiB on runs whose batch peaks were 3.3-4.2 GiB. The
+    first batch holds the largest peak, so it must be read before the second batch's
+    reset; with ``log_every_steps=0`` nothing else reads it."""
+
+    cfg = _make_periodic_config(
+        output_uri=str(tmp_path / "out"), n_releases=4, max_releases_per_batch=2
+    )
+    cfg = _with_memory(cfg, log_every_steps=log_every_steps)
+    fake = _install_fake_allocator(monkeypatch, [0.5, 4.2, 3.3])
+    metadata = _run(cfg, reader=_make_multi_release_reader(cfg, wind_fn=lambda _: (5.0, 0, 0)))
+
+    assert metadata["schedule"]["n_batches"] == 2
+    assert fake.phase == 2  # one reset per batch
+    runtime = json.loads((tmp_path / "out" / "run_metadata.json").read_text())["runtime"]
+    assert runtime["peak_device_allocated_bytes"] == int(4.2 * GIB)
+    assert runtime["peak_device_reserved_bytes"] == int(6.2 * GIB)
+    assert runtime["peak_device_memory_source"] == "allocator_high_water_mark"
+
+
+def test_memory_guard_abort_records_the_current_batch_peak(tmp_path: Path, monkeypatch) -> None:
+    """A guard abort mid-batch writes the high-water mark so far, not the sample that
+    tripped the guard."""
+
+    cfg = _with_memory(
+        _make_run_config(output_uri=str(tmp_path / "out")),
+        guard_max_device_allocated_gib=0.5,  # the 0.8 GiB sample trips it
+        guard_check_every_steps=1,
+    )
+    _install_fake_allocator(monkeypatch, [0.5, 3.4])
+    with pytest.raises(MemoryError, match="Memory safety guard"):
+        _run(cfg, reader=_make_reader(cfg, wind_fn=lambda _: (5.0, 0.0, 0.0)))
+
+    meta = json.loads((tmp_path / "out" / "run_metadata.json").read_text())
+    assert meta["status"] == "aborted_memory_guard"
+    assert meta["runtime"]["guard_observed_device_allocated_bytes"] == int(0.8 * GIB)
+    assert meta["runtime"]["peak_device_allocated_bytes"] == int(3.4 * GIB)
+
+
+def test_peak_device_memory_is_null_off_cuda(tmp_path: Path) -> None:
+    """CPU has no device memory and MPS no high-water mark: the device peaks are
+    JSON null (not 0), and so is their source."""
+
+    cfg = _make_run_config(output_uri=str(tmp_path / "out"), memory_log_every_steps=1)
+    _run(cfg, reader=_make_reader(cfg, wind_fn=lambda _: (5.0, 0.0, 0.0)))
+    runtime = json.loads((tmp_path / "out" / "run_metadata.json").read_text())["runtime"]
+    assert runtime["peak_device_allocated_bytes"] is None
+    assert runtime["peak_device_reserved_bytes"] is None
+    assert runtime["peak_device_memory_source"] is None
+    assert runtime["peak_rss_bytes"] > 0
+
+
 # --- meteorology cadence ------------------------------------------------------
 
 

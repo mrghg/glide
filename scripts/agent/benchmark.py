@@ -127,6 +127,9 @@ def summarise(log_path: Path, output_dir: Path | None, wall_seconds: float | Non
         "peak_device_reserved_gib": runtime.get("peak_device_reserved_bytes", 0) / 2**30
         if runtime.get("peak_device_reserved_bytes") is not None
         else None,
+        # Metadata from before Dec 2026 has no source key: its device "peaks" are the
+        # largest step-boundary samples and miss the transients inside a step.
+        "peak_device_memory_source": runtime.get("peak_device_memory_source"),
         "phase_table": table,
     }
     return out
@@ -148,8 +151,12 @@ def to_markdown(s: dict, title: str = "GLIDE benchmark") -> str:
     lines.append(f"| process wall time | {f(s.get('process_wall_s'), '.1f')} s |")
     lines.append(f"| **footprints per second** | **{f(s.get('footprints_per_s'), '.4f')}** |")
     lines.append(f"| peak host RSS | {f(s.get('max_rss_gb'), '.1f')} GB |")
+    if s.get("peak_device_memory_source") == "allocator_high_water_mark":
+        gpu_label = "peak GPU allocated / reserved"
+    else:
+        gpu_label = "GPU allocated / reserved, largest step sample (under-reports the peak)"
     lines.append(
-        f"| peak GPU allocated / reserved | {f(s.get('peak_device_allocated_gib'), '.2f')} / "
+        f"| {gpu_label} | {f(s.get('peak_device_allocated_gib'), '.2f')} / "
         f"{f(s.get('peak_device_reserved_gib'), '.2f')} GiB |"
     )
     t = s.get("phase_table")

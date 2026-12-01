@@ -1369,7 +1369,7 @@ Source `scripts/gpu_env.sh` first for a CUDA run.
 | --- | --- |
 | `make_golden.py --config <yaml> --device cpu\|cuda [--large]` | runs the config and stores `footprint.npz` (the dense footprint [release, time_ago, z_bin, lat, lon], float32, compressed, with the release times), `endpoint_particles.parquet`, `run_metadata.json` and `manifest.json` in `tests/golden/<config>/<device>/`. With `--large` only the manifest goes there and the data go to `<outputs>/golden/<config>/<device>/` (`$GLIDE_AGENT_OUTPUTS`, or the main checkout's `outputs/`). `--from-output <run>` builds the fixture from a finished run instead. |
 | `compare_golden.py <fixture dir> [--output <run>]` | runs the fixture's config on its device at the current checkout (or takes a finished run), checks the fixture's checksums, and prints for every release the maximum absolute and relative footprint differences and the difference of the integrated sensitivity (the release's total), the largest value of each criterion, and PASS or FAIL (exit status 0 or 1). |
-| `benchmark.py --config <yaml> --device cuda` | runs with `GLIDE_PHASE_TIMERS=1` and prints, in Markdown, footprints per second (releases ÷ process wall time, start-up, compilation and writing included), the phase table, peak host RSS and peak GPU memory. `--from-log <run>.log` re-reports a finished run. |
+| `benchmark.py --config <yaml> --device cuda` | runs with `GLIDE_PHASE_TIMERS=1` and prints, in Markdown, footprints per second (releases ÷ process wall time, start-up, compilation and writing included), the phase table, peak host RSS and peak GPU memory (the allocator's high-water mark from `run_metadata.json`; metadata from before December 2026 holds a step sample and is labelled so). `--from-log <run>.log` re-reports a finished run. |
 | `regenerate_golden.sh <out dir> <step>...` | regenerates everything in one go, at HEAD with `src/` committed: `cpu-smoke` and `cpu-smoke-check` (make, then rerun and require bit identity), `cuda-smoke` and `cuda-smoke-check`, `ref` (the benchmark run on `ab_multisite_perf`, phase timers with the GPU synchronised, which is also the reference fixture's run) and `ref-check` (a second benchmark run, compared with the new reference fixture). CUDA steps take the shared GPU lock and a timeout. Before the reference data (outside git) are overwritten, they are copied beside themselves as `<dir>-superseded-<rev>`: to a temporary sibling, verified file by file (names, sizes, SHA-256) and only then renamed into place; an existing archive is accepted only if it verifies, and the step stops on any failure with the data untouched (`scripts/agent/golden_archive.sh`, `tests/test_golden_archive.py`). Replacing a fixture needs `--overwrite`. |
 
 The manifest records the git rev (and whether `src/` was modified), the SHA-256
@@ -1567,7 +1567,7 @@ its first 13 minutes. This run is also the reference fixture's run.
 | process wall time | 1486.7 s |
 | **footprints per second** | **0.0969** |
 | peak host RSS | 52.7 GB |
-| peak GPU allocated / reserved | 0.85 / 4.38 GiB |
+| GPU allocated / reserved, largest step sample (under-reports the peak) | 0.85 / 4.38 GiB |
 
 Phase timers: total wall 1478.2 s, 168 met fetches (GPU synchronised).
 
@@ -1616,9 +1616,14 @@ costs about 160 s on this config (*measured*, one pair of runs). Compare like
 with like: the synchronised numbers above with CONVMEM's synchronised 0.1163.
 
 **Device memory.** `run_metadata.json`'s `peak_device_allocated_bytes` (and so
-the table's "peak GPU allocated") is the largest of the sampled *current*
-allocations, not torch's high-water mark, so it under-reports (a known
-follow-up, not fixed here). The log's per-batch `peak=` (torch's
+the table's GPU allocated row) is the largest of the sampled *current*
+allocations, not torch's high-water mark, so it under-reports (fixed since:
+run metadata now records the high-water mark and `benchmark.py` labels
+metadata without `peak_device_memory_source` as a step sample, not a peak;
+docs/architecture.md, "What `run_metadata.json` records about memory"). The
+same under-report applies to any device "peak" taken from `run_metadata.json`
+or `benchmark.py` before the fix (the A1, WM and benchmark tables among them);
+figures read from the log's `peak=` are high-water marks. The log's per-batch `peak=` (torch's
 `max_memory_allocated`, reset at each batch start) gives the true peaks: 3.38 GiB
 (batch 0) and 3.14 GiB (batch 1), against 0.85 GiB in the table.
 `compiles=2` throughout (no recompilation; see the stride note in

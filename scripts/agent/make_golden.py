@@ -127,7 +127,12 @@ def build_fixture(
             "env_when_fixed": {k: os.environ[k] for k in gc.RECORDED_ENV if k in os.environ},
         }
     peak = meta.get("runtime", {})
-    for key in ("peak_device_allocated_bytes", "peak_device_reserved_bytes", "steps"):
+    for key in (
+        "peak_device_allocated_bytes",
+        "peak_device_reserved_bytes",
+        "peak_device_memory_source",
+        "steps",
+    ):
         if key in peak:
             manifest["run"][key] = peak[key]
 
