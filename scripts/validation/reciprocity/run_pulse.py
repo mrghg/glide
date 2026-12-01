@@ -4,13 +4,23 @@
         --n-substeps N --seed S [--n-back N_PER_MEMBER --members K] [--n-fwd N] \
         [--deposition trapezoid|endpoint] [--device cpu|cuda] [--zero-start] \
         [--no-backward] [--no-forward] [--tag TAG]
-    PYTHONPATH=src python scripts/validation/reciprocity/run_pulse.py --table [--ref N] DIR [DIR ...]
+    PYTHONPATH=src python scripts/validation/reciprocity/run_pulse.py --table [--ref N] \
+        [--fwd left|trap] DIR [DIR ...]
 
 The backward run goes through the production run path (``lpdm.main._run``)
 and writes ``OUT_DIR/bwd_<name>/footprints.zarr``; the prediction is read from
 that store (``tests/test_reciprocity_pulse.py::predict_from_store``), with the
 planted faults alongside. The forward run is ``forward_run`` of the same file.
 Writes ``OUT_DIR/<name>.json``, ``<name>`` = ``n<N>_s<S>[_<TAG>]``.
+
+Which forward the table compares with (``--fwd``): ``left`` samples the receptor
+window at T0 + 3 h + k·60 s, k = 0…59, the production backward run's sampling
+before decision 0036 (each particle started at the step boundary at or before
+its release); ``trap`` is the trapezoid over the window's 61 boundaries, half
+weight at each end, which is what starting each particle at the boundary
+nearest its uniformly drawn release time (decision 0036, ``trapezoid``
+deposition) samples in expectation. ``trap`` is the default for runs on code
+with decision 0036.
 """
 
 from __future__ import annotations
@@ -39,11 +49,14 @@ def _pool(values: list[float], ses: list[float], weights: list[float]) -> tuple[
     return float(np.dot(w, values)), float(np.sqrt(np.sum((w * np.asarray(ses)) ** 2)))
 
 
-def table(dirs: list[Path], ref: int = 64, half_width: float = 0.005) -> str:
+def table(dirs: list[Path], ref: int = 64, half_width: float = 0.005, fwd: str = "trap") -> str:
     """Pool every ``n<N>_s<S>.json`` (no tag) under ``dirs`` by sub-step count and
     print the forward–backward difference and the change against ``ref``. Also the
     backward particles per count for which the 95% half-width of the change
-    against ``ref`` is ``half_width`` (from the measured per-particle spread)."""
+    against ``ref`` is ``half_width`` (from the measured per-particle spread).
+    ``fwd`` picks the forward receptor sampling (module docstring)."""
+
+    fkey = {"left": "forward", "trap": "forward_trap"}[fwd]
 
     runs: dict[int, list[dict]] = {}
     for d in dirs:
@@ -60,12 +73,12 @@ def table(dirs: list[Path], ref: int = 64, half_width: float = 0.005) -> str:
         nb = [int(r["args"]["n_back"]) * int(r["args"]["members"]) for r in rs]
         nf = [int(r["args"]["n_fwd"]) for r in rs]
         b, bse = _pool([r["backward"] for r in rs], [r["backward_se"] for r in rs], nb)
-        f, fse = _pool([r["forward"] for r in rs], [r["forward_se"] for r in rs], nf)
+        f, fse = _pool([r[fkey] for r in rs], [r[fkey + "_se"] for r in rs], nf)
         cv_b = bse / b * np.sqrt(sum(nb))  # per-particle relative spread
         stats[n] = dict(runs=len(rs), nb=sum(nb), nf=sum(nf), b=b, bse=bse, f=f, fse=fse, cv_b=cv_b)
     lines = [
         "| sub-steps | runs | backward particles | forward particles | backward (ppb) | forward (ppb) "
-        f"| (B − F)/F | backward vs {ref} | forward vs {ref} |",
+        f"| (B − F)/F, F {fwd} | backward vs {ref} | forward vs {ref} |",
         "|---|---|---|---|---|---|---|---|---|",
     ]
     r0 = stats.get(ref)
@@ -172,10 +185,14 @@ def paired_change(runs_n: list[dict], runs_ref: list[dict], n: int, ref: int) ->
 def main(argv: list[str] | None = None) -> int:
     if argv is None and len(sys.argv) > 1 and sys.argv[1] == "--table":
         rest = sys.argv[2:]
-        ref = 64
-        if rest[:1] == ["--ref"]:
-            ref, rest = int(rest[1]), rest[2:]
-        print(table([Path(p) for p in rest], ref=ref))
+        ref, fwd = 64, "trap"
+        while rest[:1] in (["--ref"], ["--fwd"]):
+            if rest[0] == "--ref":
+                ref = int(rest[1])
+            else:
+                fwd = rest[1]
+            rest = rest[2:]
+        print(table([Path(p) for p in rest], ref=ref, fwd=fwd))
         return 0
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("out", type=Path)
@@ -186,7 +203,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--n-fwd", type=int, default=1_000_000)
     ap.add_argument("--deposition", default="trapezoid")
     ap.add_argument("--device", default="cpu")
-    ap.add_argument("--zero-start", action="store_true", help="forward starts at u' = 0")
+    ap.add_argument("--zero-start", action="store_true",
+                    help="forward keeps initialize_state's start instead of the Eulerian draw "
+                    "(u' = 0 before decision 0037; since 0037 the production random start)")  # fmt: skip
     ap.add_argument("--no-backward", action="store_true")
     ap.add_argument("--no-forward", action="store_true")
     ap.add_argument("--keep-store", action="store_true")
