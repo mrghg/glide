@@ -1,10 +1,10 @@
 # RERUN — the three reciprocity studies on the v0-physics candidate
 
-- status: IN PROGRESS (runs queued on CPU)
+- status: DONE (all runs finished; tables regenerated with the FREEZE2 tools; PR #93 ready for review)
 - queue: A (coordinator's RERUN task, 1 Dec 2026)   model: claude-opus-5-5   branch: agent/RERUN
   (from agent/FREEZE 910e002, the head when the task started; merged agent/PULSE-followups 8928dfc,
   PR #92, and agent/A6-hx e292fff, PR #90)
-- started: 2026-12-01   updated: 2026-12-01
+- started: 2026-12-01   updated: 2026-12-01 (merged agent/FREEZE 43626b5, FREEZE2 tool fixes)
 - code: `src/` identical to agent/FREEZE 910e002 (`git diff 910e002 HEAD -- src/` empty): decision
   0036 (release at the nearest step boundary), 0037 (random start), 32 sub-steps by default. The
   runs record the RERUN head (a73716b, with the harness options below) and assert `lpdm.__file__`
@@ -24,7 +24,7 @@
     at the 61 step boundaries with trapezoid weights in expectation (uniform release times, nearest
     node, the window's ends on the grid), so the matching forward is `forward_trap`, not
     `forward` (the at-or-before sampling of the old rule). `run_pulse.py --table --fwd trap|left`
-    (default trap). `--zero-start` no longer means u′ = 0 (initialize_state now draws ξ): help
+    (default trap; superseded by FREEZE2, which always uses `a_trap`, on the merge). `--zero-start` no longer means u′ = 0 (initialize_state now draws ξ): help
     text says so. The paired change of the backward prediction does not involve the forward.
   - A6 moving-h: its own loop (`run_snapshot`), not `_run`. Releases are instantaneous at t_r,
     on a step boundary, so 0036 changes nothing (derived). Its start was the Eulerian draw with
@@ -43,20 +43,52 @@
   rule's half-step bias). Remaining 35 jobs queued in `outputs/agents/RERUN/rr_jobs.txt`, run by
   three detached workers (`rr_worker.sh`, log `rr_queue.log`); ~4.5–5 h of wall time at 3 × 8
   threads. Tables when done:
-  `run_pulse.py --table [--ref 64|128] [--fwd trap|left] outputs/agents/RERUN/pulse`;
+  `run_pulse.py --table [--ref 64|128] --allow-legacy outputs/agents/RERUN/pulse`;
   `rerun_tables.py a6 outputs/agents/RERUN/a6/maps <old A6 v3_same/maps,v3_n32/maps>`;
   `rerun_tables.py hx outputs/agents/RERUN/hx --old <HXREC gpu> <HXREC eul>`.
+- results (measured; all 37 jobs done; tables regenerated on the merged FREEZE2 tools,
+  reproducing the coordinator-verified figures exactly; full tables in docs/VALIDATION.md §3,
+  "Re-measured on the v0-physics candidate"):
+  - PULSE (`run_pulse.py --table [--ref 128] --allow-legacy outputs/agents/RERUN/pulse`; the
+    records predate provenance). Backward, paired by seed, 6 seeds, 3 M per count:
+    16 vs 64 −2.12% (95% −2.65 to −1.59); 32 vs 64 −0.64% (−1.23 to −0.05); 64 vs 128 −0.37%
+    (−0.77 to +0.03); 32 vs 128 −1.00% (−1.40 to −0.61); 16 vs 128 −2.48% (−2.70 to −2.25).
+    (B − F_trap)/F_trap −0.22, −0.13, −0.60, −0.35% at 16/32/64/128: within 0.6% at every count.
+  - A6 (`rerun_tables.py a6 outputs/agents/RERUN/a6/maps`): surface excess pooled over moving and
+    steady +1.45% at 16 (3/9 runs failing), +0.68% at 32 (0/9), +0.78% at 64 (3/9), each ±0.39%.
+    PR #88's 16→32 plateau (+1.78/+1.65/+0.24%, 5/4/1 fails, same tool) was noise at 3 seeds.
+  - HXREC near case (`rerun_tables.py hx outputs/agents/RERUN/hx --old <HXREC gpu> <HXREC eul>`).
+    The HX JSONs predate the `backward_start` provenance field, so `rerun_tables.py` now reads
+    them with its own `_legacy_load` (FREEZE2's `run_hx._load` refuses them) and labels the
+    RERUN ones as the production random start (backward through `_run` at a73716b).
+    Downwind (B − F)/F −2.69% at 32, −1.15% at 64 (zero start, old: −17.19 / −16.52%);
+    upwind −1.92% / −1.64%. B 32 vs 64 paired over 2 seeds: downwind −1.07% ± 0.05%,
+    upwind −0.42% ± 0.13% (1 d.o.f.). New forward against old: −0.06% to +0.53%.
+  - Reading (derived): 32 sits about 1% below the converged reference (−1.0% vs 128 on the
+    pulse, about −1.1% vs 64 on the downwind patch); not shown inside ±1% under a strict
+    whole-interval rule. Decision (Matt, 1 Dec 2026): keep 32 for v1 as a documented limitation;
+    64 is the fallback; the turbulence-integrator study (post-v1) is the long-term fix.
 - verified: smoke runs of all three harnesses (`outputs/agents/RERUN/smoke` in the main checkout);
   `rerun_tables.py` reproduces the old A6 table (+1.9/+2.0/+0.1% moving, 5/4/1 fails) and the old
   HXREC figures (−2.81/−16.52% zero start, −1.80/−1.36% Eulerian, 64 sub-steps) from the old JSONs.
-- docs:
-- handoff:
+- docs: decision 0027 ("Revised for v1": rerun pulse numbers, the about-1% statement, the
+  strict-rule caveat, the acceptance, fallback 64, A6 rerun); docs/VALIDATION.md §3 (new
+  subsection with the pulse, A6 and HX tables, code revision 910e002 / runs at a73716b);
+  STATUS.md (Known follow-ups: the sub-step limitation).
+- handoff: PR #93 ready for review. Branch merges agent/FREEZE 43626b5; conflicts in
+  `run_pulse.py` and `docs/physics.md` resolved to FREEZE's versions (the RERUN `--fwd` option
+  is dropped: FREEZE2 always uses `a_trap`). RERUN-specific changes kept: `rerun_tables.py`,
+  `run_moving_h.py --production-start`, its test hook, this file.
 - proposed follow-ups:
-  - `tests/test_reciprocity_pulse.py`: `PulseComparison` (slow and quick tests) still compares
-    with `forward.a_left`; after 0036 it should use `a_trap` (~0.7% difference), and the module
-    docstring still says production starts at u′ = 0 and at the boundary at or before release.
+  - The A6 slow test's imperative xfail at 32 sub-steps (decision 0027) was motivated by
+    PR #88's 4/9 fails at 32; on the candidate code 32 had 0/9. Whether to keep the xfail is
+    for the A6 owner; not changed here.
+  - (resolved by FREEZE2, merged here) `tests/test_reciprocity_pulse.py` now compares with
+    `a_trap`.
 - reference issues: none
 - incidents:
 - question:
 - handled:
   - in-session: 2026-12-01 coordinator: RERUN task.
+  - in-session: 2026-12-01 coordinator: finish PR #93: merge FREEZE 43626b5, regenerate tables,
+    record 32-sub-step limitation (Matt's decision), docs, mark ready.

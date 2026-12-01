@@ -15,7 +15,16 @@ directory. The PULSE tables come from ``run_pulse.py --table``.
 0037's random start) and, from the old directories, the runs with the zero start
 (``eulerian_release`` false, made before 0037) and with the Eulerian-release
 diagnostic; per patch and count, each backward against the forward of its own
-directory set, and the new forward against the old.
+directory set, and the new forward against the old, and the new backward change
+against 64 paired by (device, seed) (``run_hx.paired_change``).
+
+All these HX records predate the ``backward_start`` provenance field (FREEZE2),
+which ``run_hx._load`` requires, so they are read here by ``_legacy_load`` and
+labelled by where they came from: ``eulerian_release`` false means the zero start
+in the old (pre-0037) directories and the production random start in the new
+one (the RERUN runs went through ``lpdm.main._run`` at a73716b, which has 0037).
+A record that does carry provenance is refused here: tabulate it with
+``run_hx.py --table``.
 """
 
 from __future__ import annotations
@@ -107,6 +116,21 @@ def a6_table(dirs: list[Path]) -> str:
     return "\n".join(lines)
 
 
+def _legacy_load(dirs: list[Path], eulerian: bool) -> list[dict]:
+    """The pre-provenance runs under ``dirs`` whose backward ``eulerian_release``
+    flag is ``eulerian`` (module docstring for what the flag meant)."""
+
+    out = []
+    for d in dirs:
+        for p in sorted(d.glob("n*_s*.json")):
+            r = json.loads(p.read_text())
+            if "provenance" in r:
+                raise ValueError(f"{p}: has provenance; use run_hx.py --table")
+            if bool(r["args"].get("eulerian_release", False)) == eulerian:
+                out.append(r)
+    return out
+
+
 def hx_table(new: Path, old: list[Path]) -> str:
     import run_hx as rh
 
@@ -115,8 +139,8 @@ def hx_table(new: Path, old: list[Path]) -> str:
                 and not r["args"].get("shift") and not r["args"].get("fwd_shift")
                 and not r["args"].get("dt")]  # fmt: skip
 
-    new_runs = near(rh._load([new], False) + rh._load([new], True))
-    old_zero, old_eul = near(rh._load(old, False)), near(rh._load(old, True))
+    new_runs = near(_legacy_load([new], False))
+    old_zero, old_eul = near(_legacy_load(old, False)), near(_legacy_load(old, True))
     counts = sorted({int(r["args"]["n_substeps"]) for r in new_runs})
 
     def by_n(runs, side, patch, n):
@@ -153,6 +177,7 @@ def hx_table(new: Path, old: list[Path]) -> str:
                     continue
                 b, b64 = by_n(new_runs, "backward", patch, n), by_n(new_runs, "backward", patch, 64)
                 lines.append(f"\nB {n} vs 64 (new, unpaired): {rel(b, b64)}")
+                lines.append(f"\nB {rh.paired_change(new_runs, patch, n, 64)['text']}")
         lines.append("")
     return "\n".join(lines)
 
