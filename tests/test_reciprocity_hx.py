@@ -75,11 +75,16 @@ only the mean-advection offset of the read: the step's own turbulent
 displacement (about 60 m) and the random numbers still differ between the two
 directions, so it is not an exact reversal of the backward step.
 
-**Release velocities.** Production backward releases start at u′ = v′ = w′ = 0;
-the theorem (and the forward tracer) start from the Eulerian Gaussian. For
-this elevated inlet that matters (−16% on the downwind patch, measured), so
-the slow test starts the backward releases from the Eulerian Gaussian
-(``eulerian_release``, a diagnostic patch) and the study reports both.
+**Release velocities.** The theorem (and the forward tracer) start from the
+Eulerian Gaussian. When this study was made production backward releases
+started at u′ = v′ = w′ = 0, which for this elevated inlet mattered (−16% on
+the downwind patch, measured), so the study started the backward releases from
+the Eulerian Gaussian through a diagnostic patch and reported both. Since
+decision 0037 (#91) production starts from the Eulerian Gaussian itself:
+``backward_run(..., start="production")`` (the default, and the slow test's)
+uses the real ``initialize_state``, and ``start="zero"`` is the historical
+control, the private zero-start mode (``HannaScheme._zero_start``), checked to
+be exactly zero at each particle's first active step (``release_start``).
 
 **Planted faults** (``column_shift``): h is sampled at a horizontally shifted
 position, or frozen at the receptor's column, in the backward run only.
@@ -291,31 +296,52 @@ def column_shift(shift_m: float, *, fixed_lon: float | None = None):
         HannaScheme._interp_surface_field = original
 
 
-@contextlib.contextmanager
-def eulerian_release(enabled: bool = True):
-    """Diagnostic, not production: within the block, backward releases start from
-    the Eulerian Gaussian instead of u′ = v′ = w′ = 0. ``initialize_state`` draws
-    standard normals with ``sigma_last`` = 1 m/s, so the first step's carry
-    (``_carry_velocities``: × σ(now)/σ_last) scales them to the local σ at the
-    particle's first position: the start the reciprocity theorem assumes."""
+BACKWARD_STARTS = ("production", "zero")
 
-    if not enabled:
+
+@contextlib.contextmanager
+def release_start(start: str = "production"):
+    """How the backward releases start within the block.
+
+    ``"production"``: unchanged, the real ``HannaScheme.initialize_state``
+    (decision 0037: standard normals with ``sigma_last`` = 1, which the first
+    step's carry scales to the local σ; the start the reciprocity theorem
+    assumes), seeded by the run before it draws (decision 0021).
+    ``"zero"``: the historical control at u′ = v′ = w′ = 0 (production before
+    0037), by the private ``HannaScheme._zero_start`` mode, with a check at each
+    particle's first active step that its velocities are exactly zero."""
+
+    if start not in BACKWARD_STARTS:
+        raise ValueError(f"start must be one of {BACKWARD_STARTS}, not {start!r}")
+    if start == "production":
         yield
         return
-    original = HannaScheme.initialize_state
+    init, step = HannaScheme.initialize_state, HannaScheme.step
+    seen: dict[str, torch.Tensor] = {}
 
-    def init(self, n_particles, *, device, dtype):
-        state = original(self, n_particles, device=device, dtype=dtype)
-        for name in ("u_prime", "v_prime", "w_prime"):
-            state[name] = torch.randn(n_particles, device=device, dtype=dtype)
-        state["sigma_last"] = torch.ones_like(state["sigma_last"])
-        return state
+    def checked_init(self, n_particles, *, device, dtype):
+        seen["active"] = torch.zeros(n_particles, dtype=torch.bool, device=device)
+        return init(self, n_particles, device=device, dtype=dtype)
 
-    HannaScheme.initialize_state = init
+    def checked_step(self, *, state, active_mask, **kw):
+        first = active_mask & ~seen["active"]
+        v = torch.stack([state[n][first] for n in ("u_prime", "v_prime", "w_prime")])
+        if bool(v.any()):
+            raise AssertionError(
+                f"zero start is not zero at the first active step: max |u'| "
+                f"{float(v.abs().max()):.3g}"
+            )
+        seen["active"] = seen["active"] | active_mask
+        return step(self, state=state, active_mask=active_mask, **kw)
+
+    zero = HannaScheme._zero_start
+    HannaScheme._zero_start = True
+    HannaScheme.initialize_state, HannaScheme.step = checked_init, checked_step
     try:
         yield
     finally:
-        HannaScheme.initialize_state = original
+        HannaScheme._zero_start = zero
+        HannaScheme.initialize_state, HannaScheme.step = init, step
 
 
 # ---------------------------------------------------------------------------
@@ -329,18 +355,19 @@ def backward_run(
     *,
     column_shift_m: float = 0.0,
     fixed_column_lon: float | None = None,
-    eulerian: bool = False,
+    start: str = "production",
     **kw,
 ) -> Path:
     """GLIDE backward through ``lpdm.main._run``; returns the footprint store.
     ``column_shift_m`` plants the shifted-column fault (CPU path only);
-    ``eulerian`` starts the releases from the Eulerian Gaussian (diagnostic)."""
+    ``start`` is how the releases start (``release_start``: ``"production"``, the
+    real initializer, or ``"zero"``, the historical control)."""
 
     cfg = pulse_config(case, str(out), **kw)  # type: ignore[arg-type]
     planted = column_shift_m or fixed_column_lon is not None
     if planted and use_static_step_path(torch.device(kw.get("device", "cpu"))):
         raise ValueError("the planted fault patches the dynamic (CPU) step path only")
-    with column_shift(column_shift_m, fixed_lon=fixed_column_lon), eulerian_release(eulerian):
+    with column_shift(column_shift_m, fixed_lon=fixed_column_lon), release_start(start):
         meta = _run(cfg, reader=WindowReader(hx_windows(case)))
     assert meta["runtime"]["status"] == "completed"
     return out / "footprints.zarr"
@@ -626,16 +653,16 @@ def hx_comparisons(
     n_substeps: int,
     seed: int,
     faults: dict[str, dict] | None = None,
-    eulerian: bool = True,
+    start: str = "production",
     fwd_column_shift_m: float = 0.0,
     device: str = "cpu",
 ) -> dict[str, dict[str, HxComparison]]:
     """The production backward run and one per planted fault in ``faults`` (name:
     ``backward_run`` keywords, and ``n_back`` to override the count), each compared
     per patch with one forward run from that patch (shared; ``n_fwd`` a count or a
-    count per patch). ``eulerian`` starts the backward releases from the
-    Eulerian Gaussian (the theorem's premise; production starts at rest, which the
-    study measures separately); ``fwd_column_shift_m`` = −U·Δt moves the forward
+    count per patch). ``start`` is how the backward releases start
+    (``release_start``; the production start, from the Eulerian Gaussian since
+    decision 0037, is the theorem's premise); ``fwd_column_shift_m`` = −U·Δt moves the forward
     read of h back by the mean advection, removing that offset between the two
     directions (not their turbulent displacement or noise; ``forward_steady``)."""
 
@@ -651,7 +678,7 @@ def hx_comparisons(
         kw = dict(kw)
         store = backward_run(
             case, tmp_path / f"bwd_{label}", n_particles=kw.pop("n_back", n_back), n_members=members,
-            seed=1000 * seed + 1, n_substeps=n_substeps, eulerian=eulerian, device=device, **kw,
+            seed=1000 * seed + 1, n_substeps=n_substeps, start=start, device=device, **kw,
         )  # fmt: skip
         out[label] = {name: HxComparison(predict_steady(store, case, patch), fwd[name])
                       for name, patch in case.patches.items()}  # fmt: skip
@@ -761,8 +788,8 @@ FWD_REVERSAL_SHIFT_M = -HX.wind_m_s * HX.dt_s
 @slow
 def test_hx_steady_enhancement_backward_equals_forward_on_both_sides(tmp_path: Path) -> None:
     """Release check (GLIDE_SLOW_TESTS=1, about 15 minutes on 8 CPU threads), at
-    64 sub-steps, the near case with the theorem's start (Eulerian release
-    velocities): for the patch under the shallow layer and the patch under the
+    64 sub-steps, the near case with the production start (Eulerian release
+    velocities, decision 0037, the theorem's premise): for the patch under the shallow layer and the patch under the
     deep one, the enhancement predicted from footprints.zarr agrees with the
     forward tracer (its h read moved back by U·Δt) within its 95% noise
     range plus SYSTEMATIC_REL; with h frozen at the receptor's column in the
@@ -778,3 +805,49 @@ def test_hx_steady_enhancement_backward_equals_forward_on_both_sides(tmp_path: P
         assert verdict(c) == "pass", (name, c.summary())
     bad = res["h_frozen_at_receptor"]["upwind"]
     assert verdict(bad) == "fail", bad.summary()
+
+
+_TINY_BACKWARD = {"n_particles": 300, "n_members": 1, "seed": 3, "n_substeps": 4}
+
+
+def _footprint(store: Path) -> np.ndarray:
+    return xr.open_zarr(store)["footprint"].values
+
+
+def test_backward_starts_are_what_they_say_and_set_by_the_seed(tmp_path: Path) -> None:
+    """Default suite, seconds: the zero-start control passes its first-active-step
+    check (u′ = v′ = w′ = 0 exactly) and, like the production start, gives the
+    same footprint for one seed whatever the ambient random state; the two starts
+    differ (the #91 review: the control had silently become the production start)."""
+
+    out = {}
+    for start in BACKWARD_STARTS:
+        stores = []
+        for ambient in (1, 2):
+            torch.manual_seed(ambient)
+            stores.append(_footprint(backward_run(
+                HX, tmp_path / f"{start}{ambient}", start=start, **_TINY_BACKWARD
+            )))  # fmt: skip
+        np.testing.assert_array_equal(stores[0], stores[1])
+        out[start] = stores[0]
+    assert not np.array_equal(out["production"], out["zero"])
+    assert HannaScheme._zero_start is False
+    with pytest.raises(ValueError, match="start must be one of"):
+        backward_run(HX, tmp_path / "bad", start="eulerian", **_TINY_BACKWARD)
+
+
+def test_backward_zero_start_check_catches_a_nonzero_start(tmp_path: Path, monkeypatch) -> None:
+    """The first-active-step check is live: a zero-start mode that leaves the
+    random draws in place fails it."""
+
+    original = HannaScheme.initialize_state
+
+    def leaky(self, n_particles, *, device, dtype):
+        state = original(self, n_particles, device=device, dtype=dtype)
+        state["u_prime"] = torch.ones_like(state["u_prime"])
+        return state
+
+    monkeypatch.setattr(HannaScheme, "initialize_state", leaky)
+    with pytest.raises(AssertionError, match="zero start is not zero"):
+        backward_run(HX, tmp_path / "leak", start="zero", **_TINY_BACKWARD)
+    assert HannaScheme.initialize_state is leaky

@@ -588,7 +588,8 @@ What this can and cannot show:
   time matters.** That is the job of the moving-$h$ case below.
 - **Its start is not production's.** The harness starts both directions
   from the equilibrium (Eulerian) turbulent velocities, as the theorem
-  assumes; production releases start at $w' = 0$.
+  assumes; production releases did too from 30 Nov 2026 (decision 0037),
+  before which they started at $w' = 0$.
 
 At the shipped 60 s step and 16 sub-steps the test does not pass the
 validation plan's criteria in every case: near the ground by the scheme's
@@ -685,10 +686,11 @@ horizontally uniform. Here, in a steady uniform wind, $h$ rises from 400 to
 7 km downwind of the transition, with one surface patch under the shallow
 layer and one under the deep layer; the comparison is the PULSE one (the
 written store with its documented units against a forward tracer), in steady
-state. Three things come out of it (measured). The production release, at
-$u' = v' = w' = 0$, under-predicts the deep-layer patch 1–5 km upwind by 16%,
-the same with $h$ uniform; started from the Eulerian Gaussian, as the
-theorem above assumes, the two directions agree to about 1%. The column is
+state. Three things come out of it (measured, before decision 0037). The
+release at $u' = v' = w' = 0$, production until decision 0037, under-predicts
+the deep-layer patch 1–5 km upwind by 16%, the same with $h$ uniform; started
+from the Eulerian Gaussian, as the theorem above assumes and production does
+since decision 0037 (#91), the two directions agree to about 1%. The column is
 read once per outer step, after the advection: forward in time that is the
 step's end and backward its start, so the two directions see a horizontal
 change $U\Delta t$ apart (300 m here), worth about 1.1% on the shallow-layer
@@ -862,7 +864,7 @@ the same number of equal sub-steps in every outer step (decision 0027):
 
 $$
 \Delta t_{\mathrm{sub}} = \frac{\Delta t}{n},
-\qquad n = \texttt{turbulence.n\_substeps}\ (\text{default } 16)
+\qquad n = \texttt{turbulence.n\_substeps}\ (\text{default } 32)
 $$
 
 Inside the sub-step loop, the OU update, the displacement, and the ground
@@ -922,8 +924,12 @@ seeds; standard errors 0.002–0.008, seed standard deviation 0.002–0.017:
 | **$n = 16$ (3.75 s)** | **1.039 / 1.040** | **1.004 / 1.007** | **0.971 / 0.964** |
 | $n = 32$ (1.875 s) | 1.021 / 1.022 | 1.006 / 1.009 | 0.987 / 0.983 |
 
-(lowest 5% / 0–40 m.) $n = 16$ is the smallest count that meets the target in
-every regime: $n = 8$ leaves the stable lowest 5% at +0.078 ± 0.005 and the
+(lowest 5% / 0–40 m.) **The default is 32 for v1** (decision 0027, revised 30
+Nov 2026): on the predicted receptor enhancement of an emission pulse (paired,
+PRs #89 and #92), 32 is −0.70 ± 0.09% against 64 (95% interval −0.91 to −0.49%)
+and −0.96 ± 0.20% against 128 (−1.46 to −0.45%), so its error is about 1%; 16 is
+−2.15 ± 0.14% against 64. (Measured before decisions 0036 and 0037.) Below, $n = 16$ is the
+smallest count that meets the closed-column target in every regime: $n = 8$ leaves the stable lowest 5% at +0.078 ± 0.005 and the
 convective 0–40 m at −0.090 ± 0.007. The error is first order in
 $\Delta t_{\mathrm{sub}}$ (it roughly halves from $n = 16$ to 32), positive where
 $\sigma_w$ falls with height (stable) and negative where it rises near the
@@ -1112,12 +1118,20 @@ interval for all its particles. Every particle is followed for
 start of its window reaches an age of the length plus the window's duration.
 `n_time_bins` counts the bins of travel to resolve, and the `time_ago` axis adds
 one bin per started bin width of the longest release window, so that travel
-stays on the axis. (A particle is counted from the step boundary at or below its
-release, so when a window starts between steps its counted ages run up to that
-offset, less than one step, past the length plus the duration; with `trapezoid`,
-which splits each step's ages exactly between bins, the axis also covers that
-offset, which can add one bin; `endpoint` bins each step by its starting age,
-which stays on the axis, so its axis is unchanged.) `time_ago_start_hours` and `time_ago_end_hours` give each
+stays on the axis. (A particle starts from a step boundary, not its exact
+release time. The boundaries are one global grid, whole steps since
+1970-01-01 UTC, whatever releases share a batch. With `trapezoid` a particle
+starts from the boundary nearest its release, never after its window's end; a
+window with no boundary in it (shorter than a step) starts all its particles
+from the boundary nearest its midpoint, which can be up to half a step after
+its end, and those first seconds, at negative ages, are counted in the youngest
+bin. The particle is counted for the steps whose upper ends lie in
+(node − length, node]. With `endpoint` it starts from the boundary at or below
+its release (decision 0036). So when a window starts between steps its counted ages can run
+up to that offset, less than one step, past the length plus the duration; with
+`trapezoid`, which splits each step's ages exactly between bins, the axis also
+covers that offset, which can add one bin; `endpoint` bins each step by its
+starting age, which stays on the axis, so its axis is unchanged.) `time_ago_start_hours` and `time_ago_end_hours` give each
 bin's edges. With `n_time_bins: 1` all ages collapse into one bin, giving the
 time-integrated footprint the FLEXPART comparison uses. With more bins,
 `n_time_bins × time_bin_seconds` must cover the simulation length; a
@@ -1234,19 +1248,33 @@ $\Delta t$ (every shipped configuration), both rules put every step in one bin.
 
 `endpoint` deposits with $\rho_d$ at the end position and the step's mid-time.
 `trapezoid` deposits each half with its own $\rho_d$, at its own position and time
-(the start at $t$, the end at $t-\Delta t$, in the step's met window). A
+(the start at $t$, the end at $t-\Delta t$). A
 particle's first step is counted half at its release point; a particle that
-leaves the met domain keeps the start half of its last step, and the end half is
-dropped, like `endpoint`'s, if it lies outside the output grid. Vertical layers
+leaves the met domain keeps the end half of its last step, which is dropped,
+like `endpoint`'s, if it lies outside the output grid. Vertical layers
 are half-open, as above, so a release at 0 m is counted in the first layer.
 
-For `trapezoid` the runtime copies the start positions before the step, outside
-the captured graph, so the static (CUDA) step's graph, shapes and outputs are the
-same as for `endpoint` (decision 0004). The copied start positions are in the
-run's horizontal frame (§2), like the end positions: both halves convert to
-degrees at the gridder and look up $\rho_d$ with grid bounds in that frame, and
-the runtime refuses a gridder built in another frame than the engine's. Each half is one scatter per age-bin
-piece ($\lceil(\Delta t/2)/w\rceil + 1$ pieces per half with several bins of width $w$, so two when $w \ge \Delta t/2$ and more for narrower bins; one with a single bin). Kernel
+**One deposit per node** (task FREEZE). The end half of one step and the start
+half of the next are at the same position and time, so the runtime deposits them
+together, at the start of each step before the step moves the particles
+(`lpdm.main._deposit_trapezoid_node`), and the batch's last end half after its
+last step: one $\rho_d$ lookup and one spatial index per node, each particle
+weighted by the halves it is active in, $(a_{k-1}\Delta t_{k-1} + a_k \Delta
+t_k)/2$ with $a$ its active flag in each step, and split exactly between age bins
+(the two halves' age intervals are contiguous; the split is in int64 ticks, so
+each bin's seconds are exact). This gives the footprint of two separate half
+deposits per step (kept as `_deposit_step`, the reference in
+`tests/test_trapezoid_nodes.py`) up to the order of float additions; at a node
+on a met-window edge $\rho_d$ comes from the window of the step after it, which
+holds the same hour's fields at that time (the separate halves took each step's
+own window). The deposit is outside the captured graph, so the static (CUDA)
+step's graph, shapes and outputs are the same as for `endpoint` (decision 0004),
+and positions are in the run's horizontal frame (§2): they convert to degrees at
+the gridder and look up $\rho_d$ with grid bounds in that frame, and the runtime
+refuses a gridder built in another frame than the engine's. Each node computes
+the spatial index once and scatters once per age-bin piece
+($\lceil\Delta t/w\rceil + 1$ pieces with several bins of width $w$, so two
+when $w \ge \Delta t$; one with a single bin). Kernel
 deposition (decision 0012) is deferred to after v1; deposition is a delta at the
 chosen position(s).
 
@@ -1416,7 +1444,7 @@ Stated plainly, because they bound what the model can be trusted for.
 | Turbulence support fields ($\rho$, free-troposphere $\sigma/T_L$, meander $\sigma$) built once per meteorology hour at the window midpoint | A met-cadence approximation (<1%/hr drift), matching how FLEXPART-class models refresh turbulence fields. Per-particle interpolation through those fields is unchanged. |
 | Deep convection assigns each particle to the nearest meteorology column | Each (lon, lat) column has its own parcel lift, trigger and matrix (task A02), fired once per meteorology interval read from the store. A particle near a column boundary takes the nearest column's matrix rather than a blend. See [convection.md](convection.md) §1 and §7. |
 | Each step's residence is counted from at most two positions: half at each end (`output_grid.deposition.position: trapezoid`, the default; decision 0029) or the step's end (`endpoint`) | The cell indicator is sampled at 60 s, so a particle crossing a cell or bin edge during a step is credited by where its sample points fall, not by when it crossed. Scored against fine-time residence on the same trajectories (§7): `endpoint` misses the first half step at the release point (−10.8% in the receptor's 0–40 m cell and −1.25% on the 0–40 m total of the smoke run) and is otherwise within ±0.2%; the removed `step_mean` undercounted the 0–40 m layer wherever a step's vertical displacement is comparable to it (−3 to −5% outside the receptor's cell on the smoke run, up to −15% in strong turbulence); `trapezoid` is within 0.5% in every region scored. Where cells are only a few steps wide, single crossings leave errors of a few per cent per cell for every rule (±2% with 1 km cells at 3 m s⁻¹), and with deterministic along-wind motion (the analytic plume) they alias. |
-| Initial $u', v', w' = 0$ rather than sampled from the local $\sigma$ | Particles equilibrate within one $T_L$ (typically ~100 s), which is shorter than the release window. That does not make it harmless for near-field sources of an elevated inlet: for a 650–750 m inlet in a 1,000 m convective layer, the sensitivity to a surface patch 1–5 km upwind is 16% low against a forward tracer and against the same run started from the Eulerian Gaussian, and about 1% for patches 7–19 km upwind (task HXREC, measured; [VALIDATION.md §3](VALIDATION.md#3-the-analytic-verification-tests)). Addressed by decision 0037 (random start, PR #91). |
+| Initial $u', v', w'$ drawn from $N(0, \sigma^2)$ at the particle when it first moves (decision 0037), through the first step's σ carry, so σ is taken at the start of its first step (the release position moved by at most one step of mean wind), not exactly at the release point | Until 30 Nov 2026 particles started at $u' = v' = w' = 0$, which this table called harmless (equilibration within one $T_L$, typically ~100 s). It was not for near-field sources of an elevated inlet: for a 650–750 m inlet in a 1,000 m convective layer, the sensitivity to a surface patch 1–5 km upwind was 16% low against a forward tracer and against the same run started from the Eulerian Gaussian (16.5% ± 0.2% at 64 sub-steps; −1.4% with the Eulerian start), and about 1% for patches 7–19 km upwind (task HXREC, PR #90, measured; [VALIDATION.md §3](VALIDATION.md#3-the-analytic-verification-tests)). Decision 0037 resolves it. The meander velocities still start at 0. |
 | Virtual temperature approximated as $T$ in the Obukhov length | Humidity correction is small; deferred. |
 | Horizontal turbulence on the grid axes (`turbulence.horizontal_frame: grid`, kept to reproduce runs made before 28 Nov 2026; the default is now `wind`) | Hanna's along-wind statistics are applied east–west and the cross-wind ones north–south, so stable and neutral plume spread depends on the wind direction relative to the grid (§3.4). `wind`, the default, applies them along and across the wind, as FLEXPART does (decision 0032). |
 | No horizontal well-mixed drift, for either frame | Particles collect slowly where horizontal $K$ is small (the meander row below is the same effect). With `wind`, $K$'s orientation follows the wind, which adds a sink at calm points of $2\pi(K_u - K_v)$ times the concentration, a disk of tracer of about 220 m (stable) to 540 m (neutral) radius per hour (decision 0032, derived; measured in a test vortex). In three calm or turning-wind winter cases at UK sites no deficit was found near the receptor or in the plume core (decision 0032, "Calm and turning-wind cases"). |

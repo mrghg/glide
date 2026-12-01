@@ -36,21 +36,28 @@ of the pulse (trapezoid weights, the quadrature the backward ``trapezoid``
 counting applies to the same integral), uniformly over 0–40 m, with velocities
 from the Eulerian Gaussian at emission. The mixing ratio at the receptor is
 counted as physics.md §4 requires, each particle weighted by 1/ρ_d at its
-position, at the receptor sample times the production backward run uses (it
-starts each particle at the step boundary at or below its release, so the
-window is sampled at T0 + 3 h + k·60 s, k = 0…59). The receptor is a point
-horizontally, as in production; the horizontal start of each forward particle
-over the source patch is integrated analytically, which the horizontally
-uniform met makes exact: a particle with displacement D contributes when
-x_r − D lies in the patch, so the release mass M = F·|S|·T_e enters as
-F·T_e and no cell area is needed.
+position, at the receptor sample times the production backward run uses:
+since decision 0036 it starts each particle at the step boundary nearest its
+release (capped at the window's end), which for this window, whose ends are on
+the step grid, is the trapezoid rule over T0 + 3 h + k·60 s, k = 0…60, half
+weight at the two ends (``ForwardResult.a_trap``). Before 0036 it started each
+at the boundary at or below its release, the left rule k = 0…59
+(``a_left``, kept for the sensitivity report), about 0.7% higher here (PULSE,
+measured). The receptor is a point horizontally, as in production; the
+horizontal start of each forward particle over the source patch is integrated
+analytically, which the horizontally uniform met makes exact: a particle with
+displacement D contributes when x_r − D lies in the patch, so the release mass
+M = F·|S|·T_e enters as F·T_e and no cell area is needed.
 
-**Release velocities.** Production backward releases start at u′ = v′ = w′ = 0
-(``HannaScheme.initialize_state``); the forward tracer starts from the
-Eulerian Gaussian (an emitted tracer takes the velocity of the air it is
-emitted into, and the theorem of physics.md §4 assumes it at both ends).
-``forward_run(..., eulerian_start=False)`` measures the effect of the start on
-this source–receptor pair.
+**Release velocities.** Production backward releases start from the local
+Eulerian Gaussian (decision 0037, ``HannaScheme.initialize_state``; before it
+at u′ = v′ = w′ = 0), and so does the forward tracer (an emitted tracer takes
+the velocity of the air it is emitted into, and the theorem of physics.md §4
+assumes it at both ends): ``forward_run(..., start="random")`` uses that same
+initializer, after seeding. ``start="zero"`` is the historical control: the
+private zero-start mode (``HannaScheme._zero_start``), checked to be exactly
+zero at each particle's first step, measuring the effect of a zero forward
+start on this source–receptor pair.
 
 What this does not test: real meteorology, terrain, convection (off) and
 horizontal inhomogeneity of the met.
@@ -68,7 +75,7 @@ import numpy as np
 import pytest
 import torch
 import xarray as xr
-from test_reciprocity import LAT0, LON0, T0, _negated_wind, eulerian_sigmas
+from test_reciprocity import LAT0, LON0, T0, _negated_wind
 from test_reciprocity_moving_h import CHANNELS, MetProfile, _window_at, moving_h_windows
 
 from lpdm.air_density import ParticleDryAirDensity
@@ -350,17 +357,20 @@ class ForwardResult:
     """Per-particle contributions ``a`` (mol mol-1, so χ = mean(a)), and the
     alternative receptor-time quadratures for the sensitivity report."""
 
-    a_left: np.ndarray  # sample times t_r0 + k dt, k = 0..n-1 (as production samples)
-    a_trap: np.ndarray  # trapezoid over t_r0 .. t_r1 (the continuous window)
+    a_left: np.ndarray  # left rule t_r0 + k dt, k = 0..n-1 (production before decision 0036)
+    a_trap: np.ndarray  # trapezoid over t_r0 .. t_r1 (production since 0036; the comparison)
     n_steps: int
 
     @property
     def mean(self) -> float:
-        return float(self.a_left.mean())
+        return float(self.a_trap.mean())
 
     @property
     def se(self) -> float:
-        return float(self.a_left.std(ddof=1) / math.sqrt(self.a_left.size))
+        return float(self.a_trap.std(ddof=1) / math.sqrt(self.a_trap.size))
+
+
+FORWARD_STARTS = ("random", "zero")
 
 
 def forward_run(
@@ -369,7 +379,7 @@ def forward_run(
     n_particles: int,
     n_substeps: int,
     seed: int,
-    eulerian_start: bool = True,
+    start: str = "random",
     device: str = "cpu",
 ) -> ForwardResult:
     """Emit tracer over the pulse and count its mixing ratio at the receptor.
@@ -382,13 +392,22 @@ def forward_run(
     the wind negated, then ``HannaScheme.step`` in forward mode, the met at
     t + dt/2) for the particles emitted by t. The scheme is built from the
     production configuration (``_scheme_kwargs``), so meander and every Hanna
-    option are as in the backward run."""
+    option are as in the backward run.
 
+    ``start``: ``"random"``, the production start (decision 0037: the scheme's
+    ``initialize_state``, drawn after seeding, so a seed gives one start whatever
+    the ambient random state); ``"zero"``, the historical control at
+    u′ = v′ = w′ = 0 (the private ``_zero_start`` mode), asserted exactly zero at
+    each particle's first step."""
+
+    if start not in FORWARD_STARTS:
+        raise ValueError(f"start must be one of {FORWARD_STARTS}, not {start!r}")
     dt = float(case.dt_s)
     cfg = pulse_config(case, "unused", n_particles=1, n_members=1, seed=0, n_substeps=n_substeps)
     # The dynamic step path on every device: on CUDA the static path folds the
     # advection into the step, and this loop advects separately.
     scheme = get_scheme(cfg.turbulence.scheme, **_scheme_kwargs(cfg), static_substeps=False)
+    scheme._zero_start = start == "zero"
     scheme.bind_met_interval(3600)
     windows = moving_h_windows(case.profile)
     advect_windows = [_negated_wind(w) for w in windows]
@@ -416,10 +435,11 @@ def forward_run(
     particles[:, 3] = 1.0 / n_particles
     particles = particles.to(dev)
     start_xy = particles[:, :2].clone()
-    state = scheme.initialize_state(n_particles, device=dev, dtype=torch.float32)
+    # Seed first: the random start draws from the default generator.
     torch.manual_seed(seed)
     if dev.type == "cuda":
         torch.cuda.manual_seed_all(seed)
+    state = scheme.initialize_state(n_particles, device=dev, dtype=torch.float32)
 
     acc = torch.zeros(n_particles, dtype=torch.float64, device=dev)
     s_first = torch.zeros_like(acc)
@@ -445,16 +465,15 @@ def forward_run(
     for i in range(i_r1):
         t_i = case.emission_t[0] + i * dt
         if i <= n_e:
-            new = cohort_d == i
-            k, a = _window_at(windows, t_i)
-            sig = eulerian_sigmas(scheme, windows[k], particles[new, :3], engine, t_alpha=a)
-            nn = int(new.sum())
-            if eulerian_start:
-                g = torch.randn(nn, 3, generator=gen).to(dev)
-                state["u_prime"][new] = sig[:, 0] * g[:, 0]
-                state["v_prime"][new] = sig[:, 1] * g[:, 1]
-                state["w_prime"][new] = sig[:, 2] * g[:, 2]
-                state["sigma_last"][new] = sig
+            if start == "zero":
+                # The cohort's first active step: its velocities must be exactly 0.
+                new = cohort_d == i
+                first = torch.stack([state[n][new] for n in ("u_prime", "v_prime", "w_prime")])
+                if bool(first.any()):
+                    raise AssertionError(
+                        f"zero start is not zero at cohort {i}'s first step: "
+                        f"max |u'| {float(first.abs().max()):.3g}"
+                    )
             emitted_upto = i
         active = cohort_d <= emitted_upto
         t_cursor = T0 + timedelta(seconds=t_i + dt)  # the step's later end
@@ -523,7 +542,7 @@ class PulseComparison:
         the spread of a few members, the forward one from many particles."""
 
         vb, vf = self.backward.se**2, self.forward.se**2
-        nb, nf = self.backward.members.size - 1, self.forward.a_left.size - 1
+        nb, nf = self.backward.members.size - 1, self.forward.a_trap.size - 1
         return (vb + vf) ** 2 / (vb**2 / nb + vf**2 / nf)
 
     @property
@@ -539,7 +558,7 @@ class PulseComparison:
     def n_reaching(self) -> int:
         """Forward particles in the receptor volume at one or more sample times."""
 
-        return int((self.forward.a_left > 0).sum())
+        return int((self.forward.a_trap > 0).sum())
 
     def summary(self) -> dict:
         """Diagnostics; the relative ones are None when no forward particle
@@ -730,9 +749,10 @@ def _verdict(c: PulseComparison) -> str:
 def test_pulse_enhancement_from_the_written_footprint_equals_the_forward_tracer(
     tmp_path: Path,
 ) -> None:
-    """Release check (GLIDE_SLOW_TESTS=1, a few minutes on 8 threads), at the
-    default 16 sub-steps: the enhancement predicted from footprints.zarr with
-    the documented units agrees with the forward tracer within its 95% noise
+    """Release check (GLIDE_SLOW_TESTS=1, a few minutes on 8 threads), at 16
+    sub-steps (the default before decision 0027 moved it to 32): the enhancement
+    predicted from footprints.zarr with the documented units agrees with the
+    forward tracer (trapezoid sampling, decision 0036) within its 95% noise
     range; the planted faults (one age bin too old; the density applied
     twice) are detected on the same, adequately resolved comparison."""
 
@@ -761,3 +781,44 @@ def test_verdict_with_no_forward_arrivals_is_insufficient() -> None:
     c2 = PulseComparison(c.backward, ForwardResult(a_left=a, a_trap=a, n_steps=120))
     assert _verdict(c2) == "insufficient"
     assert c2.summary()["n_reaching"] == 100 and c2.summary()["ratio"] is not None
+
+
+_TINY_FORWARD = {"n_particles": 2_000, "n_substeps": 4, "seed": 5}
+
+
+def test_forward_start_depends_on_the_seed_alone() -> None:
+    """Default suite, seconds: the forward tracer's start is set by its seed, not
+    the ambient random state (the #91 review: the state was drawn before seeding,
+    so a "zero start" kept random normals that changed with the ambient seed).
+    For each start, two runs with the same seed after different ambient seeds are
+    identical; the zero start passes its first-active-step check (u′ = v′ = w′ =
+    0 exactly), and differs from the random start."""
+
+    out = {}
+    for start in FORWARD_STARTS:
+        runs = []
+        for ambient in (1, 2):
+            torch.manual_seed(ambient)
+            runs.append(forward_run(PULSE, start=start, **_TINY_FORWARD).a_trap)
+        np.testing.assert_array_equal(runs[0], runs[1])
+        out[start] = runs[0]
+    assert not np.array_equal(out["random"], out["zero"])
+    with pytest.raises(ValueError, match="start must be one of"):
+        forward_run(PULSE, start="eulerian", **_TINY_FORWARD)
+
+
+def test_forward_zero_start_check_catches_a_nonzero_start(monkeypatch) -> None:
+    """The first-active-step check is live: a zero-start mode whose state is not
+    zero (here, the random draws kept, as the review found) fails it."""
+
+    from lpdm.turbulence.hanna import HannaScheme
+
+    original = HannaScheme.initialize_state
+
+    def leaky(self, n_particles, *, device, dtype):
+        self._zero_start = False
+        return original(self, n_particles, device=device, dtype=dtype)
+
+    monkeypatch.setattr(HannaScheme, "initialize_state", leaky)
+    with pytest.raises(AssertionError, match="zero start is not zero"):
+        forward_run(PULSE, start="zero", **_TINY_FORWARD)

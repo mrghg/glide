@@ -356,7 +356,8 @@ class MeanderConfig(_Frozen):
 
 # Hanna turbulence sub-steps per outer step (decision 0027); the same value as
 # `lpdm.turbulence.hanna.N_SUBSTEPS_DEFAULT` (tests/test_main_config.py checks).
-N_SUBSTEPS_DEFAULT = 16
+# 32 for v1 (decision 0027, revised 30 Nov 2026; 16 before).
+N_SUBSTEPS_DEFAULT = 32
 
 
 class TurbulenceConfig(_Frozen):
@@ -784,6 +785,21 @@ class RunConfig(_Frozen):
     def _check_simulation_length_vs_release(self) -> RunConfig:
         if self.simulation.length_seconds <= self.release.duration_seconds:
             raise ValueError("simulation.length_seconds must be > release.duration_seconds")
+        return self
+
+    @model_validator(mode="after")
+    def _check_simulation_length_whole_steps(self) -> RunConfig:
+        # `trapezoid` counts each particle for the steps whose upper ends lie in
+        # (node - length, node] (decision 0036): exactly the run length only when it
+        # is a whole number of steps, else ceil(length / dt) * dt.
+        sim = self.simulation
+        if sim.length_seconds % sim.dt_seconds:
+            raise ValueError(
+                f"simulation.length_seconds={sim.length_seconds} is not a whole number of "
+                f"simulation.dt_seconds={sim.dt_seconds} steps; each particle would be "
+                "followed for a whole number of steps, not the run length (decision 0036). "
+                "Make length_seconds a multiple of dt_seconds."
+            )
         return self
 
     @model_validator(mode="after")

@@ -16,7 +16,7 @@ _Last updated: 2026-11-30._
 
 | Area | State |
 | --- | --- |
-| **Core backward LPDM** | RK2 advection, exact-OU Langevin turbulence with the full Thomson well-mixed drift and Stohl–Thomson density correction, ground reflection, turbulence sub-stepping with one fixed count for every particle (16 at the 60 s step), every coefficient re-evaluated each sub-step (decision 0027); the boundary-layer top treated as a Thomson–Physick–Maryon interface (decision 0028), with the analytic drift gradient where the stencil is cut at $h$ or meets the σ_w floor (decision 0030; the floor's value, which sets exchange across a stable $h$, is open). Mass-conserving. ([docs/physics.md](docs/physics.md)) |
+| **Core backward LPDM** | RK2 advection, exact-OU Langevin turbulence with the full Thomson well-mixed drift and Stohl–Thomson density correction, ground reflection, turbulence sub-stepping with one fixed count for every particle (32 at the 60 s step for v1, about 1% on the predicted enhancement; 16 until 30 Nov 2026), every coefficient re-evaluated each sub-step (decision 0027); the boundary-layer top treated as a Thomson–Physick–Maryon interface (decision 0028), with the analytic drift gradient where the stencil is cut at $h$ or meets the σ_w floor (decision 0030; the floor's value, which sets exchange across a stable $h$, is open). Mass-conserving. ([docs/physics.md](docs/physics.md)) |
 | **Turbulence** | Hanna (1982) in three regimes, aligned to FLEXPART v11; gradient-Richardson free-troposphere closure; Maryon meander. Behind a swappable `TurbulenceScheme` interface. ([docs/turbulence.md](docs/turbulence.md)) |
 | **Convection** | Reduced Emanuel mass-flux scheme, non-divergent matrix, in each meteorology column, once per meteorology interval. Cloud-base mass flux from FLEXPART's steady-state buoyancy closure, applied as the exact exponential of the rate matrix over the met interval, so the transport per firing column no longer depends on the vertical grid or the met cadence (decision 0033). FLEXPART's cloud-base trigger without memory (decision 0034, 28 Nov 2026): fires in 49–60% of column-hours against FLEXPART's 56–61% (GLIDE's earlier trigger: 0.5–1.3%), domain-total cloud-base flux 91–96% of FLEXPART's, grid-independent to ±7% on 23/40/80 levels; Jungfraujoch 0–40 m +3.0%. Open: the cloud top (first, not highest, LNB) and the detrainment profile, which leave the lift above 3 km at 7% (Jan) and 40% (Jul) of FLEXPART's. ([docs/convection.md](docs/convection.md)) |
 | **Terrain-following vertical coordinate** | Meteorology resampled onto a fixed AGL grid per window, with slope-corrected vertical velocity. Fixed the zero-surface-footprint problem over high terrain. |
@@ -123,6 +123,14 @@ wall. What remains:
   21.9 ms a step) against 195 s (11.3 ms) under `endpoint` in float32; met fetch
   (562 s) and the step (258 s) are unchanged; single runs
   ([docs/VALIDATION.md](docs/VALIDATION.md) §8).
+- **The freeze candidate** (task FREEZE, PR #91, 30 Nov 2026: merged trapezoid
+  deposit, release at the nearest step boundary (decision 0036), random starting
+  velocities (0037), 32 sub-steps (0027)): 1,331 s, **0.108 footprints/s**,
+  synced, one run; the gridder 161 s (the merge alone, at 16 sub-steps: 146 s
+  against 378 s, 0.116 footprints/s), the step 423 s (24.5 ms a step at 32
+  sub-steps against 13.4 ms at 16). Fixtures regenerated at 32 (VALIDATION §8);
+  a repeat of the reference run on another node is bit-identical, and CPU and
+  GPU agree within particle noise over 10 seeds each (1 Dec 2026).
 
 ---
 

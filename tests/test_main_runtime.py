@@ -1487,6 +1487,38 @@ def test_every_particle_followed_for_full_simulation_length(
     assert fp.sizes["time_ago"] == (1 if n_time_bins == 1 else 4)
 
 
+@pytest.mark.parametrize("static", [False, True], ids=["dynamic", "static"])
+@pytest.mark.parametrize("duration_seconds", [280, 500])
+def test_release_node_capped_at_window_end_keeps_the_full_length(
+    tmp_path: Path, duration_seconds: int, static: bool, monkeypatch
+) -> None:
+    """Decision 0036's cap: a particle starts from the step boundary nearest its
+    release time, but not after its release window's end. A window that is not a
+    whole number of 300 s steps has releases nearer a node after its end; uncapped,
+    those count their first seconds at negative ages, which a multi-bin footprint
+    drops (the #91 review measured 7,189 s of 7,200 s, about 0.15%). Capped, every
+    particle keeps the full length."""
+
+    cfg = _make_periodic_config(
+        output_uri=str(tmp_path / "out"),
+        n_releases=1,
+        duration_seconds=duration_seconds,
+        n_particles_per_release=1000,
+        simulation_length_seconds=7200,
+    )
+    monkeypatch.setattr(PlaceholderConstantOU, "sigma_w2", 0.0)
+    monkeypatch.setenv("GLIDE_STATIC_SUBSTEPS", "1" if static else "0")
+    cfg = cfg.model_copy(
+        update={"output_grid": cfg.output_grid.model_copy(update={"n_time_bins": 4})}
+    )
+    assert cfg.output_grid.deposition.position == "trapezoid"
+    _run(cfg, reader=_make_multi_release_reader(cfg, wind_fn=lambda _: (0.0, 0.0, 0.0)))
+
+    fp = xr.open_zarr(tmp_path / "out" / "footprints.zarr")["footprint"]
+    total = float(fp.sum().values.astype(np.float64))
+    np.testing.assert_allclose(total, cfg.simulation.length_seconds, rtol=1e-4)
+
+
 @dataclass
 class _CoverageCheckingReader(AnalyticMetReader):
     """Refuses, as a real store does, a window that reaches beyond its coverage."""
@@ -2402,7 +2434,9 @@ def test_particle_reaching_the_model_top_is_removed(
 
     Still air but for a uniform updraft: backward in time a particle moves by
     -w dt, so w = -1 m/s lifts it 300 m per 300 s step. From 450 m it is at
-    1,950 m after five steps (inside a 2,000 m top) and 2,250 m after six.
+    1,950 m after five steps (inside a 2,000 m top) and 2,250 m after six. The
+    release window is 1 s, so every particle starts at the same step boundary
+    under either release rule (decision 0036).
     """
 
     monkeypatch.setattr(PlaceholderConstantOU, "sigma_w2", 0.0)
@@ -2413,7 +2447,7 @@ def test_particle_reaching_the_model_top_is_removed(
         simulation_length_seconds=10800,
         dt_seconds=300,
         release_alt_agl_m=450.0,
-        release_duration_seconds=300,
+        release_duration_seconds=1,
         n_particles=n,
         n_time_bins=1,
         met_alt_max_m=2000.0,
@@ -2464,7 +2498,10 @@ def test_each_particle_stops_its_own_length_after_its_release(
     Two releases 2 h apart, each within one 300 s step, followed 3 h, in one
     batch. Backward from the later release: 2 h with only its particles, 1 h with
     both, then 2 h with only the earlier release's, which stops 3 h before its
-    own release time, not at the end of the later release's 3 h.
+    own release time, not at the end of the later release's 3 h. The windows are
+    1 s long, so every particle starts at its window's start under either release
+    rule (`trapezoid` starts a particle at the nearest step boundary, decision
+    0036; a 300 s window would split each release between two nodes).
     """
 
     monkeypatch.setattr(PlaceholderConstantOU, "sigma_w2", 0.0)
@@ -2474,7 +2511,7 @@ def test_each_particle_stops_its_own_length_after_its_release(
         output_uri=str(tmp_path / "out"),
         n_releases=2,
         period_seconds=7200,
-        duration_seconds=300,
+        duration_seconds=1,
         n_particles_per_release=n,
         simulation_length_seconds=10800,
         max_releases_per_batch=2,

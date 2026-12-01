@@ -140,9 +140,11 @@ def _config(out: Path, weighting: str, *, length_s: int = 100, dt_s: int = 10) -
                 "lon": 0.0,
                 "lat": 0.0,
                 "alt_agl_m": Z_RELEASE,
-                # One step long, so every particle is counted for exactly
-                # length_s / dt_s steps (the release window ends on a step).
-                "duration_seconds": dt_s,
+                # 1 s long, so every particle starts at the release-start step
+                # boundary under either release rule (`trapezoid` takes the
+                # nearest boundary, decision 0036; a one-step window would put
+                # half the particles a step later) and is counted for length_s.
+                "duration_seconds": 1,
                 "n_particles": 64,
                 "seed": 7,
             },

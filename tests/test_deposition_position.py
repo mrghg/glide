@@ -400,12 +400,15 @@ def test_time_integrated_footprint_takes_any_age() -> None:
 def test_trapezoid_time_ago_bins_match_endpoint_totals(
     tmp_path: Path, monkeypatch, static: bool
 ) -> None:
-    """End to end with time-ago bins and dry-air weighting: with steps aligned to the
-    bins (a 300 s release window and 300 s steps), each step lies in one bin, so the
+    """End to end with time-ago bins and dry-air weighting: with steps nearly
+    aligned to the bins (a 1 s release window and 300 s steps, so every particle
+    starts at the window's start under either release rule, decision 0036, and the
+    ages are 1 s off the step grid), each step lies in one bin but for 1 s, so the
     per-bin totals (summed over space) match the endpoint's up to the density's change
-    along a step; and the first steps' start halves are counted in the release column,
-    which endpoint never counts. (The helper's default 60 s window is not aligned with
-    300 s steps; misaligned windows are tested in `test_tracer_benchmark.py`.)"""
+    along a step and 1 s in 3600; and the first steps' start halves are counted in
+    the release column, which endpoint never counts. (A 300 s window would put the
+    second half of the releases one step younger under `trapezoid`; misaligned
+    windows are tested in `test_tracer_benchmark.py`.)"""
 
     monkeypatch.setattr(PlaceholderConstantOU, "sigma_w2", 0.0)
     monkeypatch.setenv("GLIDE_STATIC_SUBSTEPS", "1" if static else "0")
@@ -414,7 +417,7 @@ def test_trapezoid_time_ago_bins_match_endpoint_totals(
         cfg = _make_run_config(
             output_uri=str(tmp_path / position),
             dt_seconds=300,
-            release_duration_seconds=300,
+            release_duration_seconds=1,
             simulation_length_seconds=3 * 3600,
             n_time_bins=3,
             density_weighting="dry_air",
@@ -431,7 +434,10 @@ def test_trapezoid_time_ago_bins_match_endpoint_totals(
         p: fp.sum(dim=("release", "z_bin", "latitude", "longitude")).values for p, fp in fps.items()
     }
     assert per_bin["endpoint"][:3].min() > 0
-    np.testing.assert_allclose(per_bin["trapezoid"], per_bin["endpoint"], rtol=1e-3)
+    np.testing.assert_allclose(per_bin["trapezoid"][:3], per_bin["endpoint"][:3], rtol=1e-3)
+    # The ages run 1 s past the last full bin (window end 1 s after the node), and
+    # trapezoid splits that second into the next bin; endpoint keeps it in its step's.
+    assert 0.0 < per_bin["trapezoid"][3] < 1.01 * per_bin["endpoint"][0] / 3600.0
     by_lon = {
         p: fp.isel(time_ago=0).sum(dim=("release", "z_bin", "latitude")).values
         for p, fp in fps.items()

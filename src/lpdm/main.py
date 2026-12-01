@@ -22,7 +22,7 @@ from collections import OrderedDict
 from collections.abc import Iterator, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -420,6 +420,74 @@ def _backward_step_seconds(remaining_s: float, dt_s: float) -> float:
     return remainder
 
 
+# Every batch's steps end on one global grid: whole multiples of dt_seconds since
+# this epoch (decision 0036, amended in task FREEZE2). Anchored to the batch's own
+# earliest release instead, a release's node, and so its youngest ages, depended
+# on the releases that shared its batch (the #91 review).
+STEP_GRID_EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
+_STEP_GRID_TOLERANCE_US = 1000  # 1 ms, as `_backward_step_seconds`
+
+
+def _epoch_us(t: datetime) -> int:
+    """Whole microseconds of ``t`` since ``STEP_GRID_EPOCH`` (naive taken as UTC)."""
+
+    if t.tzinfo is None:
+        t = t.replace(tzinfo=UTC)
+    delta = t - STEP_GRID_EPOCH
+    return (delta.days * 86_400 + delta.seconds) * 1_000_000 + delta.microseconds
+
+
+def _step_grid_offset_us(t: datetime, dt_s: float) -> int:
+    """Microseconds by which ``t`` lies above the last step boundary at or before it
+    on the global step grid (``STEP_GRID_EPOCH`` plus whole steps of ``dt_s``); 0
+    within 1 ms of a boundary, either side. Integer arithmetic, so exact."""
+
+    dt_us = round(dt_s * 1_000_000)
+    off = _epoch_us(t) % dt_us
+    if off < _STEP_GRID_TOLERANCE_US or dt_us - off < _STEP_GRID_TOLERANCE_US:
+        return 0
+    return off
+
+
+def _step_grid_floor(t: datetime, dt_s: float) -> datetime:
+    """The last boundary of the global step grid at or before ``t``: ``t`` itself
+    when it is on the grid (to 1 ms), so an aligned schedule's steps are unchanged.
+
+    "On the grid" is either side of a boundary: a ``t`` less than 1 ms *below* a
+    boundary is returned unchanged, not floored a whole step to the boundary
+    before it, so the result is then off the grid by less than 1 ms. That only affects schedules with sub-millisecond start times
+    (the configuration's times are whole seconds); it keeps a start computed with
+    float rounding just below a boundary on that boundary's steps."""
+
+    off = _step_grid_offset_us(t, dt_s)
+    return t if off == 0 else t - timedelta(microseconds=off)
+
+
+def _short_window_node(release: ConcreteRelease, dt_s: float) -> datetime | None:
+    """The release node of a window with no step boundary in it (decision 0036,
+    amended): the boundary nearest the window's midpoint, a midpoint exactly
+    halfway between two going to the later one. ``None`` when the window
+    [start, end] contains a boundary (to 1 ms); its particles then take the
+    boundary nearest each one's release time, capped at the window's end
+    (`_nearest_release_node_offsets`). Integer microseconds, so exact.
+
+    Such a window lies inside one step. Capping its particles at the last boundary
+    at or before its end moves all of them earlier, by up to a whole step (239 s
+    of 300 s in the #91 review's case), always the same way; the midpoint's node
+    moves the window by at most half a step, either way, so over window phases
+    the shift has zero mean. When the node is after the window's end, the first
+    seconds counted have negative ages, which go to the youngest bin
+    (`_trapezoid_node_pieces`), so no residence is lost."""
+
+    start = release.release_time
+    end = start + timedelta(seconds=release.duration_seconds)
+    if _step_grid_floor(end, dt_s) >= start:
+        return None
+    dt_us = round(dt_s * 1_000_000)
+    k = (_epoch_us(start) + _epoch_us(end) + dt_us) // (2 * dt_us)
+    return STEP_GRID_EPOCH + timedelta(microseconds=k * dt_us)
+
+
 def _met_interval(reader: MetReader) -> timedelta:
     return timedelta(seconds=reader.met_interval_seconds)
 
@@ -449,13 +517,14 @@ def _footprint_time_bin_count(cfg: RunConfig, releases: Sequence[ConcreteRelease
     footprint.
 
     With `trapezoid` deposition the axis also covers the counted ages exactly. A
-    particle is counted from the step boundary at or below its release, for the
-    run length, so when a release window starts above the batch's step grid its
-    oldest counted ages run past the length plus the duration by that offset
-    (less than one step); trapezoid splits the step's ages exactly
-    (`_age_bin_pieces`), so the axis adds the largest such offset. `endpoint` bins
-    each step by its starting age, which stays inside the axis, so its axis is
-    unchanged.
+    particle is counted from its release node, the step boundary nearest its
+    release (decision 0036), for the run length, so when a release window starts
+    above the step grid by less than half a step, its oldest counted ages
+    run past the length plus the duration by that offset; trapezoid splits the
+    step's ages exactly (`_age_bin_pieces`), so the axis adds the largest offset of
+    a start above the grid (an upper bound: an offset of half a step or more adds
+    nothing under the nearest boundary). `endpoint` bins each step by its starting
+    age, which stays inside the axis, so its axis is unchanged.
     """
 
     n_time_bins = cfg.output_grid.n_time_bins
@@ -468,20 +537,16 @@ def _footprint_time_bin_count(cfg: RunConfig, releases: Sequence[ConcreteRelease
 
 
 def _largest_start_offset_from_step_grid(cfg: RunConfig) -> float:
-    """Largest distance (s) of a release window's start above the step grid of its
-    batch. The runtime's steps end on the batch terminus (its earliest release start
-    minus the run length) plus whole steps; 0 when every start is on that grid."""
+    """Largest distance (s) of a release window's start above the step grid. The
+    runtime's steps end on the global grid (``STEP_GRID_EPOCH`` plus whole steps,
+    `_step_grid_floor`); 0 when every start is on that grid."""
 
     dt_s = float(cfg.simulation.dt_seconds)
-    largest = 0.0
+    largest_us = 0
     for batch in cfg.expand_to_batches():
-        terminus = min(r.release_time for r in batch.releases) - timedelta(
-            seconds=cfg.simulation.length_seconds
-        )
         for rel in batch.releases:
-            off = (rel.release_time - terminus).total_seconds() % dt_s
-            largest = max(largest, 0.0 if min(off, dt_s - off) < 1e-3 else off)
-    return largest
+            largest_us = max(largest_us, _step_grid_offset_us(rel.release_time, dt_s))
+    return largest_us / 1_000_000
 
 
 def _build_footprint_dataset_metadata(
@@ -1302,6 +1367,204 @@ def _deposit_step(
     )
 
 
+def _nearest_release_node_offsets(
+    release_offsets_s: torch.Tensor,
+    window_end_offsets_s: torch.Tensor,
+    *,
+    grid_origin_s: float,
+    dt_s: float,
+    short_window_steps: torch.Tensor | None = None,
+) -> torch.Tensor:
+    """Each particle's release node under `trapezoid` (decision 0036): the step
+    boundary nearest its release time, but not after its release window's end;
+    for a window with no boundary in it, the boundary nearest the window's
+    midpoint (``short_window_steps``: per particle, that node's whole steps from
+    the origin, NaN for a window with a boundary; `_short_window_node`).
+
+    Offsets are seconds after the batch start, as ``release_offsets_s``. The batch's
+    steps end on ``grid_origin_s`` (its terminus, a boundary of the global step grid,
+    `_step_grid_floor`, so the node does not depend on the batch) plus whole steps of
+    ``dt_s``; a
+    short step, when the span is not a whole number of steps, is the first one, at
+    the top, and its upper end is not a node any particle starts from. A release at
+    a step's midpoint goes to the later node. The node is capped at the last
+    boundary at or before the window's end, so no counted age is negative (ages
+    run from the window's end, decision 0016). The particle is then counted for the
+    steps whose upper ends are in (node - length, node], so exactly the run length
+    when the steps are whole: as in the release at or before, which the runtime used
+    before, but without the half step that rule shifted every particle older by on
+    average. The nodes are whole multiples of ``dt_s`` from the origin, exact in
+    float32 for integer seconds, so the comparisons with the cursor are exact. A
+    per-particle tensor op, done once per batch, with no host synchronisation.
+    """
+
+    def steps_from_origin(offsets: torch.Tensor, shift: float) -> torch.Tensor:
+        return torch.floor((offsets - grid_origin_s) / dt_s + shift)
+
+    k = torch.minimum(
+        steps_from_origin(release_offsets_s, 0.5), steps_from_origin(window_end_offsets_s, 0.0)
+    )
+    if short_window_steps is not None:
+        k = torch.where(torch.isnan(short_window_steps), k, short_window_steps)
+    return grid_origin_s + k * dt_s
+
+
+@dataclass
+class _HalfStep:
+    """One half step of residence that meets the others at a trapezoid node.
+
+    ``mask`` is the particles counted (those active in that step), ``age_s`` the
+    age at the start of the half's interval (seconds since each particle's release
+    window's end) and ``half_s`` its length, half the step's.
+    """
+
+    mask: torch.Tensor
+    age_s: torch.Tensor
+    half_s: float
+
+
+def _trapezoid_node_pieces(
+    before: _HalfStep | None,
+    after: _HalfStep | None,
+    time_bin_s: float,
+    n_time_bins: int,
+    dtype: torch.dtype,
+) -> Iterator[tuple[torch.Tensor, torch.Tensor]]:
+    """``(t_idx, seconds)`` pieces of the two half steps that meet at one node.
+
+    ``before`` is the end half of the step that ends at the node (ages
+    [age, age + half)) and ``after`` the start half of the step that starts there;
+    either may be absent (the batch's first and last nodes). Each particle's
+    seconds per bin are the sum of what `_age_bin_pieces` gives each half it is
+    active in, computed in the same int64 ticks, so they are exact: the merged node
+    deposits what the two separate half deposits did, up to the order of the float
+    additions. The two intervals are contiguous ([a, a + h1) then [a + h1, a + h1 +
+    h2)) because consecutive ages differ by the step (whole seconds, exact in
+    float32), so ceil((h1 + h2) / width) + 1 pieces cover both; the count depends
+    only on the step lengths and the bin width, so the shapes are static. Seconds at
+    negative ages go to bin 0: only a short window whose node is after its end
+    has them (`_short_window_node`), by less than half a step.
+    """
+
+    halves = [h for h in (before, after) if h is not None]
+    if not halves:
+        return
+    if n_time_bins == 1:
+        seconds = sum(h.mask.to(dtype) * h.half_s for h in halves)
+        yield torch.zeros_like(halves[0].age_s, dtype=torch.int64), seconds
+        return
+    width = _seconds_to_ticks(time_bin_s)
+    intervals = []
+    for h in halves:
+        lo = torch.round(h.age_s * float(_AGE_TICKS_PER_S)).to(torch.int64)
+        intervals.append((h.mask, lo, lo + _seconds_to_ticks(h.half_s)))
+    if len(intervals) == 2:
+        first_lo = torch.where(before.mask, intervals[0][1], intervals[1][1])
+    else:
+        first_lo = intervals[0][1]
+    first = torch.div(first_lo, width, rounding_mode="floor")
+    total = sum(_seconds_to_ticks(h.half_s) for h in halves)
+    for j in range(-(-total // width) + 1):
+        bin_lo = (first + j) * width
+        ticks = None
+        for mask, lo, hi in intervals:
+            overlap = (torch.minimum(hi, bin_lo + width) - torch.maximum(lo, bin_lo)).clamp_(min=0)
+            overlap = overlap * mask
+            ticks = overlap if ticks is None else ticks + overlap
+        # Negative ages (a short window's node after its end, `_short_window_node`)
+        # are counted in the youngest bin.
+        yield (first + j).clamp_(min=0), ticks.to(dtype) * (1.0 / _AGE_TICKS_PER_S)
+
+
+def _deposit_trapezoid_node(
+    gridder: FootprintGridder,
+    *,
+    xyz: torch.Tensor,
+    weights: torch.Tensor,
+    release_idx: torch.Tensor,
+    before: _HalfStep | None,
+    after: _HalfStep | None,
+    time_bin_s: float,
+    t_node_s: float,
+    particle_density: ParticleDryAirDensity | None,
+    met_window: HourlyMetTensors,
+    engine: GPUEngine,
+    before_window: HourlyMetTensors | None = None,
+) -> None:
+    """Deposit the trapezoid's two half steps that meet at one node in one go.
+
+    Under `trapezoid` (decision 0029) the end half of one step and the start half
+    of the next are at the same position (``xyz``) and time (``t_node_s``), so the
+    runtime counts them together: one density lookup and one spatial index, with
+    each particle's seconds the sum of the halves it is active in (half the step
+    before if active in it, half the step after if active in it), split exactly
+    between age bins (`_trapezoid_node_pieces`). The batch's first node has no
+    ``before`` and its last no ``after``. A particle that leaves the met domain in
+    a step keeps that step's end half (it is active in it), and one released at the
+    node gets only the start half. Per step, this replaces `_deposit_step`'s two
+    trapezoid deposits, and gives the same footprint up to the order of float
+    additions. ``met_window`` is the window of the step after the node and
+    ``before_window`` that of the step before it (None: the same). Each half takes
+    its density from its own step's window, as the separate deposits did: at a
+    node inside one window that is one lookup; at a node on a window edge (once per
+    met interval) the two halves are deposited separately, each with its window's
+    density, since two windows need not agree at their shared time (a reader that
+    holds fields constant per window).
+    """
+
+    if gridder.frame != engine.frame:
+        raise ValueError(f"gridder frame {gridder.frame} differs from the engine's {engine.frame}")
+    if before is None and after is None:
+        return
+    if before is not None and before_window is None:
+        before_window = met_window
+    if after is None:
+        met_window = before_window
+    if (
+        before is not None
+        and after is not None
+        and particle_density is not None
+        and before_window.metadata.time_start != met_window.metadata.time_start
+    ):
+        # A node on a window edge: each half with its own step's window.
+        for half, window in ((before, before_window), (after, met_window)):
+            _deposit_trapezoid_node(
+                gridder,
+                xyz=xyz,
+                weights=weights,
+                release_idx=release_idx,
+                before=half if half is before else None,
+                after=half if half is after else None,
+                time_bin_s=time_bin_s,
+                t_node_s=t_node_s,
+                particle_density=particle_density,
+                met_window=window,
+                engine=engine,
+            )
+        return
+    if before is None:
+        mask = after.mask
+    elif after is None:
+        mask = before.mask
+    else:
+        mask = before.mask | after.mask
+    inv_density = (
+        None
+        if particle_density is None
+        else particle_density.inverse_density(
+            xyz, met_window, _time_weight(met_window, t_node_s), engine
+        )
+    )
+    gridder.accumulate_pieces(
+        particles=xyz,
+        active_mask=mask,
+        weights=weights,
+        release_idx=release_idx,
+        pieces=_trapezoid_node_pieces(before, after, time_bin_s, gridder.n_t, gridder.dtype),
+        inv_density=inv_density,
+    )
+
+
 def _advect_active_particles(
     engine: GPUEngine,
     device: torch.device,
@@ -1874,15 +2137,22 @@ def _run(
         )
     LOGGER.info("footprint density weighting: %s", cfg.output_grid.density_weighting)
     # Where each step's residence is counted (task A2, decision 0029): half at each
-    # end of the step (`trapezoid`, default) or the endpoint (`_deposit_step`). The runtime keeps
-    # the start, outside the captured step, so the step's graph and its outputs are
-    # the same for both.
+    # end of the step (`trapezoid`, default) or the endpoint (`_deposit_step`). Under
+    # `trapezoid` the end half of one step and the start half of the next meet at
+    # the same node, so the runtime deposits them together at the start of each step,
+    # before the step moves the particles (`_deposit_trapezoid_node`), and the
+    # batch's last end half after its last step. The deposit is outside the captured
+    # step, so the step's graph and its outputs are the same for both rules.
     deposition_position = cfg.output_grid.deposition.position
     accumulation_dtype = (
         torch.float64 if cfg.output_grid.accumulation_dtype == "float64" else torch.float32
     )
     LOGGER.info("footprint accumulation dtype: %s", cfg.output_grid.accumulation_dtype)
-    keep_step_start = deposition_position != "endpoint"
+    merged_nodes = deposition_position == "trapezoid"
+    # Release timing (decision 0036): `trapezoid` starts each particle at the step
+    # boundary nearest its release time; `endpoint` keeps the boundary at or before
+    # it, whose half-step offset its end-of-step count was compensating.
+    nearest_release_node = deposition_position == "trapezoid"
     LOGGER.info("footprint deposition position: %s", cfg.output_grid.deposition.position)
     if use_static:
         LOGGER.info("runtime: static-shape per-step path (full-set, mask-gated)")
@@ -1905,10 +2175,12 @@ def _run(
     ]
     schedule_release_end = max(all_window_ends)
     # Every particle is followed for sim.length_seconds from its OWN release time,
-    # and the earliest is released at the start of the earliest release window.
-    schedule_sim_start = min(rel.release_time for rel in all_releases) - timedelta(
-        seconds=sim.length_seconds
-    )
+    # and the earliest is released at the start of the earliest release window; the
+    # steps end on the global step grid, so the walk goes back from the boundary at
+    # or before that start (decision 0036).
+    schedule_sim_start = _step_grid_floor(
+        min(rel.release_time for rel in all_releases), float(sim.dt_seconds)
+    ) - timedelta(seconds=sim.length_seconds)
     _validate_meteorology_time_coverage(reader, cfg, schedule_release_end, schedule_sim_start)
     _validate_meteorology_space_coverage(reader, cfg)
 
@@ -2047,10 +2319,49 @@ def _run(
         batch_window_ends = [
             rel.release_time + timedelta(seconds=rel.duration_seconds) for rel in batch.releases
         ]
-        batch_cursor_start = max(batch_window_ends)
-        batch_cursor_terminus = min(rel.release_time for rel in batch.releases) - timedelta(
-            seconds=sim_length_s
+        # The terminus is on the global step grid (decision 0036, amended): the last
+        # boundary at or before the earliest release start, minus the run length (a
+        # whole number of steps). Every node is at or after that boundary, so every
+        # particle's (node - length, node] is walked; each particle's own mask still
+        # limits it to the run length. The cursor starts at the latest window end and
+        # takes any short step first, so all other steps end on the global grid,
+        # whichever releases share the batch. Under `trapezoid` a window with no
+        # boundary in it starts from the boundary nearest its midpoint, which can be
+        # after its end: the cursor then starts there (a whole step, on the grid).
+        short_nodes = (
+            [_short_window_node(rel, float(sim.dt_seconds)) for rel in batch.releases]
+            if nearest_release_node
+            else []
         )
+        batch_cursor_start = max(batch_window_ends + [n for n in short_nodes if n is not None])
+        batch_cursor_terminus = _step_grid_floor(
+            min(rel.release_time for rel in batch.releases), float(sim.dt_seconds)
+        ) - timedelta(seconds=sim_length_s)
+        # The node each particle starts from (decision 0036): `trapezoid` starts it at
+        # the step boundary nearest its release time (or its short window's
+        # midpoint), `endpoint` at the boundary at or before it (the release time
+        # itself, compared with each step's upper end).
+        if nearest_release_node:
+            short_window_steps = None
+            if any(n is not None for n in short_nodes):
+                steps = [
+                    math.nan
+                    if n is None
+                    else round((n - batch_cursor_terminus).total_seconds() / sim.dt_seconds)
+                    for n in short_nodes
+                ]
+                short_window_steps = torch.tensor(
+                    steps, dtype=release_time_offsets_s.dtype, device=release_idx_local.device
+                )[release_idx_local]
+            activation_offsets_s = _nearest_release_node_offsets(
+                release_time_offsets_s,
+                release_window_end_offsets_s,
+                grid_origin_s=batch_cursor_terminus.timestamp() - batch_start_ts,
+                dt_s=float(sim.dt_seconds),
+                short_window_steps=short_window_steps,
+            )
+        else:
+            activation_offsets_s = release_time_offsets_s
 
         # Turbulence state is re-initialised per batch because the particle count
         # varies between batches (last batch may be smaller than the others).
@@ -2091,6 +2402,11 @@ def _run(
 
         phase_timer.stop(batch_setup_phase)
 
+        # `trapezoid`: the end half of the previous step, waiting for its node to be
+        # deposited with the next step's start half, and that step's met window.
+        pending_half: _HalfStep | None = None
+        pending_window: HourlyMetTensors | None = None
+
         t_cursor = batch_cursor_start
         while t_cursor > batch_cursor_terminus:
             # Every named phase of this step opens inside `loop_overhead`, so its own
@@ -2108,16 +2424,25 @@ def _run(
             t_prev = t_cursor - timedelta(seconds=delta_s)
 
             # Per-particle active mask uses both bounds (upper: cursor reached the
-            # release time; lower: cursor still inside the backward window) and the
-            # liveness mask. For a single-release batch with no escapes this is
-            # identical to the pre-kill release-time check.
+            # particle's start; lower: cursor still inside the backward window) and the
+            # liveness mask. `trapezoid` starts each particle at its release node
+            # (decision 0036) and counts it for the steps in (node - length, node];
+            # `endpoint` keeps the release time itself as the start, both bounds
+            # inclusive, as before.
             cursor_offset_s = t_cursor.timestamp() - batch_start_ts
             with phase_timer.phase("mask_liveness"):
-                active_mask = (
-                    (release_time_offsets_s >= cursor_offset_s)
-                    & (release_time_offsets_s - sim_length_s <= cursor_offset_s)
-                    & alive
-                )
+                if nearest_release_node:
+                    active_mask = (
+                        (activation_offsets_s >= cursor_offset_s)
+                        & (activation_offsets_s - sim_length_s < cursor_offset_s)
+                        & alive
+                    )
+                else:
+                    active_mask = (
+                        (release_time_offsets_s >= cursor_offset_s)
+                        & (release_time_offsets_s - sim_length_s <= cursor_offset_s)
+                        & alive
+                    )
             # Per-step body has two device-gated paths (docs/architecture.md S5):
             #   static  - full buffer every step, inactive frozen via torch.where; no
             #             per-step host sync; constant shapes for CUDA-graph capture.
@@ -2143,11 +2468,29 @@ def _run(
                     t_alpha, wind_mean = _advection_alpha_wind_mean(
                         met_window, t_cursor, delta_s, device, particles.dtype, wind_mean_cache
                     )
-                # Start-of-step positions (a copy, so nothing below can alias them).
-                # The whole row is copied and then sliced, so the start half has the
-                # same stride as the end half (`particles[:, :3]`) and the compiled
-                # density core is not recompiled for a second stride (A4 follow-up).
-                start_xyz = particles.clone()[:, :3] if keep_step_start else None
+                if merged_nodes:
+                    with phase_timer.phase("mask_liveness"):
+                        # Not clamped: a short window's node can be after its end
+                        # (negative ages, counted in bin 0 by the node deposit).
+                        elapsed_s = release_window_end_offsets_s - cursor_offset_s
+                    half_s = 0.5 * delta_s
+                    with phase_timer.phase("gridder"):
+                        _deposit_trapezoid_node(
+                            gridder,
+                            xyz=particles[:, :3],
+                            weights=particles[:, 3],
+                            release_idx=release_idx_local,
+                            before=pending_half,
+                            after=_HalfStep(active_mask, elapsed_s, half_s),
+                            time_bin_s=time_bin_s,
+                            t_node_s=t_cursor.timestamp(),
+                            particle_density=particle_density,
+                            met_window=met_window,
+                            engine=engine,
+                            before_window=pending_window,
+                        )
+                    pending_half = _HalfStep(active_mask, elapsed_s + half_s, half_s)
+                    pending_window = met_window
                 if not scheme.step_includes_advection(engine):
                     with phase_timer.phase("advect"):
                         advected_full = _advect_active_particles(
@@ -2185,28 +2528,29 @@ def _run(
                             engine=engine,
                         )
                     last_convection_bracket_start = bracket_start
-                with phase_timer.phase("mask_liveness"):
-                    elapsed_s = (release_window_end_offsets_s - cursor_offset_s).clamp_(min=0.0)
-                    t_idx = _time_ago_index(elapsed_s, time_bin_s, gridder.n_t)
-                with phase_timer.phase("gridder"):
-                    _deposit_step(
-                        gridder,
-                        position=deposition_position,
-                        start_xyz=start_xyz,
-                        end_xyz=particles[:, :3],
-                        active_mask=active_mask,
-                        weights=particles[:, 3],
-                        elapsed_s=elapsed_s,
-                        t_idx=t_idx,
-                        time_bin_s=time_bin_s,
-                        release_idx=release_idx_local,
-                        delta_s=delta_s,
-                        t_cursor=t_cursor,
-                        particle_density=particle_density,
-                        met_window=met_window,
-                        t_alpha=t_alpha,
-                        engine=engine,
-                    )
+                if not merged_nodes:
+                    with phase_timer.phase("mask_liveness"):
+                        elapsed_s = (release_window_end_offsets_s - cursor_offset_s).clamp_(min=0.0)
+                        t_idx = _time_ago_index(elapsed_s, time_bin_s, gridder.n_t)
+                    with phase_timer.phase("gridder"):
+                        _deposit_step(
+                            gridder,
+                            position=deposition_position,
+                            start_xyz=None,
+                            end_xyz=particles[:, :3],
+                            active_mask=active_mask,
+                            weights=particles[:, 3],
+                            elapsed_s=elapsed_s,
+                            t_idx=t_idx,
+                            time_bin_s=time_bin_s,
+                            release_idx=release_idx_local,
+                            delta_s=delta_s,
+                            t_cursor=t_cursor,
+                            particle_density=particle_density,
+                            met_window=met_window,
+                            t_alpha=t_alpha,
+                            engine=engine,
+                        )
                 with phase_timer.phase("mask_liveness"):
                     newly_escaped = active_mask & ~_within_met_domain(particles, cfg, engine.frame)
                     alive = alive & ~newly_escaped
@@ -2226,9 +2570,29 @@ def _run(
                         phase_timer.tick_fetch()
                     with phase_timer.phase("exceedance_poll"):
                         exceedance.poll(met_window.metadata.time_start)
-                    # Start-of-step positions; `particles` is updated in place below.
-                    # Copied whole and sliced, so its stride matches the end half's.
-                    start_xyz = particles.clone()[:, :3] if keep_step_start else None
+                    if merged_nodes:
+                        with phase_timer.phase("mask_liveness"):
+                            # Not clamped: a short window's node can be after its end
+                            # (negative ages, counted in bin 0 by the node deposit).
+                            elapsed_s = release_window_end_offsets_s - cursor_offset_s
+                        half_s = 0.5 * delta_s
+                        with phase_timer.phase("gridder"):
+                            _deposit_trapezoid_node(
+                                gridder,
+                                xyz=particles[:, :3],
+                                weights=particles[:, 3],
+                                release_idx=release_idx_local,
+                                before=pending_half,
+                                after=_HalfStep(active_mask, elapsed_s, half_s),
+                                time_bin_s=time_bin_s,
+                                t_node_s=t_cursor.timestamp(),
+                                particle_density=particle_density,
+                                met_window=met_window,
+                                engine=engine,
+                                before_window=pending_window,
+                            )
+                        pending_half = _HalfStep(active_mask, elapsed_s + half_s, half_s)
+                        pending_window = met_window
                     with phase_timer.phase("advect"):
                         advected_active, t_alpha, wind_mean = _advect_active_particles(
                             engine,
@@ -2273,8 +2637,26 @@ def _run(
                     del advected_active
                 else:
                     wind_mean = zero_wind
+                    if pending_half is not None:
+                        # Nothing is active in this step: the previous step's end half
+                        # is its node's only deposit, in that step's met window.
+                        with phase_timer.phase("gridder"):
+                            _deposit_trapezoid_node(
+                                gridder,
+                                xyz=particles[:, :3],
+                                weights=particles[:, 3],
+                                release_idx=release_idx_local,
+                                before=pending_half,
+                                after=None,
+                                time_bin_s=time_bin_s,
+                                t_node_s=t_cursor.timestamp(),
+                                particle_density=particle_density,
+                                met_window=pending_window,
+                                engine=engine,
+                            )
+                        pending_half = None
 
-                if active_count > 0:
+                if active_count > 0 and not merged_nodes:
                     with phase_timer.phase("mask_liveness"):
                         # Per-particle time-ago bin: each particle measures elapsed time
                         # from *its own* release window's end (stage 3 semantics).
@@ -2284,7 +2666,7 @@ def _run(
                         _deposit_step(
                             gridder,
                             position=deposition_position,
-                            start_xyz=start_xyz,
+                            start_xyz=None,
                             end_xyz=particles[:, :3],
                             active_mask=active_mask,
                             weights=particles[:, 3],
@@ -2374,6 +2756,25 @@ def _run(
             t_cursor = t_prev
             phase_timer.stop(loop_phase)
 
+        if pending_half is not None:
+            # The batch's last node: the end half of its last step only.
+            with phase_timer.phase("gridder"):
+                _deposit_trapezoid_node(
+                    gridder,
+                    xyz=particles[:, :3],
+                    weights=particles[:, 3],
+                    release_idx=release_idx_local,
+                    before=pending_half,
+                    after=None,
+                    time_bin_s=time_bin_s,
+                    t_node_s=t_cursor.timestamp(),
+                    particle_density=particle_density,
+                    met_window=pending_window,
+                    engine=engine,
+                )
+        pending_half = None
+        pending_window = None
+
         batch_end_phase = phase_timer.start("batch_end")
         # Sub-step exceedance counts of this batch's last met window.
         with phase_timer.phase("exceedance_poll"):
@@ -2436,6 +2837,7 @@ def _run(
         del particles
         del release_idx_local
         del release_time_offsets_s
+        del activation_offsets_s
         del release_window_end_offsets_s
         del turbulence_state
         del convection_state

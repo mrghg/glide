@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "agent"
 
 import benchmark  # noqa: E402
 import compare_golden as cg  # noqa: E402
+import golden_common as gc  # noqa: E402
 
 CUDA_TOL = cg.Tolerance(exact=False, **cg.CUDA_DEFAULTS)
 
@@ -126,3 +127,90 @@ def test_parse_phase_table_and_time_v(tmp_path):
 
 def test_parse_phase_table_absent():
     assert benchmark.parse_phase_table("no timers here\n") is None
+
+
+def test_env_notes_flag_a_compiled_run_against_an_eager_fixture():
+    """FREEZE2: a CPU check run with GLIDE_COMPILE=1 (left over from a CUDA step)
+    differed from the eager fixture; the comparison now prints both environments
+    and notes the difference."""
+
+    fixture = {"OMP_NUM_THREADS": "8"}
+    assert not gc.compile_on(fixture)
+    assert gc.compile_on({"GLIDE_COMPILE": "1"})
+    assert not gc.compile_on({"GLIDE_COMPILE": "0"})
+    assert gc.env_notes(fixture, {"OMP_NUM_THREADS": "8", "GLIDE_COMPILE": "0"}) == []
+    notes = gc.env_notes(fixture, {"OMP_NUM_THREADS": "8", "GLIDE_COMPILE": "1"})
+    assert len(notes) == 1 and "torch.compile is on in this run but off" in notes[0]
+    assert "OMP_NUM_THREADS 4" in gc.env_notes(fixture, {"OMP_NUM_THREADS": "4"})[0]
+    assert gc.env_summary(fixture, 8) == (
+        "GLIDE_COMPILE=unset (compile off), OMP_NUM_THREADS=8, torch threads 8"
+    )
+
+
+_FAKE_PY = """#!/bin/bash
+# Stands in for python: records each golden step's device and GLIDE_COMPILE, and
+# writes the run log where golden_common.run_glide would.
+[ "$1" = "-" ] && exit 0
+step=$(basename "$1"); shift
+device=""; run_dir=""
+while [ $# -gt 0 ]; do
+  case $1 in --device) device=$2; shift ;; --run-dir) run_dir=$2; shift ;; esac
+  shift
+done
+echo "$step $device GLIDE_COMPILE=${GLIDE_COMPILE:-unset}" >> "$FAKE_RECORD"
+[ -n "$run_dir" ] && : > "$run_dir.log"
+[ -n "$run_dir" ] && [ -n "${FAKE_LOG_COMPILE:-}" ] && echo "torch.compile enabled" > "$run_dir.log"
+exit 0
+"""
+
+
+def test_a_cpu_step_after_a_cuda_step_runs_uncompiled(tmp_path):
+    """FREEZE2: `regenerate_golden.sh cuda-smoke-check cpu-smoke-check` ran the CPU
+    check with the CUDA step's GLIDE_COMPILE=1. With a stand-in python (no model
+    run, no GPU), the CUDA step sees GLIDE_COMPILE=1 and the CPU step after it 0."""
+
+    import os
+    import subprocess
+
+    root = Path(__file__).resolve().parents[1]
+    script = root / "scripts" / "agent" / "regenerate_golden.sh"
+    dirty = subprocess.run(["git", "-C", str(root), "diff", "--quiet", "HEAD", "--", "src"])
+    if dirty.returncode != 0:
+        pytest.skip("the script refuses to run with uncommitted src/ changes")
+    fake_py = tmp_path / "python"
+    fake_py.write_text(_FAKE_PY)
+    fake_py.chmod(0o755)
+    env_root = tmp_path / "env"
+    (env_root / "scripts").mkdir(parents=True)
+    (env_root / "scripts" / "gpu_env.sh").write_text("export FAKE_GPU_ENV=1\n")
+    record = tmp_path / "record.txt"
+    env = {
+        **os.environ,
+        "GLIDE_PYTHON": str(fake_py),
+        "GLIDE_ENV_ROOT": str(env_root),
+        "GLIDE_GPU_LOCK": str(tmp_path / "gpu.lock"),
+        "FAKE_RECORD": str(record),
+    }
+    env.pop("GLIDE_COMPILE", None)
+    out = subprocess.run(
+        ["bash", str(script), str(tmp_path / "out"), "cuda-smoke-check", "cpu-smoke-check"],
+        env=env,
+        capture_output=True,
+        text=True,
+        cwd=root,
+    )
+    assert out.returncode == 0, out.stdout + out.stderr
+    assert record.read_text().splitlines() == [
+        "compare_golden.py  GLIDE_COMPILE=1",
+        "compare_golden.py  GLIDE_COMPILE=0",
+    ]
+    # And a CPU run whose log shows torch.compile fails its step.
+    env["FAKE_LOG_COMPILE"] = "1"
+    out = subprocess.run(
+        ["bash", str(script), str(tmp_path / "out2"), "cpu-smoke-check"],
+        env=env,
+        capture_output=True,
+        text=True,
+        cwd=root,
+    )
+    assert out.returncode != 0 and "the CPU run used torch.compile" in out.stderr

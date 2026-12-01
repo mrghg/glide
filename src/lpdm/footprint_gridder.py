@@ -19,7 +19,7 @@ for converting the raw accumulator to whichever physical sensitivity is needed.
 from __future__ import annotations
 
 import os
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 
 import numpy as np
 import torch
@@ -167,6 +167,31 @@ class FootprintGridder:
                         weighting `none`) keeps plain residence seconds, with the
                         same arithmetic as before the option existed.
         """
+        self.accumulate_pieces(
+            particles=particles,
+            active_mask=active_mask,
+            weights=weights,
+            release_idx=release_idx,
+            pieces=((t_idx, dt_seconds),),
+            inv_density=inv_density,
+        )
+
+    def accumulate_pieces(
+        self,
+        particles: torch.Tensor,
+        active_mask: torch.Tensor,
+        weights: torch.Tensor,
+        release_idx: torch.Tensor,
+        pieces: Iterable[tuple[torch.Tensor, float | torch.Tensor]],
+        inv_density: torch.Tensor | None = None,
+    ) -> None:
+        """`accumulate` for several ``(t_idx, dt_seconds)`` pieces at the same positions.
+
+        The spatial cell, the release index and the validity of each particle are
+        computed once, and each piece adds only its time-ago index and scatters its
+        own seconds: the same arithmetic per piece as `accumulate` called once per
+        piece (the trapezoid's age-bin split, `lpdm.main._age_bin_pieces`).
+        """
         # Fully vectorised, SYNC-FREE accumulation: operate on the WHOLE particle
         # buffer with no boolean indexing (particles[active_mask]) and no torch.any
         # -- those force device->host syncs that stall the GPU and block kernel
@@ -191,7 +216,7 @@ class FootprintGridder:
         # (right=False gave (lo, hi], which dropped every deposit at z = 0.)
         z_idx = torch.bucketize(z_coord, self.z_edges, right=True) - 1
 
-        valid = (
+        valid_space = (
             active_mask
             & (release_idx >= 0)
             & (release_idx < self.n_releases)
@@ -201,14 +226,11 @@ class FootprintGridder:
             & (y_idx < self.n_y)
             & (z_idx >= 0)
             & (z_idx < self.n_z)
-            & (t_idx >= 0)
-            & (t_idx < self.n_t)
         )
 
         # Clamp every index into range so the flat index is always valid; invalid
         # particles carry zero weight below, so the cell they land in is irrelevant.
         r_c = release_idx.clamp(0, self.n_releases - 1)
-        t_c = t_idx.clamp(0, self.n_t - 1)
         z_c = z_idx.clamp(0, self.n_z - 1)
         y_c = y_idx.clamp(0, self.n_y - 1)
         x_c = x_idx.clamp(0, self.n_x - 1)
@@ -216,7 +238,8 @@ class FootprintGridder:
         stride_t = self.n_z * self.n_y * self.n_x
         stride_r = self.n_t * stride_t
         stride_z = self.n_y * self.n_x
-        flat_idx = r_c * stride_r + t_c * stride_t + z_c * stride_z + y_c * self.n_x + x_c
+        # Integer index arithmetic: adding the time stride per piece is exact.
+        space_idx = r_c * stride_r + z_c * stride_z + y_c * self.n_x + x_c
 
         # A float64 grid (output_grid.accumulation_dtype) takes float32 inputs;
         # `.to` is a no-op when the dtypes already match, so a float32 grid is
@@ -224,12 +247,16 @@ class FootprintGridder:
         weights = weights.to(self.dtype)
         if inv_density is not None:
             inv_density = inv_density.to(self.dtype)
-        if inv_density is None:
-            w_eff = weights * valid.to(weights.dtype) * dt_seconds
-        else:
-            # `where`, not a multiply by `valid`: an inactive particle's density
-            # may be meaningless, and 0 * inf would put a NaN in the grid.
-            w_eff = torch.where(
-                valid, weights * dt_seconds * inv_density, torch.zeros_like(weights)
-            )
-        self.tensor.view(-1).scatter_add_(0, flat_idx, w_eff)
+        flat_grid = self.tensor.view(-1)
+        for t_idx, dt_seconds in pieces:
+            valid = valid_space & (t_idx >= 0) & (t_idx < self.n_t)
+            flat_idx = space_idx + t_idx.clamp(0, self.n_t - 1) * stride_t
+            if inv_density is None:
+                w_eff = weights * valid.to(weights.dtype) * dt_seconds
+            else:
+                # `where`, not a multiply by `valid`: an inactive particle's density
+                # may be meaningless, and 0 * inf would put a NaN in the grid.
+                w_eff = torch.where(
+                    valid, weights * dt_seconds * inv_density, torch.zeros_like(weights)
+                )
+            flat_grid.scatter_add_(0, flat_idx, w_eff)

@@ -321,9 +321,12 @@ def _particle_answer(box_deg: float, dt_s: int | None, position: str = "") -> np
     ``dt_s=None``: the particle-exact answer, each particle followed from its own
     release time with the box crossings at their exact times. Otherwise GLIDE's
     discretisation, as the runtime does it:
-    * a particle becomes active at the step boundary at or before its release time
-      (``release_time_offsets_s >= cursor_offset_s`` in `main._run`), so its path is
-      up to one step older than its release;
+    * ``trapezoid`` starts a particle at the step boundary nearest its release time
+      (decision 0036; `main._nearest_release_node_offsets`, in the same float32
+      arithmetic on the batch-relative offsets), so its path is up to half a step
+      older or younger than its release; ``endpoint`` at the boundary at or before
+      it (``release_time_offsets_s >= cursor_offset_s`` in `main._run`), up to one
+      step older;
     * ``trapezoid`` counts dt/2 either side of each step node, ``endpoint`` the step
       before each node, at the node's position, so the box edge is crossed at a
       whole node: every particle crosses it at the same point within a step.
@@ -345,7 +348,17 @@ def _particle_answer(box_deg: float, dt_s: int | None, position: str = "") -> np
         if dt_s is None:
             out.append(_emission_overlap(r - d_a, r - d_b).mean())
             continue
-        tc = end - np.ceil((end - r) / dt_s) * dt_s
+        if position == "trapezoid":
+            # Offsets from the batch start (t0) in float32, as the generator and the
+            # runtime hold them; the steps end on the terminus, t0 - 4 h, plus whole
+            # steps, and every window end (t0 + 1800 i + 3600) is on that grid.
+            off = (within + np.float32(1800 * i)).numpy()
+            origin, f32 = -4 * 3600.0, np.float32
+            k = np.floor((off - f32(origin)) / f32(dt_s) + f32(0.5))
+            k = np.minimum(k, (1800 * i + 3600 - origin) // dt_s)
+            tc = t0 + origin + k.astype(np.float64) * dt_s
+        else:
+            tc = end - np.ceil((end - r) / dt_s) * dt_s
         ka, kb = d_a / dt_s, d_b / dt_s
         na = np.floor(ka)
         if position == "trapezoid":
@@ -376,13 +389,15 @@ def test_backward_prediction_matches_the_forward_solution(
     conventions (activation, which ages each deposit stands for, the box-edge
     crossing) exactly. Against the continuous answer the error has three parts
     (measured, FIXREGEN and the review of PR #87; outputs/agents/FIXREGEN/review/):
-    the release snap to the step boundary at or before the release time (about dt/2
-    older on average; moving it to the nearest boundary takes `trapezoid` at 1.0°,
-    60 s from +1.89% to +0.13%), the shared position of the edge crossing within a
-    step (which is why 30 and 60 s give the same error), and particle sampling (the
+    the release snap (at or before the release time, about dt/2 older on average,
+    before decision 0036; `trapezoid` now snaps to the nearest boundary, which took
+    it at 1.0°, 60 s from +1.89% to +0.13% in the review's model), the shared
+    position of the edge crossing within a step, and particle sampling (the
     particles' own exact answer is +0.81% off the continuous one in the 0.25° case).
-    `endpoint`'s dt/2 age offset happened to cancel most of this at the old
-    tolerance. Here: within 3% of the continuous answer, as a sanity bound."""
+    `endpoint` keeps the older snap, whose dt/2 age offset cancels its own half-step
+    lag. Here: within 3% of the continuous answer, as a sanity bound, and for
+    `trapezoid` within 1% of the particles' own exact answer (`test_release_timing_*`
+    below pins the improvement)."""
 
     ds = _uniform_wind_footprint(tmp_path, box_deg, dt_s, position)
     e = Emission(T("2024-01-01 10:00"), T("2024-01-01 10:45"), mass=2700.0, lat=0.0, lon=0.0)
@@ -405,6 +420,22 @@ def test_backward_prediction_matches_the_forward_solution(
     assert continuous[0] > 0 and discrete[0] > 0
     np.testing.assert_allclose(c, discrete, rtol=1e-6, atol=1e-9 * discrete.max())
     np.testing.assert_allclose(c, continuous, rtol=0.03, atol=1e-6 * continuous.max())
+    if position == "trapezoid":
+        exact = _particle_answer(box_deg, None) * e.rate / volume
+        np.testing.assert_allclose(c, exact, rtol=0.01, atol=1e-6 * exact.max())
+
+
+def test_release_timing_removes_the_half_step_bias() -> None:
+    """Decision 0036: with the release snapped to the nearest boundary, `trapezoid`'s
+    discretised answer at 1.0°, 60 s is within 0.2% of the particles' exact answer on
+    every sample, where the boundary at or before the release gave about +0.5% and
+    +1.8% on the samples the source box's far edge cuts (the review of PR #87)."""
+
+    exact = _particle_answer(1.0, None)
+    nearest = _particle_answer(1.0, 60, "trapezoid")
+    seen = exact > 0
+    err = np.abs(nearest[seen] / exact[seen] - 1)
+    assert err.max() < 2e-3, err
 
 
 def test_particle_answer_converges_to_the_particle_exact_one() -> None:
@@ -461,12 +492,16 @@ def _stationary_config(tmp_path: Path, position: str, static: bool) -> RunConfig
     return RunConfig.model_validate(base)
 
 
-def _exact_seconds_by_bin(cfg: RunConfig, n_bins: int) -> np.ndarray:
+def _exact_seconds_by_bin(cfg: RunConfig, n_bins: int, position: str) -> np.ndarray:
     """Exact residence per (release, age bin) of the stationary particles over the
     intervals the runtime counts: the same particles (same seeds), the same backward
     steps (a short step first when the span is not a whole number of steps), and a
     particle counted for a step when active at its upper end; each counted step
-    contributes its ages [e, e + delta) in full, split by the bins."""
+    contributes its ages [e, e + delta) in full, split by the bins. ``trapezoid``
+    starts each particle at the boundary nearest its release, capped at its window's
+    end, and counts the steps whose upper ends are in (node - length, node]
+    (decision 0036); ``endpoint`` the steps with release - length <= upper end <=
+    release."""
 
     from lpdm.main import _backward_step_seconds
     from lpdm.release_generator import generate_batch_particles
@@ -481,9 +516,18 @@ def _exact_seconds_by_bin(cfg: RunConfig, n_bins: int) -> np.ndarray:
     edges = np.arange(n_bins + 1) * width
     out = np.zeros((len(batch.releases), n_bins))
     cursor, terminus = float(window_end.max()), -float(length)
+    # The nearest step boundary on the batch's grid (terminus + k dt), a midpoint
+    # going to the later one, capped at the last boundary at or before the window end.
+    k = np.minimum(
+        np.floor((released - terminus) / dt + 0.5), np.floor((window_end - terminus) / dt)
+    )
+    node = terminus + k * dt
     while cursor > terminus:
         delta = _backward_step_seconds(cursor - terminus, float(dt))
-        active = (released >= cursor) & (released - length <= cursor)
+        if position == "trapezoid":
+            active = (node >= cursor) & (node - length < cursor)
+        else:
+            active = (released >= cursor) & (released - length <= cursor)
         lo = (window_end - cursor)[:, None]
         overlap = np.clip(
             np.minimum(lo + delta, edges[None, 1:]) - np.maximum(lo, edges[None, :-1]), 0.0, None
@@ -519,20 +563,24 @@ def test_misaligned_release_residence_and_one_bin_emission_are_exact(
         np.testing.assert_array_equal(total, fp.isel(latitude=1, longitude=1).values)
         per_bin[position] = total.astype(np.float64)
         datasets[position] = ds
-    # Each particle is counted for 3600 s, from the step boundary at or below its
-    # release, so S1's oldest counted ages reach 4220 s: past the 30 + 5 bins
-    # (4200 s) that endpoint's axis has, so trapezoid's axis gets a bin more.
+    # Each particle is counted for 3600 s, from its release node (trapezoid: the
+    # nearest step boundary, decision 0036; endpoint: the one at or below the
+    # release), so S1's oldest counted ages can reach 4220 s (a release in its first
+    # 10 s goes to the 12:00:00 node): past the 30 + 5 bins (4200 s) that endpoint's
+    # axis has, so trapezoid's axis gets a bin more.
     assert per_bin["endpoint"].shape[1] == 35
     assert per_bin["trapezoid"].shape[1] == 36
-    exact = _exact_seconds_by_bin(cfg, 36)
+    exact = _exact_seconds_by_bin(cfg, 36, "trapezoid")
+    exact_endpoint = _exact_seconds_by_bin(cfg, 36, "endpoint")
     np.testing.assert_allclose(exact.sum(axis=1), 3600.0, rtol=1e-12)
+    np.testing.assert_allclose(exact_endpoint.sum(axis=1), 3600.0, rtol=1e-12)
     np.testing.assert_allclose(per_bin["trapezoid"].sum(axis=1), 3600.0, rtol=1e-6)
     assert np.count_nonzero(exact[1] % 120.0) > 2  # S1 has partly covered bins
     np.testing.assert_allclose(per_bin["trapezoid"], exact, rtol=1e-5, atol=1e-4)
-    np.testing.assert_allclose(per_bin["endpoint"][0], exact[0, :35], rtol=1e-5, atol=1e-4)
+    np.testing.assert_allclose(per_bin["endpoint"][0], exact_endpoint[0, :35], rtol=1e-5, atol=1e-4)
     # Endpoint moves 20 s of each S1 step into the next-younger bin; in fully
     # covered bins the shifts in and out cancel, in the partly covered ones not.
-    endpoint_error = np.abs(per_bin["endpoint"][1] - exact[1, :35])
+    endpoint_error = np.abs(per_bin["endpoint"][1] - exact_endpoint[1, :35])
     assert endpoint_error.max() > 1.0
     np.testing.assert_allclose(endpoint_error[6:29], 0.0, atol=1e-4)
 
@@ -548,6 +596,176 @@ def test_misaligned_release_residence_and_one_bin_emission_are_exact(
     volume = float(np.sum(w * concentration.cell_area_m2(lat_e, lon_e))) * 40.0
     assert 0.0 < exact[1, 2] < 120.0
     np.testing.assert_allclose(c[1], e.rate * exact[1, 2] / volume, rtol=1e-5)
+
+
+def _two_sample_config(tmp_path: Path, per_batch: int, static: bool) -> RunConfig:
+    """The #91 review's case: two stationary 1 s samples at 20 m, 239 s apart
+    (12:00:00 and 12:03:59), 300 s steps, a 3,600 s run, 60 s age bins, batched
+    ``per_batch`` at a time."""
+
+    base = _make_run_config(
+        output_uri=str(tmp_path / f"two-{per_batch}-{static}"),
+        start_time=_STATIONARY_T0,
+        simulation_length_seconds=3600,
+        dt_seconds=300,
+        output_lon_bounds=(-0.75, 0.75),
+        output_lat_bounds=(-0.75, 0.75),
+        output_n_x=3,
+        output_n_y=3,
+        z_edges_m=(0.0, 40.0),
+        n_time_bins=60,
+    ).model_dump(mode="json")
+    base["output_grid"]["time_bin_seconds"] = 60
+    base["batch"]["max_releases_per_batch"] = per_batch
+    base["release"] = {
+        "kind": "samples",
+        "samples": [
+            {
+                "name": f"S{i}",
+                "lon": 0.0,
+                "lat": 0.0,
+                "start_time": (_STATIONARY_T0 + timedelta(seconds=offset)).isoformat(),
+                "duration_seconds": 1,
+                "alt_min_agl_m": 20.0,
+                "alt_max_agl_m": 20.0,
+            }
+            for i, offset in enumerate((0, 239))
+        ],
+        "n_particles_per_release": 16,
+        "seed": 3,
+    }
+    return RunConfig.model_validate(base)
+
+
+def _release_node_model(released: np.ndarray, start: float, end: float, dt: float) -> np.ndarray:
+    """Decision 0036's release node, on the global step grid (Unix seconds, whole
+    steps of ``dt`` since 1970), in float64: the boundary nearest each release
+    time, a midpoint going to the later one, capped at the last boundary at or
+    before the window's end; for a window with no boundary in it, the boundary
+    nearest its midpoint, for every particle."""
+
+    if np.floor(end / dt) * dt < start:
+        return np.full_like(released, np.floor((start + end) / (2 * dt) + 0.5) * dt)
+    return np.minimum(np.floor(released / dt + 0.5), np.floor(end / dt)) * dt
+
+
+def _exact_two_sample_seconds(cfg: RunConfig, n_bins: int) -> np.ndarray:
+    """Exact residence per (release, 60 s age bin) of stationary particles counted
+    for the run length from their release nodes: ages [end - node, end - node + L),
+    any negative ages (a node after the window's end) in the youngest bin."""
+
+    from lpdm.release_generator import generate_batch_particles
+
+    length, dt = float(cfg.simulation.length_seconds), float(cfg.simulation.dt_seconds)
+    edges = np.arange(n_bins + 1) * 60.0
+    out = []
+    for batch in cfg.expand_to_batches():
+        pb = generate_batch_particles(batch, device="cpu")
+        t0 = pb.batch_start_time.timestamp()
+        released = t0 + pb.release_time_offsets_s.double().numpy()
+        weight = pb.particles[:, 3].double().numpy()
+        rel = (pb.release_idx - batch.releases[0].release_idx).numpy()
+        for i, r in enumerate(batch.releases):
+            start = r.release_time.timestamp()
+            end = start + r.duration_seconds
+            sel = rel == i
+            node = _release_node_model(released[sel], start, end, dt)
+            lo = (end - node)[:, None]
+            overlap = np.clip(
+                np.minimum(lo + length, edges[None, 1:]) - np.maximum(lo, edges[None, :-1]),
+                0.0,
+                None,
+            )
+            overlap[:, 0] += np.clip(-lo[:, 0], 0.0, length)
+            out.append((weight[sel, None] * overlap).sum(axis=0))
+    return np.array(out)
+
+
+def test_short_window_node_is_the_boundary_nearest_the_midpoint() -> None:
+    """A window with no step boundary in it starts from the boundary nearest its
+    midpoint (decision 0036, amended): over 300 phases of a short window in a
+    300 s step the node moves the window by at most half a step, with zero mean
+    (the cap at the window's end moved it 149 s earlier on average). A window
+    containing a boundary, at either end too, keeps the per-particle rule."""
+
+    from lpdm.config import ConcreteRelease
+    from lpdm.main import _short_window_node
+
+    def release(offset_s: float, duration_s: int) -> ConcreteRelease:
+        return ConcreteRelease(
+            release_idx=0,
+            release_time=_STATIONARY_T0 + timedelta(seconds=offset_s),
+            duration_seconds=duration_s,
+            lon=0.0,
+            lat=0.0,
+            alt_agl_m=20.0,
+            n_particles=1,
+            seed=None,
+        )
+
+    shifts = []
+    for phase in range(300):
+        # An instantaneous window half a second past each whole-second phase, so
+        # the phases sample the step evenly and none is on a boundary.
+        midpoint = _STATIONARY_T0 + timedelta(seconds=600 + phase + 0.5)
+        node = _short_window_node(release(600 + phase + 0.5, 0), 300.0)
+        shift = (node - midpoint).total_seconds()
+        assert -150.0 < shift <= 150.0 and node.timestamp() % 300 == 0
+        shifts.append(shift)
+    assert np.mean(shifts) == pytest.approx(0.0, abs=1e-9)
+    assert _short_window_node(release(239, 1), 300.0) == _STATIONARY_T0 + timedelta(seconds=300)
+    for offset, duration in ((0, 1), (299, 1), (10, 290), (280, 280)):
+        assert _short_window_node(release(offset, duration), 300.0) is None
+
+
+@pytest.mark.parametrize("static", [False, True], ids=["dynamic", "static"])
+def test_release_timing_does_not_depend_on_batch_companions(
+    tmp_path: Path, monkeypatch, static: bool
+) -> None:
+    """The #91 review's case: the second sample's seconds per age bin, and an
+    emission confined to its youngest bin, are the same whether it is integrated
+    alone (one release per batch) or with the first (two per batch), and match the
+    release nodes on the global step grid (decision 0036, amended). Before, each
+    batch's grid started at its earliest release: alone, the sample's first bins
+    held 59, 60, 60, 60 s; batched, 0, 0, 0, 0 s."""
+
+    monkeypatch.setenv("GLIDE_STATIC_SUBSTEPS", "1" if static else "0")
+    scheme = PlaceholderConstantOU()
+    scheme.sigma_w2 = 0.0
+    per_bin, pred = {}, {}
+    box_deg = 0.5
+    # An emission over the second sample's youngest bin, ages 0-60 s from its
+    # window end at 12:04:00.
+    emission = Emission(
+        T("2024-01-01 12:03:00"), T("2024-01-01 12:04:00"), mass=600.0, lat=0.0, lon=0.0
+    )
+    for per_batch in (1, 2):
+        cfg = _two_sample_config(tmp_path, per_batch, static)
+        _run(cfg, reader=_make_reader(cfg, wind_fn=lambda _: (0.0, 0.0, 0.0)), scheme=scheme)
+        ds = xr.open_zarr(Path(cfg.io.output_uri) / "footprints.zarr").load()
+        fp = ds["footprint"].isel(z_bin=0)
+        np.testing.assert_array_equal(
+            fp.sum(dim=("latitude", "longitude")).values, fp.isel(latitude=1, longitude=1).values
+        )
+        per_bin[per_batch] = fp.sum(dim=("latitude", "longitude")).values.astype(np.float64)
+        pred[per_batch] = concentration.predict_from_dataset(
+            ds, [emission], source_deg=box_deg, basis="ambient"
+        )
+    # The second sample's youngest bins (the review's table) first, then the rest.
+    np.testing.assert_allclose(per_bin[1][1, :6], per_bin[2][1, :6], rtol=0, atol=1e-4)
+    n_bins = per_bin[1].shape[1]
+    assert per_bin[2].shape[1] == n_bins
+    exact = _exact_two_sample_seconds(cfg, n_bins)
+    np.testing.assert_allclose(exact.sum(axis=1), 3600.0, rtol=1e-12)
+    for per_batch in (1, 2):
+        np.testing.assert_allclose(per_bin[per_batch], exact, rtol=1e-5, atol=1e-4)
+    # Per release and per bin, batching changes nothing.
+    np.testing.assert_allclose(per_bin[1], per_bin[2], rtol=0, atol=1e-4)
+    lat_e, lon_e = ds["latitude_edge"].values, ds["longitude_edge"].values
+    w = concentration.source_box_weights(lat_e, lon_e, 0.0, 0.0, box_deg)
+    volume = float(np.sum(w * concentration.cell_area_m2(lat_e, lon_e))) * 40.0
+    np.testing.assert_allclose(pred[1][1], pred[2][1], rtol=1e-6, atol=1e-30)
+    np.testing.assert_allclose(pred[1][1], emission.rate * exact[1, 0] / volume, rtol=1e-5)
 
 
 # ---------------------------------------------------------------------------

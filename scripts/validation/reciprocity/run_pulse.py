@@ -4,13 +4,22 @@
         --n-substeps N --seed S [--n-back N_PER_MEMBER --members K] [--n-fwd N] \
         [--deposition trapezoid|endpoint] [--device cpu|cuda] [--zero-start] \
         [--no-backward] [--no-forward] [--tag TAG]
-    PYTHONPATH=src python scripts/validation/reciprocity/run_pulse.py --table [--ref N] DIR [DIR ...]
+    PYTHONPATH=src python scripts/validation/reciprocity/run_pulse.py --table [--ref N] [--allow-legacy] DIR [DIR ...]
 
 The backward run goes through the production run path (``lpdm.main._run``)
 and writes ``OUT_DIR/bwd_<name>/footprints.zarr``; the prediction is read from
 that store (``tests/test_reciprocity_pulse.py::predict_from_store``), with the
-planted faults alongside. The forward run is ``forward_run`` of the same file.
-Writes ``OUT_DIR/<name>.json``, ``<name>`` = ``n<N>_s<S>[_<TAG>]``.
+planted faults alongside. The forward run is ``forward_run`` of the same file,
+from the production start (decision 0037: the real ``initialize_state``, seeded
+first) or, with ``--zero-start``, the historical control at u′ = v′ = w′ = 0
+(the private zero-start mode). Its enhancement, reaching count and group means
+all come from the trapezoid contributions (``a_trap``, decision 0036); the left
+rule is kept only as a labelled diagnostic. Writes ``OUT_DIR/<name>.json``,
+``<name>`` = ``n<N>_s<S>[_<TAG>]``, with the source SHA, the physics revision
+and the conventions (``provenance.py``); ``--table`` refuses to pool records
+whose conventions or physics revision differ or are unrecorded (``--allow-legacy``
+for an archive of only unrecorded ones), or two records of one
+(sub-steps, device, seed).
 """
 
 from __future__ import annotations
@@ -31,6 +40,9 @@ sys.path.insert(0, str(REPO / "tests"))
 
 import test_reciprocity_pulse as tp  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import provenance  # noqa: E402
+
 
 def _pool(values: list[float], ses: list[float], weights: list[float]) -> tuple[float, float]:
     """Mean of independent run estimates weighted by particle count, and its s.e."""
@@ -39,22 +51,49 @@ def _pool(values: list[float], ses: list[float], weights: list[float]) -> tuple[
     return float(np.dot(w, values)), float(np.sqrt(np.sum((w * np.asarray(ses)) ** 2)))
 
 
-def table(dirs: list[Path], ref: int = 64, half_width: float = 0.005) -> str:
-    """Pool every ``n<N>_s<S>.json`` (no tag) under ``dirs`` by sub-step count and
-    print the forward–backward difference and the change against ``ref``. Also the
-    backward particles per count for which the 95% half-width of the change
-    against ``ref`` is ``half_width`` (from the measured per-particle spread)."""
+def _forward_start(r: dict) -> str:
+    conv = r.get("provenance", {}).get("conventions", {})
+    if "forward_start" in conv:
+        return conv["forward_start"]
+    return "zero" if r["args"].get("zero_start") == "True" else provenance.UNRECORDED
 
-    runs: dict[int, list[dict]] = {}
+
+def load_runs(dirs: list[Path], allow_legacy: bool = False) -> list[tuple[Path, dict]]:
+    """The untagged ``trapezoid`` runs under ``dirs`` with both sides and a
+    production forward start (zero-start controls left out), checked before
+    pooling: one record per (sub-steps, device, seed), and one physics revision
+    and set of conventions (``provenance.check_poolable``: records made before
+    these were recorded are refused, unless ``allow_legacy`` and every record is
+    such, an old archive tabulated on its own)."""
+
+    out = []
     for d in dirs:
         for p in sorted(d.glob("n*_s*.json")):
             r = json.loads(p.read_text())
             a = r["args"]
             if a.get("tag") or "backward" not in r or "forward" not in r:
                 continue
-            if a.get("deposition", "trapezoid") != "trapezoid" or a.get("zero_start") == "True":
+            if a.get("deposition", "trapezoid") != "trapezoid" or _forward_start(r) == "zero":
                 continue
-            runs.setdefault(int(r["args"]["n_substeps"]), []).append(r)
+            out.append((p, r))
+    provenance.check_unique(
+        out, lambda r: (int(r["args"]["n_substeps"]), r["args"]["device"], int(r["args"]["seed"]))
+    )
+    provenance.check_poolable(out, allow_legacy=allow_legacy)
+    return out
+
+
+def table(
+    dirs: list[Path], ref: int = 64, half_width: float = 0.005, allow_legacy: bool = False
+) -> str:
+    """Pool every ``n<N>_s<S>.json`` (no tag) under ``dirs`` by sub-step count and
+    print the forward–backward difference and the change against ``ref``. Also the
+    backward particles per count for which the 95% half-width of the change
+    against ``ref`` is ``half_width`` (from the measured per-particle spread)."""
+
+    runs: dict[int, list[dict]] = {}
+    for _, r in load_runs(dirs, allow_legacy):
+        runs.setdefault(int(r["args"]["n_substeps"]), []).append(r)
     stats = {}
     for n, rs in sorted(runs.items()):
         nb = [int(r["args"]["n_back"]) * int(r["args"]["members"]) for r in rs]
@@ -169,13 +208,36 @@ def paired_change(runs_n: list[dict], runs_ref: list[dict], n: int, ref: int) ->
             "text": text}  # fmt: skip
 
 
+def forward_summary(f: tp.ForwardResult) -> dict:
+    """The forward record's fields. The enhancement, its s.e., the reaching count
+    and the 20 group means all come from one contribution array, the trapezoid
+    sampling of the receptor window that the comparison uses (``f.mean`` is its
+    mean); the left rule (production sampling before decision 0036) is kept only
+    as a labelled diagnostic."""
+
+    a = f.a_trap
+    return {
+        "forward": f.mean,
+        "forward_se": f.se,
+        "forward_n": int(a.size),
+        "forward_n_reaching": int((a > 0).sum()),
+        # 20 groups of particles, for pooling with other runs.
+        "forward_groups": [float(g.mean()) for g in np.array_split(a, 20)],
+        "diagnostic_left_rule_forward": float(f.a_left.mean()),
+        "diagnostic_left_rule_forward_se": float(f.a_left.std(ddof=1) / np.sqrt(f.a_left.size)),
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     if argv is None and len(sys.argv) > 1 and sys.argv[1] == "--table":
         rest = sys.argv[2:]
-        ref = 64
-        if rest[:1] == ["--ref"]:
-            ref, rest = int(rest[1]), rest[2:]
-        print(table([Path(p) for p in rest], ref=ref))
+        ref, allow_legacy = 64, False
+        while rest[:1] in (["--ref"], ["--allow-legacy"]):
+            if rest[0] == "--ref":
+                ref, rest = int(rest[1]), rest[2:]
+            else:
+                allow_legacy, rest = True, rest[1:]
+        print(table([Path(p) for p in rest], ref=ref, allow_legacy=allow_legacy))
         return 0
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("out", type=Path)
@@ -186,7 +248,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--n-fwd", type=int, default=1_000_000)
     ap.add_argument("--deposition", default="trapezoid")
     ap.add_argument("--device", default="cpu")
-    ap.add_argument("--zero-start", action="store_true", help="forward starts at u' = 0")
+    ap.add_argument(
+        "--zero-start",
+        action="store_true",
+        help="forward starts at u' = v' = w' = 0 (the private zero-start mode; a control)",
+    )
     ap.add_argument("--no-backward", action="store_true")
     ap.add_argument("--no-forward", action="store_true")
     ap.add_argument("--keep-store", action="store_true")
@@ -199,8 +265,20 @@ def main(argv: list[str] | None = None) -> int:
     args.out.mkdir(parents=True, exist_ok=True)
     name = f"n{args.n_substeps}_s{args.seed}" + (f"_{args.tag}" if args.tag else "")
     case = tp.PULSE
+    forward_start = "zero" if args.zero_start else "random"
+    conventions = {
+        # Backward: the production release timing and start.
+        "backward_release": "nearest node of the global step grid (decision 0036)",
+        "backward_start": "random (decision 0037)",
+        "deposition": args.deposition,
+        # Forward: the receptor sampled by the trapezoid rule over the window's step
+        # times (what 0036's release nodes sample), and the tracer's start.
+        "forward_receptor_sampling": "trapezoid",
+        "forward_start": forward_start,
+    }
     rec: dict = {"name": name, "args": {k: str(v) for k, v in vars(args).items()},
-                 "lpdm": lpdm.__file__, "case": repr(case)}  # fmt: skip
+                 "lpdm": lpdm.__file__, "case": repr(case),
+                 "provenance": provenance.provenance(lpdm.__file__, conventions)}  # fmt: skip
     if not args.no_backward:
         store_dir = args.out / f"bwd_{name}"
         if store_dir.exists():
@@ -227,16 +305,10 @@ def main(argv: list[str] | None = None) -> int:
     if not args.no_forward:
         t = time.perf_counter()
         f = tp.forward_run(case, n_particles=args.n_fwd, n_substeps=args.n_substeps,
-                           seed=1000 * args.seed + 2, eulerian_start=not args.zero_start,
+                           seed=1000 * args.seed + 2, start=forward_start,
                            device=args.device)  # fmt: skip
         rec["forward_seconds"] = time.perf_counter() - t
-        rec["forward"], rec["forward_se"] = f.mean, f.se
-        rec["forward_trap"] = float(f.a_trap.mean())
-        rec["forward_trap_se"] = float(f.a_trap.std(ddof=1) / np.sqrt(f.a_trap.size))
-        rec["forward_n"] = int(f.a_left.size)
-        rec["forward_n_reaching"] = int((f.a_left > 0).sum())
-        # 20 groups of particles, for pooling with other runs.
-        rec["forward_groups"] = [float(g.mean()) for g in np.array_split(f.a_left, 20)]
+        rec.update(forward_summary(f))
         print(name, "forward", f.mean, "+-", f.se, f"({rec['forward_seconds']:.0f} s)",
               flush=True)  # fmt: skip
     (args.out / f"{name}.json").write_text(json.dumps(rec, indent=1) + "\n")
