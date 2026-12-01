@@ -39,6 +39,12 @@
 # OMP_NUM_THREADS (default 8). The environment is the main checkout's
 # scripts/gpu_env.sh (GLIDE_ENV_ROOT), and the model is always run from this
 # checkout's src/ (golden_common.run_glide sets PYTHONPATH).
+#
+# Each CUDA step sources gpu_env.sh and sets GLIDE_COMPILE=1 in a subshell of its
+# own, so nothing leaks into later steps; each CPU step runs with GLIDE_COMPILE=0
+# and fails if its log shows torch.compile enabled. (Until FREEZE2 a CPU step
+# after a CUDA step in one invocation inherited GLIDE_COMPILE=1 and ran compiled,
+# which is not bit-identical to the eager CPU fixture.)
 set -u
 OVERWRITE=()
 if [ "${1:-}" = "--overwrite" ]; then OVERWRITE=(--overwrite); shift; fi
@@ -86,10 +92,21 @@ refuse_existing() {  # <fixture dir>: stop before a run whose fixture would be r
   fi
 }
 
-cuda_env() {
+cuda_env() {  # call only inside a CUDA step's subshell: it changes the environment
   # shellcheck disable=SC1091
   source "$ENV_ROOT/scripts/gpu_env.sh" || exit 1
   export GLIDE_COMPILE=1
+}
+
+cpu() {  # run a CPU step's command eager (never compiled) and without a GPU
+  CUDA_VISIBLE_DEVICES="" GLIDE_COMPILE=0 "$@"
+}
+
+check_uncompiled() {  # <run log>: a CPU step must have run eager
+  if grep -q "torch.compile" "$1"; then
+    echo "$(stamp) $1: the CPU run used torch.compile; CPU fixtures are eager" >&2
+    return 1
+  fi
 }
 
 gpu() {  # run a command under the GPU lock and the timeout (GPU_STEP_TIMEOUT if set)
@@ -102,48 +119,62 @@ for step in "$@"; do
   case $step in
     cpu-smoke)
       refuse_existing tests/golden/smoke_mhd_single_release/cpu
-      CUDA_VISIBLE_DEVICES="" "$PY" scripts/agent/make_golden.py --config $SMOKE --device cpu \
-        --run-dir "$OUT/smoke-cpu" "${OVERWRITE[@]}" ;;
+      cpu "$PY" scripts/agent/make_golden.py --config $SMOKE --device cpu \
+        --run-dir "$OUT/smoke-cpu" "${OVERWRITE[@]}" \
+        && check_uncompiled "$OUT/smoke-cpu.log" ;;
     cpu-smoke-check)
-      CUDA_VISIBLE_DEVICES="" "$PY" scripts/agent/compare_golden.py \
-        tests/golden/smoke_mhd_single_release/cpu --run-dir "$OUT/smoke-cpu-check" \
-        --json "$OUT/smoke-cpu-check.json" | tee "$OUT/smoke-cpu-check.txt" ;;
+      (
+        set -o pipefail
+        cpu "$PY" scripts/agent/compare_golden.py \
+          tests/golden/smoke_mhd_single_release/cpu --run-dir "$OUT/smoke-cpu-check" \
+          --json "$OUT/smoke-cpu-check.json" | tee "$OUT/smoke-cpu-check.txt"
+      ) && check_uncompiled "$OUT/smoke-cpu-check.log" ;;
     cuda-smoke)
       refuse_existing tests/golden/smoke_mhd_single_release/cuda
-      cuda_env
-      gpu "$PY" scripts/agent/make_golden.py --config $SMOKE --device cuda \
-        --run-dir "$OUT/smoke-cuda" "${OVERWRITE[@]}" ;;
+      (
+        cuda_env
+        gpu "$PY" scripts/agent/make_golden.py --config $SMOKE --device cuda \
+          --run-dir "$OUT/smoke-cuda" "${OVERWRITE[@]}"
+      ) ;;
     cuda-smoke-check)
-      cuda_env
-      gpu "$PY" scripts/agent/compare_golden.py tests/golden/smoke_mhd_single_release/cuda \
-        --run-dir "$OUT/smoke-cuda-check" --json "$OUT/smoke-cuda-check.json" \
-        | tee "$OUT/smoke-cuda-check.txt" ;;
+      (
+        set -o pipefail
+        cuda_env
+        gpu "$PY" scripts/agent/compare_golden.py tests/golden/smoke_mhd_single_release/cuda \
+          --run-dir "$OUT/smoke-cuda-check" --json "$OUT/smoke-cuda-check.json" \
+          | tee "$OUT/smoke-cuda-check.txt"
+      ) ;;
     ref)
       refuse_existing tests/golden/ab_multisite_perf/cuda
       # Archive the reference data (outside git) before the 25-min run, and stop if
       # the archive cannot be made and verified: they are then the only copy.
       data_dir=${GLIDE_AGENT_OUTPUTS:-$MAIN/outputs}/golden/ab_multisite_perf/cuda
       keep_superseded "$data_dir" || { echo "$(stamp) archive failed; nothing overwritten" >&2; exit 1; }
-      cuda_env
-      run_rev=$(git rev-parse HEAD)
-      export GLIDE_PHASE_TIMERS_SYNC=1
-      GPU_STEP_TIMEOUT=${GLIDE_REF_GPU_TIMEOUT_S:-$GPU_TIMEOUT} gpu "$PY" scripts/agent/benchmark.py --config $REF --device cuda --output "$OUT/ref" \
-        --json "$OUT/ref.bench.json" > "$OUT/ref.bench.md" || { cat "$OUT/ref.bench.md"; exit 1; }
-      cat "$OUT/ref.bench.md"
-      unset GLIDE_PHASE_TIMERS_SYNC
-      # Re-check right before the overwrite: the archive must still match the data.
-      keep_superseded "$data_dir" || { echo "$(stamp) archive check failed; nothing overwritten" >&2; exit 1; }
-      "$PY" scripts/agent/make_golden.py --config $REF --device cuda --large \
-        --from-output "$OUT/ref" --run-rev "$run_rev" "${OVERWRITE[@]}" ;;
+      (
+        cuda_env
+        run_rev=$(git rev-parse HEAD)
+        export GLIDE_PHASE_TIMERS_SYNC=1
+        GPU_STEP_TIMEOUT=${GLIDE_REF_GPU_TIMEOUT_S:-$GPU_TIMEOUT} gpu "$PY" scripts/agent/benchmark.py --config $REF --device cuda --output "$OUT/ref" \
+          --json "$OUT/ref.bench.json" > "$OUT/ref.bench.md" || { cat "$OUT/ref.bench.md"; exit 1; }
+        cat "$OUT/ref.bench.md"
+        unset GLIDE_PHASE_TIMERS_SYNC
+        # Re-check right before the overwrite: the archive must still match the data.
+        keep_superseded "$data_dir" || { echo "$(stamp) archive check failed; nothing overwritten" >&2; exit 1; }
+        "$PY" scripts/agent/make_golden.py --config $REF --device cuda --large \
+          --from-output "$OUT/ref" --run-rev "$run_rev" "${OVERWRITE[@]}"
+      ) || exit 1 ;;
     ref-check)
-      cuda_env
-      # Phase timers without GPU synchronisation (cheaper), so the run fits the lock.
-      gpu "$PY" scripts/agent/benchmark.py --config $REF --device cuda --output "$OUT/ref-check" \
-        --json "$OUT/ref-check.bench.json" > "$OUT/ref-check.bench.md" \
-        || { cat "$OUT/ref-check.bench.md"; exit 1; }
-      cat "$OUT/ref-check.bench.md"
-      "$PY" scripts/agent/compare_golden.py tests/golden/ab_multisite_perf/cuda \
-        --output "$OUT/ref-check" --json "$OUT/ref-check.json" | tee "$OUT/ref-check.txt" ;;
+      (
+        set -o pipefail
+        cuda_env
+        # Phase timers without GPU synchronisation (cheaper), so the run fits the lock.
+        gpu "$PY" scripts/agent/benchmark.py --config $REF --device cuda --output "$OUT/ref-check" \
+          --json "$OUT/ref-check.bench.json" > "$OUT/ref-check.bench.md" \
+          || { cat "$OUT/ref-check.bench.md"; exit 1; }
+        cat "$OUT/ref-check.bench.md"
+        "$PY" scripts/agent/compare_golden.py tests/golden/ab_multisite_perf/cuda \
+          --output "$OUT/ref-check" --json "$OUT/ref-check.json" | tee "$OUT/ref-check.txt"
+      ) ;;
     *) echo "unknown step $step" >&2; exit 2 ;;
   esac
   rc=${PIPESTATUS[0]}

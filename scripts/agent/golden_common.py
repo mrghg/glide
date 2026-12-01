@@ -280,6 +280,43 @@ def run_glide(
     return rec
 
 
+def compile_on(env: dict[str, str]) -> bool:
+    """Whether ``GLIDE_COMPILE`` in ``env`` turns torch.compile on (as
+    ``lpdm.gpu_engine`` reads it: unset, "", "0", "false" are off)."""
+
+    return env.get("GLIDE_COMPILE", "") not in ("", "0", "false", "False")
+
+
+def env_summary(env: dict[str, str], torch_threads: object = None) -> str:
+    """The settings that change a run's numbers: torch.compile and the threads."""
+
+    compile_ = env.get("GLIDE_COMPILE", "unset")
+    out = (
+        f"GLIDE_COMPILE={compile_} (compile {'on' if compile_on(env) else 'off'}), "
+        f"OMP_NUM_THREADS={env.get('OMP_NUM_THREADS', 'unset')}"
+    )
+    return out + (f", torch threads {torch_threads}" if torch_threads is not None else "")
+
+
+def env_notes(fixture_env: dict[str, str], run_env: dict[str, str]) -> list[str]:
+    """Differences between the fixture's and the run's environment that matter: a
+    compiled run is not bit-identical to an eager one (the FREEZE2 CPU smoke
+    mismatch was a CPU check run with GLIDE_COMPILE=1 left over from a CUDA step)."""
+
+    notes = []
+    if compile_on(fixture_env) != compile_on(run_env):
+        notes.append(
+            f"torch.compile is {'on' if compile_on(run_env) else 'off'} in this run but "
+            f"{'on' if compile_on(fixture_env) else 'off'} in the fixture's (GLIDE_COMPILE)"
+        )
+    if fixture_env.get("OMP_NUM_THREADS") != run_env.get("OMP_NUM_THREADS"):
+        notes.append(
+            f"OMP_NUM_THREADS {run_env.get('OMP_NUM_THREADS', 'unset')} differs from the "
+            f"fixture's {fixture_env.get('OMP_NUM_THREADS', 'unset')}"
+        )
+    return notes
+
+
 _TIME_V_LINE = re.compile(r"^\t(.+?): (.+)$")
 
 
