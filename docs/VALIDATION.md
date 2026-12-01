@@ -702,16 +702,19 @@ the receptor during the window.
   the production backward run sampled the receptor window when this study was
   made (task PULSE, before #91): a release started from the step boundary at
   or below its release time, so the window was sampled at $T_0$ + 3 h + $k$ ·
-  60 s, $k$ = 0…59, and the test's forward tracer still samples it so.
+  60 s, $k$ = 0…59.
   Sampling the window by the trapezoid rule instead (the continuous window)
   lowers the forward value by 0.65–0.67% in every run (measured, same
   particles): rounding release times down to the step grid moved this
   receptor's sampled window half a step early, a 0.7% effect on the predicted
   enhancement. Since decision 0036 (#91) a release starts from the nearest step
   boundary, capped at its window's end, which samples a window whose ends lie
-  on the step grid by the trapezoid rule (decision 0036, derived); the test's forward sampling and the
-  numbers here are not yet updated to it (a re-measure of this study on the
-  0036/0037 code is a FREEZE follow-up).
+  on the step grid by the trapezoid rule (decision 0036, derived), and the
+  test now compares against the forward tracer sampled so (`a_trap`; the left
+  rule is kept as `a_left`). At the FREEZE head the slow tier passes with
+  ratio 1.010, difference +0.97% ± 0.78% (1 s.e.), both reading faults
+  "fail"; the quick tier gives 1.054 (*measured*, one run each). The study's
+  numbers above predate 0036/0037; re-measuring them is a FREEZE follow-up.
 - **Release velocities.** When this study was made the production backward
   release started at $u' = v' = w' = 0$; since decision 0037 (#91) it starts
   from the Eulerian Gaussian at the particle (`HannaScheme.initialize_state`),
