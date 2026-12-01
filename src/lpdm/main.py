@@ -451,7 +451,13 @@ def _step_grid_offset_us(t: datetime, dt_s: float) -> int:
 
 def _step_grid_floor(t: datetime, dt_s: float) -> datetime:
     """The last boundary of the global step grid at or before ``t``: ``t`` itself
-    when it is on the grid (to 1 ms), so an aligned schedule's steps are unchanged."""
+    when it is on the grid (to 1 ms), so an aligned schedule's steps are unchanged.
+
+    "On the grid" is either side of a boundary: a ``t`` less than 1 ms *below* a
+    boundary is returned unchanged, not floored a whole step to the boundary
+    before it, so the result is then off the grid by less than 1 ms. That only affects schedules with sub-millisecond start times
+    (the configuration's times are whole seconds); it keeps a start computed with
+    float rounding just below a boundary on that boundary's steps."""
 
     off = _step_grid_offset_us(t, dt_s)
     return t if off == 0 else t - timedelta(microseconds=off)
