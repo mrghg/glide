@@ -3,8 +3,9 @@
     PYTHONPATH=src python scripts/validation/reciprocity/run_hx.py OUT_DIR \
         --n-substeps N --seed S [--n-back N_PER_MEMBER --members K] [--n-fwd N] \
         [--device cpu|cuda] [--shift M] [--fwd-shift M] [--boxes 500,1000,2000] \
-        [--chunk N] [--no-backward] [--no-forward] [--tag TAG]
-    PYTHONPATH=src python scripts/validation/reciprocity/run_hx.py --table [--ref N] DIR [DIR ...]
+        [--chunk N] [--start production|zero] [--no-backward] [--no-forward] [--tag TAG]
+    PYTHONPATH=src python scripts/validation/reciprocity/run_hx.py --table [--ref N] \
+        [--start production|zero] DIR [DIR ...]
     PYTHONPATH=src python scripts/validation/reciprocity/run_hx.py --summary [--ref N] DIR [DIR ...]
 
 The backward run goes through the production run path (``lpdm.main._run``) and
@@ -12,8 +13,14 @@ writes ``OUT_DIR/bwd_<name>/footprints.zarr``; ``--shift`` plants the
 shifted-column fault in it (CPU only). The steady prediction per patch is read
 from that store (``tests/test_reciprocity_hx.py::predict_steady``). The forward
 runs are ``forward_steady``, one per patch; ``--fwd-shift`` shifts the column
-the forward turbulence reads. Writes ``OUT_DIR/<name>.json``,
-``<name>`` = ``n<N>_s<S>[_<TAG>]``.
+the forward turbulence reads. ``--start`` is how the backward releases start
+(``test_reciprocity_hx.release_start``): ``production``, the real initializer
+(decision 0037), or ``zero``, the historical control. Writes
+``OUT_DIR/<name>.json``, ``<name>`` = ``n<N>_s<S>[_<TAG>]``, with the source SHA,
+the physics revision and the conventions, the start among them
+(``provenance.py``); ``--table`` and ``--summary`` select runs by their recorded
+start, label the columns with it, and refuse records without one (made before
+FREEZE2) or with a different physics revision.
 """
 
 from __future__ import annotations
@@ -33,23 +40,47 @@ sys.path.insert(0, str(REPO / "tests"))
 
 import test_reciprocity_hx as hx  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import provenance  # noqa: E402
+
+# Table labels of the backward starts (``--start``, ``hx.release_start``).
+START_LABELS = {
+    "production": "production start (Eulerian Gaussian, decision 0037)",
+    "zero": "zero start (u′ = v′ = w′ = 0, historical control)",
+}
+
 
 def _pool(values, ses, weights) -> tuple[float, float]:
     w = np.asarray(weights, dtype=float) / np.sum(weights)
     return float(np.dot(w, values)), float(np.sqrt(np.sum((w * np.asarray(ses)) ** 2)))
 
 
-def _load(dirs: list[Path], eulerian: bool = False) -> list[dict]:
-    """Every run under ``dirs``; with ``eulerian``, only those whose backward
-    releases started from the Eulerian Gaussian (else only production starts)."""
+def _backward_start(path: Path, r: dict) -> str:
+    """The recorded backward start. Records made before it was recorded (#90's)
+    are refused: there ``eulerian_release`` False meant a zero start before #91 and
+    the production start after it, so the record cannot say which it was."""
+
+    conv = r.get("provenance", {}).get("conventions", {})
+    if "backward_start" not in conv:
+        raise ValueError(
+            f"{path}: no recorded start convention (made before FREEZE2); tabulate it "
+            "with the run_hx.py of the revision that made it"
+        )
+    return conv["backward_start"]
+
+
+def _load(dirs: list[Path], start: str = "production") -> list[dict]:
+    """Every run under ``dirs`` whose backward releases had ``start``, checked to
+    share one physics revision and set of conventions."""
 
     out = []
     for d in dirs:
         for p in sorted(d.glob("n*_s*.json")):
             r = json.loads(p.read_text())
-            if bool(r["args"].get("eulerian_release", False)) == eulerian:
-                out.append(r)
-    return out
+            if _backward_start(p, r) == start:
+                out.append((p, r))
+    provenance.check_poolable(out)
+    return [r for _, r in out]
 
 
 def _case_of(runs: list[dict]) -> hx.HxCase:
@@ -158,8 +189,8 @@ def _paired_lines(runs: list[dict], patches, ref: int, label: str) -> list[str]:
     return out + [""]
 
 
-def table(dirs: list[Path], ref: int = 64, eulerian: bool = False) -> str:
-    runs = _load(dirs, eulerian)
+def table(dirs: list[Path], ref: int = 64, start: str = "production") -> str:
+    runs = _load(dirs, start)
     case = _case_of(runs)
     box = f"{case.box_m:g}"
     groups: dict[tuple, list[dict]] = {}
@@ -248,21 +279,27 @@ def table(dirs: list[Path], ref: int = 64, eulerian: bool = False) -> str:
                              f"{f['mean'] * 1e9:.4f} ± {f['se'] * 1e9:.4f} | {c} |")  # fmt: skip
     lines.append("")
     prod = [r for r in runs if not r["args"].get("shift") and not r["args"].get("fwd_shift")]
-    lines += _paired_lines(prod, case.patches, ref, "production" if not eulerian else "Eulerian")
+    lines += _paired_lines(prod, case.patches, ref, START_LABELS[start])
     return "\n".join(lines)
 
 
 def summary(dirs: list[Path], ref: int = 64, box: str | None = None) -> str:
-    """Per patch and sub-step count: the backward prediction with production
-    releases (u' = v' = w' = 0) and with Eulerian releases, the production forward
-    (column at each particle, ``box`` m receptor box, the case default if None),
-    their relative differences, and each against ``ref`` sub-steps."""
+    """Per patch and sub-step count: the backward prediction with the zero-start
+    control (u' = v' = w' = 0) and with the production start (decision 0037), the
+    forward (column at each particle, ``box`` m receptor box, the case default if
+    None), their relative differences, and each against ``ref`` sub-steps. The
+    start of each run is the one its record states (``--start``); both groups
+    must share one physics revision."""
 
-    prod, eul = _load(dirs, False), _load(dirs, True)
+    zero, prod = _load(dirs, "zero"), _load(dirs, "production")
+    revisions = {json.dumps(r["provenance"]["physics_revision"]) for r in zero + prod}
+    if len(revisions) > 1:
+        raise ValueError(f"runs from several physics revisions: {sorted(revisions)}")
+    zero = [r for r in zero if not r["args"].get("shift") and not r["args"].get("fwd_shift")]
     prod = [r for r in prod if not r["args"].get("shift") and not r["args"].get("fwd_shift")]
-    case = _case_of(prod + eul)
+    case = _case_of(prod + zero)
     box = box or f"{case.box_m:g}"
-    counts = sorted({int(r["args"]["n_substeps"]) for r in prod + eul})
+    counts = sorted({int(r["args"]["n_substeps"]) for r in prod + zero})
 
     def by_n(runs, side, patch, n):
         return pooled([r for r in runs if int(r["args"]["n_substeps"]) == n], side, patch, box)
@@ -280,34 +317,35 @@ def summary(dirs: list[Path], ref: int = 64, box: str | None = None) -> str:
 
     lines = [
         f"Forward receptor box: {box} m. The 'vs {ref}' columns treat runs as independent;"
-        " use the paired changes below.",
+        " use the paired changes below. B_z: backward, "
+        f"{START_LABELS['zero']}; B_p: backward, {START_LABELS['production']}.",
         "",
     ]
     for patch in case.patches:
         lines += [
             f"### {patch} patch",
             "",
-            "| sub-steps | backward, w′=0 release (ppb) | backward, Eulerian release (ppb) "
-            "| forward (ppb) | (B₀ − F)/F | (B_E − F)/F | B₀ vs "
-            f"{ref} | B_E vs {ref} | F vs {ref} |",
+            "| sub-steps | backward, zero start (ppb) | backward, production start (ppb) "
+            "| forward (ppb) | (B_z − F)/F | (B_p − F)/F | B_z vs "
+            f"{ref} | B_p vs {ref} | F vs {ref} |",
             "|---|---|---|---|---|---|---|---|---|",
         ]
         r0 = {
-            "b0": by_n(prod, "backward", patch, ref),
-            "be": by_n(eul, "backward", patch, ref),
-            "f": by_n(prod, "forward", patch, ref),
+            "bz": by_n(zero, "backward", patch, ref),
+            "bp": by_n(prod, "backward", patch, ref),
+            "f": by_n(zero + prod, "forward", patch, ref),
         }
         for n in counts:
-            b0 = by_n(prod, "backward", patch, n)
-            be = by_n(eul, "backward", patch, n)
-            f = by_n(prod, "forward", patch, n)
-            cols = [str(n), ppb(b0), ppb(be), ppb(f), rel(b0, f), rel(be, f)]
-            for e, k in ((b0, "b0"), (be, "be"), (f, "f")):
+            bz = by_n(zero, "backward", patch, n)
+            bp = by_n(prod, "backward", patch, n)
+            f = by_n(zero + prod, "forward", patch, n)
+            cols = [str(n), ppb(bz), ppb(bp), ppb(f), rel(bz, f), rel(bp, f)]
+            for e, k in ((bz, "bz"), (bp, "bp"), (f, "f")):
                 cols.append("—" if n == ref else rel(e, r0[k]))
             lines.append("| " + " | ".join(cols) + " |")
         lines.append("")
-    lines += _paired_lines(prod, case.patches, ref, "production release")
-    lines += _paired_lines(eul, case.patches, ref, "Eulerian release")
+    lines += _paired_lines(zero, case.patches, ref, START_LABELS["zero"])
+    lines += _paired_lines(prod, case.patches, ref, START_LABELS["production"])
     return "\n".join(lines)
 
 
@@ -339,14 +377,19 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-backward", action="store_true")
     ap.add_argument("--no-forward", action="store_true")
     ap.add_argument("--keep-store", action="store_true")
-    ap.add_argument("--eulerian-release", action="store_true")
+    ap.add_argument(
+        "--start",
+        choices=hx.BACKWARD_STARTS,
+        default="production",
+        help="backward release start: production (decision 0037) or zero (historical control)",
+    )
     ap.add_argument("--tag", default="")
     args = ap.parse_args(argv)
     if args.summary:
         print(summary(args.dirs, args.ref))
         return 0
     if args.table:
-        print(table(args.dirs, args.ref, args.eulerian_release))
+        print(table(args.dirs, args.ref, args.start))
         return 0
     logging.basicConfig(level=logging.WARNING)
     out = args.dirs[0]
@@ -354,8 +397,14 @@ def main(argv: list[str] | None = None) -> int:
     name = f"n{args.n_substeps}_s{args.seed}" + (f"_{args.tag}" if args.tag else "")
     import lpdm
 
+    conventions = {
+        "backward_release": "nearest node of the global step grid (decision 0036)",
+        "backward_start": args.start,
+        "forward_start": "Eulerian Gaussian (forward_steady)",
+    }
     rec: dict = {"args": vars(args) | {"dirs": [str(d) for d in args.dirs]},
-                 "lpdm": lpdm.__file__}  # fmt: skip
+                 "lpdm": lpdm.__file__,
+                 "provenance": provenance.provenance(lpdm.__file__, conventions)}  # fmt: skip
     case = hx.CASES[args.case]
     if args.dt:
         case = hx.replace(case, dt_s=args.dt)
@@ -364,7 +413,7 @@ def main(argv: list[str] | None = None) -> int:
         store = hx.backward_run(
             case, out / f"bwd_{name}", n_particles=args.n_back, n_members=args.members,
             seed=1000 * args.seed + 1, n_substeps=args.n_substeps, column_shift_m=args.shift,
-            eulerian=args.eulerian_release, device=args.device,
+            start=args.start, device=args.device,
         )  # fmt: skip
         rec["backward"] = {}
         for pname, patch in case.patches.items():

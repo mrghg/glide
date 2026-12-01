@@ -716,7 +716,11 @@ the receptor during the window.
   boundary, capped at its window's end, which samples a window whose ends lie
   on the step grid by the trapezoid rule (decision 0036, derived), and the
   test now compares against the forward tracer sampled so (`a_trap`; the left
-  rule is kept as `a_left`). At the FREEZE head the slow tier passes with
+  rule is kept as `a_left`, and `run_pulse.py` records it only as a labelled
+  diagnostic: since FREEZE2 its reaching count and group means come from
+  `a_trap`, as its enhancement does, and each record carries the source SHA,
+  the physics revision and the conventions, which `--table` requires to agree
+  before it pools runs). At the FREEZE head the slow tier passes with
   ratio 1.010, difference +0.97% ± 0.78% (1 s.e.), both reading faults
   "fail"; the quick tier gives 1.054 (*measured*, one run each). The study's
   numbers above predate 0036/0037; re-measuring them is a FREEZE follow-up.
@@ -731,7 +735,10 @@ the receptor during the window.
   are in the receptor volume at one or more sample times (`forward_n_reaching`,
   every run), and 18.0% of the backward particles are in the source cells'
   0–40 m layer at the end of a step during the pulse (16 sub-steps,
-  100,000 particles, `pulse_coverage.py`; measured). The per-particle relative
+  100,000 particles, `pulse_coverage.py`; measured before the merged trapezoid
+  deposit, which the script now hooks: a particle counts when it is in the
+  cells at a node with an active half step there overlapping the pulse, and a
+  run with no node deposit is an error, not zero). The per-particle relative
   spread of the backward prediction is 2.7–3.2.
 - **Counting rule.** With `endpoint` counting instead of `trapezoid` (same
   seed, so the same trajectories) the prediction is 0.264% ± 0.025% lower
@@ -883,7 +890,11 @@ production start until decision 0037 (#91); $B_E$ the same run
 with releases started from the Eulerian Gaussian (a diagnostic patch of
 `initialize_state`, `eulerian_release`: the start the reciprocity theorem
 assumes, and the forward tracer's, which production uses since decision
-0037).
+0037). These columns are for the recorded revision only: after 0037 the old
+switch no longer gave a zero start, so since FREEZE2 `run_hx.py --start
+production|zero` selects the real initializer or the private zero-start mode
+(checked zero at each particle's first active step), records it, labels the
+columns with it, and refuses records that do not state it.
 
 Near case, upwind patch (shallow $h$):
 

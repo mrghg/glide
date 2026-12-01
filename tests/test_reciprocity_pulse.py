@@ -53,8 +53,11 @@ M = F·|S|·T_e enters as F·T_e and no cell area is needed.
 Eulerian Gaussian (decision 0037, ``HannaScheme.initialize_state``; before it
 at u′ = v′ = w′ = 0), and so does the forward tracer (an emitted tracer takes
 the velocity of the air it is emitted into, and the theorem of physics.md §4
-assumes it at both ends). ``forward_run(..., eulerian_start=False)`` measures
-the effect of a zero forward start on this source–receptor pair.
+assumes it at both ends): ``forward_run(..., start="random")`` uses that same
+initializer, after seeding. ``start="zero"`` is the historical control: the
+private zero-start mode (``HannaScheme._zero_start``), checked to be exactly
+zero at each particle's first step, measuring the effect of a zero forward
+start on this source–receptor pair.
 
 What this does not test: real meteorology, terrain, convection (off) and
 horizontal inhomogeneity of the met.
@@ -72,7 +75,7 @@ import numpy as np
 import pytest
 import torch
 import xarray as xr
-from test_reciprocity import LAT0, LON0, T0, _negated_wind, eulerian_sigmas
+from test_reciprocity import LAT0, LON0, T0, _negated_wind
 from test_reciprocity_moving_h import CHANNELS, MetProfile, _window_at, moving_h_windows
 
 from lpdm.air_density import ParticleDryAirDensity
@@ -367,13 +370,16 @@ class ForwardResult:
         return float(self.a_trap.std(ddof=1) / math.sqrt(self.a_trap.size))
 
 
+FORWARD_STARTS = ("random", "zero")
+
+
 def forward_run(
     case: PulseCase,
     *,
     n_particles: int,
     n_substeps: int,
     seed: int,
-    eulerian_start: bool = True,
+    start: str = "random",
     device: str = "cpu",
 ) -> ForwardResult:
     """Emit tracer over the pulse and count its mixing ratio at the receptor.
@@ -386,13 +392,22 @@ def forward_run(
     the wind negated, then ``HannaScheme.step`` in forward mode, the met at
     t + dt/2) for the particles emitted by t. The scheme is built from the
     production configuration (``_scheme_kwargs``), so meander and every Hanna
-    option are as in the backward run."""
+    option are as in the backward run.
 
+    ``start``: ``"random"``, the production start (decision 0037: the scheme's
+    ``initialize_state``, drawn after seeding, so a seed gives one start whatever
+    the ambient random state); ``"zero"``, the historical control at
+    u′ = v′ = w′ = 0 (the private ``_zero_start`` mode), asserted exactly zero at
+    each particle's first step."""
+
+    if start not in FORWARD_STARTS:
+        raise ValueError(f"start must be one of {FORWARD_STARTS}, not {start!r}")
     dt = float(case.dt_s)
     cfg = pulse_config(case, "unused", n_particles=1, n_members=1, seed=0, n_substeps=n_substeps)
     # The dynamic step path on every device: on CUDA the static path folds the
     # advection into the step, and this loop advects separately.
     scheme = get_scheme(cfg.turbulence.scheme, **_scheme_kwargs(cfg), static_substeps=False)
+    scheme._zero_start = start == "zero"
     scheme.bind_met_interval(3600)
     windows = moving_h_windows(case.profile)
     advect_windows = [_negated_wind(w) for w in windows]
@@ -420,10 +435,11 @@ def forward_run(
     particles[:, 3] = 1.0 / n_particles
     particles = particles.to(dev)
     start_xy = particles[:, :2].clone()
-    state = scheme.initialize_state(n_particles, device=dev, dtype=torch.float32)
+    # Seed first: the random start draws from the default generator.
     torch.manual_seed(seed)
     if dev.type == "cuda":
         torch.cuda.manual_seed_all(seed)
+    state = scheme.initialize_state(n_particles, device=dev, dtype=torch.float32)
 
     acc = torch.zeros(n_particles, dtype=torch.float64, device=dev)
     s_first = torch.zeros_like(acc)
@@ -449,16 +465,15 @@ def forward_run(
     for i in range(i_r1):
         t_i = case.emission_t[0] + i * dt
         if i <= n_e:
-            new = cohort_d == i
-            k, a = _window_at(windows, t_i)
-            sig = eulerian_sigmas(scheme, windows[k], particles[new, :3], engine, t_alpha=a)
-            nn = int(new.sum())
-            if eulerian_start:
-                g = torch.randn(nn, 3, generator=gen).to(dev)
-                state["u_prime"][new] = sig[:, 0] * g[:, 0]
-                state["v_prime"][new] = sig[:, 1] * g[:, 1]
-                state["w_prime"][new] = sig[:, 2] * g[:, 2]
-                state["sigma_last"][new] = sig
+            if start == "zero":
+                # The cohort's first active step: its velocities must be exactly 0.
+                new = cohort_d == i
+                first = torch.stack([state[n][new] for n in ("u_prime", "v_prime", "w_prime")])
+                if bool(first.any()):
+                    raise AssertionError(
+                        f"zero start is not zero at cohort {i}'s first step: "
+                        f"max |u'| {float(first.abs().max()):.3g}"
+                    )
             emitted_upto = i
         active = cohort_d <= emitted_upto
         t_cursor = T0 + timedelta(seconds=t_i + dt)  # the step's later end
@@ -766,3 +781,44 @@ def test_verdict_with_no_forward_arrivals_is_insufficient() -> None:
     c2 = PulseComparison(c.backward, ForwardResult(a_left=a, a_trap=a, n_steps=120))
     assert _verdict(c2) == "insufficient"
     assert c2.summary()["n_reaching"] == 100 and c2.summary()["ratio"] is not None
+
+
+_TINY_FORWARD = {"n_particles": 2_000, "n_substeps": 4, "seed": 5}
+
+
+def test_forward_start_depends_on_the_seed_alone() -> None:
+    """Default suite, seconds: the forward tracer's start is set by its seed, not
+    the ambient random state (the #91 review: the state was drawn before seeding,
+    so a "zero start" kept random normals that changed with the ambient seed).
+    For each start, two runs with the same seed after different ambient seeds are
+    identical; the zero start passes its first-active-step check (u′ = v′ = w′ =
+    0 exactly), and differs from the random start."""
+
+    out = {}
+    for start in FORWARD_STARTS:
+        runs = []
+        for ambient in (1, 2):
+            torch.manual_seed(ambient)
+            runs.append(forward_run(PULSE, start=start, **_TINY_FORWARD).a_trap)
+        np.testing.assert_array_equal(runs[0], runs[1])
+        out[start] = runs[0]
+    assert not np.array_equal(out["random"], out["zero"])
+    with pytest.raises(ValueError, match="start must be one of"):
+        forward_run(PULSE, start="eulerian", **_TINY_FORWARD)
+
+
+def test_forward_zero_start_check_catches_a_nonzero_start(monkeypatch) -> None:
+    """The first-active-step check is live: a zero-start mode whose state is not
+    zero (here, the random draws kept, as the review found) fails it."""
+
+    from lpdm.turbulence.hanna import HannaScheme
+
+    original = HannaScheme.initialize_state
+
+    def leaky(self, n_particles, *, device, dtype):
+        self._zero_start = False
+        return original(self, n_particles, device=device, dtype=dtype)
+
+    monkeypatch.setattr(HannaScheme, "initialize_state", leaky)
+    with pytest.raises(AssertionError, match="zero start is not zero"):
+        forward_run(PULSE, start="zero", **_TINY_FORWARD)
