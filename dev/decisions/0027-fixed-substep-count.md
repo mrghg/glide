@@ -159,7 +159,8 @@ the default is the error on what an inversion uses.
   asserts its regression bound (≥ 0.8 of the cells agree, sum in 0.99–1.05)
   before the imperative xfail; the marker stays, with its reason updated to
   this evidence, because a seeded pass with a +0.7% excess is not a reliable
-  pass.
+  pass. The entrained receptor, which passes seed 0 by one cell, has the same
+  treatment (its own bound, sum 0.95–1.05).
 - *Fallback:* **64**, within about 0.4% of 128 on the pulse (−0.37%, 95%
   interval −0.77 to +0.03%), at a higher step cost (the sub-step loop's trip
   count doubles; argued, not benchmarked here).

@@ -640,7 +640,7 @@ horizontally uniform column.
 | Test | Asserts |
 | --- | --- |
 | `test_backward_is_not_the_mirror_of_forward_when_h_moves` | default suite, about 10 s: with the met held steady the backward run is bit for bit the mirrored forward run; with the moving-$h$ met the two differ (median height difference > 10 m after 20 steps). It checks the harness's design (that the case is not a mirror), not `src/` |
-| `test_moving_h_backward_footprint_equals_forward_concentration` (slow, 2 receptors) | **release check**, the plan's criteria at the default sub-step count (32 for v1, decision 0027; 16 before 30 Nov 2026), seed 0, the backward runs started as production starts them (`production_start`, decision 0037; the harness's Eulerian start before Dec 2026). The surface receptor is an expected failure (non-strict `pytest.xfail`, called only after a regression bound passes: ≥ 0.8 of the cells agree and the sum ratio in 0.99–1.05). On the RERUN code it passes all 3 seeds at 32 (0.939–0.943 agree, sums 0.999–1.013; seed 0 0.943 / 1.007), but its pooled sum excess is +0.68% ± 0.39% and a correct model fails one case 10–14% of the time, so it is not a reliable pass and the marker stays. The entrained receptor passes seed 0 at 32 with 0.912 of the cells agreeing, near the 0.9 line: a change to the random streams can fail it by chance; report it, do not retune |
+| `test_moving_h_backward_footprint_equals_forward_concentration` (slow, 2 receptors) | **release check**, the plan's criteria at the default sub-step count (32 for v1, decision 0027; 16 before 30 Nov 2026), seed 0, the backward runs started as production starts them (`production_start`, decision 0037; the harness's Eulerian start before Dec 2026). Both receptors are expected failures (non-strict `pytest.xfail`, called only after a regression bound passes: ≥ 0.8 of the cells agree and the sum ratio in 0.99–1.05 for the surface, 0.95–1.05 for the entrained receptor, against 0.882–1.000 and 0.967–1.013 measured for the entrained receptor over every run at 16–64; the bound fails both planted faults). On the RERUN code both pass all 3 seeds at 32 (surface 0.939–0.943 agree, sums 0.999–1.013; seed 0: surface 0.943 / 1.007, entrained 0.912 / 1.002, 31 of 34 cells), but a correct model fails one seeded case 10–14% of the time, the surface sum is +0.68% ± 0.39% high, and the entrained seed passes by one cell, so neither is a reliable pass. Report any xfail explicitly, do not retune |
 | `test_moving_h_reciprocity_fails_when_the_time_handling_is_broken` (slow, 2 faults) | the criteria fail without the carry and with the met's time axis reversed in the backward run, on an adequately sampled comparison (verdict "fail", not "insufficient") |
 | `test_empty_selection_is_insufficient_not_a_detected_fault`, `test_one_surviving_cell_is_insufficient_even_if_it_agrees`, `test_verdict_needs_cells_and_sensitivity_coverage` | default suite, deterministic (the result class on synthetic maps, no particles): an empty or one-cell selection is "insufficient", neither a pass nor a detected fault; 20 agreeing cells pass and 19 do not; more than 10% excluded sensitivity turns an agreeing comparison into "insufficient" but leaves a disagreeing one a detected fault |
 
@@ -1206,8 +1206,9 @@ degrades to eager rather than killing the run.
 **Reciprocity at the defaults.** The forward–backward reciprocity test (§3,
 task A6) confirms the backward *sign construction* exactly (pathwise, bit for
 bit) and through its companions. Beyond the signs it tests the transfer
-symmetry of the scheme both directions share, and at the shipped 16 sub-steps
-that does not pass the validation plan's criteria in every case: near the
+symmetry of the scheme both directions share, and at 16 sub-steps (the
+default until 30 Nov 2026; at the default 32 the moving-$h$ cases pass on 3 of 3
+seeds, §3 RERUN) that does not pass the validation plan's criteria in every case: near the
 ground by the scheme's near-surface well-mixed error (about 2%), and near a
 stable boundary-layer top by the drift defect at the $\sigma_w$ floor that
 decision 0030 (merged) addresses; at row level a first-order sub-step

@@ -33,10 +33,23 @@
     and then matches the RERUN study; xfail kept, because at 32 one seed passes or fails near the
     0.9 line by chance (Eulerian 2/3, production 3/3 pass, same law) with a +0.7% ± 0.4% excess,
     so removing it would give a test that a harmless change to the random streams could fail.
-- handoff: the entrained receptor passes seed 0 at 32 with 0.912 of the cells agreeing (0.9 is the
-  line) and has no xfail guard; a change to the random streams can fail it by chance.
+- review (independent review of #95, 1 Dec):
+  - Entrained receptor: it passed seed 0 at 32 by one cell (31 of 34) with no guard, so a change
+    to the random streams had a 10-14% chance of failing it for a correct model. It now has the
+    surface case's treatment: a regression bound (≥ 0.8 agree, sum 0.95-1.05; measured over every
+    entrained run at 16-64: agree 0.882-1.000, sums 0.967-1.013) and a non-strict imperative xfail.
+    The bound still fails both planted faults (no carry 0.38-0.40 agree; met reversed 0.12, sums
+    0.87-0.89). A 2-of-3-seed rule was rejected: 3x the slow test's cost (~40 min at 4 threads)
+    for both cases.
+  - Planted-fault wording: the production start without the carry is scaled only by Langevin
+    relaxation over T_L (not "never scaled"); keeping the Eulerian start is the conservative choice.
+  - Stale "16": module docstring Results now lead with RERUN at 32; STATUS.md and VALIDATION.md
+    "shipped 16" sentences say 32 (and that the other outstanding items were measured at 16).
+- handoff: release reporting must list either receptor's xfail explicitly.
 - proposed follow-ups: a multi-seed slow test (e.g. pass if ≥ 2 of 3 seeds pass) would give a
   false-fail rate of a few % for a correct model instead of 10–14% per seed, at 3x the cost.
 - reference issues: none
-- incidents: the slow test and the RERUN study used different backward starts (same law, different
+- incidents: own: the first version of this PR left the entrained case one cell from a hard
+  failure with no guard; caught by the independent review, fixed in the same PR.
+  The slow test and the RERUN study used different backward starts (same law, different
   draws), so the RERUN 0/9 did not describe the test; caught by the external review of PR #93.
