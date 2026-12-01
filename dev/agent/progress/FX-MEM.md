@@ -39,12 +39,24 @@
     0.497 GiB against the same log `peak=1.01 GiB`. Wall 20:58 (shared node, cold compile).
     The zarr "Event loop is closed" tracebacks at interpreter exit are pre-existing (also in
     FIXREGEN's parity logs); exit status 0.
+- review (independent review of #94, 1 Dec): the fake allocator returned a phase's whole peak as
+  soon as the phase began, and the largest peak was in the first of two batches, so reading the
+  mark after the batch reset (F1) or dropping the final read (F2) still passed. Fixed: the fake's
+  high-water mark is set to the current 0.8 GiB at each reset and rises to the batch's peak only
+  when the batch runs (its particles are generated, after the reset); cases with the first and
+  with the last batch largest (`log_every_steps=0`), plus one logged. Measured, planted in
+  `main.py` one at a time: F1 (read after the reset) fails `[first-batch-largest]`; F2 (no final
+  read) fails `[last-batch-largest]`; F3 (`observe` not folding the mark) fails the guard-abort test.
+  `tests/test_main_runtime.py tests/test_golden_harness.py`: 114 passed (CPU); ruff clean.
 - handoff: earlier device "peaks" from run_metadata.json / benchmark.py (A1, WM, FIXREGEN,
   CONVMEM, benchmark tables) under-report; figures read from the log's `peak=` are fine.
 - proposed follow-ups: `peak_rss_bytes` is also a sampled VmRSS; VmHWM (or ru_maxrss) would give
   the process high-water mark. Decision records 0029 (1.51 vs 1.42 GiB) and 0034 (1.01 vs 0.98
   GiB) quote device peaks whose source (log or metadata) was not checked here.
 - reference issues: none
-- incidents: run_metadata.json's `peak_device_allocated_bytes` under-reported the device peak ~4x
+- incidents: own: the first version of the new tests could not catch two of the wiring faults
+  they were written for (F1, F2 above), because the fake allocator's peak did not grow during the
+  batch; caught by the independent review of #94, fixed in the same PR.
+  run_metadata.json's `peak_device_allocated_bytes` under-reported the device peak ~4x
   since it was introduced (sampled current allocation, not the high-water mark); caught by
   CONVMEM's probe comparing `max_memory_allocated` and noted by FIXREGEN; fixed here.

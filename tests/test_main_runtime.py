@@ -2203,24 +2203,34 @@ GIB = 2**30
 
 class _FakeAllocator:
     """CUDA's allocator counters, scripted. ``memory_allocated`` (sampled at step
-    boundaries) stays at 0.8 GiB while the high-water mark holds a transient peak per
-    phase: ``phase_peaks_gib`` lists the setup's, then each batch's, and
-    ``reset_peak_memory_stats`` (at each batch start) moves to the next phase. The
-    numbers are those of the FIXREGEN reference run (0.85 GiB recorded, 3.38 GiB real)."""
+    boundaries) stays at 0.8 GiB. The high-water mark is that of a real allocator:
+    ``reset_peak_memory_stats`` sets it to the current 0.8 GiB, and it rises to the
+    batch's transient peak only once the batch runs (here, when the batch's particles
+    are generated, after the reset). So a read just after a reset sees 0.8 GiB, not the
+    peak to come, and a batch's peak is lost unless read before the next reset.
+    ``phase_peaks_gib`` lists the setup's peak, then each batch's. The numbers are those
+    of the FIXREGEN reference run (0.85 GiB recorded, 3.38 GiB real)."""
+
+    CURRENT = int(0.8 * GIB)
 
     def __init__(self, phase_peaks_gib: list[float]) -> None:
         self.phase_peaks = phase_peaks_gib
         self.phase = 0
+        self.high_water = int(phase_peaks_gib[0] * GIB)  # the setup has run
 
     def current(self, device: torch.device) -> tuple[int, int]:
-        return int(0.8 * GIB), int(5.0 * GIB)
+        return self.CURRENT, int(5.0 * GIB)
 
     def peak(self, device: torch.device) -> tuple[int, int]:
-        p = self.phase_peaks[min(self.phase, len(self.phase_peaks) - 1)]
-        return int(p * GIB), int((p + 2.0) * GIB)
+        return self.high_water, self.high_water + int(2.0 * GIB)
 
     def reset(self, device: torch.device) -> None:
         self.phase += 1
+        self.high_water = self.CURRENT
+
+    def batch_runs(self) -> None:
+        peak = int(self.phase_peaks[self.phase] * GIB)
+        self.high_water = max(self.high_water, peak)
 
 
 def _install_fake_allocator(monkeypatch, phase_peaks_gib: list[float]) -> _FakeAllocator:
@@ -2230,6 +2240,13 @@ def _install_fake_allocator(monkeypatch, phase_peaks_gib: list[float]) -> _FakeA
     monkeypatch.setattr(main, "_device_memory_bytes", fake.current)
     monkeypatch.setattr(main, "_device_peak_bytes", fake.peak)
     monkeypatch.setattr(main, "_reset_device_peak", fake.reset)
+    generate = main.generate_batch_particles
+
+    def generate_and_allocate(*args, **kwargs):
+        fake.batch_runs()
+        return generate(*args, **kwargs)
+
+    monkeypatch.setattr(main, "generate_batch_particles", generate_and_allocate)
     return fake
 
 
@@ -2237,29 +2254,34 @@ def _with_memory(cfg: RunConfig, **memory: object) -> RunConfig:
     return cfg.model_copy(update={"memory": cfg.memory.model_copy(update=memory)})
 
 
-@pytest.mark.parametrize("log_every_steps", [0, 1])
+@pytest.mark.parametrize(
+    ("batch_peaks_gib", "log_every_steps"),
+    [([4.2, 3.3], 0), ([3.3, 4.2], 0), ([4.2, 3.3], 1)],
+    ids=["first-batch-largest", "last-batch-largest", "first-largest-logged"],
+)
 def test_peak_device_memory_is_the_allocator_high_water_mark_over_batches(
-    tmp_path: Path, monkeypatch, log_every_steps: int
+    tmp_path: Path, monkeypatch, batch_peaks_gib: list[float], log_every_steps: int
 ) -> None:
     """``peak_device_allocated_bytes`` is the largest per-batch high-water mark
-    (``max_memory_allocated``, read before each per-batch reset), not the largest
-    step-boundary sample of ``memory_allocated``, which misses the transients inside a
-    step: it recorded 0.7-0.85 GiB on runs whose batch peaks were 3.3-4.2 GiB. The
-    first batch holds the largest peak, so it must be read before the second batch's
-    reset; with ``log_every_steps=0`` nothing else reads it."""
+    (``max_memory_allocated``), not the largest step-boundary sample of
+    ``memory_allocated``, which misses the transients inside a step: it recorded
+    0.7-0.85 GiB on runs whose batch peaks were 3.3-4.2 GiB. With ``log_every_steps=0``
+    only the batch-boundary and final reads see the mark: the first batch's peak is lost
+    if it is read after the second batch's reset instead of before, the last batch's if
+    it is not read before the metadata is written."""
 
     cfg = _make_periodic_config(
         output_uri=str(tmp_path / "out"), n_releases=4, max_releases_per_batch=2
     )
     cfg = _with_memory(cfg, log_every_steps=log_every_steps)
-    fake = _install_fake_allocator(monkeypatch, [0.5, 4.2, 3.3])
+    fake = _install_fake_allocator(monkeypatch, [0.5, *batch_peaks_gib])
     metadata = _run(cfg, reader=_make_multi_release_reader(cfg, wind_fn=lambda _: (5.0, 0, 0)))
 
     assert metadata["schedule"]["n_batches"] == 2
     assert fake.phase == 2  # one reset per batch
     runtime = json.loads((tmp_path / "out" / "run_metadata.json").read_text())["runtime"]
     assert runtime["peak_device_allocated_bytes"] == int(4.2 * GIB)
-    assert runtime["peak_device_reserved_bytes"] == int(6.2 * GIB)
+    assert runtime["peak_device_reserved_bytes"] == int(4.2 * GIB) + int(2.0 * GIB)
     assert runtime["peak_device_memory_source"] == "allocator_high_water_mark"
 
 
