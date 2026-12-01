@@ -27,7 +27,18 @@
   - Docs: architecture.md (what run_metadata.json records about memory); VALIDATION.md (the
     benchmark table's row relabelled, the device-memory paragraph says fixed and which earlier
     figures under-report).
-- verified: see the PR (measured: new tests fail on the old code; CUDA smoke).
+- verified (measured):
+  - The four new runtime tests fail on the old `main.py` (patches with `raising=False`): e.g. the
+    guard test records 858993459 (the 0.8 GiB sample) instead of 3650722201 (3.4 GiB).
+  - `tests/test_main_runtime.py tests/test_main_config.py tests/test_golden_harness.py
+    tests/test_convmem_scripts.py`: 221 passed, 2 skipped (CPU). ruff clean.
+  - CUDA smoke (`configs/smoke_mhd_single_release.yaml`, GH200, GLIDE_COMPILE=1, under
+    gpu.lock; `outputs/agents/fx_mem/smoke_cuda.log`, `smoke_cuda/run_metadata.json`):
+    `peak_device_allocated_bytes` 1.011 GiB, the log's batch `peak=1.01 GiB`; reserved 1.137 GiB
+    (log, batch end: 1.14). The pre-fix CUDA smoke fixture run (FIXREGEN regen-cb6223f) recorded
+    0.497 GiB against the same log `peak=1.01 GiB`. Wall 20:58 (shared node, cold compile).
+    The zarr "Event loop is closed" tracebacks at interpreter exit are pre-existing (also in
+    FIXREGEN's parity logs); exit status 0.
 - handoff: earlier device "peaks" from run_metadata.json / benchmark.py (A1, WM, FIXREGEN,
   CONVMEM, benchmark tables) under-report; figures read from the log's `peak=` are fine.
 - proposed follow-ups: `peak_rss_bytes` is also a sampled VmRSS; VmHWM (or ru_maxrss) would give
