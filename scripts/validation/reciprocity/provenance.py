@@ -77,13 +77,22 @@ def pooling_key(rec: dict) -> tuple:
     )
 
 
-def check_poolable(records: Iterable[tuple[Path, dict]]) -> None:
+def check_poolable(records: Iterable[tuple[Path, dict]], *, allow_legacy: bool = False) -> None:
     """Raise ``ValueError`` when the records differ in physics revision or
-    conventions (or some have none recorded), listing the files of each kind."""
+    conventions, or when any has none recorded, listing the files of each kind.
+
+    ``allow_legacy`` pools records that *all* lack provenance (an old archive,
+    tabulated as it was); it never mixes them with recorded ones."""
 
     groups: dict[tuple, list[str]] = {}
     for path, rec in records:
         groups.setdefault(pooling_key(rec), []).append(str(path))
+    if (UNRECORDED,) in groups and not (allow_legacy and len(groups) == 1):
+        raise ValueError(
+            "refusing to pool runs with no recorded provenance (made before FREEZE2; "
+            "pass --allow-legacy to tabulate an old archive on its own):\n"
+            + "\n".join(f"- {p}" for p in groups[(UNRECORDED,)])
+        )
     if len(groups) > 1:
         lines = [f"- {k}: {', '.join(v)}" for k, v in groups.items()]
         raise ValueError(

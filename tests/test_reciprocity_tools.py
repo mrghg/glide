@@ -85,6 +85,26 @@ def test_pulse_table_refuses_duplicates_and_mixed_conventions(tmp_path: Path) ->
         run_pulse.load_runs([a, b])
 
 
+def test_pulse_table_refuses_an_archive_of_only_unrecorded_runs(tmp_path: Path) -> None:
+    """Records that all lack provenance are refused too (the second review of
+    #91: they pooled silently); ``--allow-legacy`` tabulates such an archive on
+    its own, and still never mixes it with recorded runs."""
+
+    old = tmp_path / "old"
+    for seed in (0, 1):
+        _write(old, f"n16_s{seed}", _pulse_record(seed, None))
+    with pytest.raises(ValueError, match="no recorded provenance") as err:
+        run_pulse.load_runs([old])
+    assert str(old / "n16_s0.json") in str(err.value)
+    assert len(run_pulse.load_runs([old], allow_legacy=True)) == 2
+    new = tmp_path / "new"
+    _write(new, "n16_s2", _pulse_record(2, _CONV))
+    with pytest.raises(ValueError, match="refusing to pool"):
+        run_pulse.load_runs([old, new], allow_legacy=True)
+    with pytest.raises(ValueError, match="no recorded provenance"):
+        provenance.check_poolable([(Path("x.json"), {"args": {}})])
+
+
 def test_provenance_records_the_source_and_physics_revision() -> None:
     prov = provenance.provenance(lpdm.__file__, _CONV)
     assert len(prov["source_sha"].split("-")[0]) == 40

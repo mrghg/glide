@@ -4,7 +4,7 @@
         --n-substeps N --seed S [--n-back N_PER_MEMBER --members K] [--n-fwd N] \
         [--deposition trapezoid|endpoint] [--device cpu|cuda] [--zero-start] \
         [--no-backward] [--no-forward] [--tag TAG]
-    PYTHONPATH=src python scripts/validation/reciprocity/run_pulse.py --table [--ref N] DIR [DIR ...]
+    PYTHONPATH=src python scripts/validation/reciprocity/run_pulse.py --table [--ref N] [--allow-legacy] DIR [DIR ...]
 
 The backward run goes through the production run path (``lpdm.main._run``)
 and writes ``OUT_DIR/bwd_<name>/footprints.zarr``; the prediction is read from
@@ -17,7 +17,8 @@ all come from the trapezoid contributions (``a_trap``, decision 0036); the left
 rule is kept only as a labelled diagnostic. Writes ``OUT_DIR/<name>.json``,
 ``<name>`` = ``n<N>_s<S>[_<TAG>]``, with the source SHA, the physics revision
 and the conventions (``provenance.py``); ``--table`` refuses to pool records
-whose conventions or physics revision differ, or two records of one
+whose conventions or physics revision differ or are unrecorded (``--allow-legacy``
+for an archive of only unrecorded ones), or two records of one
 (sub-steps, device, seed).
 """
 
@@ -57,12 +58,13 @@ def _forward_start(r: dict) -> str:
     return "zero" if r["args"].get("zero_start") == "True" else provenance.UNRECORDED
 
 
-def load_runs(dirs: list[Path]) -> list[tuple[Path, dict]]:
+def load_runs(dirs: list[Path], allow_legacy: bool = False) -> list[tuple[Path, dict]]:
     """The untagged ``trapezoid`` runs under ``dirs`` with both sides and a
     production forward start (zero-start controls left out), checked before
     pooling: one record per (sub-steps, device, seed), and one physics revision
     and set of conventions (``provenance.check_poolable``: records made before
-    these were recorded do not pool with newer ones)."""
+    these were recorded are refused, unless ``allow_legacy`` and every record is
+    such, an old archive tabulated on its own)."""
 
     out = []
     for d in dirs:
@@ -77,18 +79,20 @@ def load_runs(dirs: list[Path]) -> list[tuple[Path, dict]]:
     provenance.check_unique(
         out, lambda r: (int(r["args"]["n_substeps"]), r["args"]["device"], int(r["args"]["seed"]))
     )
-    provenance.check_poolable(out)
+    provenance.check_poolable(out, allow_legacy=allow_legacy)
     return out
 
 
-def table(dirs: list[Path], ref: int = 64, half_width: float = 0.005) -> str:
+def table(
+    dirs: list[Path], ref: int = 64, half_width: float = 0.005, allow_legacy: bool = False
+) -> str:
     """Pool every ``n<N>_s<S>.json`` (no tag) under ``dirs`` by sub-step count and
     print the forward–backward difference and the change against ``ref``. Also the
     backward particles per count for which the 95% half-width of the change
     against ``ref`` is ``half_width`` (from the measured per-particle spread)."""
 
     runs: dict[int, list[dict]] = {}
-    for _, r in load_runs(dirs):
+    for _, r in load_runs(dirs, allow_legacy):
         runs.setdefault(int(r["args"]["n_substeps"]), []).append(r)
     stats = {}
     for n, rs in sorted(runs.items()):
@@ -227,10 +231,13 @@ def forward_summary(f: tp.ForwardResult) -> dict:
 def main(argv: list[str] | None = None) -> int:
     if argv is None and len(sys.argv) > 1 and sys.argv[1] == "--table":
         rest = sys.argv[2:]
-        ref = 64
-        if rest[:1] == ["--ref"]:
-            ref, rest = int(rest[1]), rest[2:]
-        print(table([Path(p) for p in rest], ref=ref))
+        ref, allow_legacy = 64, False
+        while rest[:1] in (["--ref"], ["--allow-legacy"]):
+            if rest[0] == "--ref":
+                ref, rest = int(rest[1]), rest[2:]
+            else:
+                allow_legacy, rest = True, rest[1:]
+        print(table([Path(p) for p in rest], ref=ref, allow_legacy=allow_legacy))
         return 0
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("out", type=Path)
