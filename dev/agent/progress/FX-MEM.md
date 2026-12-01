@@ -1,6 +1,6 @@
 # FX-MEM — run_metadata.json records the true device memory peak
 
-- status: PR OPEN (draft; number in the PR)
+- status: PR OPEN #94 (draft)
 - queue: A (coordinator follow-up, 1 Dec 2026)   model: claude-opus-5-5   branch: agent/fix-peak-memory
 - started: 2026-12-01   updated: 2026-12-01
 - plan: `MemoryStats` took the max of `torch.cuda.memory_allocated()` sampled at the log and
