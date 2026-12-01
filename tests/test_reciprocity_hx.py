@@ -67,11 +67,13 @@ script measures it: under 0.4% between 250 m and 1 km).
 the surface temperature at each particle's own (x, y) (``_interp_surface_field``,
 bilinear), on both paths, after the step's advection: so a forward step uses
 the column at the particle's end-of-step position and the backward step at its
-start-of-step position in forward time. The two are not each other's exact
-reversal: with u = U they sample the column U·Δt (300 m) apart. The study
+start-of-step position in forward time. They are not each other's reversal:
+with u = U they sample the column U·Δt (300 m) apart. The study
 measures this (``column_shift_m``: about 1.1% on the upwind patch), and the
-slow test runs the forward with the read moved back by U·Δt, the exact
-reversal of the backward step.
+slow test runs the forward with the read moved back by U·Δt. That reverses
+only the mean-advection offset of the read: the step's own turbulent
+displacement (about 60 m) and the random numbers still differ between the two
+directions, so it is not an exact reversal of the backward step.
 
 **Release velocities.** Production backward releases start at u′ = v′ = w′ = 0;
 the theorem (and the forward tracer) start from the Eulerian Gaussian. For
@@ -365,7 +367,8 @@ class Prediction:
         particles released in the window's first bin width reach it, with travel
         times within one bin of the run length, where the run cuts them off."""
 
-        return float(self.by_age[-1] / self.by_age.sum())
+        total = float(self.by_age.sum())
+        return float(self.by_age[-1]) / total if total > 0 else float("nan")
 
 
 def predict_steady(store: Path | xr.Dataset, case: HxCase, patch: Patch) -> Prediction:
@@ -435,7 +438,7 @@ def forward_steady(
     velocities, and are stepped forward until all have passed the receptor box.
 
     ``column_shift_m`` shifts the column the forward turbulence reads (as the
-    planted fault does); ``-U·Δt`` makes the forward step the reversal of the
+    planted fault does); ``-U·Δt`` removes the mean-advection offset between the
     backward one (turbulence from the start-of-step column). ``boxes_m`` returns a
     result per receptor box width. ``chunk`` runs the particles in pieces (memory)."""
 
@@ -560,18 +563,29 @@ class HxComparison:
         return abs(self.diff) <= float(t.ppf(0.975, self.dof)) * self.diff_se
 
     def summary(self) -> dict:
-        return {
+        """Diagnostics; the relative ones are None when no forward particle
+        arrived (forward mean 0), so a failed run still reports why."""
+
+        out = {
             "backward": self.backward.mean,
             "backward_se": self.backward.se,
             "forward": self.forward.mean,
             "forward_se": self.forward.se,
-            "ratio": self.ratio,
-            "diff_rel": self.diff / self.forward.mean,
-            "diff_se_rel": self.diff_se / self.forward.mean,
-            "agrees": self.agrees,
+            "ratio": None,
+            "diff_rel": None,
+            "diff_se_rel": None,
+            "agrees": None,
             "n_reaching": self.forward.n_reaching,
             "tail": self.backward.tail,
         }
+        if self.forward.mean > 0:
+            out.update(
+                ratio=self.ratio,
+                diff_rel=self.diff / self.forward.mean,
+                diff_se_rel=self.diff_se / self.forward.mean,
+                agrees=self.agrees,
+            )
+        return out
 
 
 # As test_reciprocity_pulse: a comparison whose relative noise exceeds MAX_DIFF_SE_REL,
@@ -590,9 +604,11 @@ SYSTEMATIC_REL = 0.015
 
 
 def verdict(c: HxComparison, systematic_rel: float = SYSTEMATIC_REL) -> str:
-    if c.diff_se / c.forward.mean > MAX_DIFF_SE_REL:
+    # Arrivals and the backward tail first: with no forward arrivals forward.mean is 0
+    # and the relative noise undefined; with no backward sensitivity the tail is NaN.
+    if c.forward.n_reaching < MIN_REACHING or not c.backward.tail <= MAX_TAIL:
         return "insufficient"
-    if c.forward.n_reaching < MIN_REACHING or c.backward.tail > MAX_TAIL:
+    if c.diff_se / c.forward.mean > MAX_DIFF_SE_REL:
         return "insufficient"
     from scipy.stats import t
 
@@ -619,8 +635,9 @@ def hx_comparisons(
     per patch with one forward run from that patch (shared; ``n_fwd`` a count or a
     count per patch). ``eulerian`` starts the backward releases from the
     Eulerian Gaussian (the theorem's premise; production starts at rest, which the
-    study measures separately); ``fwd_column_shift_m`` = −U·Δt makes the forward
-    step the reversal of the backward one's advective ordering (``forward_steady``)."""
+    study measures separately); ``fwd_column_shift_m`` = −U·Δt moves the forward
+    read of h back by the mean advection, removing that offset between the two
+    directions (not their turbulent displacement or noise; ``forward_steady``)."""
 
     fwd = {
         name: forward_steady(case, patch, n_substeps=n_substeps,
@@ -692,6 +709,34 @@ def test_hx_met_has_the_transition_on_the_grid_and_is_otherwise_uniform(case_nam
 
 # The downwind patch's forward is cheap (32 steps) and reaches the receptor less often, so it
 # takes more particles; the fault run needs fewer (its effect is about 9%).
+def test_verdict_with_no_forward_arrivals_is_insufficient() -> None:
+    """Default suite, no particles: a forward run in which no particle reaches the
+    receptor is "insufficient" (not a division by zero), and its summary still
+    reports the counts that explain it; so is a backward run with no sensitivity
+    in the patch (its truncation check is undefined)."""
+
+    by_age = np.array([0.0, 1.0, 2.0, 0.0]) * 1e-9
+    back = Prediction(members=np.full(8, 3.3e-8) * (1 + 0.01 * np.arange(8)), by_age=by_age)
+    c = HxComparison(back, ForwardResult(a=np.zeros(50_000), n_steps=80, box_m=500.0))
+    assert verdict(c) == "insufficient"
+    s = c.summary()
+    assert s["n_reaching"] == 0 and s["forward"] == 0.0
+    assert s["ratio"] is None and s["diff_rel"] is None and s["agrees"] is None
+    # A few arrivals, below MIN_REACHING: still insufficient, with finite diagnostics.
+    a = np.zeros(50_000)
+    a[:100] = 1e-6
+    c2 = HxComparison(back, ForwardResult(a=a, n_steps=80, box_m=500.0))
+    assert verdict(c2) == "insufficient"
+    assert c2.summary()["n_reaching"] == 100 and c2.summary()["ratio"] is not None
+    # Enough arrivals but no backward sensitivity in the patch: insufficient, not NaN-pass.
+    a = np.full(50_000, 1e-6)
+    zero_back = Prediction(members=np.zeros(8), by_age=np.zeros(4))
+    assert math.isnan(zero_back.tail)
+    assert verdict(HxComparison(zero_back, ForwardResult(a=a, n_steps=80, box_m=500.0))) == (
+        "insufficient"
+    )
+
+
 SLOW_COUNTS = {
     "n_back": 40_000,
     "members": 8,
@@ -706,8 +751,10 @@ SLOW_COUNTS = {
 # (787 m, +2.6%, measured paired) is below this test's resolution.
 FAULTS = {"h_frozen_at_receptor": {"fixed_column_lon": HX.receptor_lon, "n_back": 15_000}}
 # The forward step reads the column at the end of its advection, the backward one at
-# the start (in forward time); shifting the forward read by -U·dt makes it the exact
-# reversal (+1.1% on the upwind patch, measured paired, docs/VALIDATION.md §3).
+# the start (in forward time); shifting the forward read by -U·dt removes that
+# mean-advection offset (worth about 1.1% on the upwind patch, measured paired,
+# docs/VALIDATION.md §3). It does not reverse the step's turbulent displacement or its
+# noise, so the two directions are still not exact mirrors.
 FWD_REVERSAL_SHIFT_M = -HX.wind_m_s * HX.dt_s
 
 
@@ -717,7 +764,7 @@ def test_hx_steady_enhancement_backward_equals_forward_on_both_sides(tmp_path: P
     64 sub-steps, the near case with the theorem's start (Eulerian release
     velocities): for the patch under the shallow layer and the patch under the
     deep one, the enhancement predicted from footprints.zarr agrees with the
-    forward tracer (the backward step's advective ordering reversed) within its 95% noise
+    forward tracer (its h read moved back by U·Δt) within its 95% noise
     range plus SYSTEMATIC_REL; with h frozen at the receptor's column in the
     backward run, the upwind comparison fails."""
 

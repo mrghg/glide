@@ -13,7 +13,7 @@ change of the steady enhancement per patch with its paired standard error.
 - ``--side backward``: the production backward run (``backward_run``, CPU, as
   the planted fault), the change in ``predict_steady`` per member;
 - ``--side forward``: ``forward_steady``, the change per particle. ``--shift
-  -300`` (= −U·Δt) makes the forward step the exact reversal of the backward one
+  -300`` (= −U·Δt) removes the mean-advection offset between the forward and backward
   (turbulence from the column at the start of the step), so the change
   measures the operator-splitting asymmetry of the outer step.
 
@@ -42,6 +42,9 @@ import test_reciprocity_hx as hx  # noqa: E402
 def _paired(a0: np.ndarray, a1: np.ndarray) -> dict:
     d = a1 - a0
     m0 = float(a0.mean())
+    if not m0 > 0:  # nothing arrived: no relative change
+        return {"base": m0, "shifted": float(a1.mean()), "rel_change": None,
+                "rel_change_se": None, "n": int(d.size)}  # fmt: skip
     return {
         "base": m0,
         "shifted": float(a1.mean()),
@@ -97,6 +100,9 @@ def main(argv: list[str] | None = None) -> int:
     rec["seconds"] = time.time() - t0
     (args.out / f"{name}.json").write_text(json.dumps(rec, indent=1) + "\n")
     for p, r in rec["patches"].items():
+        if r["rel_change"] is None:
+            print(f"{name} {p}: base value 0 (no arrivals), no relative change", flush=True)
+            continue
         print(f"{name} {p}: {r['rel_change']:+.3%} ± {r['rel_change_se']:.3%} (n {r['n']})",
               flush=True)  # fmt: skip
     return 0

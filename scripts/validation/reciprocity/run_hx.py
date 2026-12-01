@@ -52,9 +52,19 @@ def _load(dirs: list[Path], eulerian: bool = False) -> list[dict]:
     return out
 
 
-def pooled(runs: list[dict], side: str, patch: str, box: str = "1000") -> dict | None:
-    """Pool the backward (side 'backward', keyed by the run's backward shift) or
-    forward (side 'forward', keyed by the forward shift and box) estimates."""
+def _case_of(runs: list[dict]) -> hx.HxCase:
+    """The case the runs were made for (runs from before ``--case`` existed are ``far``)."""
+
+    names = {r["args"].get("case", "far") for r in runs}
+    if len(names) != 1:
+        raise ValueError(f"runs from several cases mixed: {sorted(names)}")
+    return hx.CASES[names.pop()]
+
+
+def pooled(runs: list[dict], side: str, patch: str, box: str) -> dict | None:
+    """Pool the backward (side 'backward') or forward (side 'forward', receptor box
+    ``box`` m, a key of the run's forward record) estimates over ``runs``, weighted
+    by particle count, as independent runs."""
 
     vals, ses, ws = [], [], []
     for r in runs:
@@ -75,15 +85,94 @@ def pooled(runs: list[dict], side: str, patch: str, box: str = "1000") -> dict |
     return {"mean": m, "se": se, "n": int(sum(ws)), "runs": len(vals)}
 
 
+def paired_change(runs: list[dict], patch: str, n: int, ref: int) -> dict:
+    """The change of the backward prediction for ``patch`` at ``n`` sub-steps
+    against ``ref``, from runs paired by (device, seed): the same seed on one
+    device gives both counts the same releases and the same initial noise
+    stream, so the two estimates are correlated and an unpaired standard error
+    is wrong (as ``run_pulse.py``'s ``paired_change``, PR #92).
+
+    Per device d with matched seeds i = 1..m_d: the ratio estimator
+    R_d = Σ B_n,i / Σ B_ref,i, with s.e. sqrt(var_i(B_n,i − R_d B_ref,i) / m_d) / mean_i B_ref,i.
+    Devices are combined weighted by their matched backward particles; the 95%
+    interval is Student's t with Welch–Satterthwaite degrees of freedom. Left out,
+    and counted in the text: runs without a partner at the other count, and the
+    pairs of a device with only one pair (no variance across seeds)."""
+
+    from scipy.stats import t as student_t
+
+    def key(r: dict) -> tuple[str, int]:
+        return r["args"]["device"], int(r["args"]["seed"])
+
+    def b(r: dict) -> float:
+        return float(r["backward"][patch]["mean"])
+
+    with_b = [r for r in runs if "backward" in r]
+    a = {key(r): r for r in with_b if int(r["args"]["n_substeps"]) == n}
+    c = {key(r): r for r in with_b if int(r["args"]["n_substeps"]) == ref}
+    matched = sorted(set(a) & set(c))
+    unmatched = len(a) + len(c) - 2 * len(matched)
+    lone_pairs = 0
+    parts = []
+    for dev in sorted({k[0] for k in matched}):
+        ks = [k for k in matched if k[0] == dev]
+        m = len(ks)
+        if m < 2:
+            lone_pairs += m
+            continue
+        bn = np.array([b(a[k]) for k in ks])
+        br = np.array([b(c[k]) for k in ks])
+        r_d = bn.sum() / br.sum()
+        se = np.sqrt(np.var(bn - r_d * br, ddof=1) / m) / br.mean()
+        weight = sum(
+            int(x["args"]["n_back"]) * int(x["args"]["members"]) for k in ks for x in (a[k], c[k])
+        )
+        parts.append((dev, m, r_d, se, weight))
+    if not parts:
+        return {"text": f"{patch}, {n} vs {ref}: no device with two or more matched seeds"}
+    w = np.array([p[4] for p in parts], dtype=float)
+    w /= w.sum()
+    ratio = float(np.dot(w, [p[2] for p in parts]))
+    var_terms = np.array([(wi * p[3]) ** 2 for wi, p in zip(w, parts, strict=True)])
+    se = float(np.sqrt(var_terms.sum()))
+    dof = float(
+        var_terms.sum() ** 2 / sum(v**2 / (p[1] - 1) for v, p in zip(var_terms, parts, strict=True))
+    )
+    q = float(student_t.ppf(0.975, dof))
+    per_dev = ", ".join(f"{p[0]} {p[1]} pairs {p[2] - 1:+.3%} ± {p[3]:.3%}" for p in parts)
+    lo, hi = ratio - 1 - q * se, ratio - 1 + q * se
+    text = (
+        f"{patch}, {n} vs {ref} (paired): {ratio - 1:+.3%} ± {se:.3%}, 95% interval "
+        f"{lo:+.3%} to {hi:+.3%} (t, {dof:.1f} d.o.f.; {per_dev}; left out: {unmatched} "
+        f"unmatched runs, {lone_pairs} pairs on a device with one pair)"
+    )
+    return {"change": ratio - 1, "se": se, "dof": dof, "lo": lo, "hi": hi,
+            "unmatched": unmatched, "lone_pairs": lone_pairs, "text": text}  # fmt: skip
+
+
+def _paired_lines(runs: list[dict], patches, ref: int, label: str) -> list[str]:
+    counts = sorted({int(r["args"]["n_substeps"]) for r in runs if "backward" in r} - {ref})
+    out = [f"Backward change against {ref} sub-steps, {label}, paired by (device, seed):", ""]
+    for patch in patches:
+        out += [f"- {paired_change(runs, patch, n, ref)['text']}" for n in counts]
+    return out + [""]
+
+
 def table(dirs: list[Path], ref: int = 64, eulerian: bool = False) -> str:
     runs = _load(dirs, eulerian)
+    case = _case_of(runs)
+    box = f"{case.box_m:g}"
     groups: dict[tuple, list[dict]] = {}
     for r in runs:
         a = r["args"]
         key = (int(a["n_substeps"]), float(a.get("shift", 0.0)), float(a.get("fwd_shift", 0.0)))
         groups.setdefault(key, []).append(r)
-    lines = []
-    for patch in hx.HX.patches:
+    lines = [
+        f"Forward receptor box: {box} m (the case default). Unpaired columns treat runs"
+        " as independent; the paired changes below are the ones to use.",
+        "",
+    ]
+    for patch in case.patches:
         lines += [
             f"### {patch} patch",
             "",
@@ -97,12 +186,12 @@ def table(dirs: list[Path], ref: int = 64, eulerian: bool = False) -> str:
         bwd: dict[tuple, dict] = {}
         fwd: dict[int, dict] = {}
         for (n, s, fs), rs in groups.items():
-            pb = pooled(rs, "backward", patch)
+            pb = pooled(rs, "backward", patch, box)
             if pb is not None:
                 prev = bwd.get((n, s))
                 bwd[(n, s)] = pb if prev is None else _merge(prev, pb)
             if fs == 0.0:
-                pf = pooled(rs, "forward", patch)
+                pf = pooled(rs, "forward", patch, box)
                 if pf is not None:
                     prev = fwd.get(n)
                     fwd[n] = pf if prev is None else _merge(prev, pf)
@@ -131,22 +220,22 @@ def table(dirs: list[Path], ref: int = 64, eulerian: bool = False) -> str:
         "### forward variants",
         "",
         "| patch | sub-steps | forward column shift (m) | box (m) | forward particles "
-        "| forward (ppb) | vs production forward, 1 km box |",
+        f"| forward (ppb) | vs production forward, {box} m box |",
         "|---|---|---|---|---|---|---|",
     ]
-    for patch in hx.HX.patches:
+    for patch in case.patches:
         for (n, _s, fs), rs in sorted(groups.items()):
             boxes = sorted(
                 {b for r in rs if "forward" in r for b in r["forward"][patch]}, key=float
             )
-            for box in boxes:
-                if fs == 0.0 and box == "1000":
+            for bx in boxes:
+                if fs == 0.0 and bx == box:
                     continue
-                f = pooled(rs, "forward", patch, box)
+                f = pooled(rs, "forward", patch, bx)
                 ref_f = None
                 for (n2, _s2, fs2), rs2 in groups.items():
                     if n2 == n and fs2 == 0.0:
-                        p = pooled(rs2, "forward", patch)
+                        p = pooled(rs2, "forward", patch, box)
                         ref_f = p if ref_f is None else _merge(ref_f, p) if p else ref_f
                 if f is None:
                     continue
@@ -155,8 +244,11 @@ def table(dirs: list[Path], ref: int = 64, eulerian: bool = False) -> str:
                     d = f["mean"] / ref_f["mean"] - 1
                     dse = (1 + d) * np.hypot(f["se"] / f["mean"], ref_f["se"] / ref_f["mean"])
                     c = f"{d:+.2%} ± {dse:.2%}"
-                lines.append(f"| {patch} | {n} | {fs:g} | {box} | {f['n']:,} | "
+                lines.append(f"| {patch} | {n} | {fs:g} | {bx} | {f['n']:,} | "
                              f"{f['mean'] * 1e9:.4f} ± {f['se'] * 1e9:.4f} | {c} |")  # fmt: skip
+    lines.append("")
+    prod = [r for r in runs if not r["args"].get("shift") and not r["args"].get("fwd_shift")]
+    lines += _paired_lines(prod, case.patches, ref, "production" if not eulerian else "Eulerian")
     return "\n".join(lines)
 
 
@@ -168,7 +260,7 @@ def summary(dirs: list[Path], ref: int = 64, box: str | None = None) -> str:
 
     prod, eul = _load(dirs, False), _load(dirs, True)
     prod = [r for r in prod if not r["args"].get("shift") and not r["args"].get("fwd_shift")]
-    case = hx.CASES[(prod or eul)[0]["args"].get("case", "far")]
+    case = _case_of(prod + eul)
     box = box or f"{case.box_m:g}"
     counts = sorted({int(r["args"]["n_substeps"]) for r in prod + eul})
 
@@ -186,7 +278,11 @@ def summary(dirs: list[Path], ref: int = 64, box: str | None = None) -> str:
             return "—"
         return f"{e['mean'] * 1e9:.3f} ± {e['se'] * 1e9:.3f} ({e['n'] / 1e6:.1f} M)"
 
-    lines = []
+    lines = [
+        f"Forward receptor box: {box} m. The 'vs {ref}' columns treat runs as independent;"
+        " use the paired changes below.",
+        "",
+    ]
     for patch in case.patches:
         lines += [
             f"### {patch} patch",
@@ -210,6 +306,8 @@ def summary(dirs: list[Path], ref: int = 64, box: str | None = None) -> str:
                 cols.append("—" if n == ref else rel(e, r0[k]))
             lines.append("| " + " | ".join(cols) + " |")
         lines.append("")
+    lines += _paired_lines(prod, case.patches, ref, "production release")
+    lines += _paired_lines(eul, case.patches, ref, "Eulerian release")
     return "\n".join(lines)
 
 
@@ -299,6 +397,10 @@ def main(argv: list[str] | None = None) -> int:
     if "backward" in rec and "forward" in rec:
         for pname in case.patches:
             b, f = rec["backward"][pname], rec["forward"][pname][f"{boxes[0]:g}"]
+            if not (f["mean"] > 0 and b["mean"] > 0):  # no arrivals: no ratio to print
+                print(f"{name} {pname}: B {b['mean'] * 1e9:.4f} F {f['mean'] * 1e9:.4f} ppb "
+                      f"(no ratio) reach {f['n_reaching']}", flush=True)  # fmt: skip
+                continue
             d = b["mean"] / f["mean"] - 1
             dse = (1 + d) * np.hypot(b["se"] / b["mean"], f["se"] / f["mean"])
             print(f"{name} {pname}: B {b['mean'] * 1e9:.4f} F {f['mean'] * 1e9:.4f} ppb "

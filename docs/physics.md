@@ -692,8 +692,8 @@ theorem above assumes, the two directions agree to about 1%. The column is
 read once per outer step, after the advection: forward in time that is the
 step's end and backward its start, so the two directions see a horizontal
 change $U\Delta t$ apart (300 m here), worth about 1.1% on the shallow-layer
-patch: a first-order splitting error in $\Delta t$ that sub-stepping does not
-touch. And a residual of about 1% for this elevated inlet, which the uniform
+patch: an outer-step splitting error that sub-stepping does not touch (its
+order in $\Delta t$ is argued to be first, not yet shown). And a residual of about 1% for this elevated inlet, which the uniform
 column shares, is not yet explained. Reading $h$ with the horizontal
 variation ignored (frozen at the receptor's column) moves the shallow-layer
 patch by 9%, which the test catches; no horizontally uniform case can

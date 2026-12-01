@@ -898,13 +898,17 @@ What the numbers say (measured unless marked):
   $U\Delta t$ = 300 m apart. Moving the backward run's read of $h$ 300 m
   downwind raises its upwind prediction by 1.09% ± 0.32%, and moving the
   forward read 300 m upwind lowers the forward value by 1.23% ± 0.43%
-  (paired runs, same random numbers, `hx_paired.py`); the continuous
-  answer lies between, so each direction is about 0.6% from it, a
-  first-order error in $\Delta t$ that the sub-step count does not touch
-  (derived from the two measurements). Against a forward run with the
-  reversed read (the backward step's advective ordering reversed; the two
-  still differ by the step's own turbulent displacement, about 60 m, whose
-  first-order effect averages out, argued) the Eulerian
+  (paired runs, same random numbers, `hx_paired.py`). It is an outer-step
+  error, which the sub-step count does not touch (measured: the difference
+  is −1.8% at 32 and 64 sub-steps and −1.5% at 128). If the continuous answer lies between the two
+  reads, each direction is about 0.6% from it, and the offset $U\Delta t$
+  makes the error first order in $\Delta t$ (argued; not shown: that needs
+  the outer step refined in this transition case, and the 30 s run below is
+  the uniform control, which has no horizontal gradient to measure it).
+  Against a forward run with the read moved back by $U\Delta t$ (which
+  removes only the mean-advection offset: the step's own turbulent
+  displacement, about 60 m, and the noise still differ between the
+  directions) the Eulerian
   backward is 0.80% ± 0.17% low on the upwind patch and 1.02% ± 0.32% on the
   downwind one (2 × 2 million forward particles). (ii) The remainder is about −1%, and the uniform
   control has it too (−1.1% ± 0.3% on the upwind patch), unchanged with
@@ -914,11 +918,19 @@ What the numbers say (measured unless marked):
   well mixed long before the inlet, agrees to −0.6% ± 0.2% (upwind) and
   −0.8% ± 0.3% (downwind) with the Eulerian start.
 - **The sub-step count barely moves the prediction for this elevated
-  inlet.** Against 64 sub-steps, the production prediction changes at 32 by
-  −0.10% ± 0.11% (upwind) and −0.66% ± 0.19% (downwind), at 16 by
-  −0.61% ± 0.18% and −1.94% ± 0.22%, and at 128 by +0.03% ± 0.17% and
-  +0.39% ± 0.28%. Against a 1% tolerance on the predicted enhancement, 32 meets it on both sides of
-  the transition and 16 fails it for the downwind patch (resolved). The
+  inlet.** The runs at different counts share seeds (the same seed gives the
+  same releases and initial noise), so the changes are taken paired by seed
+  (`run_hx.py --table` / `--summary`, as `run_pulse.py`'s `paired_change`).
+  Against 64 sub-steps, the production prediction changes at 32 by
+  −0.084% (95% interval −0.478% to +0.311%) for the upwind patch and
+  −0.657% (−1.428% to +0.114%) for the downwind one (5 seed pairs, Student's t
+  with 4 d.o.f.). Both point estimates are inside a 1% tolerance on the
+  predicted enhancement; the upwind one resolves equivalence (the whole
+  interval is inside ±1%); the downwind one is inconclusive (its interval
+  reaches −1.43%). At 16 the changes are −0.52% and −1.85%, and at 128
+  +0.12% and +0.48% (2 seed pairs each, too few for a useful interval; the
+  unpaired estimates, −0.61% ± 0.18% and −1.94% ± 0.22% at 16, put the
+  downwind change at 16 outside 1%). The
   forward–backward difference with the Eulerian start for the downwind patch
   shrinks from 16 to 64 (−3.6%, −2.0%, −1.4% at 16, 32, 64; −1.3% ± 0.4% at
   128), as the near-surface sub-step error of the sections above does.
@@ -949,9 +961,11 @@ the first, the paired study the other two.
 near-field sources of an elevated inlet (−16% at 1–5 km, measured); this
 should be decided before the freeze (start releases from the local Eulerian
 Gaussian, or document the near-field limit). (2) The column is read once per
-outer step after the advection, a first-order splitting that puts forward
-and backward 300 m apart at 5 m/s and 60 s; reading it at the step's
-midpoint would make it second order (a physics change, not made here).
+outer step after the advection, a splitting that puts forward and backward
+300 m apart at 5 m/s and 60 s. Reading it at the step's midpoint is a
+candidate to test, not a demonstrated fix (a physics change, not made here);
+showing the order of the error, and what the midpoint read gains, needs the
+outer step refined in this transition case.
 (3) A residual of about −1% for the elevated inlet, present with $h$
 uniform and independent of the sub-step, the outer step and the density
 profile, is unexplained; it could be in the harness (the forward box or
@@ -1051,7 +1065,8 @@ forward tracer to 0.5% at 16 sub-steps and 0.2% at 64; the sub-step count
 itself moves that predicted enhancement by −2.2% (16) and −0.7% (32)
 against 64. The case with $h$ changing along the wind (task HXREC) adds an
 elevated inlet: across the transition the two directions agree to the
-outer-step splitting (about 1%, first order in $\Delta t$) and a residual of
+outer-step splitting (about 1%; an outer-step error, its order not yet
+shown) and a residual of
 about 1% that a uniform column shares, while the production zero-velocity
 release under-predicts a surface patch 1–5 km upwind of the 700 m inlet by
 16%. The slow cases are a release check;
