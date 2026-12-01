@@ -551,15 +551,15 @@ class ConvectionConfig(_Frozen):
 class DepositionConfig(_Frozen):
     """Where in a step each particle's residence is counted (task A2, [PR-F4])."""
 
+    # `trapezoid` (default since decision 0029 was adopted): half the step at the
+    # start position and half at the end, each split between time-ago bins by its
+    # overlap with them and with its own density.
     # `endpoint`: all of the step at the particle's position after the step's
-    # advection, turbulence and convection (the long-standing behaviour).
-    # `trapezoid`: half the step at the start position and half at the end, each
-    # split between time-ago bins by its overlap with them and with its own density
-    # (decision 0029).
+    # advection, turbulence and convection (the default before decision 0029).
     # `step_mean` (decision 0026) was removed: scored against fine-time residence it
     # undercounts the 0-40 m layer by 3-5% (up to 15% in strong turbulence). The RK2 `midpoint` was removed
     # before it. Kernel deposition (decision 0012) is deferred to after v1.
-    position: Literal["endpoint", "trapezoid"] = "endpoint"
+    position: Literal["endpoint", "trapezoid"] = "trapezoid"
 
     @field_validator("position", mode="before")
     @classmethod
@@ -568,13 +568,13 @@ class DepositionConfig(_Frozen):
             "step_mean": (
                 "output_grid.deposition.position 'step_mean' was removed (decision 0029): "
                 "scored against fine-time residence it undercounts the 0-40 m layer "
-                "(3-5% on the smoke run, up to 15% in strong turbulence). Use 'endpoint' "
-                "(default) or 'trapezoid'."
+                "(3-5% on the smoke run, up to 15% in strong turbulence). Use 'trapezoid' "
+                "(default) or 'endpoint'."
             ),
             "midpoint": (
                 "output_grid.deposition.position 'midpoint' was removed (decision 0026): "
-                "it counts each first step at the release height. Use 'endpoint' or "
-                "'trapezoid'."
+                "it counts each first step at the release height. Use 'trapezoid' "
+                "(default) or 'endpoint'."
             ),
         }
         if value in removed:
@@ -604,14 +604,16 @@ class OutputGridConfig(_Frozen):
     # time; the footprint is in s m3 kg-1 of dry air, and M_air / h gives
     # m2 s mol-1 with no further density. `none`: plain residence seconds.
     density_weighting: Literal["dry_air", "none"] = "dry_air"
-    # Where in each step residence is counted (task A2); default endpoint.
+    # Where in each step residence is counted (task A2); default trapezoid (decision 0029).
     deposition: DepositionConfig = DepositionConfig()
-    # Precision of the in-memory footprint accumulator (A2 follow-up, prototype).
-    # `float32` (default) is the long-standing behaviour. `float64` sums each cell's
-    # contributions in double precision and rounds to float32 once, when the batch
-    # is written; the store stays float32. It doubles the accumulator's memory (one
-    # batch's grid).
-    accumulation_dtype: Literal["float32", "float64"] = "float32"
+    # Precision of the in-memory footprint accumulator (decision 0029). `float64`
+    # sums each cell's contributions in double precision and rounds to float32 once,
+    # when the batch is written; the store stays float32. It doubles the
+    # accumulator's memory (one batch's grid). `float32` is the behaviour before
+    # decision 0029. `auto` (default) is float64 except on an MPS device, which has
+    # no float64 tensors: there it is float32, with a warning
+    # (`resolve_accumulation_dtype`; the run records the dtype it used).
+    accumulation_dtype: Literal["auto", "float32", "float64"] = "auto"
     # Footprint storage (task B2). Both None (default) keep the store's default
     # encoding, so existing output is unchanged. `footprint_keep_mantissa_bits`
     # rounds each value to that many float32 mantissa bits before compression
@@ -742,9 +744,20 @@ class MemoryConfig(_Frozen):
 
 MPS_FLOAT64_ACCUMULATION_MESSAGE = (
     "output_grid.accumulation_dtype: float64 cannot run on an MPS (Apple GPU) device: "
-    "PyTorch's MPS backend has no float64 tensors. Use accumulation_dtype: float32 "
-    "(the default), or run on cuda or cpu."
+    "PyTorch's MPS backend has no float64 tensors. Use accumulation_dtype: auto "
+    "(the default; float32 on MPS) or float32, or run on cuda or cpu."
 )
+
+
+def resolve_accumulation_dtype(setting: str, device_type: str) -> str:
+    """The footprint accumulator's dtype for ``output_grid.accumulation_dtype`` on a
+    device of type ``device_type`` ('cpu', 'cuda', 'mps'): ``auto`` is float64 except
+    on MPS, which has no float64 tensors (decision 0029). An explicit setting is
+    returned unchanged (an explicit float64 on MPS is refused by the validators)."""
+
+    if setting != "auto":
+        return setting
+    return "float32" if device_type == "mps" else "float64"
 
 
 class RunConfig(_Frozen):

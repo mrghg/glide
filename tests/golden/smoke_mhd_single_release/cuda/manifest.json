@@ -1,32 +1,32 @@
 {
   "fixture": "smoke_mhd_single_release/cuda",
-  "created_utc": "2026-11-24T16:39:51Z",
+  "created_utc": "2026-11-30T14:07:03Z",
   "config": "configs/smoke_mhd_single_release.yaml",
-  "config_file_sha256": "4854399c60c97580afdc333c9bc91a4fe0e4adc649240132e94a3833c26ee212",
-  "resolved_config_sha256": "ee2cd495fa321c17b9c2914d51ce4e33cd5c74466b25dc18da035420d6a76632",
+  "config_file_sha256": "1524c8e63895058ceceab02676541aee5167657f6a27b10fd866222a6ae51854",
+  "resolved_config_sha256": "e730dfa0f4ede9dabbe95b43d1689b9c64f0ba893043b83e386f8169602987da",
   "device": "cuda",
   "runtime_device": "cuda",
   "seed": 42,
-  "git_rev": "392816c1ef1cefd80dbd9150134b879878c03f72",
+  "git_rev": "1689bb19482b60c42ccc8f072a91517541c74d15",
   "src_dirty": false,
   "torch_version": "2.14.1+cu126",
-  "torch_num_threads": 72,
+  "torch_num_threads": 8,
   "cuda_version": "12.6",
   "gpu_name": "NVIDIA GH200 120GB",
   "python": "3.11.17",
   "data_location": ".",
   "files": {
     "footprint.npz": {
-      "sha256": "81b011143a7595077a4058201a9b90663566c6d6000a43338d08de4502aac54c",
-      "bytes": 5594
+      "sha256": "9d9b5f31fa178e6f90e1bcac379b24921a2b1c13aec55f904d4da431840156d6",
+      "bytes": 6199
     },
     "endpoint_particles.parquet": {
-      "sha256": "1847050c70f43f3cc1d5737981155d433b88ee957b25d1fe29d6018f05be62e8",
-      "bytes": 353583
+      "sha256": "a7518ce1642c01609379e00c261b19c8d65cab2d69f4df99c98fbc741b363119",
+      "bytes": 353447
     },
     "run_metadata.json": {
-      "sha256": "70a125559379060b6bcddb942d618d97f4f8ce5b093234a9f29d8285f2856c23",
-      "bytes": 12070
+      "sha256": "86a00cac6c9d73c857d2b1f642fe8e0c62d66191ae1d07f54ed4b1fe870c8bb3",
+      "bytes": 13827
     }
   },
   "footprint": {
@@ -45,10 +45,10 @@
       "longitude"
     ],
     "dtype": "float32",
-    "nonzero_cells": 825,
-    "total": 81795.57347180555,
-    "per_release_total_min": 81795.57347180555,
-    "per_release_total_max": 81795.57347180555,
+    "nonzero_cells": 963,
+    "total": 76476.73857819289,
+    "per_release_total_min": 76476.73857819289,
+    "per_release_total_max": 76476.73857819289,
     "units": "s m3 kg-1",
     "density_weighting": "dry_air"
   },
@@ -81,14 +81,15 @@
     }
   ],
   "run": {
-    "wall_seconds": 144.8,
-    "max_rss_kb": 8263360,
+    "wall_seconds": 164.0,
+    "max_rss_kb": 9098112,
     "env": {
       "GLIDE_COMPILE": "1",
-      "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True"
+      "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True",
+      "OMP_NUM_THREADS": "8"
     },
-    "peak_device_allocated_bytes": 498540032,
-    "peak_device_reserved_bytes": 1098907648,
+    "peak_device_allocated_bytes": 533952000,
+    "peak_device_reserved_bytes": 1157627904,
     "steps": 1500
   }
 }

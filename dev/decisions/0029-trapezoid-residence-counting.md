@@ -1,8 +1,10 @@
-# 0029 — Trapezoid residence counting, scored against fine-time residence (proposed default)
+# 0029 — Trapezoid residence counting, scored against fine-time residence (the default)
 
-**Status: proposed.** `trapezoid` is implemented as an option; the default stays
-`endpoint` until Matt decides. This record proposes making `trapezoid` the
-default, with the evidence below.
+**Status: adopted (30 Nov 2026).** `trapezoid` is the default, with the footprint
+summed in float64 (`output_grid.accumulation_dtype: auto`, float32 only on MPS);
+the golden fixtures and the benchmark baseline were regenerated with the change
+(task FIXREGEN; see "Adopted" at the end). It was first proposed with the
+evidence below, while `endpoint` stayed the default (PR #66, 28 Nov 2026).
 
 **Plain-language explainer** (what the rules are, what each gets wrong, and the
 age-bin split, with a figure): [docs/physics.md §7.1](../../docs/physics.md#71-explainer-counting-a-particles-residence-within-a-step).
@@ -298,3 +300,46 @@ together. The default stays float32 here.
 float64` (prototype here, off by default), decided together with the fixture
 regeneration.
 Docs: [docs/physics.md](../../docs/physics.md) §7 and §8.
+
+**Adopted (30 Nov 2026, Matt; task FIXREGEN).** Both proposals become the defaults
+together: `output_grid.deposition.position: trapezoid` and a float64 footprint
+accumulator. The turbulence sub-step count stays 16 (decision 0027) for this
+regeneration; v1 may move to 32 after further A6 and emission-pulse checks, so the
+regeneration is one script (`scripts/agent/regenerate_golden.sh`).
+
+*The accumulator on MPS.* Apple's MPS backend has no float64 tensors, and an
+explicit `accumulation_dtype: float64` is refused there (by the config validator
+for `device: mps`, and at start-up when `device: auto` resolves to MPS). A plain
+float64 default would therefore make every default configuration fail on a Mac.
+**Decision:** a new value, `auto`, is the default: float64 on CPU and CUDA,
+float32 on MPS, where the run logs a warning that the footprint is summed in
+float32. The run resolves `auto` once the device is known
+(`lpdm.main._with_resolved_accumulation_dtype`), so the log, the gridder and
+`run_metadata.json` (`config.output_grid.accumulation_dtype` and
+`footprint_units.accumulation_dtype`) all carry the dtype actually used, never
+`auto`; `footprint_units.accumulation_dtype_requested` records the setting as
+configured (e.g. `auto`). Explicit `float32` and `float64` are unchanged, and an explicit `float64`
+on MPS is still refused. *Rejected:* (a) a float64 default that falls back to
+float32 on MPS: it would silently override a value that reads as explicit;
+(b) keeping float32 as the default: it leaves `trapezoid`'s measured float32
+error (up to 1.2% in the largest 40–1000 m cells) in every run; (c) a float64
+default with MPS refused: the default configuration would not run on a Mac,
+which the README lists as supported. What MPS loses is the precision measured
+above (*measured* on CUDA; MPS itself is not tested here, as there is no MPS
+device in CI or on the GPU node).
+
+*The uniform-wind tracer benchmark under `trapezoid`* (FIXREGEN and the
+independent review of PR #87; outputs in `outputs/agents/FIXREGEN/review/`). With
+no turbulence and a uniform wind, the error against the continuous forward answer
+on the samples cut by the source box's far edge has three parts (*measured*, with
+an exact model of the same particles that reproduces GLIDE to 4e-8): (1) a
+particle becomes active at the step boundary at or before its release time, so its
+path is up to one step older (about dt/2 on average); (2) every particle crosses
+the box edge at the same point within a step, so the error does not shrink from 60
+to 30 s; (3) particle sampling (the particles' own exact answer is up to 2.1% off
+the continuous one in the 0.25° case). `endpoint`'s dt/2 age offset happened to
+cancel most of this. Moving each release offset by +dt/2 (activation at the
+nearest boundary) takes `trapezoid` at 1.0°, 60 s from +1.89% to +0.13%
+(*measured*). The release timing is not changed here; it is a separate decision.
+The test (`tests/test_tracer_benchmark.py`) now checks GLIDE against the
+discretised model of its own particles to 1e-6, for both rules.

@@ -506,8 +506,8 @@ convective conditions and the free troposphere. `turbulence.horizontal_frame`
 `wind` is the default (decision 0032, adopted 28 Nov 2026, after a check of
 three calm or turning-wind winter cases at UK sites found every 1-hour age bin
 of the footprint from 0 to 12 h within particle noise). Runs and fixtures made
-before then used `grid`; the golden fixtures are stale and are regenerated in
-the planned single regeneration PR. The meander process (§7 of
+before then used `grid`; the golden fixtures were regenerated with `wind` on
+30 Nov 2026 (task FIXREGEN). The meander process (§7 of
 [turbulence.md](turbulence.md)) is defined on the grid's u and v and is not
 rotated, as in FLEXPART. With either frame there is no horizontal well-mixed
 drift (above), which with `wind` leaves a small sink at calm points (decision
@@ -1155,14 +1155,15 @@ and totals are counted by GLIDE's own `_deposit_step`. Panel (b): the age-bin
 split, by GLIDE's `_age_bin_pieces`. Script:
 `scripts/validation/figures/residence_counting.py`.*
 
-- `endpoint` (the default): all of $\Delta t$ at the step's **end** position, a
+- `endpoint` (the default until decision 0029 was adopted, 30 Nov 2026): all of
+  $\Delta t$ at the step's **end** position, a
   right-rectangle rule in time. Its blind spot is the first step: the particle's
   release position is never counted, and a step's residence is credited to
   wherever the particle has got to after 60 s. For a surface inlet this removes
   about half a step of residence from the receptor's own cell, where the footprint
   is largest (−10.8% in the receptor's 0–40 m cell of the smoke run; decision
   0029). Away from the release it is unbiased at 60 s.
-- `trapezoid`: $\Delta t/2$ at the step's **start** position and $\Delta t/2$ at
+- `trapezoid` (the default): $\Delta t/2$ at the step's **start** position and $\Delta t/2$ at
   its **end** position, i.e. the trapezoidal rule for the time integral. Summed
   over a trajectory it counts the same interior positions as `endpoint` with the
   same weights, plus half a step at the release and minus half a step at the
@@ -1217,7 +1218,8 @@ on the age the runtime carries, and each piece's seconds are one correctly
 rounded conversion to the grid's dtype; with the whole-second steps, bins and
 windows the config allows, this equals the earlier float64 arithmetic bit for bit
 (*measured*: `tests/test_age_bin_pieces.py`, ages 2.2–3.0 × 10⁶ s).
-`output_grid.accumulation_dtype: float64` is refused on an MPS device.
+An explicit `output_grid.accumulation_dtype: float64` is refused on an MPS device;
+the default, `auto`, is float32 there (below).
 
 `endpoint` is **unchanged** and still counts a whole step in the bin of its
 starting age. Where a release window ends off the step grid, it therefore moves
@@ -1336,9 +1338,12 @@ changes is ≤ 0.01 points for `trapezoid` and ≤ 0.08 for `step_mean` except i
 for scale, endpoint's own 0–40 m total varies between seeds by 0.26–0.44% per
 release (median).
 
-**Accumulation precision.** The footprint is summed in float32 by default.
-`output_grid.accumulation_dtype: float64` (a prototype, off by default) sums in
-float64 and rounds once when the batch is written; the store stays float32. On
+**Accumulation precision.** The footprint is summed in float64 by default and
+rounded once when the batch is written; the store stays float32
+(`output_grid.accumulation_dtype`: `auto`, the default, is float64 on CPU and
+CUDA and float32 on MPS, which has no float64 tensors, with a warning; `float32`
+and `float64` force one; decision 0029, adopted 30 Nov 2026). The run records the
+dtype it used in `run_metadata.json`. On
 the reference configuration (seed 42, worst cell per release among cells above
 25% of the layer's maximum, outside the receptor's 3 × 3; decision 0029) the
 float32 error against float64 is p90 0.11–0.14%, max 0.29% in 40–1000 m for
@@ -1410,8 +1415,8 @@ Stated plainly, because they bound what the model can be trusted for.
 | Turbulent exchange across a stable boundary-layer top is set by the numerical floor $\sigma_{\min}$ = 1 mm s⁻¹ (§3.3, decision 0030) | The Hanna profile vanishes at a stable $h$, so the floor, through the interface, passes $\sigma_{\min}/\sqrt{2\pi}$ (0.4 mm s⁻¹) each way; exchange scales with $\sigma_{\min}$ below about 10⁻² m s⁻¹. The value was chosen for numerical safety, not as a physical exchange rate; FLEXPART reflects at $h$ instead. Open question. |
 | Turbulence support fields ($\rho$, free-troposphere $\sigma/T_L$, meander $\sigma$) built once per meteorology hour at the window midpoint | A met-cadence approximation (<1%/hr drift), matching how FLEXPART-class models refresh turbulence fields. Per-particle interpolation through those fields is unchanged. |
 | Deep convection assigns each particle to the nearest meteorology column | Each (lon, lat) column has its own parcel lift, trigger and matrix (task A02), fired once per meteorology interval read from the store. A particle near a column boundary takes the nearest column's matrix rather than a blend. See [convection.md](convection.md) §1 and §7. |
-| Each step's residence is counted from at most two positions: the step's end (`output_grid.deposition.position: endpoint`, the default) or half at each end (`trapezoid`; decision 0029) | The cell indicator is sampled at 60 s, so a particle crossing a cell or bin edge during a step is credited by where its sample points fall, not by when it crossed. Scored against fine-time residence on the same trajectories (§7): `endpoint` misses the first half step at the release point (−10.8% in the receptor's 0–40 m cell and −1.25% on the 0–40 m total of the smoke run) and is otherwise within ±0.2%; the removed `step_mean` undercounted the 0–40 m layer wherever a step's vertical displacement is comparable to it (−3 to −5% outside the receptor's cell on the smoke run, up to −15% in strong turbulence); `trapezoid` is within 0.5% in every region scored. Where cells are only a few steps wide, single crossings leave errors of a few per cent per cell for every rule (±2% with 1 km cells at 3 m s⁻¹), and with deterministic along-wind motion (the analytic plume) they alias. |
-| Initial $u', v', w' = 0$ rather than sampled from the local $\sigma$ | Particles equilibrate within one $T_L$ (typically ~100 s), which is shorter than the release window. That does not make it harmless for near-field sources of an elevated inlet: for a 650–750 m inlet in a 1,000 m convective layer, the sensitivity to a surface patch 1–5 km upwind is 16% low against a forward tracer and against the same run started from the Eulerian Gaussian, and about 1% for patches 7–19 km upwind (task HXREC, measured; [VALIDATION.md §3](VALIDATION.md#3-the-analytic-verification-tests)). Open before the freeze. |
+| Each step's residence is counted from at most two positions: half at each end (`output_grid.deposition.position: trapezoid`, the default; decision 0029) or the step's end (`endpoint`) | The cell indicator is sampled at 60 s, so a particle crossing a cell or bin edge during a step is credited by where its sample points fall, not by when it crossed. Scored against fine-time residence on the same trajectories (§7): `endpoint` misses the first half step at the release point (−10.8% in the receptor's 0–40 m cell and −1.25% on the 0–40 m total of the smoke run) and is otherwise within ±0.2%; the removed `step_mean` undercounted the 0–40 m layer wherever a step's vertical displacement is comparable to it (−3 to −5% outside the receptor's cell on the smoke run, up to −15% in strong turbulence); `trapezoid` is within 0.5% in every region scored. Where cells are only a few steps wide, single crossings leave errors of a few per cent per cell for every rule (±2% with 1 km cells at 3 m s⁻¹), and with deterministic along-wind motion (the analytic plume) they alias. |
+| Initial $u', v', w' = 0$ rather than sampled from the local $\sigma$ | Particles equilibrate within one $T_L$ (typically ~100 s), which is shorter than the release window. That does not make it harmless for near-field sources of an elevated inlet: for a 650–750 m inlet in a 1,000 m convective layer, the sensitivity to a surface patch 1–5 km upwind is 16% low against a forward tracer and against the same run started from the Eulerian Gaussian, and about 1% for patches 7–19 km upwind (task HXREC, measured; [VALIDATION.md §3](VALIDATION.md#3-the-analytic-verification-tests)). Addressed by decision 0037 (random start, PR #91). |
 | Virtual temperature approximated as $T$ in the Obukhov length | Humidity correction is small; deferred. |
 | Horizontal turbulence on the grid axes (`turbulence.horizontal_frame: grid`, kept to reproduce runs made before 28 Nov 2026; the default is now `wind`) | Hanna's along-wind statistics are applied east–west and the cross-wind ones north–south, so stable and neutral plume spread depends on the wind direction relative to the grid (§3.4). `wind`, the default, applies them along and across the wind, as FLEXPART does (decision 0032). |
 | No horizontal well-mixed drift, for either frame | Particles collect slowly where horizontal $K$ is small (the meander row below is the same effect). With `wind`, $K$'s orientation follows the wind, which adds a sink at calm points of $2\pi(K_u - K_v)$ times the concentration, a disk of tracer of about 220 m (stable) to 540 m (neutral) radius per hour (decision 0032, derived; measured in a test vortex). In three calm or turning-wind winter cases at UK sites no deficit was found near the receptor or in the plume core (decision 0032, "Calm and turning-wind cases"). |

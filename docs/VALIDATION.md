@@ -407,28 +407,56 @@ carry of decision 0028 removed in both directions; `met_time_reversed`, the
 backward run reading the met in forward order.
 
 Results (`scripts/validation/reciprocity/run_moving_h.py`; outputs in
-`outputs/agents/A6/v2/moving_h/` and `outputs/agents/A6/v2/*.log`; measured).
-"Agree" is the fraction of tested cells inside their 95% range (34 cells in
-each case; 33 for the reversed met); "sum" is backward over forward summed
-over them, with its 95% noise range.
+`outputs/agents/A6/v3_n32/` (32 sub-steps and the planted faults at 32) and
+`outputs/agents/A6/v3_same/` (16 and 64), all on main at 6d3e1f7; measured).
+"Agree" is the fraction of tested cells inside their 95% range (34 cells
+unless stated); "sum" is backward over forward summed
+over them, with its 95% noise range; the verdict is `MovingResult.verdict`.
+The forward rule excludes 2.0–4.0% of the backward sensitivity in every
+production run and the steady surface control (4.6–5.5% in the steady
+entrained control), so no run is insufficient. The 16 and 64 runs
+were first made on the PR #84 branch, before decision 0035 (u′, v′ rescaled
+by σ(z_new)/σ(z_old) each sub-step) and PR #82 (window caches) merged; the
+planted faults at 16 and the steady entrained control are from those runs
+(`outputs/agents/A6/v2/`). Rerun on 6d3e1f7 with the same seeds, the
+surface and steady-control results are identical to five digits and the
+entrained ones differ by at most 1.1 × 10⁻⁴ in the sum and 0.0013 in a row
+ratio, with no verdict changed (measured), so 0035 barely touches this
+horizontally uniform column.
 
 | Run | Sub-steps | Seed | Agree | Sum (95% range) | Plan criteria |
 | --- | --- | --- | --- | --- | --- |
 | surface receptor | 16 | 0 | 0.912 | 1.026 (−0.017, +0.020) | fail (sum) |
 | | 16 | 1 | 0.912 | 1.019 (−0.018, +0.017) | fail (sum) |
 | | 16 | 2 | 0.882 | 1.011 (±0.018) | fail (cells) |
+| | 32 | 0 | 0.941 | 1.034 (−0.020, +0.017) | fail (sum) |
+| | 32 | 1 | 0.971 | 1.013 (−0.019, +0.018) | pass |
+| | 32 | 2 | 0.853 | 1.014 (−0.016, +0.020) | fail (cells) |
 | | 64 | 0 | 0.971 | 0.996 (±0.019) | pass |
 | | 64 | 1 | 0.886 (35 cells) | 1.010 (±0.020) | fail (cells) |
 | | 64 | 2 | 0.971 | 0.997 (±0.019) | pass |
 | entrained receptor | 16 | 0 | 0.912 | 0.996 (±0.020) | pass |
 | | 16 | 1 | 0.939 (33 cells) | 0.989 (−0.019, +0.018) | pass |
 | | 16 | 2 | 0.882 | 0.987 (±0.018) | fail (cells) |
+| | 32 | 0 | 0.971 | 0.967 (−0.018, +0.020) | fail (sum) |
+| | 32 | 1 | 1.000 | 0.992 (±0.019) | pass |
+| | 32 | 2 | 1.000 (33 cells) | 0.986 (±0.019) | pass |
 | | 64 | 0 | 0.971 | 0.996 (±0.019) | pass |
 | | 64 | 1 | 0.912 | 0.994 (±0.019) | pass |
 | | 64 | 2 | 0.971 | 1.013 (±0.019) | pass |
 | fault: no carry (entrained) | 16 | 0 | 0.382 | 0.982 (±0.019) | fail, as it must |
 | fault: met time axis reversed (entrained) | 16 | 0 | 0.121 | 0.885 (±0.020) | fail, as it must |
+| fault: no carry (entrained) | 32 | 0 | 0.400 (35 cells) | 0.972 (−0.018, +0.020) | fail, as it must |
+| fault: met time axis reversed (entrained) | 32 | 0 | 0.121 (33 cells) | 0.866 (±0.018) | fail, as it must |
 | control, met held steady: surface | 16 | 0 | 0.957 (47 cells) | 1.028 (±0.018) | fail (sum) |
+| | 16 | 1 | 0.958 (48 cells) | 1.014 (−0.018, +0.019) | pass |
+| | 16 | 2 | 0.939 (49 cells) | 1.009 (±0.019) | pass |
+| | 32 | 0 | 0.900 (50 cells) | 1.016 (−0.020, +0.018) | pass |
+| | 32 | 1 | 0.896 (48 cells) | 1.009 (±0.019) | fail (cells) |
+| | 32 | 2 | 0.960 (50 cells) | 1.012 (−0.015, +0.018) | pass |
+| | 64 | 0 | 0.940 (50 cells) | 1.004 (−0.019, +0.017) | pass |
+| | 64 | 1 | 0.918 (49 cells) | 1.014 (−0.018, +0.021) | pass |
+| | 64 | 2 | 1.000 (49 cells) | 0.994 (−0.018, +0.019) | pass |
 | control, met held steady: entrained | 16 | 0 | 1.000 (42 cells) | 1.016 (−0.022, +0.019) | pass |
 
 - **The backward formulation passes where the sub-step error is small.**
@@ -439,6 +467,57 @@ over them, with its 95% noise range.
   No row or cell pattern points at the time handling: the cells outside
   their range are scattered, mostly at the upwind and downwind edges of the
   tested columns.
+- **32 sub-steps does not pass (task A6-32).** Counting the surface,
+  entrained and steady-control surface runs over seeds 0–2 (9 runs per
+  count), 5 fail at 16, 4 at 32 and 1 at 64 (measured). At 32 the surface
+  receptor fails in 2 of 3 seeds (seed 0 on the sum, 1.034; seed 2 on the
+  cells, 0.853), the entrained receptor in 1 of 3 (seed 0 on the sum, 0.967)
+  and the steady control in 1 of 3 (cells, 0.896 of 48). These counts and
+  failure modes are the evidence.
+  **Chance rates, illustrative only.** If cells, the cell and sum checks,
+  and runs were independent, each run would fail under an exact null with
+  probability 13–14% at 33–49 cells and 8.6% at 50 (the 90% cell rule,
+  binomial with each cell outside with probability 0.05, and the sum's 5%),
+  about 1.1–1.2 of 9 runs, and at least the observed number would fail with
+  probability 0.003 at 16 (5 of 9), 0.017 at 32 (4 of 9) and 0.72 at 64
+  (1 of 9). None of those independences holds: cells share trajectories,
+  the sum is taken over the same cells, and the two receptors share their
+  forward runs. So these are not calibrated significance levels. A
+  calibrated failure rate would need whole forward realisations resampled
+  jointly across receptors, with the selection and verdicts recomputed, or
+  many more independent seed blocks; three seeds give little leverage on a
+  tail probability.
+  Seed 0's two sum misses at 32 go in opposite directions and come from the
+  forward runs the two receptors share: against the three-seed mean its
+  forward sum over the tested cells is 1.3% low at the surface receptor and
+  1.4% high at the entrained one, its backward sums within 0.3% (measured,
+  `v3_n32/maps/*.npz`), so they look like one forward sampling fluctuation
+  added to the surface excess (argued).
+  **Convergence of the surface sum excess** (mean of 3 seeds, noise of a
+  mean ±0.56% from the per-run bootstrap ranges): moving +1.9%, +2.0%,
+  +0.1% at 16, 32, 64; steady control +1.7%, +1.3%, +0.4%. Pooled (6 runs
+  per count, ±0.40%): +1.8%, +1.7%, +0.2%. A first-order law (excess ∝ 1/N)
+  fitted to the pooled means predicts +2.0%, +1.0%, +0.5%, χ² = 3.4 on 2
+  degrees of freedom (P = 0.18), with the 32 point 1.7σ above halving; a
+  second-order law (∝ 1/N²) fits worse (χ² = 8.7, P = 0.013); a free exponent
+  gives 0.76 ± 0.38 (derived, treating seeds as independent and the
+  bootstrap range as the noise). So the data are consistent with first
+  order but do not show the halving from 16 to 32: the 32 mean is as high as
+  the 16 one, and three seeds per count cannot fix the order.
+  **Within 1% of 64?** This compares the reciprocity diagnostic, not a
+  prediction: the surface receptor's backward/forward sum ratio over each
+  run's selected cells. Both the forward estimate and the selected cells
+  move with the sub-step count, so a change in this ratio is not the change
+  in a backward prediction. At 32 the ratio is 1.4 ± 0.6% above 64 pooled
+  (moving alone 1.9 ± 0.8%, steady 0.9 ± 0.8%; derived). The estimate is
+  above 1%, but 1% is within 1σ of it, so on this diagnostic these runs
+  neither show 32 within 1% of 64 nor exclude it. The like-for-like
+  comparison of a prediction, the same prescribed source, receptor and
+  support at both counts, is the emission-pulse case below (PR #89): there
+  the backward enhancement at 32 is −0.7% against 64. The two can
+  legitimately differ in sign, since one is the change in a ratio of two
+  estimates that both move with the step and the other the change in one
+  backward estimate.
 - **The 16-sub-step failures: the near-surface error is the leading
   explanation, not a proven one.** The surface sum is 1–3% high at 16
   sub-steps and 1.00 at 64. Two arguments (argued, from these runs). First,
@@ -456,7 +535,8 @@ over them, with its 95% noise range.
   cells agree), the steady entrained case in 3 of 3 (sums 1.016, 0.995,
   0.991; `steady_n16_s{0,1,2}.log`). At 64 sub-steps the steady
   surface sum falls to 1.004 (0.94 of 50 cells; entrained 0.905 of 42, sum
-  1.007; both pass; `steady_n64_s0.log`), as the moving column's does. So the leading explanation of the
+  1.007; both pass; `steady_n64_s0.log`; seeds 1 and 2 on 6d3e1f7 give
+  1.014 and 0.994, mean 1.004), as the moving column's does. So the leading explanation of the
   excess is the scheme's near-surface well-mixed error at 16 sub-steps, seen
   in the steady convective surface case above (sum 1.016), rather than the
   reversal of time-varying meteorology; a time-handling error of the size the
@@ -469,7 +549,11 @@ over them, with its 95% noise range.
 - **The planted faults fail by a wide margin.** Without the carry the
   per-row ratio is 1.31 in the lowest 400 m and 0.67–0.85 at 700–1,300 m;
   0.38 of the cells agree. With the met read in the wrong order 0.12 agree and
-  the sum is 0.88.
+  the sum is 0.88. At 32 sub-steps (seed 0) both still fail on adequately
+  sampled comparisons: without the carry 0.40 of 35 cells agree (row ratios
+  1.23–1.36 in the lowest 400 m, 0.73–0.87 at 700–1,300 m); with the met
+  reversed 0.12 of 33 agree, sum 0.87, 15.3% of the backward sensitivity
+  excluded (measured, `v3_n32/faults_n32_s0.log`).
 - **Coverage, and which cells set the verdict.** The plan selects cells with
   at least 50 particles in an independent backward run; the implementation
   also requires at least 50 particles in an independent forward selection
@@ -560,7 +644,7 @@ over them, with its 95% noise range.
 | `test_empty_selection_is_insufficient_not_a_detected_fault`, `test_one_surviving_cell_is_insufficient_even_if_it_agrees`, `test_verdict_needs_cells_and_sensitivity_coverage` | default suite, deterministic (the result class on synthetic maps, no particles): an empty or one-cell selection is "insufficient", neither a pass nor a detected fault; 20 agreeing cells pass and 19 do not; more than 10% excluded sensitivity turns an agreeing comparison into "insufficient" but leaves a disagreeing one a detected fault |
 
 On 4 threads the two slow cases take about 6 and 2 minutes at 16 sub-steps
-(the forward runs are shared), 22 and 6 at 64; the no-carry fault about 6
+(the forward runs are shared), 11 and 3 at 32, 22 and 6 at 64; the no-carry fault about 6
 (its own forward runs), the reversed met about 2.
 
 ### A written footprint times an emission pulse — `test_reciprocity_pulse.py`
@@ -1094,15 +1178,13 @@ with this repository — see [../data/README.md](../data/README.md).
 
 ## 8. Golden fixtures
 
-> **Stale since PR #69 (2026-11-25).** The sub-stepping fix and the
-> boundary-layer-top interface (decisions 0027, 0028) change the output by far
-> more than any tolerance (reference config, 0–40 m: +48%). The fixtures below
-> describe the physics before that change. They will be regenerated once, after
-> the residence-counting decision (A2); until then a comparison against them
-> reports the change, not a pass. The convection decisions 0031, 0033 and 0034
-> (FLEXPART's cloud-base trigger as the default, under which the smoke run now
-> meets convecting columns) also change the output; they are included in the
-> same single regeneration.
+> **Regenerated on 30 Nov 2026 (task FIXREGEN)** with the defaults of that day:
+> trapezoid counting summed in float64 (decision 0029), 16 turbulence sub-steps
+> (0027), the boundary-layer-top interface and its drift gradient (0028, 0030),
+> wind-aligned horizontal turbulence (0032), the convection changes 0031, 0033 and
+> 0034, the u′/v′ σ-ratio rescale (0035) and positions in the local metric frame
+> (A4). Every earlier fixture is superseded. The sub-step count may move to 32 for
+> v1; regenerate then with `scripts/agent/regenerate_golden.sh` (below).
 
 A golden fixture freezes the output of a named configuration at one git rev, on
 one device, with the configuration's fixed seed. Any later change is compared
@@ -1123,6 +1205,7 @@ Source `scripts/gpu_env.sh` first for a CUDA run.
 | `make_golden.py --config <yaml> --device cpu\|cuda [--large]` | runs the config and stores `footprint.npz` (the dense footprint [release, time_ago, z_bin, lat, lon], float32, compressed, with the release times), `endpoint_particles.parquet`, `run_metadata.json` and `manifest.json` in `tests/golden/<config>/<device>/`. With `--large` only the manifest goes there and the data go to `<outputs>/golden/<config>/<device>/` (`$GLIDE_AGENT_OUTPUTS`, or the main checkout's `outputs/`). `--from-output <run>` builds the fixture from a finished run instead. |
 | `compare_golden.py <fixture dir> [--output <run>]` | runs the fixture's config on its device at the current checkout (or takes a finished run), checks the fixture's checksums, and prints for every release the maximum absolute and relative footprint differences and the difference of the integrated sensitivity (the release's total), the largest value of each criterion, and PASS or FAIL (exit status 0 or 1). |
 | `benchmark.py --config <yaml> --device cuda` | runs with `GLIDE_PHASE_TIMERS=1` and prints, in Markdown, footprints per second (releases ÷ process wall time, start-up, compilation and writing included), the phase table, peak host RSS and peak GPU memory. `--from-log <run>.log` re-reports a finished run. |
+| `regenerate_golden.sh <out dir> <step>...` | regenerates everything in one go, at HEAD with `src/` committed: `cpu-smoke` and `cpu-smoke-check` (make, then rerun and require bit identity), `cuda-smoke` and `cuda-smoke-check`, `ref` (the benchmark run on `ab_multisite_perf`, phase timers with the GPU synchronised, which is also the reference fixture's run) and `ref-check` (a second benchmark run, compared with the new reference fixture). CUDA steps take the shared GPU lock and a timeout. Before the reference data (outside git) are overwritten, they are copied beside themselves as `<dir>-superseded-<rev>`: to a temporary sibling, verified file by file (names, sizes, SHA-256) and only then renamed into place; an existing archive is accepted only if it verifies, and the step stops on any failure with the data untouched (`scripts/agent/golden_archive.sh`, `tests/test_golden_archive.py`). Replacing a fixture needs `--overwrite`. |
 
 The manifest records the git rev (and whether `src/` was modified), the SHA-256
 of the YAML file and of the resolved configuration (paths and device left out),
@@ -1144,79 +1227,156 @@ CUDA's `scatter_add_` adds the dry-air-weighted contributions (decision 0022)
 in an order that varies from run to run, so two same-seed GPU runs differ in
 the last bits of the footprint. This was accepted rather than made
 deterministic (24 Nov 2026; QUEUE.md A0). Particle positions are not affected:
-the endpoint particles of repeated CUDA runs were identical. `--exact`, or
+the endpoint particles of repeated CUDA runs were identical. Since the footprint
+is summed in float64 (decision 0029, the default from 30 Nov 2026), repeated
+CUDA runs have been bit-identical in the footprint too (the smoke and the
+reference config, one repeat each, *measured*): the order of the float64 sum
+no longer shows after rounding to float32. The tolerance is kept, since a
+different order can still move a float32 rounding. `--exact`, or
 `--rtol`, `--atol-frac` and `--total-rtol`, override the defaults; a task that
 changes the numerics states its own tolerance in its spec.
 
 ### The fixtures
 
-Regenerated on 24 Nov 2026 for decision 0025 (Hanna density and potential
-temperature from each column's own pressure, not the met domain's area mean
-per level), on a GH200 (Isambard AI), torch 2.14.1+cu126, CUDA 12.6, ERA5-ARCO
-EUROPE stores built by met-bazarr (surface geopotential repaired by v0.4.0), at
-`src/` of commit 663ac5e (branch `agent/hanna-column-pressure`). The first
-fixtures (A0, `src/` of `main` after PR #59) are superseded; what the change
-did to them:
+Regenerated on 30 Nov 2026 (task FIXREGEN) with `scripts/agent/regenerate_golden.sh`,
+on a GH200 (Isambard AI), torch 2.14.1+cu126, CUDA 12.6, the same ERA5-ARCO EUROPE
+stores as before (met-bazarr, surface geopotential repaired by v0.4.0), at `src/`
+of commit cb6223f (branch `agent/FIXREGEN`; `src/` identical at every later commit
+of that branch), with the default configuration of that day: trapezoid counting
+summed in float64, 16 sub-steps. The runs, logs and comparisons are in
+`outputs/agents/FIXREGEN/regen-cb6223f/` of the main checkout. The CPU fixture was
+made with `OMP_NUM_THREADS=8` and its bit-identity check ran with the same count.
+The reference run is also the benchmark run below (`GLIDE_COMPILE=1`, phase timers
+with the GPU synchronised; neither changes the output).
 
-| fixture | new code vs old fixture |
-| --- | --- |
-| smoke CPU | release total +2.2e-5 relative; 0–40 m total +0.03%; 850 cells differ |
-| smoke CUDA | release total +6.2e-5 relative; 836 cells differ |
-| reference CUDA | release totals: median +3e-4 (MHD), −8e-5 (RGL), +8e-5 (TAC), largest 3.2e-3; 0–40 m totals per release up to 2.5% (median −0.04%, −0.20%, −0.18%), summed over each site's 48 releases −0.03%, −0.29%, −0.18% |
+What the code of 30 Nov 2026 does to the previous fixtures (24 Nov 2026, `src/` of
+663ac5e; *measured*, new fixture against old, same seeds). This is everything that
+changed the output in between, not the counting rule alone (decision 0029 measures
+that: +11.7% in the receptor's 0–40 m cell and +1.25% on the 0–40 m total of the
+smoke run): the sub-stepping fix and the boundary-layer-top interface (0027, 0028,
+0030), wind-aligned horizontal turbulence (0032), the convection changes (0031,
+0033, 0034), the u′/v′ rescale (0035), the metric frame (A4) and trapezoid counting
+in float64 (0029).
 
-The three reference sites are low-lying, so the change is small there and the
-per-cell differences are mostly the particles' trajectories diverging. Over
-high ground it is not small: one release from the Jungfraujoch site (1,000 m
-above ground, 5 days back) lost 18% of its 0–40 m sensitivity, against 0.5%
-seed-to-seed (decision 0025).
+| fixture | release total | 0–40 m | 40–1,000 m | 1–5 km |
+| --- | ---: | ---: | ---: | ---: |
+| smoke CPU | −6.5% | +98.1% | +226% | −49.5% |
+| reference CUDA, median over 144 releases | −4.6% (range −10.7 to +23.7%) | +52.6% (range −17 to +240%) | +124% | −33% |
+| reference CUDA, summed over each site's 48 releases | MHD −3.9%, RGL −4.1%, TAC −3.6% | MHD +44.5%, RGL +41.3%, TAC +42.5% | +107% (all) | −32% (all) |
 
 | fixture | config | where | size | repeat run vs fixture |
 | --- | --- | --- | --- | --- |
 | `smoke_mhd_single_release/cpu` | smoke: MHD, 1 release, 20,000 particles, 1 day back | committed | 0.37 MB | bit-identical (footprint and endpoints) |
-| `smoke_mhd_single_release/cuda` | the same, CUDA static path, compiled | committed | 0.37 MB | max cell \|a−b\|/bound 0.28, max rel 2.9e-6, total 3.5e-8; endpoints identical |
-| `ab_multisite_perf/cuda` | MHD, RGL, TAC × 48 hourly releases, 20,000 particles, 5 days back, 2 batches | data under `outputs/golden/ab_multisite_perf/cuda` (57 MB; backup in `/projects/u6za/glide-data/golden-fixtures/ab_multisite_perf/cuda`; the superseded A0 data are kept beside both as `cuda-A0-superseded`); manifest committed | — | max cell \|a−b\|/bound 0.44, max rel 4.5e-6, total 4.2e-8 (all 144 releases); endpoints identical |
+| `smoke_mhd_single_release/cuda` | the same, CUDA static path, compiled | committed | 0.37 MB | bit-identical (footprint and endpoints), against the CUDA tolerance; with the float64 accumulator the run-to-run order of `scatter_add_` no longer shows after rounding to float32 (one repeat; *argued*) |
+| `ab_multisite_perf/cuda` | MHD, RGL, TAC × 48 hourly releases, 20,000 particles, 5 days back, 2 batches | data under `outputs/golden/ab_multisite_perf/cuda` (59 MB; backup in `/projects/u6za/glide-data/golden-fixtures/ab_multisite_perf/cuda`; the superseded 24 Nov data are kept beside both as `cuda-superseded-392816c` until Matt confirms they can go); manifest committed | — | bit-identical: all 144 releases and the endpoints (a second benchmark run, timers without GPU sync; CUDA tolerance) |
 
 The CPU and CUDA smoke fixtures are not expected to agree with each other bit
-for bit (their totals differ by 2.4e-4 relative); static/dynamic parity is
-checked by the runtime tests, not by the fixtures.
+for bit: the two devices draw different random numbers. Over four seeds each they
+agree within particle noise (*measured*, below); static/dynamic parity is checked
+by the runtime tests.
+
+**CPU/GPU parity over seeds** (smoke config, new defaults; CPU eager seeds 42–45,
+CUDA compiled seeds 42–45; `scripts/validation/cpu_gpu_parity.py`, outputs in
+`outputs/agents/FIXREGEN/parity/`; *measured*). The difference of the device means
+is compared with the seed-to-seed scatter (SE of the difference from the two
+devices' s.d. over 4 seeds):
+
+| summary | CPU mean ± s.d. | CUDA mean ± s.d. | CUDA − CPU | SE of difference | z |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| release total | 76454 ± 0.02% | 76449.3 ± 0.03% | -0.006% | 0.020% | -0.31 |
+| 0–40 m | 1976.37 ± 0.27% | 1978.39 ± 0.20% | +0.102% | 0.170% | +0.60 |
+| 40–1,000 m | 39807.5 ± 0.28% | 39783.6 ± 0.55% | -0.060% | 0.307% | -0.19 |
+| 1–5 km | 34670.2 ± 0.37% | 34687.3 ± 0.71% | +0.049% | 0.399% | +0.12 |
+| receptor's 0–40 m cell | 236.342 ± 0.39% | 235.579 ± 0.54% | -0.323% | 0.335% | -0.96 |
+| 0–40 m ring around it (3 × 3 minus the cell) | 116.674 ± 0.28% | 116.996 ± 1.22% | +0.276% | 0.628% | +0.44 |
+
+| lowest-layer cell-wise L1 (sum abs diff / total) | n pairs | mean | min | max |
+| --- | ---: | ---: | ---: | ---: |
+| CPU vs CUDA (all pairs) | 16 | 0.0386 | 0.0356 | 0.0414 |
+| same device, different seeds | 12 | 0.0396 | 0.0368 | 0.0427 |
+
+Every difference of the means is within 1 SE of the seed scatter (|z| ≤ 0.96),
+and a CPU and a CUDA run differ cell by cell (0–40 m, L1 3.9% of the layer
+total) as much as two seeds on one device do (4.0%). The two fixtures' totals
+(seed 42 each) differ by 2.6e-4.
 
 ### Benchmark baseline
 
 `benchmark.py` on `configs/ab_multisite_perf.yaml`, GH200, `GLIDE_COMPILE=1`,
-192 h met cache on the host, the GPU otherwise idle, 24 Nov 2026, at `src/` of
-663ac5e (decision 0025; regenerated with the fixtures):
+phase timers with the GPU synchronised (`GLIDE_PHASE_TIMERS_SYNC=1`), 192 h met
+cache on the host, 30 Nov 2026, at `src/` of cb6223f (the defaults above;
+`OMP_NUM_THREADS=8`). The node was shared: other agents' CPU jobs ran throughout
+(load average 48–60 of 72 cores), and this task's CPU test suite and parity runs for
+its first 13 minutes. This run is also the reference fixture's run.
 
 | quantity | value |
 | --- | --- |
 | device | cuda |
 | releases (footprints) | 144 in 2 batch(es), 20000 particles each |
 | model steps | 17280 |
-| process wall time | 1149.9 s |
-| **footprints per second** | **0.1252** |
-| peak host RSS | 53.7 GB |
-| peak GPU allocated / reserved | 0.69 / 1.65 GiB |
+| process wall time | 1486.7 s |
+| **footprints per second** | **0.0969** |
+| peak host RSS | 52.7 GB |
+| peak GPU allocated / reserved | 0.85 / 4.38 GiB |
 
-Phase timers: total wall 1134.9 s, 168 met fetches (no CUDA sync: GPU phases under-counted).
+Phase timers: total wall 1478.2 s, 168 met fetches (GPU synchronised).
 
 | phase | total (s) | % wall | calls | ms/call |
 | --- | ---: | ---: | ---: | ---: |
-| met_fetch | 893.94 | 78.8 | 17280 | 51.732 |
-| gridder | 71.78 | 6.3 | 17280 | 4.154 |
-| step | 56.25 | 5.0 | 17280 | 3.255 |
-| convection | 14.56 | 1.3 | 288 | 50.552 |
-| (residual/untimed) | 98.40 | 8.7 |  |  |
+| met_fetch | 562.33 | 38.0 | 17280 | 32.542 |
+| gridder | 378.00 | 25.6 | 17280 | 21.875 |
+| step | 258.24 | 17.5 | 17280 | 14.945 |
+| gc | 107.46 | 7.3 | 345 | 311.492 |
+| mask_liveness | 77.52 | 5.2 | 51840 | 1.495 |
+| loop_overhead | 22.41 | 1.5 | 17280 | 1.297 |
+| convection.lift | 12.62 | 0.9 | 286 | 44.109 |
+| convection.redistribute | 9.70 | 0.7 | 286 | 33.933 |
+| wind_mean | 9.61 | 0.7 | 17280 | 0.556 |
+| convection.matrices | 9.52 | 0.6 | 286 | 33.301 |
+| setup | 8.22 | 0.6 | 1 | 8217.468 |
+| diagnostics | 7.37 | 0.5 | 17280 | 0.427 |
+| output_write | 3.30 | 0.2 | 4 | 824.729 |
+| batch_setup | 2.98 | 0.2 | 2 | 1488.120 |
+| exceedance_poll | 2.69 | 0.2 | 17282 | 0.155 |
+| convection.columns | 1.76 | 0.1 | 286 | 6.144 |
+| log_guard | 1.25 | 0.1 | 17280 | 0.072 |
+| convection | 0.93 | 0.1 | 288 | 3.229 |
+| batch_end | 0.71 | 0.0 | 2 | 354.506 |
+| convection.log | 0.55 | 0.0 | 286 | 1.924 |
+| particle_generation | 0.29 | 0.0 | 2 | 144.078 |
+| batch_diagnostics | 0.11 | 0.0 | 2 | 53.401 |
+| (residual/untimed) | 0.67 | 0.0 |  |  |
 
-The previous baseline (A0, before decision 0025) was 1,217.7 s, 0.1183
-footprints/s, step 3.797 ms/call. The change itself does not make the model
-faster per step beyond removing a host-to-device copy of the level pressures
-that the density and free-troposphere fields made on every step (they are now
-built inside the once-per-window cache); most of the 6% difference is met
-fetch time (51.7 vs 54.6 ms/call), which depends on the shared file system and
-on what else ran on the node (two CPU-only jobs during the A0 run).
 
-This run is also the run the reference fixture was made from (the phase timers do not change the output). Met fetch dominates. The phase timers do not synchronise the GPU, so the step
-and gridder times are under-counted and the residual holds the rest. Compare
-like with like: same node type, same cache settings, nothing else on the GPU.
+**Against the previous baseline** (task CONVMEM, 30 Nov 2026, main + convection
+chunking, `endpoint` counting in float32, same settings): 1,238.4 s, 0.1163
+footprints/s. The new defaults cost 248 s (*measured*, one run each): the
+gridder takes 378.0 s against 194.6 s (21.9 against 11.3 ms per step: two
+deposits per step, each with its own density, into a float64 grid), `gc`
+107.5 s against 69.2 s, `mask_liveness` 77.5 against 65.2 s; met fetch
+(562.3 against 561.2 s) and the step (258.2 against 252.3 s) are unchanged. The
+earlier measurements in decision 0029 (wall times 20:51–22:18 for `trapezoid`
+against 20:36–25:31 for `endpoint`, float64 no cost) did not resolve a cost
+because they did not synchronise the GPU and their spread was ±2–5 min.
+
+The repeat run for the reference fixture's check (same settings but the phase
+timers *without* GPU synchronisation, 30 Nov 2026, at the same `src/`) took
+1,327.4 s, 0.1085 footprints/s: synchronising the GPU at every phase boundary
+costs about 160 s on this config (*measured*, one pair of runs). Compare like
+with like: the synchronised numbers above with CONVMEM's synchronised 0.1163.
+
+**Device memory.** `run_metadata.json`'s `peak_device_allocated_bytes` (and so
+the table's "peak GPU allocated") is the largest of the sampled *current*
+allocations, not torch's high-water mark, so it under-reports (a known
+follow-up, not fixed here). The log's per-batch `peak=` (torch's
+`max_memory_allocated`, reset at each batch start) gives the true peaks: 3.38 GiB
+(batch 0) and 3.14 GiB (batch 1), against 0.85 GiB in the table.
+`compiles=2` throughout (no recompilation; see the stride note in
+dev/agent/progress/FIXREGEN.md).
+
+The previous baselines: 0.1163 footprints/s (CONVMEM, 30 Nov, 16 sub-steps,
+`endpoint`, float32), 0.1252 (24 Nov, at 663ac5e, before decision 0027's 16
+sub-steps), 0.1183 (A0).
 
 ### Phase breakdown with sub-phases (task A1)
 
