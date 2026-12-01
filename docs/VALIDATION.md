@@ -1087,7 +1087,7 @@ below. Runs, logs and comparisons: `outputs/agents/FREEZE/regen-a378e73/` and
 | --- | --- | --- | --- |
 | smoke CPU | `src/` of d3e41c0 (= 383fb57), `OMP_NUM_THREADS=8` | bit-identical to the 4-thread runs at 383fb57 and a378e73 (a378e73's rerun check: PASS, bit-identical) | 0–40 m +0.79%, 40–1,000 m −0.37%, 1–5 km +0.40% |
 | smoke CUDA | `src/` of a378e73, compiled static path | `cuda-smoke-check` at d3e41c0 (= 383fb57): bit-identical | 0–40 m +0.16%, 40–1,000 m −0.14%, 1–5 km +0.18% |
-| reference CUDA | `src/` of 383fb57, the benchmark run (warm compile cache) | no repeat (ref-check) in this allocation | summed over all 144 releases: 0–40 m −0.33%, 40–1,000 m −0.22%, 1–5 km +0.21% |
+| reference CUDA | `src/` of 383fb57, the benchmark run (warm compile cache) | `ref-check` on a new node (1 Dec 2026, `src/` of 910e002 = 383fb57's physics, warm cache): PASS, bit-identical, 144/144 releases, endpoints identical (`outputs/agents/FREEZE-VERIFY/regen-910e002/`) | summed over all 144 releases: 0–40 m −0.33%, 40–1,000 m −0.22%, 1–5 km +0.21% |
 
 The reference data are in `outputs/golden/ab_multisite_perf/cuda`, backed up to
 `/projects/u6za/glide-data/golden-fixtures/ab_multisite_perf/cuda`; the FIXREGEN
@@ -1102,6 +1102,10 @@ The merged deposit alone at 16 sub-steps gave 1,241.5 s, 0.1160 fp/s, gridder
 146.3 s, step 231.6 s (`outputs/agents/FREEZE/merge/bench16/ref.bench.md`),
 against FIXREGEN's 1,486.7 s, 0.0969 fp/s, gridder 378.0 s (below). So the merge
 saves about 230 s of gridder time and 32 sub-steps add about 190 s of step time.
+The `ref-check` rerun on another node (unsynced timers, one run, CPU jobs on the
+node for part of it; `outputs/agents/FREEZE-VERIFY/regen-910e002/ref-check.bench.md`)
+took 1,387.0 s, 0.1038 fp/s, with met fetch 742.5 s against 414.6 s: not a
+like-for-like benchmark, recorded only.
 
 **CPU/GPU parity at 32 sub-steps** (smoke config; CPU eager seeds 42–45, seed 42
 the CPU fixture's run at 383fb57, 43–45 at 383fb57; CUDA compiled seeds 42–45,
@@ -1131,6 +1135,27 @@ between seeds on one device (4.16%), so this is not read as a device
 difference, but it is not resolved with four seeds. The CUDA smoke check at
 d3e41c0 against the fixture: bit-identical. Graph capture: `compiles=2` in
 every CUDA run.
+
+Six more seeds per device (46–51, `src/` of 9c6db06, the same as 383fb57;
+`outputs/agents/FREEZE-VERIFY/parity/`; *measured*), pooled with the above, 10
+seeds per device:
+
+| summary | CPU mean ± s.d. | CUDA mean ± s.d. | CUDA − CPU | SE of difference | z |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| total | 76453.5 ± 0.04% | 76444.2 ± 0.06% | -0.012% | 0.023% | -0.54 |
+| layer0 | 1988.26 ± 0.42% | 1990.22 ± 0.76% | +0.099% | 0.276% | +0.36 |
+| layer1 | 39745.6 ± 0.43% | 39820.9 ± 0.71% | +0.189% | 0.261% | +0.73 |
+| layer2 | 34719.7 ± 0.59% | 34633.1 ± 0.98% | -0.249% | 0.361% | -0.69 |
+| receptor_cell | 228.731 ± 0.47% | 228.369 ± 0.50% | -0.158% | 0.216% | -0.73 |
+| ring1 | 118.217 ± 1.23% | 117.612 ± 1.06% | -0.512% | 0.512% | -1.00 |
+
+Cell-wise 0–40 m L1: CPU vs CUDA 4.11% (100 pairs), same device 4.15% (90
+pairs). The six new seeds alone give the ring +0.46% ± 0.47% (z +0.97), the
+opposite sign, and a third arm, CPU on the static step path
+(`GLIDE_STATIC_SUBSTEPS=1`, seeds 42–47), differs from the CPU dynamic path by
+−0.36% ± 0.70% on the ring (z −0.52). All six summaries are within 1.0 SE, so
+the four-seed ring difference is read as chance; no device-dependent cause was
+looked for further. `compiles=2` and no recompilation in every new CUDA run.
 
 The tables below are FIXREGEN's (16 sub-steps, before these changes), kept for
 the record.

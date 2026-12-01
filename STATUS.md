@@ -128,7 +128,9 @@ wall. What remains:
   velocities (0037), 32 sub-steps (0027)): 1,331 s, **0.108 footprints/s**,
   synced, one run; the gridder 161 s (the merge alone, at 16 sub-steps: 146 s
   against 378 s, 0.116 footprints/s), the step 423 s (24.5 ms a step at 32
-  sub-steps against 13.4 ms at 16). Fixtures regenerated at 32 (VALIDATION §8).
+  sub-steps against 13.4 ms at 16). Fixtures regenerated at 32 (VALIDATION §8);
+  a repeat of the reference run on another node is bit-identical, and CPU and
+  GPU agree within particle noise over 10 seeds each (1 Dec 2026).
 
 ---
 
