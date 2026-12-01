@@ -779,9 +779,14 @@ footprint one age bin too old moves the prediction by −17.6%, and dividing a
 `dry_air` footprint by the surface density again by −17.9% (slow-test counts,
 16 sub-steps). In the model's own counting
 (`scripts/validation/reciprocity/pulse_planted_faults.py`, patched into
-`_deposit_step` for the run only): every deposit one age bin older, −4.7%;
+`_deposit_step` for the run only, before the trapezoid deposit was merged per
+node): every deposit one age bin older, −4.7%;
 residence counted without $1/\rho_d$ while the store says `dry_air`,
-+22.3%. All four fail the slow test's criterion (the production prediction
++22.3%. (The script now patches `_deposit_trapezoid_node`, which the
+`trapezoid` runtime calls, as well as `_deposit_step`, and stops if no call
+was intercepted; at quick counts after the merge, one run each, the two
+faults move the prediction by −2.1% and +22.0%, *measured*,
+`outputs/agents/FREEZE-VERIFY/faults/`.) All four fail the slow test's criterion (the production prediction
 passes, ratio 1.002 ± 0.007); the quick test's 8% band catches all but the
 writer's age-bin fault, which moves this three-bin pulse by only one bin's
 difference at each end.
