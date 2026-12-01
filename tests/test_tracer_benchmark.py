@@ -598,6 +598,134 @@ def test_misaligned_release_residence_and_one_bin_emission_are_exact(
     np.testing.assert_allclose(c[1], e.rate * exact[1, 2] / volume, rtol=1e-5)
 
 
+def _two_sample_config(tmp_path: Path, per_batch: int, static: bool) -> RunConfig:
+    """The #91 review's case: two stationary 1 s samples at 20 m, 239 s apart
+    (12:00:00 and 12:03:59), 300 s steps, a 3,600 s run, 60 s age bins, batched
+    ``per_batch`` at a time."""
+
+    base = _make_run_config(
+        output_uri=str(tmp_path / f"two-{per_batch}-{static}"),
+        start_time=_STATIONARY_T0,
+        simulation_length_seconds=3600,
+        dt_seconds=300,
+        output_lon_bounds=(-0.75, 0.75),
+        output_lat_bounds=(-0.75, 0.75),
+        output_n_x=3,
+        output_n_y=3,
+        z_edges_m=(0.0, 40.0),
+        n_time_bins=60,
+    ).model_dump(mode="json")
+    base["output_grid"]["time_bin_seconds"] = 60
+    base["batch"]["max_releases_per_batch"] = per_batch
+    base["release"] = {
+        "kind": "samples",
+        "samples": [
+            {
+                "name": f"S{i}",
+                "lon": 0.0,
+                "lat": 0.0,
+                "start_time": (_STATIONARY_T0 + timedelta(seconds=offset)).isoformat(),
+                "duration_seconds": 1,
+                "alt_min_agl_m": 20.0,
+                "alt_max_agl_m": 20.0,
+            }
+            for i, offset in enumerate((0, 239))
+        ],
+        "n_particles_per_release": 16,
+        "seed": 3,
+    }
+    return RunConfig.model_validate(base)
+
+
+def _release_node_model(released: np.ndarray, start: float, end: float, dt: float) -> np.ndarray:
+    """Decision 0036's release node, on the global step grid (Unix seconds, whole
+    steps of ``dt`` since 1970), in float64: the boundary nearest each release
+    time, a midpoint going to the later one, capped at the last boundary at or
+    before the window's end."""
+
+    return np.minimum(np.floor(released / dt + 0.5), np.floor(end / dt)) * dt
+
+
+def _exact_two_sample_seconds(cfg: RunConfig, n_bins: int) -> np.ndarray:
+    """Exact residence per (release, 60 s age bin) of stationary particles counted
+    for the run length from their release nodes: ages [end - node, end - node + L)."""
+
+    from lpdm.release_generator import generate_batch_particles
+
+    length, dt = float(cfg.simulation.length_seconds), float(cfg.simulation.dt_seconds)
+    edges = np.arange(n_bins + 1) * 60.0
+    out = []
+    for batch in cfg.expand_to_batches():
+        pb = generate_batch_particles(batch, device="cpu")
+        t0 = pb.batch_start_time.timestamp()
+        released = t0 + pb.release_time_offsets_s.double().numpy()
+        weight = pb.particles[:, 3].double().numpy()
+        rel = (pb.release_idx - batch.releases[0].release_idx).numpy()
+        for i, r in enumerate(batch.releases):
+            start = r.release_time.timestamp()
+            end = start + r.duration_seconds
+            sel = rel == i
+            node = _release_node_model(released[sel], start, end, dt)
+            lo = (end - node)[:, None]
+            overlap = np.clip(
+                np.minimum(lo + length, edges[None, 1:]) - np.maximum(lo, edges[None, :-1]),
+                0.0,
+                None,
+            )
+            out.append((weight[sel, None] * overlap).sum(axis=0))
+    return np.array(out)
+
+
+@pytest.mark.parametrize("static", [False, True], ids=["dynamic", "static"])
+def test_release_timing_does_not_depend_on_batch_companions(
+    tmp_path: Path, monkeypatch, static: bool
+) -> None:
+    """The #91 review's case: the second sample's seconds per age bin, and an
+    emission confined to its youngest bin, are the same whether it is integrated
+    alone (one release per batch) or with the first (two per batch), and match the
+    release nodes on the global step grid (decision 0036, amended). Before, each
+    batch's grid started at its earliest release: alone, the sample's first bins
+    held 59, 60, 60, 60 s; batched, 0, 0, 0, 0 s."""
+
+    monkeypatch.setenv("GLIDE_STATIC_SUBSTEPS", "1" if static else "0")
+    scheme = PlaceholderConstantOU()
+    scheme.sigma_w2 = 0.0
+    per_bin, pred = {}, {}
+    box_deg = 0.5
+    # An emission over the second sample's youngest bin, ages 0-60 s from its
+    # window end at 12:04:00.
+    emission = Emission(
+        T("2024-01-01 12:03:00"), T("2024-01-01 12:04:00"), mass=600.0, lat=0.0, lon=0.0
+    )
+    for per_batch in (1, 2):
+        cfg = _two_sample_config(tmp_path, per_batch, static)
+        _run(cfg, reader=_make_reader(cfg, wind_fn=lambda _: (0.0, 0.0, 0.0)), scheme=scheme)
+        ds = xr.open_zarr(Path(cfg.io.output_uri) / "footprints.zarr").load()
+        fp = ds["footprint"].isel(z_bin=0)
+        np.testing.assert_array_equal(
+            fp.sum(dim=("latitude", "longitude")).values, fp.isel(latitude=1, longitude=1).values
+        )
+        per_bin[per_batch] = fp.sum(dim=("latitude", "longitude")).values.astype(np.float64)
+        pred[per_batch] = concentration.predict_from_dataset(
+            ds, [emission], source_deg=box_deg, basis="ambient"
+        )
+    # The second sample's youngest bins (the review's table) first, then the rest.
+    np.testing.assert_allclose(per_bin[1][1, :6], per_bin[2][1, :6], rtol=0, atol=1e-4)
+    n_bins = per_bin[1].shape[1]
+    assert per_bin[2].shape[1] == n_bins
+    exact = _exact_two_sample_seconds(cfg, n_bins)
+    np.testing.assert_allclose(exact.sum(axis=1), 3600.0, rtol=1e-12)
+    for per_batch in (1, 2):
+        np.testing.assert_allclose(per_bin[per_batch], exact, rtol=1e-5, atol=1e-4)
+    # Per release and per bin, batching changes nothing.
+    np.testing.assert_allclose(per_bin[1], per_bin[2], rtol=0, atol=1e-4)
+    lat_e, lon_e = ds["latitude_edge"].values, ds["longitude_edge"].values
+    w = concentration.source_box_weights(lat_e, lon_e, 0.0, 0.0, box_deg)
+    volume = float(np.sum(w * concentration.cell_area_m2(lat_e, lon_e))) * 40.0
+    np.testing.assert_allclose(pred[1][1], pred[2][1], rtol=1e-6, atol=1e-30)
+    np.testing.assert_allclose(pred[1][1], emission.rate * exact[1, 0] / volume, rtol=1e-5)
+
+
 # ---------------------------------------------------------------------------
 # the benchmark's plumbing
 # ---------------------------------------------------------------------------

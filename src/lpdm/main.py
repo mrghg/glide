@@ -22,7 +22,7 @@ from collections import OrderedDict
 from collections.abc import Iterator, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -420,6 +420,38 @@ def _backward_step_seconds(remaining_s: float, dt_s: float) -> float:
     return remainder
 
 
+# Every batch's steps end on one global grid: whole multiples of dt_seconds since
+# this epoch (decision 0036, amended in task FREEZE2). Anchored to the batch's own
+# earliest release instead, a release's node, and so its youngest ages, depended
+# on the releases that shared its batch (the #91 review).
+STEP_GRID_EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
+_STEP_GRID_TOLERANCE_US = 1000  # 1 ms, as `_backward_step_seconds`
+
+
+def _step_grid_offset_us(t: datetime, dt_s: float) -> int:
+    """Microseconds by which ``t`` lies above the last step boundary at or before it
+    on the global step grid (``STEP_GRID_EPOCH`` plus whole steps of ``dt_s``); 0
+    within 1 ms of a boundary, either side. Integer arithmetic, so exact."""
+
+    if t.tzinfo is None:
+        t = t.replace(tzinfo=UTC)
+    delta = t - STEP_GRID_EPOCH
+    t_us = (delta.days * 86_400 + delta.seconds) * 1_000_000 + delta.microseconds
+    dt_us = round(dt_s * 1_000_000)
+    off = t_us % dt_us
+    if off < _STEP_GRID_TOLERANCE_US or dt_us - off < _STEP_GRID_TOLERANCE_US:
+        return 0
+    return off
+
+
+def _step_grid_floor(t: datetime, dt_s: float) -> datetime:
+    """The last boundary of the global step grid at or before ``t``: ``t`` itself
+    when it is on the grid (to 1 ms), so an aligned schedule's steps are unchanged."""
+
+    off = _step_grid_offset_us(t, dt_s)
+    return t if off == 0 else t - timedelta(microseconds=off)
+
+
 def _met_interval(reader: MetReader) -> timedelta:
     return timedelta(seconds=reader.met_interval_seconds)
 
@@ -451,7 +483,7 @@ def _footprint_time_bin_count(cfg: RunConfig, releases: Sequence[ConcreteRelease
     With `trapezoid` deposition the axis also covers the counted ages exactly. A
     particle is counted from its release node, the step boundary nearest its
     release (decision 0036), for the run length, so when a release window starts
-    above the batch's step grid by less than half a step, its oldest counted ages
+    above the step grid by less than half a step, its oldest counted ages
     run past the length plus the duration by that offset; trapezoid splits the
     step's ages exactly (`_age_bin_pieces`), so the axis adds the largest offset of
     a start above the grid (an upper bound: an offset of half a step or more adds
@@ -469,20 +501,16 @@ def _footprint_time_bin_count(cfg: RunConfig, releases: Sequence[ConcreteRelease
 
 
 def _largest_start_offset_from_step_grid(cfg: RunConfig) -> float:
-    """Largest distance (s) of a release window's start above the step grid of its
-    batch. The runtime's steps end on the batch terminus (its earliest release start
-    minus the run length) plus whole steps; 0 when every start is on that grid."""
+    """Largest distance (s) of a release window's start above the step grid. The
+    runtime's steps end on the global grid (``STEP_GRID_EPOCH`` plus whole steps,
+    `_step_grid_floor`); 0 when every start is on that grid."""
 
     dt_s = float(cfg.simulation.dt_seconds)
-    largest = 0.0
+    largest_us = 0
     for batch in cfg.expand_to_batches():
-        terminus = min(r.release_time for r in batch.releases) - timedelta(
-            seconds=cfg.simulation.length_seconds
-        )
         for rel in batch.releases:
-            off = (rel.release_time - terminus).total_seconds() % dt_s
-            largest = max(largest, 0.0 if min(off, dt_s - off) < 1e-3 else off)
-    return largest
+            largest_us = max(largest_us, _step_grid_offset_us(rel.release_time, dt_s))
+    return largest_us / 1_000_000
 
 
 def _build_footprint_dataset_metadata(
@@ -1314,7 +1342,9 @@ def _nearest_release_node_offsets(
     boundary nearest its release time, but not after its release window's end.
 
     Offsets are seconds after the batch start, as ``release_offsets_s``. The batch's
-    steps end on ``grid_origin_s`` (its terminus) plus whole steps of ``dt_s``; a
+    steps end on ``grid_origin_s`` (its terminus, a boundary of the global step grid,
+    `_step_grid_floor`, so the node does not depend on the batch) plus whole steps of
+    ``dt_s``; a
     short step, when the span is not a whole number of steps, is the first one, at
     the top, and its upper end is not a node any particle starts from. A release at
     a step's midpoint goes to the later node. The node is capped at the last
@@ -2099,10 +2129,12 @@ def _run(
     ]
     schedule_release_end = max(all_window_ends)
     # Every particle is followed for sim.length_seconds from its OWN release time,
-    # and the earliest is released at the start of the earliest release window.
-    schedule_sim_start = min(rel.release_time for rel in all_releases) - timedelta(
-        seconds=sim.length_seconds
-    )
+    # and the earliest is released at the start of the earliest release window; the
+    # steps end on the global step grid, so the walk goes back from the boundary at
+    # or before that start (decision 0036).
+    schedule_sim_start = _step_grid_floor(
+        min(rel.release_time for rel in all_releases), float(sim.dt_seconds)
+    ) - timedelta(seconds=sim.length_seconds)
     _validate_meteorology_time_coverage(reader, cfg, schedule_release_end, schedule_sim_start)
     _validate_meteorology_space_coverage(reader, cfg)
 
@@ -2241,10 +2273,17 @@ def _run(
         batch_window_ends = [
             rel.release_time + timedelta(seconds=rel.duration_seconds) for rel in batch.releases
         ]
+        # The terminus is on the global step grid (decision 0036, amended): the last
+        # boundary at or before the earliest release start, minus the run length (a
+        # whole number of steps). Every node is at or after that boundary, so every
+        # particle's (node - length, node] is walked; each particle's own mask still
+        # limits it to the run length. The cursor starts at the latest window end and
+        # takes any short step first, so all other steps end on the global grid,
+        # whichever releases share the batch.
         batch_cursor_start = max(batch_window_ends)
-        batch_cursor_terminus = min(rel.release_time for rel in batch.releases) - timedelta(
-            seconds=sim_length_s
-        )
+        batch_cursor_terminus = _step_grid_floor(
+            min(rel.release_time for rel in batch.releases), float(sim.dt_seconds)
+        ) - timedelta(seconds=sim_length_s)
         # The node each particle starts from (decision 0036): `trapezoid` starts it at
         # the step boundary nearest its release time, `endpoint` at the boundary at or
         # before it (the release time itself, compared with each step's upper end).
