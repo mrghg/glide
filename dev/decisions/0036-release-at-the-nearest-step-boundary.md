@@ -24,11 +24,18 @@ started at the boundary **at or before** its release, on average half a step
 
 **Decision.**
 - With `trapezoid`, each particle starts from its **release node**: the boundary
-  of the batch's step grid (terminus + $k\Delta t$) nearest its release time, a
-  release exactly at a midpoint going to the later node, capped at the last
-  boundary at or before its release window's end. It is active in the steps whose
+  of the step grid nearest its release time, a release exactly at a midpoint
+  going to the later node, capped at the last boundary at or before its release
+  window's end. (Amended by FREEZE2, below: the grid is one global grid, whole
+  steps since 1970-01-01 UTC, not the batch's terminus + $k\Delta t$; and a
+  window with no boundary in it starts from the boundary nearest its midpoint.)
+  It is active in the steps whose
   upper ends $c$ satisfy node − length $< c \le$ node, so it is counted for
-  exactly the run length (`lpdm.main._nearest_release_node_offsets`, once per
+  exactly the run length when that is a whole number of steps, which the config
+  requires (`simulation.length_seconds` a multiple of `dt_seconds`; otherwise it
+  would be counted for $\lceil L/\Delta t\rceil\Delta t$, e.g. 7,500 s for
+  $L$ = 7,320 s at $\Delta t$ = 300 s, found in the #91 review)
+  (`lpdm.main._nearest_release_node_offsets`, once per
   batch, a per-particle tensor op; the per-step mask compares that tensor with the
   cursor instead of the release time). The cap keeps every counted age
   non-negative: ages run from the window's end (decision 0016), and a node after
@@ -128,4 +135,72 @@ on average half a step later (younger) than before. The golden fixtures and the
 benchmark are regenerated with this change (task FREEZE, with decision 0027's
 move to 32 sub-steps). Docs: [docs/physics.md](../../docs/physics.md) §7.
 
+**Amendment: a global step grid, and windows shorter than a step** (task FREEZE2,
+1 Dec 2026, from the external review of #91; outputs in
+`outputs/agents/FREEZE2/`).
+
+- *The problem* (*measured*). Each batch's steps ended on its own terminus,
+  its earliest release start minus the run length, so a release's nodes depended
+  on the releases that shared its batch. Still air, two 1 s samples 239 s apart,
+  $\Delta t$ = 300 s, $L$ = 3,600 s, 60 s bins: the second sample's first six
+  bins were 59, 60, 60, 60, 60, 60 s alone (`max_releases_per_batch` 1) and
+  0, 0, 0, 0, 60, 60 s batched with the first (2), on both step paths; the
+  totals were 3,600 s either way.
+- *Global grid.* Every batch's steps now end on whole multiples of
+  `dt_seconds` since 1970-01-01 UTC (`main.STEP_GRID_EPOCH`): the terminus is
+  the last such boundary at or before the batch's earliest release start, minus
+  the run length (`_step_grid_floor`, integer microseconds). The cursor still
+  starts at the latest window end and takes any short step first; each
+  particle's own mask still limits it to the run length; the met coverage check
+  and the time-ago axis's start offset use the same grid. `endpoint` uses the
+  grid too (it was batch-dependent as well). A schedule whose release starts are
+  on that grid (every shipped configuration, the golden fixtures, the PULSE and
+  HXREC harnesses) has the terminus it had before, so it is unchanged
+  (bit-identical, checked below).
+- *Windows with no boundary in them.* With the grid fixed, the cap at the
+  window's end still put such a window's particles at the last boundary before
+  it: in the example, 239 s early for both batch sizes (0, 0, 0, 0, 60, 60 s).
+  The shift is always earlier, up to a whole step. Such a window now starts all
+  its particles from the **boundary nearest its midpoint** (a midpoint halfway
+  between two going to the later one; `_short_window_node`). That node can be
+  up to half a step after the window's end; the first seconds counted then have
+  negative ages, and they are counted in the youngest bin (the merged node
+  deposit clamps the bin index at 0), so the particle is still counted for the
+  run length. The cursor starts at that node when it is the latest. Windows that
+  contain a boundary keep the per-particle rule and its cap.
+- *The two rules compared* (*measured*; `fz2_phase_sweep.py`: two 1 s samples,
+  the second at 300 phases 1 s apart across a 300 s step, each run with one and
+  two releases per batch; the predicted enhancement of an emission over the
+  youngest $B$ seconds of age is proportional to the second sample's residence
+  there; the continuous answer is $B - 0.5$ s):
+
+  | | cap at the window end | nearest the midpoint |
+  | --- | --- | --- |
+  | mean shift of the start (s, later +) | −149.0 | 0.0 |
+  | one batch vs two, any bin, any phase | 0 s | 0 s |
+  | total residence, every run | 3,600 s | 3,600 s |
+  | phase mean, $B$ = 60 s / 120 s | −89.7% / −79.7% | +22.9% / +1.3% |
+  | phase mean, $B$ = 300 s | −49.7% | 0.00% |
+  | worst phase, $B$ = 300 s | −99.7% | ±49.9% |
+  | the review's case (239 s), first bin | 0 s | 120 s (truth 59.5 s) |
+
+  The static path (30 phases, 10 s apart) gives the same per-phase numbers.
+  Both rules are batch-independent on the global grid and lose no residence;
+  only the midpoint's shift has zero mean, so it is kept. Its one-bin
+  prediction is unbiased over phases when $\Delta t/2 \le B \le L - \Delta t/2$
+  (*derived*: the residence in the bin is $B - \varphi$ for a node shift
+  $\varphi$ uniform on $[-\Delta t/2, \Delta t/2)$). For a bin narrower than
+  half a step it is not (+23% at 60 s with 300 s steps): an emission resolved
+  more finely than the step cannot be resolved by a deterministic start that
+  moves by up to half a step, whichever rule; the cap's bias is larger and of
+  one sign at every bin width. At $B$ = $L$ the midpoint's phase mean is −1.0%
+  (ages past $L$ are not counted when the node is late), the cap's −4.1%.
+- *Tests.* `test_release_timing_does_not_depend_on_batch_companions` (the
+  review's case, per release and per bin, batch sizes 1 and 2, both paths, a
+  one-bin emission prediction; fails on 570c5e2) and
+  `test_short_window_node_is_the_boundary_nearest_the_midpoint`; the cap test
+  and the whole-step check pass unchanged.
+
 **Status.** Accepted, 30 Nov 2026 (Matt approved the change; task FREEZE).
+Amended 1 Dec 2026 (global grid and short windows; Matt approved the approach;
+task FREEZE2).

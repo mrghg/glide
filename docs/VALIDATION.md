@@ -175,9 +175,10 @@ $\rho_s K(s \to r) = \rho_r K(r \to s)$ between cells. It cannot say whether
 an error is "forward" or "backward". Two limits:
 
 - The harness starts both directions from the equilibrium (Eulerian)
-  turbulent velocities, as the theorem assumes. Production releases start at
-  $w' = 0$; for a 700 m inlet that is measured in the horizontal-$h$ case
-  below (a surface source 1–5 km upwind 16% low).
+  turbulent velocities, as the theorem assumes. Production releases start from
+  the same Eulerian distribution since decision 0037 (#91); before it they
+  started at $w' = 0$, which for a 700 m inlet the horizontal-$h$ case below
+  measured (a surface source 1–5 km upwind 16% low).
 - The column is steady with a fixed $h$. The test of the backward
   formulation itself is the moving-$h$, time-varying case below.
 
@@ -703,28 +704,41 @@ the receptor during the window.
   $M = F\,|S|\,T_e$ enters as $F\,T_e$ (derived). The mixing ratio is
   counted with $1/\rho_d$ at each particle
   ([physics.md §4](physics.md#4-running-backward-in-time)) at the times
-  the production backward run samples the receptor window: a release is
-  started from the step boundary at or below its release time, so the window
-  is sampled at $T_0$ + 3 h + $k$ · 60 s, $k$ = 0…59. Sampling the window by the
-  trapezoid rule instead (the continuous window) lowers the forward value by
-  0.65–0.67% in every run (measured, same particles): the production
-  rounding of release times down to the step grid moves this receptor's
-  sampled window half a step early, which with a plume crossing the inlet is
-  a 0.7% effect on the predicted enhancement. It is a convention of the
-  runtime (physics.md §4, "When a particle stops"), not part of the
-  forward–backward comparison, and is listed under open issues below.
-- **Release velocities.** The production backward release starts at
-  $u' = v' = w' = 0$ (`HannaScheme.initialize_state`); the forward tracer
-  starts from the Eulerian Gaussian at its emission point (the theorem's
-  premise, and what an emitted tracer does). Starting the forward tracer at
-  $u' = 0$ instead changes it by +0.10% (16 sub-steps, same seeds, 500,000
-  particles; within the 0.47% noise of the two runs, so not resolved;
-  measured).
+  the production backward run sampled the receptor window when this study was
+  made (task PULSE, before #91): a release started from the step boundary at
+  or below its release time, so the window was sampled at $T_0$ + 3 h + $k$ ·
+  60 s, $k$ = 0…59.
+  Sampling the window by the trapezoid rule instead (the continuous window)
+  lowers the forward value by 0.65–0.67% in every run (measured, same
+  particles): rounding release times down to the step grid moved this
+  receptor's sampled window half a step early, a 0.7% effect on the predicted
+  enhancement. Since decision 0036 (#91) a release starts from the nearest step
+  boundary, capped at its window's end, which samples a window whose ends lie
+  on the step grid by the trapezoid rule (decision 0036, derived), and the
+  test now compares against the forward tracer sampled so (`a_trap`; the left
+  rule is kept as `a_left`, and `run_pulse.py` records it only as a labelled
+  diagnostic: since FREEZE2 its reaching count and group means come from
+  `a_trap`, as its enhancement does, and each record carries the source SHA,
+  the physics revision and the conventions, which `--table` requires to agree
+  before it pools runs). At the FREEZE head the slow tier passes with
+  ratio 1.010, difference +0.97% ± 0.78% (1 s.e.), both reading faults
+  "fail"; the quick tier gives 1.054 (*measured*, one run each). The study's
+  numbers above predate 0036/0037; re-measuring them is a FREEZE follow-up.
+- **Release velocities.** When this study was made the production backward
+  release started at $u' = v' = w' = 0$; since decision 0037 (#91) it starts
+  from the Eulerian Gaussian at the particle (`HannaScheme.initialize_state`),
+  as the forward tracer does at its emission point (the theorem's premise, and
+  what an emitted tracer does). Starting the forward tracer at $u' = 0$
+  instead changed it by +0.10% (16 sub-steps, same seeds, 500,000 particles;
+  within the 0.47% noise of the two runs, so not resolved; measured).
 - **Particles reaching the other end.** 25.0–25.4% of the forward particles
   are in the receptor volume at one or more sample times (`forward_n_reaching`,
   every run), and 18.0% of the backward particles are in the source cells'
   0–40 m layer at the end of a step during the pulse (16 sub-steps,
-  100,000 particles, `pulse_coverage.py`; measured). The per-particle relative
+  100,000 particles, `pulse_coverage.py`; measured before the merged trapezoid
+  deposit, which the script now hooks: a particle counts when it is in the
+  cells at a node with an active half step there overlapping the pulse, and a
+  run with no node deposit is an error, not zero). The per-particle relative
   spread of the backward prediction is 2.7–3.2.
 - **Counting rule.** With `endpoint` counting instead of `trapezoid` (same
   seed, so the same trajectories) the prediction is 0.264% ± 0.025% lower
@@ -870,11 +884,17 @@ near geometry with $h$ = 1,000 m everywhere) run through the same code.
 **Results** (`scripts/validation/reciprocity/run_hx.py`, GPU, 0.5–2 million
 backward and 2 million forward particles per run; outputs in
 `outputs/agents/HXREC/`, tables in `outputs/agents/HXREC/tables.md`;
-measured; ± one standard error). $B_0$ is the production backward
-prediction, whose releases start at $u' = v' = w' = 0$; $B_E$ the same run
+measured; ± one standard error; runs made before decision 0037). $B_0$ is
+the backward prediction with releases started at $u' = v' = w' = 0$, the
+production start until decision 0037 (#91); $B_E$ the same run
 with releases started from the Eulerian Gaussian (a diagnostic patch of
 `initialize_state`, `eulerian_release`: the start the reciprocity theorem
-assumes, and the forward tracer's).
+assumes, and the forward tracer's, which production uses since decision
+0037). These columns are for the recorded revision only: after 0037 the old
+switch no longer gave a zero start, so since FREEZE2 `run_hx.py --start
+production|zero` selects the real initializer or the private zero-start mode
+(checked zero at each particle's first active step), records it, labels the
+columns with it, and refuses records that do not state it.
 
 Near case, upwind patch (shallow $h$):
 
@@ -896,8 +916,8 @@ Near case, downwind patch (deep $h$):
 
 What the numbers say (measured unless marked):
 
-- **The release start dominates the near field.** With production releases
-  ($w'$ = 0) the prediction for the downwind patch, 1–5 km from a 700 m
+- **The release start dominates the near field.** With the zero start
+  (production until decision 0037) the prediction for the downwind patch, 1–5 km from a 700 m
   inlet, is 16.5% ± 0.2% below the forward tracer at 64 sub-steps; started
   from the Eulerian Gaussian, 1.4% ± 0.2% below. The uniform control gives
   the same (−16.0% ± 0.4%, and −0.3% ± 0.5% with the Eulerian start), so this
@@ -905,9 +925,10 @@ What the numbers say (measured unless marked):
   a Lagrangian time scale to start descending, and a source whose
   sensitivity rises steeply with travel time sees them late (argued). In the far case
   (7–13 km) the same start costs 0.9%; for the upwind patch here, 1.0%.
-  docs/physics.md §8 lists the zero start as harmless because "particles
+  docs/physics.md §8 listed the zero start as harmless because "particles
   equilibrate within one $T_L$": for near-field sources of an elevated inlet
-  that is not so.
+  that is not so. Decision 0037 (#91) resolves it: releases now start from
+  the local Eulerian Gaussian, the $B_E$ start.
 - **Across the transition, forward and backward agree to the outer-step
   splitting plus a residual that the uniform column has too.** With the
   Eulerian start the upwind patch is 1.8% ± 0.1% low at 64 sub-steps, and
@@ -918,13 +939,17 @@ What the numbers say (measured unless marked):
   $U\Delta t$ = 300 m apart. Moving the backward run's read of $h$ 300 m
   downwind raises its upwind prediction by 1.09% ± 0.32%, and moving the
   forward read 300 m upwind lowers the forward value by 1.23% ± 0.43%
-  (paired runs, same random numbers, `hx_paired.py`); the continuous
-  answer lies between, so each direction is about 0.6% from it, a
-  first-order error in $\Delta t$ that the sub-step count does not touch
-  (derived from the two measurements). Against a forward run with the
-  reversed read (the backward step's advective ordering reversed; the two
-  still differ by the step's own turbulent displacement, about 60 m, whose
-  first-order effect averages out, argued) the Eulerian
+  (paired runs, same random numbers, `hx_paired.py`). It is an outer-step
+  error, which the sub-step count does not touch (measured: the difference
+  is −1.8% at 32 and 64 sub-steps and −1.5% at 128). If the continuous answer lies between the two
+  reads, each direction is about 0.6% from it, and the offset $U\Delta t$
+  makes the error first order in $\Delta t$ (argued; not shown: that needs
+  the outer step refined in this transition case, and the 30 s run below is
+  the uniform control, which has no horizontal gradient to measure it).
+  Against a forward run with the read moved back by $U\Delta t$ (which
+  removes only the mean-advection offset: the step's own turbulent
+  displacement, about 60 m, and the noise still differ between the
+  directions) the Eulerian
   backward is 0.80% ± 0.17% low on the upwind patch and 1.02% ± 0.32% on the
   downwind one (2 × 2 million forward particles). (ii) The remainder is about −1%, and the uniform
   control has it too (−1.1% ± 0.3% on the upwind patch), unchanged with
@@ -934,11 +959,19 @@ What the numbers say (measured unless marked):
   well mixed long before the inlet, agrees to −0.6% ± 0.2% (upwind) and
   −0.8% ± 0.3% (downwind) with the Eulerian start.
 - **The sub-step count barely moves the prediction for this elevated
-  inlet.** Against 64 sub-steps, the production prediction changes at 32 by
-  −0.10% ± 0.11% (upwind) and −0.66% ± 0.19% (downwind), at 16 by
-  −0.61% ± 0.18% and −1.94% ± 0.22%, and at 128 by +0.03% ± 0.17% and
-  +0.39% ± 0.28%. Against a 1% tolerance on the predicted enhancement, 32 meets it on both sides of
-  the transition and 16 fails it for the downwind patch (resolved). The
+  inlet.** The runs at different counts share seeds (the same seed gives the
+  same releases and initial noise), so the changes are taken paired by seed
+  (`run_hx.py --table` / `--summary`, as `run_pulse.py`'s `paired_change`).
+  Against 64 sub-steps, the production prediction changes at 32 by
+  −0.084% (95% interval −0.478% to +0.311%) for the upwind patch and
+  −0.657% (−1.428% to +0.114%) for the downwind one (5 seed pairs, Student's t
+  with 4 d.o.f.). Both point estimates are inside a 1% tolerance on the
+  predicted enhancement; the upwind one resolves equivalence (the whole
+  interval is inside ±1%); the downwind one is inconclusive (its interval
+  reaches −1.43%). At 16 the changes are −0.52% and −1.85%, and at 128
+  +0.12% and +0.48% (2 seed pairs each, too few for a useful interval; the
+  unpaired estimates, −0.61% ± 0.18% and −1.94% ± 0.22% at 16, put the
+  downwind change at 16 outside 1%). The
   forward–backward difference with the Eulerian start for the downwind patch
   shrinks from 16 to 64 (−3.6%, −2.0%, −1.4% at 16, 32, 64; −1.3% ± 0.4% at
   128), as the near-surface sub-step error of the sections above does.
@@ -965,13 +998,15 @@ the first, the paired study the other two.
 | `test_hx_met_has_the_transition_on_the_grid_and_is_otherwise_uniform` (near, far) | default suite, no particles: $h$ near 400 m under the upwind patch and near 1,000 m from the downwind patch on, a 10–90% rise over 3–4 met cells, no variation in $y$, the scheme reading $h$ at the particle's position, and the planted shift moving that read by one cell |
 | `test_hx_steady_enhancement_backward_equals_forward_on_both_sides` (slow) | **release check**, near case, 64 sub-steps, Eulerian release start, forward with the reversed read, 8 × 40,000 backward and 200,000 (upwind) / 500,000 (downwind) forward particles (15 minutes on 8 CPU threads): for both patches the difference within its 95% range (Student's t, Welch–Satterthwaite) plus `SYSTEMATIC_REL` = 1.5% (the residual above, which the uniform column shares), on a comparison with at most 1.5% relative noise, at least 10,000 forward particles reaching the receptor and no truncated age tail, else "insufficient"; with $h$ frozen at the receptor's column the upwind comparison is a "fail" |
 
-**Open issues.** (1) The production zero-velocity release under-predicts
-near-field sources of an elevated inlet (−16% at 1–5 km, measured); this
-should be decided before the freeze (start releases from the local Eulerian
-Gaussian, or document the near-field limit). (2) The column is read once per
-outer step after the advection, a first-order splitting that puts forward
-and backward 300 m apart at 5 m/s and 60 s; reading it at the step's
-midpoint would make it second order (a physics change, not made here).
+**Open issues.** (1) Resolved: the zero-velocity release under-predicted
+near-field sources of an elevated inlet (−16% at 1–5 km, measured); decision
+0037 (#91) starts releases from the local Eulerian Gaussian (the $B_E$
+column). (2) The column is read once per
+outer step after the advection, a splitting that puts forward and backward
+300 m apart at 5 m/s and 60 s. Reading it at the step's midpoint is a
+candidate to test, not a demonstrated fix (a physics change, not made here);
+showing the order of the error, and what the midpoint read gains, needs the
+outer step refined in this transition case.
 (3) A residual of about −1% for the elevated inlet, present with $h$
 uniform and independent of the sub-step, the outer step and the density
 profile, is unexplained; it could be in the harness (the forward box or
@@ -1071,7 +1106,8 @@ forward tracer to 0.5% at 16 sub-steps and 0.2% at 64; the sub-step count
 itself moves that predicted enhancement by −2.2% (16) and −0.7% (32)
 against 64. The case with $h$ changing along the wind (task HXREC) adds an
 elevated inlet: across the transition the two directions agree to the
-outer-step splitting (about 1%, first order in $\Delta t$) and a residual of
+outer-step splitting (about 1%; an outer-step error, its order not yet
+shown) and a residual of
 about 1% that a uniform column shares, while the production zero-velocity
 release under-predicts a surface patch 1–5 km upwind of the 700 m inlet by
 16%. The slow cases are a release check;
@@ -1269,7 +1305,7 @@ below. Runs, logs and comparisons: `outputs/agents/FREEZE/regen-a378e73/` and
 | --- | --- | --- | --- |
 | smoke CPU | `src/` of d3e41c0 (= 383fb57), `OMP_NUM_THREADS=8` | bit-identical to the 4-thread runs at 383fb57 and a378e73 (a378e73's rerun check: PASS, bit-identical) | 0–40 m +0.79%, 40–1,000 m −0.37%, 1–5 km +0.40% |
 | smoke CUDA | `src/` of a378e73, compiled static path | `cuda-smoke-check` at d3e41c0 (= 383fb57): bit-identical | 0–40 m +0.16%, 40–1,000 m −0.14%, 1–5 km +0.18% |
-| reference CUDA | `src/` of 383fb57, the benchmark run (warm compile cache) | no repeat (ref-check) in this allocation | summed over all 144 releases: 0–40 m −0.33%, 40–1,000 m −0.22%, 1–5 km +0.21% |
+| reference CUDA | `src/` of 383fb57, the benchmark run (warm compile cache) | `ref-check` on a new node (1 Dec 2026, `src/` of 910e002 = 383fb57's physics, warm cache): PASS, bit-identical, 144/144 releases, endpoints identical (`outputs/agents/FREEZE-VERIFY/regen-910e002/`) | summed over all 144 releases: 0–40 m −0.33%, 40–1,000 m −0.22%, 1–5 km +0.21% |
 
 The reference data are in `outputs/golden/ab_multisite_perf/cuda`, backed up to
 `/projects/u6za/glide-data/golden-fixtures/ab_multisite_perf/cuda`; the FIXREGEN
@@ -1284,6 +1320,10 @@ The merged deposit alone at 16 sub-steps gave 1,241.5 s, 0.1160 fp/s, gridder
 146.3 s, step 231.6 s (`outputs/agents/FREEZE/merge/bench16/ref.bench.md`),
 against FIXREGEN's 1,486.7 s, 0.0969 fp/s, gridder 378.0 s (below). So the merge
 saves about 230 s of gridder time and 32 sub-steps add about 190 s of step time.
+The `ref-check` rerun on another node (unsynced timers, one run, CPU jobs on the
+node for part of it; `outputs/agents/FREEZE-VERIFY/regen-910e002/ref-check.bench.md`)
+took 1,387.0 s, 0.1038 fp/s, with met fetch 742.5 s against 414.6 s: not a
+like-for-like benchmark, recorded only.
 
 **CPU/GPU parity at 32 sub-steps** (smoke config; CPU eager seeds 42–45, seed 42
 the CPU fixture's run at 383fb57, 43–45 at 383fb57; CUDA compiled seeds 42–45,
@@ -1313,6 +1353,27 @@ between seeds on one device (4.16%), so this is not read as a device
 difference, but it is not resolved with four seeds. The CUDA smoke check at
 d3e41c0 against the fixture: bit-identical. Graph capture: `compiles=2` in
 every CUDA run.
+
+Six more seeds per device (46–51, `src/` of 9c6db06, the same as 383fb57;
+`outputs/agents/FREEZE-VERIFY/parity/`; *measured*), pooled with the above, 10
+seeds per device:
+
+| summary | CPU mean ± s.d. | CUDA mean ± s.d. | CUDA − CPU | SE of difference | z |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| total | 76453.5 ± 0.04% | 76444.2 ± 0.06% | -0.012% | 0.023% | -0.54 |
+| layer0 | 1988.26 ± 0.42% | 1990.22 ± 0.76% | +0.099% | 0.276% | +0.36 |
+| layer1 | 39745.6 ± 0.43% | 39820.9 ± 0.71% | +0.189% | 0.261% | +0.73 |
+| layer2 | 34719.7 ± 0.59% | 34633.1 ± 0.98% | -0.249% | 0.361% | -0.69 |
+| receptor_cell | 228.731 ± 0.47% | 228.369 ± 0.50% | -0.158% | 0.216% | -0.73 |
+| ring1 | 118.217 ± 1.23% | 117.612 ± 1.06% | -0.512% | 0.512% | -1.00 |
+
+Cell-wise 0–40 m L1: CPU vs CUDA 4.11% (100 pairs), same device 4.15% (90
+pairs). The six new seeds alone give the ring +0.46% ± 0.47% (z +0.97), the
+opposite sign, and a third arm, CPU on the static step path
+(`GLIDE_STATIC_SUBSTEPS=1`, seeds 42–47), differs from the CPU dynamic path by
+−0.36% ± 0.70% on the ring (z −0.52). All six summaries are within 1.0 SE, so
+the four-seed ring difference is read as chance; no device-dependent cause was
+looked for further. `compiles=2` and no recompilation in every new CUDA run.
 
 The tables below are FIXREGEN's (16 sub-steps, before these changes), kept for
 the record.

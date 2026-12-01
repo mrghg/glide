@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -237,13 +238,17 @@ def main(argv: list[str] | None = None) -> int:
     config = gc.resolve_location(manifest["config"])
     if args.output:
         run_dir = args.output.resolve()
+        # Not run here: the environment the comparison is made in, as the best record.
+        run_env = {k: os.environ[k] for k in gc.RECORDED_ENV if k in os.environ}
     else:
         run_dir = args.run_dir or (
             gc.outputs_root()
             / "golden-compare"
             / f"{config.stem}-{device}-{gc.utc_now().replace(':', '')}"
         )
-        gc.run_glide(config, device, run_dir)
+        run_env = gc.run_glide(config, device, run_dir).env
+    run_info = manifest.get("run", {})
+    fixture_env = run_info.get("env", run_info.get("env_when_fixed", {}))
 
     meta = json.loads((run_dir / gc.METADATA_FILE).read_text())
     hashes = gc.config_hashes(config, meta.get("config"))
@@ -256,12 +261,14 @@ def main(argv: list[str] | None = None) -> int:
         f"{manifest['torch_version']}"
         + (f", {manifest['gpu_name']}" if manifest.get("gpu_name") else "")
     )
+    print(f"  env     {gc.env_summary(fixture_env, manifest.get('torch_num_threads'))}")
     print(f"fresh run {run_dir}")
     print(
         f"  at      {git['git_rev'][:12]} (src dirty: {git['src_dirty']}), torch "
         f"{tinfo['torch_version']}" + (f", {tinfo['gpu_name']}" if tinfo.get("gpu_name") else "")
     )
-    notes = []
+    print(f"  env     {gc.env_summary(run_env)}" + (" (at compare time)" if args.output else ""))
+    notes = gc.env_notes(fixture_env, run_env)
     for key in ("config_file_sha256", "resolved_config_sha256"):
         if key in manifest and key in hashes and manifest[key] != hashes[key]:
             notes.append(f"{key} differs from the fixture's")

@@ -788,6 +788,21 @@ class RunConfig(_Frozen):
         return self
 
     @model_validator(mode="after")
+    def _check_simulation_length_whole_steps(self) -> RunConfig:
+        # `trapezoid` counts each particle for the steps whose upper ends lie in
+        # (node - length, node] (decision 0036): exactly the run length only when it
+        # is a whole number of steps, else ceil(length / dt) * dt.
+        sim = self.simulation
+        if sim.length_seconds % sim.dt_seconds:
+            raise ValueError(
+                f"simulation.length_seconds={sim.length_seconds} is not a whole number of "
+                f"simulation.dt_seconds={sim.dt_seconds} steps; each particle would be "
+                "followed for a whole number of steps, not the run length (decision 0036). "
+                "Make length_seconds a multiple of dt_seconds."
+            )
+        return self
+
+    @model_validator(mode="after")
     def _check_time_bins_cover_simulation(self) -> RunConfig:
         og = self.output_grid
         covered = og.n_time_bins * og.time_bin_seconds

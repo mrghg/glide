@@ -1487,6 +1487,38 @@ def test_every_particle_followed_for_full_simulation_length(
     assert fp.sizes["time_ago"] == (1 if n_time_bins == 1 else 4)
 
 
+@pytest.mark.parametrize("static", [False, True], ids=["dynamic", "static"])
+@pytest.mark.parametrize("duration_seconds", [280, 500])
+def test_release_node_capped_at_window_end_keeps_the_full_length(
+    tmp_path: Path, duration_seconds: int, static: bool, monkeypatch
+) -> None:
+    """Decision 0036's cap: a particle starts from the step boundary nearest its
+    release time, but not after its release window's end. A window that is not a
+    whole number of 300 s steps has releases nearer a node after its end; uncapped,
+    those count their first seconds at negative ages, which a multi-bin footprint
+    drops (the #91 review measured 7,189 s of 7,200 s, about 0.15%). Capped, every
+    particle keeps the full length."""
+
+    cfg = _make_periodic_config(
+        output_uri=str(tmp_path / "out"),
+        n_releases=1,
+        duration_seconds=duration_seconds,
+        n_particles_per_release=1000,
+        simulation_length_seconds=7200,
+    )
+    monkeypatch.setattr(PlaceholderConstantOU, "sigma_w2", 0.0)
+    monkeypatch.setenv("GLIDE_STATIC_SUBSTEPS", "1" if static else "0")
+    cfg = cfg.model_copy(
+        update={"output_grid": cfg.output_grid.model_copy(update={"n_time_bins": 4})}
+    )
+    assert cfg.output_grid.deposition.position == "trapezoid"
+    _run(cfg, reader=_make_multi_release_reader(cfg, wind_fn=lambda _: (0.0, 0.0, 0.0)))
+
+    fp = xr.open_zarr(tmp_path / "out" / "footprints.zarr")["footprint"]
+    total = float(fp.sum().values.astype(np.float64))
+    np.testing.assert_allclose(total, cfg.simulation.length_seconds, rtol=1e-4)
+
+
 @dataclass
 class _CoverageCheckingReader(AnalyticMetReader):
     """Refuses, as a real store does, a window that reaches beyond its coverage."""
