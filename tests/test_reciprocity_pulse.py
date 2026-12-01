@@ -36,21 +36,25 @@ of the pulse (trapezoid weights, the quadrature the backward ``trapezoid``
 counting applies to the same integral), uniformly over 0–40 m, with velocities
 from the Eulerian Gaussian at emission. The mixing ratio at the receptor is
 counted as physics.md §4 requires, each particle weighted by 1/ρ_d at its
-position, at the receptor sample times the production backward run uses (it
-starts each particle at the step boundary at or below its release, so the
-window is sampled at T0 + 3 h + k·60 s, k = 0…59). The receptor is a point
-horizontally, as in production; the horizontal start of each forward particle
-over the source patch is integrated analytically, which the horizontally
-uniform met makes exact: a particle with displacement D contributes when
-x_r − D lies in the patch, so the release mass M = F·|S|·T_e enters as
-F·T_e and no cell area is needed.
+position, at the receptor sample times the production backward run uses:
+since decision 0036 it starts each particle at the step boundary nearest its
+release (capped at the window's end), which for this window, whose ends are on
+the step grid, is the trapezoid rule over T0 + 3 h + k·60 s, k = 0…60, half
+weight at the two ends (``ForwardResult.a_trap``). Before 0036 it started each
+at the boundary at or below its release, the left rule k = 0…59
+(``a_left``, kept for the sensitivity report), about 0.7% higher here (PULSE,
+measured). The receptor is a point horizontally, as in production; the
+horizontal start of each forward particle over the source patch is integrated
+analytically, which the horizontally uniform met makes exact: a particle with
+displacement D contributes when x_r − D lies in the patch, so the release mass
+M = F·|S|·T_e enters as F·T_e and no cell area is needed.
 
-**Release velocities.** Production backward releases start at u′ = v′ = w′ = 0
-(``HannaScheme.initialize_state``); the forward tracer starts from the
-Eulerian Gaussian (an emitted tracer takes the velocity of the air it is
-emitted into, and the theorem of physics.md §4 assumes it at both ends).
-``forward_run(..., eulerian_start=False)`` measures the effect of the start on
-this source–receptor pair.
+**Release velocities.** Production backward releases start from the local
+Eulerian Gaussian (decision 0037, ``HannaScheme.initialize_state``; before it
+at u′ = v′ = w′ = 0), and so does the forward tracer (an emitted tracer takes
+the velocity of the air it is emitted into, and the theorem of physics.md §4
+assumes it at both ends). ``forward_run(..., eulerian_start=False)`` measures
+the effect of a zero forward start on this source–receptor pair.
 
 What this does not test: real meteorology, terrain, convection (off) and
 horizontal inhomogeneity of the met.
@@ -347,17 +351,17 @@ class ForwardResult:
     """Per-particle contributions ``a`` (mol mol-1, so χ = mean(a)), and the
     alternative receptor-time quadratures for the sensitivity report."""
 
-    a_left: np.ndarray  # sample times t_r0 + k dt, k = 0..n-1 (as production samples)
-    a_trap: np.ndarray  # trapezoid over t_r0 .. t_r1 (the continuous window)
+    a_left: np.ndarray  # left rule t_r0 + k dt, k = 0..n-1 (production before decision 0036)
+    a_trap: np.ndarray  # trapezoid over t_r0 .. t_r1 (production since 0036; the comparison)
     n_steps: int
 
     @property
     def mean(self) -> float:
-        return float(self.a_left.mean())
+        return float(self.a_trap.mean())
 
     @property
     def se(self) -> float:
-        return float(self.a_left.std(ddof=1) / math.sqrt(self.a_left.size))
+        return float(self.a_trap.std(ddof=1) / math.sqrt(self.a_trap.size))
 
 
 def forward_run(
@@ -520,7 +524,7 @@ class PulseComparison:
         the spread of a few members, the forward one from many particles."""
 
         vb, vf = self.backward.se**2, self.forward.se**2
-        nb, nf = self.backward.members.size - 1, self.forward.a_left.size - 1
+        nb, nf = self.backward.members.size - 1, self.forward.a_trap.size - 1
         return (vb + vf) ** 2 / (vb**2 / nb + vf**2 / nf)
 
     @property
@@ -698,7 +702,7 @@ MIN_REACHING = 10_000
 def _verdict(c: PulseComparison) -> str:
     if c.diff_se / c.forward.mean > MAX_DIFF_SE_REL:
         return "insufficient"
-    if int((c.forward.a_left > 0).sum()) < MIN_REACHING:
+    if int((c.forward.a_trap > 0).sum()) < MIN_REACHING:
         return "insufficient"
     return "pass" if c.agrees else "fail"
 
@@ -707,9 +711,10 @@ def _verdict(c: PulseComparison) -> str:
 def test_pulse_enhancement_from_the_written_footprint_equals_the_forward_tracer(
     tmp_path: Path,
 ) -> None:
-    """Release check (GLIDE_SLOW_TESTS=1, a few minutes on 8 threads), at the
-    default 16 sub-steps: the enhancement predicted from footprints.zarr with
-    the documented units agrees with the forward tracer within its 95% noise
+    """Release check (GLIDE_SLOW_TESTS=1, a few minutes on 8 threads), at 16
+    sub-steps (the default before decision 0027 moved it to 32): the enhancement
+    predicted from footprints.zarr with the documented units agrees with the
+    forward tracer (trapezoid sampling, decision 0036) within its 95% noise
     range; the planted faults (one age bin too old; the density applied
     twice) are detected on the same, adequately resolved comparison."""
 
