@@ -38,13 +38,23 @@
     since those studies (only `initialize_state` changed, which they overwrite), so the old
     forward estimates stay valid in law (derived from the diff); the new forward runs are
     independent draws and are compared with the old ones as a check.
-- done:
+- done (08:45 UTC, measured): PULSE n32 seeds 0 and 1 (B 27.510 / 27.489 ppb; F trap 27.523 /
+  27.399; F left 27.710 / 27.581: the left sampling is ~0.7% above trap, the size of the old
+  rule's half-step bias). Remaining 35 jobs queued in `outputs/agents/RERUN/rr_jobs.txt`, run by
+  three detached workers (`rr_worker.sh`, log `rr_queue.log`); ~4.5–5 h of wall time at 3 × 8
+  threads. Tables when done:
+  `run_pulse.py --table [--ref 64|128] [--fwd trap|left] outputs/agents/RERUN/pulse`;
+  `rerun_tables.py a6 outputs/agents/RERUN/a6/maps <old A6 v3_same/maps,v3_n32/maps>`;
+  `rerun_tables.py hx outputs/agents/RERUN/hx --old <HXREC gpu> <HXREC eul>`.
 - verified: smoke runs of all three harnesses (`outputs/agents/RERUN/smoke` in the main checkout);
   `rerun_tables.py` reproduces the old A6 table (+1.9/+2.0/+0.1% moving, 5/4/1 fails) and the old
   HXREC figures (−2.81/−16.52% zero start, −1.80/−1.36% Eulerian, 64 sub-steps) from the old JSONs.
 - docs:
 - handoff:
 - proposed follow-ups:
+  - `tests/test_reciprocity_pulse.py`: `PulseComparison` (slow and quick tests) still compares
+    with `forward.a_left`; after 0036 it should use `a_trap` (~0.7% difference), and the module
+    docstring still says production starts at u′ = 0 and at the boundary at or before release.
 - reference issues: none
 - incidents:
 - question:
