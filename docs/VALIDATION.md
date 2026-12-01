@@ -1031,14 +1031,17 @@ measured; ± is one standard error.
 outputs/agents/RERUN/pulse`; the records predate the provenance fields, so
 `--allow-legacy`). 6 seeds matched across counts, 20 × 25,000 backward and
 500,000 forward particles per run, 3 M each way per count. The forward is
-sampled by the trapezoid rule (`a_trap`, decision 0036).
+sampled by the trapezoid rule (decision 0036): these records predate FREEZE2's
+format, in which `forward` held the left rule and `forward_trap` the trapezoid,
+so `--allow-legacy` takes `forward_trap` and says so above the table (a legacy
+record without it is refused).
 
 | Sub-steps | Runs | Backward particles | Predicted (backward), ppb | Forward, ppb | (B − F)/F | Backward vs 64 | Backward vs 128 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 16 | 6 | 3.0 M | 27.142 ± 0.042 | 27.201 ± 0.037 | −0.22% ± 0.21% | −2.12% ± 0.22% | −2.48% ± 0.21% |
-| 32 | 6 | 3.0 M | 27.551 ± 0.045 | 27.588 ± 0.037 | −0.13% ± 0.21% | −0.64% ± 0.22% | −1.00% ± 0.22% |
-| 64 | 6 | 3.0 M | 27.729 ± 0.043 | 27.897 ± 0.037 | −0.60% ± 0.20% | — | −0.37% ± 0.22% |
-| 128 | 6 | 3.0 M | 27.830 ± 0.043 | 27.929 ± 0.038 | −0.35% ± 0.20% | +0.37% ± 0.22% | — |
+| 16 | 6 | 3.0 M | 27.142 ± 0.042 | 27.020 ± 0.037 | +0.45% ± 0.21% | −2.12% ± 0.22% | −2.48% ± 0.21% |
+| 32 | 6 | 3.0 M | 27.551 ± 0.045 | 27.403 ± 0.037 | +0.54% ± 0.21% | −0.64% ± 0.22% | −1.00% ± 0.22% |
+| 64 | 6 | 3.0 M | 27.729 ± 0.043 | 27.712 ± 0.037 | +0.06% ± 0.21% | — | −0.37% ± 0.22% |
+| 128 | 6 | 3.0 M | 27.830 ± 0.043 | 27.743 ± 0.037 | +0.32% ± 0.21% | +0.37% ± 0.22% | — |
 
 Paired by seed (`paired_change`, Student's $t$ with 5 d.o.f.):
 
@@ -1050,7 +1053,10 @@ Paired by seed (`paired_change`, Student's $t$ with 5 d.o.f.):
 | 16 vs 128 | −2.48% ± 0.09% | −2.70% to −2.25% |
 | 32 vs 128 | −1.00% ± 0.15% | −1.40% to −0.61% |
 
-- The written footprint predicts the forward tracer within 0.6% at every count.
+- The written footprint predicts the forward tracer within 0.6% at every count:
+  (B − F)/F is +0.45% and +0.54% at 16 and 32 (about 2.1 and 2.6 s.e.) and
+  +0.06% and +0.32% at 64 and 128 (not resolved), the same sign and size as
+  PR #89's +0.53%, +0.37%, +0.16% and +0.08%.
 - **32 sub-steps sits about 1% below the converged reference** (−1.00% against
   128). Under a strict rule that the whole 95% interval lie inside ±1%, 32 is
   not shown to meet the tolerance (against 64 the interval reaches −1.23%;

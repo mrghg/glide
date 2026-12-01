@@ -80,7 +80,32 @@ def load_runs(dirs: list[Path], allow_legacy: bool = False) -> list[tuple[Path, 
         out, lambda r: (int(r["args"]["n_substeps"]), r["args"]["device"], int(r["args"]["seed"]))
     )
     provenance.check_poolable(out, allow_legacy=allow_legacy)
+    for p, r in out:
+        if "provenance" not in r:
+            _legacy_forward(p, r)
     return out
+
+
+LEGACY_FORWARD_LABEL = "forward_trap of a legacy record (trapezoid sampling, decision 0036)"
+
+
+def _legacy_forward(path: Path, r: dict) -> None:
+    """A record made before FREEZE2 (no provenance) stored the left-rule forward
+    (the production sampling before decision 0036) as ``forward`` and the
+    trapezoid one as ``forward_trap``. Take the trapezoid one, the sampling the
+    comparison uses, keep the left rule as a labelled diagnostic, and mark the
+    record; refuse a legacy record without ``forward_trap`` (its only forward
+    is the left rule)."""
+
+    if "forward_trap" not in r or "forward_trap_se" not in r:
+        raise ValueError(
+            f"{path}: legacy record (no provenance) without forward_trap: its 'forward' "
+            "is the left-rule sampling (before decision 0036); refusing to tabulate it"
+        )
+    r["diagnostic_left_rule_forward"] = r["forward"]
+    r["diagnostic_left_rule_forward_se"] = r["forward_se"]
+    r["forward"], r["forward_se"] = r["forward_trap"], r["forward_trap_se"]
+    r["forward_source"] = LEGACY_FORWARD_LABEL
 
 
 def table(
@@ -92,8 +117,10 @@ def table(
     against ``ref`` is ``half_width`` (from the measured per-particle spread)."""
 
     runs: dict[int, list[dict]] = {}
+    sources = set()
     for _, r in load_runs(dirs, allow_legacy):
         runs.setdefault(int(r["args"]["n_substeps"]), []).append(r)
+        sources.add(r.get("forward_source", "forward (trapezoid sampling, recorded)"))
     stats = {}
     for n, rs in sorted(runs.items()):
         nb = [int(r["args"]["n_back"]) * int(r["args"]["members"]) for r in rs]
@@ -103,6 +130,8 @@ def table(
         cv_b = bse / b * np.sqrt(sum(nb))  # per-particle relative spread
         stats[n] = dict(runs=len(rs), nb=sum(nb), nf=sum(nf), b=b, bse=bse, f=f, fse=fse, cv_b=cv_b)
     lines = [
+        f"Forward: {'; '.join(sorted(sources))}.",
+        "",
         "| sub-steps | runs | backward particles | forward particles | backward (ppb) | forward (ppb) "
         f"| (B − F)/F | backward vs {ref} | forward vs {ref} |",
         "|---|---|---|---|---|---|---|---|---|",

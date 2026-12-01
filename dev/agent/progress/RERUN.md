@@ -53,7 +53,15 @@
     records predate provenance). Backward, paired by seed, 6 seeds, 3 M per count:
     16 vs 64 −2.12% (95% −2.65 to −1.59); 32 vs 64 −0.64% (−1.23 to −0.05); 64 vs 128 −0.37%
     (−0.77 to +0.03); 32 vs 128 −1.00% (−1.40 to −0.61); 16 vs 128 −2.48% (−2.70 to −2.25).
-    (B − F_trap)/F_trap −0.22, −0.13, −0.60, −0.35% at 16/32/64/128: within 0.6% at every count.
+    (B − F_trap)/F_trap +0.45, +0.54, +0.06, +0.32% (± 0.21%) at 16/32/64/128: within 0.6% at
+    every count. Correction (coordinator's review of PR #93): the first regeneration pooled the
+    legacy records' `forward` field, which is the left-rule sampling (pre-0036), and reported
+    −0.22, −0.13, −0.60, −0.35%; `run_pulse.load_runs` now takes `forward_trap` from a record
+    without provenance, labels it above the table, and refuses a legacy record without it
+    (`test_legacy_pulse_record_takes_its_forward_from_forward_trap`). Backward numbers and paired
+    changes were unaffected. `rerun_tables.py` checked: A6 reads sum ratios of instantaneous
+    releases on step boundaries and HX reads steady-state forward means with no left/trap
+    variant, so neither has the same mistake (derived from the record formats).
   - A6 (`rerun_tables.py a6 outputs/agents/RERUN/a6/maps`): surface excess pooled over moving and
     steady +1.45% at 16 (3/9 runs failing), +0.68% at 32 (0/9), +0.78% at 64 (3/9), each ±0.39%.
     PR #88's 16→32 plateau (+1.78/+1.65/+0.24%, 5/4/1 fails, same tool) was noise at 3 seeds.

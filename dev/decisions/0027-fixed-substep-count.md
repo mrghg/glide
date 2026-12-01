@@ -122,8 +122,8 @@ the default is the error on what an inversion uses.
   - 64 vs 128: −0.37%, 95% interval −0.77 to +0.03%.
   - **32 vs 128: −1.00%, 95% interval −1.40 to −0.61%.**
   - Backward against the forward tracer (trapezoid receptor sampling, decision
-    0036): within 0.6% at every count (−0.22, −0.13, −0.60, −0.35% at 16, 32,
-    64, 128).
+    0036, read from the records' `forward_trap`): within 0.6% at every count
+    (+0.45, +0.54, +0.06, +0.32% ± 0.21% at 16, 32, 64, 128).
   The earlier figures on the code of PR #89 (32 vs 64 −0.70%, 32 vs 128
   −0.96%; `outputs/agents/PULSE/tables.md`) predate 0036 and 0037 and are
   superseded by these; they agree within their noise.

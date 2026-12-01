@@ -47,6 +47,8 @@ def _pulse_record(seed: int, conventions: dict | None, n: int = 16, device: str 
     }  # fmt: skip
     if conventions is not None:
         rec["provenance"] = provenance.provenance(lpdm.__file__, conventions)
+    else:  # a record made before FREEZE2: 'forward' is the left rule, the trapezoid beside it
+        rec.update(forward_trap=1.0, forward_trap_se=0.1)
     return rec
 
 
@@ -103,6 +105,33 @@ def test_pulse_table_refuses_an_archive_of_only_unrecorded_runs(tmp_path: Path) 
         run_pulse.load_runs([old, new], allow_legacy=True)
     with pytest.raises(ValueError, match="no recorded provenance"):
         provenance.check_poolable([(Path("x.json"), {"args": {}})])
+
+
+def test_legacy_pulse_record_takes_its_forward_from_forward_trap(tmp_path: Path) -> None:
+    """A record made before FREEZE2 keeps the left-rule forward in ``forward`` and
+    the trapezoid one in ``forward_trap`` (the RERUN records): the table must use
+    ``forward_trap`` and say so (PR #93 review: it pooled ``forward``), and a
+    legacy record without ``forward_trap`` is refused."""
+
+    old = tmp_path / "old"
+    for seed in (0, 1):
+        rec = _pulse_record(seed, None)
+        rec.update(forward=2.0, forward_se=0.2, forward_trap=1.5, forward_trap_se=0.15)
+        _write(old, f"n16_s{seed}", rec)
+    runs = run_pulse.load_runs([old], allow_legacy=True)
+    for _, r in runs:
+        assert r["forward"] == 1.5 and r["forward_se"] == 0.15
+        assert r["diagnostic_left_rule_forward"] == 2.0
+        assert r["forward_source"] == run_pulse.LEGACY_FORWARD_LABEL
+    out = run_pulse.table([old], ref=16, allow_legacy=True)
+    assert run_pulse.LEGACY_FORWARD_LABEL in out
+    assert "1500000000.0000 ±" in out and "2000000000.0000" not in out  # trap, not left
+    bare = _pulse_record(2, None)
+    del bare["forward_trap"], bare["forward_trap_se"]
+    p = _write(old, "n16_s2", bare)
+    with pytest.raises(ValueError, match="without forward_trap") as err:
+        run_pulse.load_runs([old], allow_legacy=True)
+    assert str(p) in str(err.value)
 
 
 def test_provenance_records_the_source_and_physics_revision() -> None:
