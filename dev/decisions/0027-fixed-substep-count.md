@@ -154,11 +154,12 @@ the default is the error on what an inversion uses.
   each seed), 32 − 16 is −0.78 points, 95% interval −4.73 to +3.18 (PR #93
   review, 2 d.o.f.), so the slope from 16 to 32 is unresolved. The 0/9 at 32
   is from runs with `run_moving_h.py --production-start`; the slow test below
-  uses the harness's default start, so these counts describe that study run,
-  not the test. The slow test
+  now uses the same start (Dec 2026). The slow test
   (`test_moving_h_backward_footprint_equals_forward_concentration`) still
   asserts its regression bound (≥ 0.8 of the cells agree, sum in 0.99–1.05)
-  before the imperative xfail; that marker is not changed here.
+  before the imperative xfail; the marker stays, with its reason updated to
+  this evidence, because a seeded pass with a +0.7% excess is not a reliable
+  pass.
 - *Fallback:* **64**, within about 0.4% of 128 on the pulse (−0.37%, 95%
   interval −0.77 to +0.03%), at a higher step cost (the sub-step loop's trip
   count doubles; argued, not benchmarked here).

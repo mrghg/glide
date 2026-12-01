@@ -640,7 +640,7 @@ horizontally uniform column.
 | Test | Asserts |
 | --- | --- |
 | `test_backward_is_not_the_mirror_of_forward_when_h_moves` | default suite, about 10 s: with the met held steady the backward run is bit for bit the mirrored forward run; with the moving-$h$ met the two differ (median height difference > 10 m after 20 steps). It checks the harness's design (that the case is not a mirror), not `src/` |
-| `test_moving_h_backward_footprint_equals_forward_concentration` (slow, 2 receptors) | **release check**, the plan's criteria at the default sub-step count (32 for v1, decision 0027; 16 before 30 Nov 2026). The surface receptor is an expected failure at 16 and 32 (non-strict `pytest.xfail`, called only after a regression bound passes: ≥ 0.8 of the cells agree and the sum ratio in 0.99–1.05, against 0.882–0.912 and 1.011–1.026 measured over 3 seeds at 16, sums 1.013–1.034 at 32, PR #88). At 32, seed 0 (the test's seed) also has an entrained-receptor sum miss (0.967, PR #88, traced to that seed's shared forward runs), so the entrained case can read "fail" there: report it, do not retune |
+| `test_moving_h_backward_footprint_equals_forward_concentration` (slow, 2 receptors) | **release check**, the plan's criteria at the default sub-step count (32 for v1, decision 0027; 16 before 30 Nov 2026), seed 0, the backward runs started as production starts them (`production_start`, decision 0037; the harness's Eulerian start before Dec 2026). The surface receptor is an expected failure (non-strict `pytest.xfail`, called only after a regression bound passes: ≥ 0.8 of the cells agree and the sum ratio in 0.99–1.05). On the RERUN code it passes all 3 seeds at 32 (0.939–0.943 agree, sums 0.999–1.013; seed 0 0.943 / 1.007), but its pooled sum excess is +0.68% ± 0.39% and a correct model fails one case 10–14% of the time, so it is not a reliable pass and the marker stays. The entrained receptor passes seed 0 at 32 with 0.912 of the cells agreeing, near the 0.9 line: a change to the random streams can fail it by chance; report it, do not retune |
 | `test_moving_h_reciprocity_fails_when_the_time_handling_is_broken` (slow, 2 faults) | the criteria fail without the carry and with the met's time axis reversed in the backward run, on an adequately sampled comparison (verdict "fail", not "insufficient") |
 | `test_empty_selection_is_insufficient_not_a_detected_fault`, `test_one_surviving_cell_is_insufficient_even_if_it_agrees`, `test_verdict_needs_cells_and_sensitivity_coverage` | default suite, deterministic (the result class on synthetic maps, no particles): an empty or one-cell selection is "insufficient", neither a pass nor a detected fault; 20 agreeing cells pass and 19 do not; more than 10% excluded sensitivity turns an agreeing comparison into "insufficient" but leaves a disagreeing one a detected fault |
 
@@ -1097,8 +1097,15 @@ above are in quadrature and omit the covariance of the moving and steady
 cases, which share seeds and random inputs; paired by seed (the two averaged
 within each seed), 32 − 16 is −0.78 points, 95% interval −4.73 to +3.18
 (2 d.o.f.; PR #93 review), so the slope is unresolved. The 0/9 at 32 comes
-from runs with `--production-start`; the slow test uses the harness's default
-start, so the table describes this study run, not the test.
+from runs with `--production-start`; the slow test now uses the same start
+(Dec 2026; before, the harness's Eulerian start), and at seed 0 it reproduces
+this table's 32-sub-step runs exactly (surface 0.943 / 1.007, entrained
+0.912 / 1.002; measured). With the Eulerian start, which has the same law but
+different draws, the same code gives at 32: surface seed 0 fail on its cells
+(0.886 agree, sum 1.007 within its range; the old slow test's xfail), seeds 1
+and 2 pass (0.970 / 1.012, 0.943 / 0.999). One seed's verdict near the 0.9 line
+is chance, so the surface case keeps its expected-failure marker
+(`outputs/agents/fx_A6/`; FX-A6 in dev/agent/progress/).
 
 **Tall inlet downwind of a change in $h$ (HXREC near case)**
 (`rerun_tables.py hx outputs/agents/RERUN/hx --old outputs/agents/HXREC/gpu

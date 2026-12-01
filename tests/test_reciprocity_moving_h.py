@@ -570,15 +570,32 @@ MOVING_CASES: dict[str, MovingCase] = {
     "moving_h_entrained": MovingCase(7, n_back=N_BACK, n_fwd=N_FWD),
 }
 FAULT_CASE = "moving_h_entrained"
-# Expected failures at the default sub-step count (16 until 30 Nov 2026, 32 for
-# v1: decision 0027), with their regression bound. Measured
-# (outputs/agents/A6/v2/moving_h/ and v3_n32/, seeds 0-2): at 16 the surface
-# receptor's sum ratio is 1.011-1.026 (0.882-0.912 of the cells agree; the steady
-# control: 1.028), at 32 1.013-1.034 (PR #88), at 64 0.996-1.010. The band
-# contains 1 and the measured values.
+# The production cases start the backward runs as production does
+# (``production_start``: ``HannaScheme.initialize_state``, decision 0037), which is
+# what the RERUN study measured; the planted faults keep the Eulerian start, because
+# without the carry the production start's unit-variance velocities would never be
+# scaled to σ, a larger fault than the one planted.
+#
+# The surface receptor stays an expected failure at the default sub-step count,
+# behind its regression bound. Measured (RERUN, outputs/agents/RERUN/a6/maps,
+# production start, seeds 0-2; docs/VALIDATION.md §3): at 32 it passes all 3 seeds
+# (0.939-0.943 of the cells agree, sums 0.999-1.013; seed 0, this test's case:
+# 0.943, 1.007), and 0 of the 9 runs of the three cases fail; at 16 and 64, 3 of 9
+# fail (the surface receptor at 2 seeds each, 0.794-0.886 agreeing at 64). The
+# pooled surface excess is +0.68% ± 0.39% at 32 (+1.45% at 16, +0.78% at 64), and
+# a correct model fails one case 10-14% of the time under the plan's criteria, so
+# one seeded pass does not make the case a reliable pass: a change to the random
+# streams can fail it by chance. At the harness's Eulerian start (the slow test
+# before Dec 2026; same law, different draws) on the same code, seed 0 fails on its
+# cells (0.886 agree, sum 1.007) and seeds 1-2 pass (0.970 / 1.012, 0.943 / 0.999):
+# outputs/agents/fx_A6/. SURFACE_SUM_BAND contains 1 and every measured surface sum at 16,
+# 32 and 64 (0.999-1.034); the 0.8 agreement bound held in every run at 16 and 32
+# (lowest 0.853, PR #88 at 32) and was missed once at 64 (seed 2, 0.794), which this test does
+# not run.
 EXPECTED_FAIL_AT_DEFAULT = {
-    "moving_h_surface": "sum 1-3% high at 16 and 32 sub-steps: the near-surface well-mixed "
-    "error, also in the steady control (docs/VALIDATION.md §3, decision 0027)",
+    "moving_h_surface": "surface sum excess +0.7% +- 0.4% at 32 sub-steps (+1.5% at 16), also "
+    "in the steady control: the near-surface well-mixed error; passes 3 of 3 seeds at 32 but "
+    "is not a reliable pass (docs/VALIDATION.md §3, decision 0027)",
 }
 SURFACE_SUM_BAND = (0.99, 1.05)
 
@@ -587,12 +604,16 @@ SURFACE_SUM_BAND = (0.99, 1.05)
 @pytest.mark.parametrize("name", list(MOVING_CASES))
 def test_moving_h_backward_footprint_equals_forward_concentration(name: str) -> None:
     """Validation plan §3, Tier 0, on the moving-h column at the default
-    sub-step count (32; decision 0027): at least 90% of the tested cells agree
-    within their 95% noise range, and so does the sum.
+    sub-step count (32; decision 0027), with the backward runs started as
+    production starts them (decision 0037): at least 90% of the tested cells
+    agree within their 95% noise range, and so does the sum.
 
-    The surface receptor is an expected failure at 16 and 32 sub-steps: its sum
-    is 1–3% high, as in the same procedure with the met held steady (the
-    near-surface well-mixed error, module docstring). It is marked xfail
+    The surface receptor is an expected failure: its sum is high (+0.7% ± 0.4%
+    pooled over 3 seeds at 32, +1.5% at 16), as in the same procedure with the
+    met held steady (the near-surface well-mixed error, module docstring). It
+    passes at this seed (measured, RERUN), but with that excess and a 10–14%
+    chance failure rate even for a correct model it is not a reliable pass
+    (EXPECTED_FAIL_AT_DEFAULT). It is marked xfail
     imperatively (``pytest.xfail``, non-strict: a pass is a pass, so a lucky
     seed cannot flake as XPASS) only after a regression bound in the style of
     ``test_reciprocity.QUICK_CASE`` has been asserted: at least 0.8 of the
@@ -602,7 +623,7 @@ def test_moving_h_backward_footprint_equals_forward_concentration(name: str) -> 
     Release reporting must list the surface receptor's expected failure
     explicitly (docs/VALIDATION.md §3, release checklist)."""
 
-    res = moving_reciprocity(MOVING_CASES[name])
+    res = moving_reciprocity(MOVING_CASES[name], production_start=True)
     print(name, res.summary())
     assert res.verdict != "insufficient", f"insufficient coverage: {res.summary()}"
     if name in EXPECTED_FAIL_AT_DEFAULT:

@@ -324,7 +324,9 @@ relevant docs page with its consequence.
   fails both the production cases and the planted-fault checks. **Before
   sign-off** the steady and moving cases and both planted faults are rerun
   together on the final physics (these numbers predate decision 0035), and the
-  surface receptor's expected failure at 16 sub-steps is reported explicitly.
+  surface receptor's expected failure at the default sub-step count (32) is
+  reported explicitly (it passes at 32 on the RERUN code, production start, but
+  stays marked: +0.7% ± 0.4% surface excess).
   Slow cases are a release check (`GLIDE_SLOW_TESTS=1`;
   [docs/VALIDATION.md](docs/VALIDATION.md) §3).
 - **The source of u\*.** From the surface stresses for v1; ERA5's `zust` is
