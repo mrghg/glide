@@ -723,7 +723,8 @@ the receptor during the window.
   before it pools runs). At the FREEZE head the slow tier passes with
   ratio 1.010, difference +0.97% ± 0.78% (1 s.e.), both reading faults
   "fail"; the quick tier gives 1.054 (*measured*, one run each). The study's
-  numbers above predate 0036/0037; re-measuring them is a FREEZE follow-up.
+  numbers above predate 0036/0037; they are re-measured on the candidate code
+  in [Re-measured on the v0-physics candidate](#re-measured-on-the-v0-physics-candidate-task-rerun) below.
 - **Release velocities.** When this study was made the production backward
   release started at $u' = v' = w' = 0$; since decision 0037 (#91) it starts
   from the Eulerian Gaussian at the particle (`HannaScheme.initialize_state`),
@@ -748,7 +749,9 @@ the receptor during the window.
 **Results: sub-step counts 16, 32, 64 (and 128)**, same outer step (60 s),
 met, release and gridding (`scripts/validation/reciprocity/run_pulse.py`;
 outputs in `outputs/agents/PULSE/{cpu,gpu}/`, table in
-`outputs/agents/PULSE/tables.md`; measured). Each run is 20 backward members
+`outputs/agents/PULSE/tables.md`; measured; reproduced by `run_pulse.py --table
+[--ref 128] --legacy-forward left outputs/agents/PULSE/cpu
+outputs/agents/PULSE/gpu`, the left rule matching these runs' release rule). Each run is 20 backward members
 (25,000 particles each on CPU, 50,000 on GPU) and 500,000 or 1,000,000
 forward particles; runs are pooled by particle count, ± is one standard
 error. The forward–backward difference and the change against 64 sub-steps
@@ -1015,6 +1018,112 @@ cell-level comparison in a uniform column with an elevated receptor row).
 Not exercised: wind shear across the transition (the wind is uniform), a
 change of u\* or heat flux with $h$, a stable or neutral regime, terrain,
 convection (off), real meteorology.
+
+### Re-measured on the v0-physics candidate (task RERUN)
+
+The pulse, moving-$h$ (A6) and near-case HXREC studies above were made before
+decisions 0036 (release at the nearest step boundary) and 0037 (random starting
+velocities). Task RERUN (PR #93) repeated them on the candidate code: `src/`
+of agent/FREEZE **910e002** (0036, 0037, 32 sub-steps by default), runs made at
+**a73716b**, which has the same model code; CPU only. Outputs in
+`outputs/agents/RERUN/{pulse,a6/maps,hx}` (not in git). All numbers here are
+measured; ± is one standard error.
+
+**Pulse** (`run_pulse.py --table [--ref 128] --legacy-forward trap
+outputs/agents/RERUN/pulse`; the records predate the provenance fields, so the
+receptor sampling must be declared). 6 seeds matched across counts, 20 × 25,000 backward and
+500,000 forward particles per run, 3 M each way per count. The forward is
+sampled by the trapezoid rule, which matches these backward runs' nearest-node
+release (decision 0036): the records hold both forwards (`forward` the left
+rule, `forward_trap` the trapezoid), and `--legacy-forward trap` takes
+`forward_trap` and prints the choice above the table. The PR #89 archive holds
+the same two fields but its backward runs released at the boundary at or
+before the release time, which matches the left rule: it is reproduced by
+`run_pulse.py --table [--ref 128] --legacy-forward left
+outputs/agents/PULSE/cpu outputs/agents/PULSE/gpu` (+0.53%, +0.37%, +0.16%,
++0.08% at 16/32/64/128; with `trap` it would wrongly read +1.21% at 16 and
++1.04% at 32).
+
+| Sub-steps | Runs | Backward particles | Predicted (backward), ppb | Forward, ppb | (B − F)/F | Backward vs 64 | Backward vs 128 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 16 | 6 | 3.0 M | 27.142 ± 0.042 | 27.020 ± 0.037 | +0.45% ± 0.21% | −2.12% ± 0.22% | −2.48% ± 0.21% |
+| 32 | 6 | 3.0 M | 27.551 ± 0.045 | 27.403 ± 0.037 | +0.54% ± 0.21% | −0.64% ± 0.22% | −1.00% ± 0.22% |
+| 64 | 6 | 3.0 M | 27.729 ± 0.043 | 27.712 ± 0.037 | +0.06% ± 0.21% | — | −0.37% ± 0.22% |
+| 128 | 6 | 3.0 M | 27.830 ± 0.043 | 27.743 ± 0.037 | +0.32% ± 0.21% | +0.37% ± 0.22% | — |
+
+Paired by seed (`paired_change`, Student's $t$ with 5 d.o.f.):
+
+| Change of the backward prediction | Paired | 95% interval |
+| --- | --- | --- |
+| 16 vs 64 | −2.12% ± 0.21% | −2.65% to −1.59% |
+| 32 vs 64 | −0.64% ± 0.23% | −1.23% to −0.05% |
+| 64 vs 128 | −0.37% ± 0.16% | −0.77% to +0.03% |
+| 16 vs 128 | −2.48% ± 0.09% | −2.70% to −2.25% |
+| 32 vs 128 | −1.00% ± 0.15% | −1.40% to −0.61% |
+
+- The written footprint predicts the forward tracer within 0.6% at every count:
+  (B − F)/F is +0.45% and +0.54% at 16 and 32 (about 2.1 and 2.6 s.e.) and
+  +0.06% and +0.32% at 64 and 128 (not resolved), the same sign and size as
+  PR #89's +0.53%, +0.37%, +0.16% and +0.08%.
+- **We retain 32 sub-steps for v1. On the emission-pulse case, the predicted
+  enhancement is about 1% below the 128-sub-step result, the finest count
+  tested. The 32-versus-64 interval crosses the 1% tolerance.** 64 against 128
+  (−0.77% to +0.03%) is another finite refinement; it bounds nothing beyond
+  128. Under a strict rule that the whole 95% interval lie inside ±1%, 32 is
+  not shown to meet the tolerance (against 64 the interval reaches −1.23%;
+  against 128 it is centred on −1%). 64 is within about 0.4% of 128. These
+  supersede the PR #89 table above (32 vs 64 −0.70%, 32 vs 128 −0.96%), which
+  they agree with within noise. 32 is kept for v1 as a documented limitation
+  (decision 0027, "Revised for v1").
+
+**Moving $h$ (A6)** (`rerun_tables.py a6 outputs/agents/RERUN/a6/maps`;
+`run_moving_h.py --production-start`, so the backward runs keep
+`initialize_state`'s start). Seeds 0–2 at 16, 32, 64; the plan's criteria as in
+the moving-$h$ section.
+
+| Sub-steps | Surface excess, moving | Surface excess, steady | Pooled | Fails / runs (all three cases) |
+| --- | --- | --- | --- | --- |
+| 16 | +1.36% ± 0.55% | +1.55% ± 0.54% | +1.45% ± 0.39% | 3 / 9 |
+| 32 | +0.65% ± 0.53% | +0.70% ± 0.55% | +0.68% ± 0.39% | 0 / 9 |
+| 64 | +0.87% ± 0.56% | +0.69% ± 0.55% | +0.78% ± 0.39% | 3 / 9 |
+
+The fails at 16 are the surface receptor at seeds 0 and 1 (cells) and the
+steady control at seed 0 (cells, sum); at 64, the surface receptor at seeds 1
+and 2 and the steady control at seed 2 (all cells). The entrained receptor
+passes every run. On the same tools, the old runs (PR #88) give +1.78%,
++1.65% and +0.24% pooled with 5, 4 and 1 fails of 9: that plateau from 16 to
+32 did not reproduce; sampling variability is a plausible explanation. The ±
+above are in quadrature and omit the covariance of the moving and steady
+cases, which share seeds and random inputs; paired by seed (the two averaged
+within each seed), 32 − 16 is −0.78 points, 95% interval −4.73 to +3.18
+(2 d.o.f.; PR #93 review), so the slope is unresolved. The 0/9 at 32 comes
+from runs with `--production-start`; the slow test uses the harness's default
+start, so the table describes this study run, not the test.
+
+**Tall inlet downwind of a change in $h$ (HXREC near case)**
+(`rerun_tables.py hx outputs/agents/RERUN/hx --old outputs/agents/HXREC/gpu
+outputs/agents/HXREC/eul`). Seeds 1–2 at 32 and 64, 1 M backward and 1 M
+forward per patch per run. The HX records predate the `backward_start`
+provenance field; they are labelled as the **production random start**
+because the backward run goes through `lpdm.main._run` at a73716b (decision
+0037). The old columns are PR #90's runs (64 and 32 sub-steps, before 0037).
+
+| Patch | Sub-steps | (B − F)/F, random start (RERUN) | (B₀ − F)/F, zero start (old) | (B_E − F)/F, Eulerian start (old) |
+| --- | --- | --- | --- | --- |
+| downwind (1–5 km) | 32 | −2.69% ± 0.50% | −17.19% ± 0.18% | −1.96% ± 0.28% |
+| downwind (1–5 km) | 64 | −1.15% ± 0.44% | −16.52% ± 0.18% | −1.36% ± 0.22% |
+| upwind | 32 | −1.92% ± 0.35% | −2.89% ± 0.12% | −1.83% ± 0.13% |
+| upwind | 64 | −1.64% ± 0.28% | −2.81% ± 0.11% | −1.80% ± 0.12% |
+
+- Decision 0037 removes the 16–17% zero-start deficit on the downwind patch:
+  the production start now agrees with the Eulerian-start diagnostic within
+  noise.
+- Backward 32 against 64, paired over the 2 seeds: downwind −1.07% ± 0.05%,
+  upwind −0.42% ± 0.13% (with 1 d.o.f. the 95% intervals are wide: −1.67% to
+  −0.47% and −2.12% to +1.27%). So on the tall inlet's downwind patch, too,
+  32 sits about 1% below 64; the reference here is 64, not 128, and there are
+  only 2 seed pairs.
+- The new forward agrees with the old within noise (−0.06% to +0.53%).
 
 ### A note on scope
 

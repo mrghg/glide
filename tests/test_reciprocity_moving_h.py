@@ -215,6 +215,7 @@ def run_snapshot(
     dt: float,
     seed: int,
     met_time_reversed: bool = False,
+    production_start: bool = False,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Integrate particles released uniformly over x in [0, dx] at heights ``z0``
     from t_s = T0 forward, or from t_r = T0 + n_steps·dt backward, to the other
@@ -227,6 +228,13 @@ def run_snapshot(
     ``met_time_reversed`` (planted fault, backward only): step i of the backward
     run uses the met of forward step i, i.e. the meteorology's time axis runs
     the wrong way.
+
+    ``production_start`` keeps ``HannaScheme.initialize_state``'s start (decision
+    0037: standard normals with ``sigma_last`` = 1, which the first step's carry
+    scales to σ at the start of that step) instead of the Eulerian draw. In law
+    the two are the same (the Eulerian start's σ cancels in the carry); the draws
+    differ. The release is at one step boundary either way, so the release-node
+    rule of decision 0036 changes nothing here.
 
     Returns, per particle, the flat cell index ``row · n_k + (k − k_min)`` of its
     end position (−1 outside the grid) and its ``1/ρ_d`` there; k is
@@ -252,11 +260,12 @@ def run_snapshot(
 
     start_k, start_a = _window_at(windows, 0.0 if forward else t_total)
     state = scheme.initialize_state(n, device=torch.device("cpu"), dtype=torch.float32)
-    sig = eulerian_sigmas(scheme, windows[start_k], particles[:, :3], engine, t_alpha=start_a)
-    state["u_prime"] = sig[:, 0] * torch.randn(n)
-    state["v_prime"] = sig[:, 1] * torch.randn(n)
-    state["w_prime"] = sig[:, 2] * torch.randn(n)
-    state["sigma_last"] = sig.clone()
+    if not production_start:
+        sig = eulerian_sigmas(scheme, windows[start_k], particles[:, :3], engine, t_alpha=start_a)
+        state["u_prime"] = sig[:, 0] * torch.randn(n)
+        state["v_prime"] = sig[:, 1] * torch.randn(n)
+        state["w_prime"] = sig[:, 2] * torch.randn(n)
+        state["sigma_last"] = sig.clone()
     active = torch.ones(n, dtype=torch.bool)
     for i in range(n_steps):
         # The step's later end: the production runtime picks the window with
@@ -414,10 +423,12 @@ def _forward_runs(case: MovingCase, variant: str, selection: bool):
 
 
 def moving_reciprocity(case: MovingCase, *, variant: str = "production",
-                       met_time_reversed: bool = False, n_boot: int = 400) -> MovingResult:  # fmt: skip
+                       met_time_reversed: bool = False, n_boot: int = 400,
+                       production_start: bool = False) -> MovingResult:  # fmt: skip
     """The validation plan's four steps for one receptor row of a moving-h
     case. ``variant`` applies to both directions (the carry is part of the
-    physics both share); ``met_time_reversed`` to the backward runs only."""
+    physics both share); ``met_time_reversed`` and ``production_start``
+    (``run_snapshot``) to the backward runs only."""
 
     grid = case.grid
     windows = moving_h_windows(case.profile)
@@ -430,7 +441,7 @@ def moving_reciprocity(case: MovingCase, *, variant: str = "production",
         return run_snapshot(
             VARIANTS[variant](n_substeps=case.n_substeps, static_substeps=False), windows, z0,
             forward=False, grid=grid, n_steps=case.n_steps, dt=case.dt, seed=seed,
-            met_time_reversed=met_time_reversed,
+            met_time_reversed=met_time_reversed, production_start=production_start,
         )  # fmt: skip
 
     rng = np.random.default_rng(7 + case.seed)

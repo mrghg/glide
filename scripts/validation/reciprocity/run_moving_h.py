@@ -69,6 +69,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--steady", action="store_true",
                     help="control: the same cases with the met held at its t_r values")  # fmt: skip
     ap.add_argument("--threads", type=int, default=8)
+    ap.add_argument("--production-start", action="store_true",
+                    help="backward runs keep initialize_state's start (decision 0037) instead of "
+                    "the Eulerian draw; the forward runs keep the Eulerian draw")  # fmt: skip
     ap.add_argument("--recheck", nargs="*", type=Path, default=None,
                     help="re-score saved .npz maps with the current verdict and coverage rules "
                     "(no particles are run); prints one JSON line per file")  # fmt: skip
@@ -111,10 +114,10 @@ def main(argv: list[str] | None = None) -> int:
         if a.steady:
             case = dataclasses.replace(case, profile=mh.STEADY)
         t0 = time.time()
-        res = mh.moving_reciprocity(case)
+        res = mh.moving_reciprocity(case, production_start=a.production_start)
         tag = "steady_" if a.steady else ""
         _save(a.out, f"{tag}{name}_n{a.n_substeps}_s{a.seed}", res,
-              {"seconds": round(time.time() - t0, 1)})  # fmt: skip
+              {"seconds": round(time.time() - t0, 1), "production_start": a.production_start})  # fmt: skip
     for fault in a.faults:
         case = dataclasses.replace(
             mh.MOVING_CASES[mh.FAULT_CASE], n_substeps=a.n_substeps, seed=a.seed

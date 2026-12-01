@@ -47,6 +47,8 @@ def _pulse_record(seed: int, conventions: dict | None, n: int = 16, device: str 
     }  # fmt: skip
     if conventions is not None:
         rec["provenance"] = provenance.provenance(lpdm.__file__, conventions)
+    else:  # a record made before FREEZE2: 'forward' is the left rule, the trapezoid beside it
+        rec.update(forward_trap=1.0, forward_trap_se=0.1)
     return rec
 
 
@@ -87,7 +89,7 @@ def test_pulse_table_refuses_duplicates_and_mixed_conventions(tmp_path: Path) ->
 
 def test_pulse_table_refuses_an_archive_of_only_unrecorded_runs(tmp_path: Path) -> None:
     """Records that all lack provenance are refused too (the second review of
-    #91: they pooled silently); ``--allow-legacy`` tabulates such an archive on
+    #91: they pooled silently); ``--legacy-forward`` tabulates such an archive on
     its own, and still never mixes it with recorded runs."""
 
     old = tmp_path / "old"
@@ -96,13 +98,51 @@ def test_pulse_table_refuses_an_archive_of_only_unrecorded_runs(tmp_path: Path) 
     with pytest.raises(ValueError, match="no recorded provenance") as err:
         run_pulse.load_runs([old])
     assert str(old / "n16_s0.json") in str(err.value)
-    assert len(run_pulse.load_runs([old], allow_legacy=True)) == 2
+    assert len(run_pulse.load_runs([old], legacy_forward="trap")) == 2
     new = tmp_path / "new"
     _write(new, "n16_s2", _pulse_record(2, _CONV))
     with pytest.raises(ValueError, match="refusing to pool"):
-        run_pulse.load_runs([old, new], allow_legacy=True)
+        run_pulse.load_runs([old, new], legacy_forward="trap")
     with pytest.raises(ValueError, match="no recorded provenance"):
         provenance.check_poolable([(Path("x.json"), {"args": {}})])
+
+
+def test_legacy_pulse_record_takes_the_declared_forward_sampling(tmp_path: Path) -> None:
+    """A pre-provenance record holding both forwards (PR #89 and RERUN both do;
+    'forward' the left rule, 'forward_trap' the trapezoid) is tabulated with the
+    sampling the caller declares, which the table prints: #89 matches left,
+    RERUN trap (PR #93 review). Without a declaration, or without the estimate
+    declared, it is refused."""
+
+    old = tmp_path / "old"
+    for seed in (0, 1):
+        rec = _pulse_record(seed, None)
+        rec.update(forward=2.0, forward_se=0.2, forward_trap=1.5, forward_trap_se=0.15)
+        _write(old, f"n16_s{seed}", rec)
+    with pytest.raises(ValueError, match="no recorded provenance"):
+        run_pulse.load_runs([old])
+    for conv, (m, se) in {"trap": (1.5, 0.15), "left": (2.0, 0.2)}.items():
+        for _, r in run_pulse.load_runs([old], legacy_forward=conv):
+            assert (r["forward"], r["forward_se"]) == (m, se)
+            assert r["forward_source"] == run_pulse.LEGACY_FORWARD_LABELS[conv]
+        out = run_pulse.table([old], ref=16, legacy_forward=conv)
+        assert run_pulse.LEGACY_FORWARD_LABELS[conv] in out
+        assert f"{m * 1e9:.4f} ±" in out
+    with pytest.raises(ValueError, match="'left' or 'trap'"):
+        run_pulse.load_runs([old], legacy_forward="both")
+    # a record whose 'forward' equals 'forward_trap' (3421946 to FREEZE2) has no left rule
+    same = _pulse_record(2, None)
+    same.update(forward=1.5, forward_trap=1.5)
+    p = _write(old, "n16_s2", same)
+    assert len(run_pulse.load_runs([old], legacy_forward="trap")) == 3
+    with pytest.raises(ValueError, match="cannot take left") as err:
+        run_pulse.load_runs([old], legacy_forward="left")
+    assert str(p) in str(err.value)
+    bare = _pulse_record(3, None)
+    del bare["forward_trap"], bare["forward_trap_se"]
+    _write(old, "n16_s3", bare)
+    with pytest.raises(ValueError, match="cannot take trap"):
+        run_pulse.load_runs([old], legacy_forward="trap")
 
 
 def test_provenance_records_the_source_and_physics_revision() -> None:

@@ -111,39 +111,59 @@ the default is the error on what an inversion uses.
   (merged), **relative to the same prediction at 64 sub-steps**. Matt's
   tolerance is 1% on that quantity. It is not a statement about any other
   observable (the reciprocity sum below, cell-wise footprints, other cases).
-- *Measured* (PR #89, with the paired analysis of PR #92,
-  `outputs/agents/PULSE/tables.md`; 7–10 M backward and forward particles per
-  count, CPU and GPU). Paired differences of the predicted enhancement:
-  - **32 vs 64: −0.70% ± 0.09%, 95% interval −0.91 to −0.49%.** So 32 meets
-    the 1%-of-64 tolerance with about 0.1% to spare at the interval's edge.
-  - **32 vs 128: −0.96% ± 0.20%, 95% interval −1.46 to −0.45%**: it straddles
-    the 1% line, so 32's error against the finest count measured is documented
-    as **"about 1%"**, not "within 1%".
-  - 64 vs 128: −0.10% ± 0.17%, not resolved by the paired analysis; nothing here
-    shows 64 to be unconverged against 128.
-  - 16 vs 64 (unpaired, PR #89): −2.15 ± 0.14%, outside the tolerance.
-- *These pulse numbers predate decision 0036 (release at the nearest step
-  boundary) and decision 0037 (random starting velocities)*, both in the same
-  PR as this revision; they compare sub-step counts on the code of PR #89 and
-  have not been re-measured on the new release handling.
-- *A different observable, a known expected failure* (A6, PR #88,
-  docs/VALIDATION.md §3): the moving-column reciprocity diagnostic measures the
-  **reciprocity sum ratio** (backward footprint against forward concentration
-  over the tested cells), not the predicted enhancement, and 32 misses its
-  criteria. The surface receptor's sum is 1–3% high at 16 and at 32 (pooled
-  excess +1.8% and +1.7%, ±0.4%, against +0.2% at 64; 4 fails of 9 runs at 32
-  against 1 of 9 at 64, the null rate), the near-surface well-mixed error that
-  the steady control shows too. It is recorded as a **known expected failure**
-  at the default count: the slow test
-  (`test_moving_h_backward_footprint_equals_forward_concentration`) asserts a
-  regression bound (≥ 0.8 of the cells agree, sum in 0.99–1.05) before the
-  imperative xfail, and release reporting lists it explicitly. PR #88 also
-  records one entrained-receptor miss at 32 on seed 0 (sum 0.967), which it
-  traces to that seed's shared forward runs (forward −1.3% at the surface and
-  +1.4% at the entrained receptor against the seed mean, backward within 0.3%);
-  the slow test runs seed 0, so at 32 it reads that miss (*not rerun here*).
-- *Fallback:* **64**, if a clearer margin is wanted (paired −0.10 ± 0.17%
-  against 128, and 1 fail of 9 in A6's reciprocity runs, the null rate).
+- *Measured on the v0-physics candidate code* (task RERUN, PR #93: `src/` of
+  agent/FREEZE 910e002, with decisions 0036 and 0037; runs made at a73716b,
+  same model code; `outputs/agents/RERUN/pulse`, tables by
+  `run_pulse.py --table [--ref 128] --legacy-forward trap outputs/agents/RERUN/pulse`,
+  reproduced in docs/VALIDATION.md §3).
+  6 seeds matched across counts, 3 M backward and 3 M forward particles per
+  count, CPU. Paired differences of the backward-predicted enhancement:
+  - 16 vs 64: −2.12%, 95% interval −2.65 to −1.59%.
+  - **32 vs 64: −0.64%, 95% interval −1.23 to −0.05%.**
+  - 64 vs 128: −0.37%, 95% interval −0.77 to +0.03%.
+  - **32 vs 128: −1.00%, 95% interval −1.40 to −0.61%.**
+  - Backward against the forward tracer (trapezoid receptor sampling, decision
+    0036, read from the records' `forward_trap`): within 0.6% at every count
+    (+0.45, +0.54, +0.06, +0.32% ± 0.21% at 16, 32, 64, 128).
+  The earlier figures on the code of PR #89 (32 vs 64 −0.70%, 32 vs 128
+  −0.96%; `outputs/agents/PULSE/tables.md`) predate 0036 and 0037 and are
+  superseded by these; they agree within their noise.
+- *What this says about 32 (derived from the above):* **we retain 32 sub-steps
+  for v1. On the emission-pulse case, the predicted enhancement is about 1%
+  below the 128-sub-step result, the finest count tested. The 32-versus-64
+  interval crosses the 1% tolerance.** 128 is a finite reference: 64 against
+  128 (−0.77 to +0.03%) is another finite refinement and bounds nothing beyond
+  128. On the tall-inlet downwind patch of the HXREC near case 32 is about
+  −1.1% against 64 (−1.07%, 64 the reference, only 2 seed pairs;
+  docs/VALIDATION.md §3). Under a strict rule that the **whole 95%
+  interval must lie inside ±1%**, 32 is **not shown to meet the tolerance**:
+  the interval against 64 reaches −1.23%, and against 128 it is centred on −1%.
+- *Accepted for v1 as a known limitation (Matt, 1 Dec 2026).* The default stays
+  at 32 for v1, with this error documented (STATUS.md, docs/VALIDATION.md §3)
+  rather than hidden behind the tolerance.
+- *A different observable* (A6, PR #88, docs/VALIDATION.md §3): the
+  moving-column reciprocity diagnostic measures the **reciprocity sum ratio**
+  (backward footprint against forward concentration over the tested cells), not
+  the predicted enhancement. On the candidate code (RERUN, 3 seeds, surface
+  receptor moving and steady pooled, measured) the surface excess is +1.45%
+  at 16, +0.68% at 32 and +0.78% at 64 (each ±0.39%), with 3, 0 and 3 failing
+  runs of 9 (all three cases). PR #88's apparent plateau from 16 to 32 (+1.8%,
+  +1.7%, against +0.2% at 64) did not reproduce; sampling variability is a
+  plausible explanation. The ± omits the covariance of the moving and steady
+  cases, which share seeds; paired by seed (moving and steady averaged within
+  each seed), 32 − 16 is −0.78 points, 95% interval −4.73 to +3.18 (PR #93
+  review, 2 d.o.f.), so the slope from 16 to 32 is unresolved. The 0/9 at 32
+  is from runs with `run_moving_h.py --production-start`; the slow test below
+  uses the harness's default start, so these counts describe that study run,
+  not the test. The slow test
+  (`test_moving_h_backward_footprint_equals_forward_concentration`) still
+  asserts its regression bound (≥ 0.8 of the cells agree, sum in 0.99–1.05)
+  before the imperative xfail; that marker is not changed here.
+- *Fallback:* **64**, within about 0.4% of 128 on the pulse (−0.37%, 95%
+  interval −0.77 to +0.03%), at a higher step cost (the sub-step loop's trip
+  count doubles; argued, not benchmarked here).
+- *Long-term fix:* a better integrator that reaches the accuracy of 64 or 128
+  at fewer sub-steps (*After v1* below), not a higher count.
 - *Cost:* at 32 the step is measured in the reference benchmark regenerated with
   this change (docs/VALIDATION.md §8, `dev/agent/progress/FREEZE.md`).
 - *After v1:* a better integrator could reach the same accuracy with fewer
@@ -179,7 +199,8 @@ well-mixed sub-step length the run compares against
   Gillespie 1996). Out of scope here; the exceedance counts are the measurement
   that decides it.
 
-**Status.** Accepted, 25 Nov 2026 (task WM); default raised to 32 on 30 Nov 2026 (task FREEZE). The golden fixtures and the
+**Status.** Accepted, 25 Nov 2026 (task WM); default raised to 32 on 30 Nov 2026 (task FREEZE);
+32 kept for v1 with its about-1% error a documented limitation on 1 Dec 2026 (task RERUN). The golden fixtures and the
 benchmark baseline are not regenerated here; they are regenerated once, after
 the residence-counting decision (A2), as planned. Docs:
 [physics.md](../../docs/physics.md) §6 and §8,
