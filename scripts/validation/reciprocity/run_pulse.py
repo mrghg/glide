@@ -4,7 +4,8 @@
         --n-substeps N --seed S [--n-back N_PER_MEMBER --members K] [--n-fwd N] \
         [--deposition trapezoid|endpoint] [--device cpu|cuda] [--zero-start] \
         [--no-backward] [--no-forward] [--tag TAG]
-    PYTHONPATH=src python scripts/validation/reciprocity/run_pulse.py --table [--ref N] [--allow-legacy] DIR [DIR ...]
+    PYTHONPATH=src python scripts/validation/reciprocity/run_pulse.py --table [--ref N] \
+        [--legacy-forward left|trap] DIR [DIR ...]
 
 The backward run goes through the production run path (``lpdm.main._run``)
 and writes ``OUT_DIR/bwd_<name>/footprints.zarr``; the prediction is read from
@@ -17,9 +18,23 @@ all come from the trapezoid contributions (``a_trap``, decision 0036); the left
 rule is kept only as a labelled diagnostic. Writes ``OUT_DIR/<name>.json``,
 ``<name>`` = ``n<N>_s<S>[_<TAG>]``, with the source SHA, the physics revision
 and the conventions (``provenance.py``); ``--table`` refuses to pool records
-whose conventions or physics revision differ or are unrecorded (``--allow-legacy``
-for an archive of only unrecorded ones), or two records of one
-(sub-steps, device, seed).
+whose conventions or physics revision differ or are unrecorded, or two records
+of one (sub-steps, device, seed).
+
+An archive made before provenance was recorded (only unrecorded records) is
+tabulated on its own with ``--legacy-forward left|trap``, which declares the
+receptor sampling whose forward estimate matches that archive's backward runs;
+the table prints it. The record format cannot tell: the backward release rule
+changed (decision 0036) while the format stayed the same, and so did what the
+plain ``forward`` field held (the left rule before 3421946, the trapezoid after).
+- PR #89 (``outputs/agents/PULSE/{cpu,gpu}``, release at the step boundary at or
+  before the release time): ``--legacy-forward left``.
+- RERUN (``outputs/agents/RERUN/pulse``, decision 0036's nearest boundary):
+  ``--legacy-forward trap``.
+``trap`` takes ``forward_trap``. ``left`` takes ``diagnostic_left_rule_forward``
+if recorded, else ``forward`` only when ``forward_trap`` is recorded and differs
+from it (so ``forward`` is not the trapezoid estimate); a record without the
+estimate asked for is refused.
 """
 
 from __future__ import annotations
@@ -58,13 +73,17 @@ def _forward_start(r: dict) -> str:
     return "zero" if r["args"].get("zero_start") == "True" else provenance.UNRECORDED
 
 
-def load_runs(dirs: list[Path], allow_legacy: bool = False) -> list[tuple[Path, dict]]:
+def load_runs(dirs: list[Path], legacy_forward: str | None = None) -> list[tuple[Path, dict]]:
     """The untagged ``trapezoid`` runs under ``dirs`` with both sides and a
     production forward start (zero-start controls left out), checked before
     pooling: one record per (sub-steps, device, seed), and one physics revision
     and set of conventions (``provenance.check_poolable``: records made before
-    these were recorded are refused, unless ``allow_legacy`` and every record is
-    such, an old archive tabulated on its own)."""
+    these were recorded are refused, unless ``legacy_forward`` is given and every
+    record is such, an old archive tabulated on its own with that forward
+    sampling; module docstring)."""
+
+    if legacy_forward not in (None, "left", "trap"):
+        raise ValueError(f"legacy_forward must be 'left' or 'trap', not {legacy_forward!r}")
 
     out = []
     for d in dirs:
@@ -79,37 +98,47 @@ def load_runs(dirs: list[Path], allow_legacy: bool = False) -> list[tuple[Path, 
     provenance.check_unique(
         out, lambda r: (int(r["args"]["n_substeps"]), r["args"]["device"], int(r["args"]["seed"]))
     )
-    provenance.check_poolable(out, allow_legacy=allow_legacy)
+    provenance.check_poolable(out, allow_legacy=legacy_forward is not None)
     for p, r in out:
         if "provenance" not in r:
-            _legacy_forward(p, r)
+            _legacy_forward(p, r, legacy_forward)
     return out
 
 
-LEGACY_FORWARD_LABEL = "forward_trap of a legacy record (trapezoid sampling, decision 0036)"
+LEGACY_FORWARD_LABELS = {
+    "left": "legacy records, --legacy-forward left: left-rule receptor sampling "
+    "(release at the step boundary at or before the release time, before decision 0036)",
+    "trap": "legacy records, --legacy-forward trap: trapezoid receptor sampling "
+    "(release at the nearest step boundary, decision 0036), from forward_trap",
+}
 
 
-def _legacy_forward(path: Path, r: dict) -> None:
-    """A record made before FREEZE2 (no provenance) stored the left-rule forward
-    (the production sampling before decision 0036) as ``forward`` and the
-    trapezoid one as ``forward_trap``. Take the trapezoid one, the sampling the
-    comparison uses, keep the left rule as a labelled diagnostic, and mark the
-    record; refuse a legacy record without ``forward_trap`` (its only forward
-    is the left rule)."""
+def _legacy_forward(path: Path, r: dict, convention: str) -> None:
+    """Set a pre-provenance record's ``forward``/``forward_se`` to the estimate of
+    the declared receptor sampling (module docstring), or refuse it."""
 
-    if "forward_trap" not in r or "forward_trap_se" not in r:
+    def has(*keys: str) -> bool:
+        return all(k in r for k in keys)
+
+    if convention == "trap":
+        if not has("forward_trap", "forward_trap_se"):
+            raise ValueError(f"{path}: legacy record without forward_trap; cannot take trap")
+        m, se = r["forward_trap"], r["forward_trap_se"]
+    elif has("diagnostic_left_rule_forward", "diagnostic_left_rule_forward_se"):
+        m, se = r["diagnostic_left_rule_forward"], r["diagnostic_left_rule_forward_se"]
+    elif has("forward", "forward_trap") and r["forward"] != r["forward_trap"]:
+        m, se = r["forward"], r["forward_se"]
+    else:
         raise ValueError(
-            f"{path}: legacy record (no provenance) without forward_trap: its 'forward' "
-            "is the left-rule sampling (before decision 0036); refusing to tabulate it"
+            f"{path}: legacy record without a distinguishable left-rule forward (its "
+            "'forward' may be the trapezoid estimate); cannot take left"
         )
-    r["diagnostic_left_rule_forward"] = r["forward"]
-    r["diagnostic_left_rule_forward_se"] = r["forward_se"]
-    r["forward"], r["forward_se"] = r["forward_trap"], r["forward_trap_se"]
-    r["forward_source"] = LEGACY_FORWARD_LABEL
+    r["forward"], r["forward_se"] = m, se
+    r["forward_source"] = LEGACY_FORWARD_LABELS[convention]
 
 
 def table(
-    dirs: list[Path], ref: int = 64, half_width: float = 0.005, allow_legacy: bool = False
+    dirs: list[Path], ref: int = 64, half_width: float = 0.005, legacy_forward: str | None = None
 ) -> str:
     """Pool every ``n<N>_s<S>.json`` (no tag) under ``dirs`` by sub-step count and
     print the forward–backward difference and the change against ``ref``. Also the
@@ -118,7 +147,7 @@ def table(
 
     runs: dict[int, list[dict]] = {}
     sources = set()
-    for _, r in load_runs(dirs, allow_legacy):
+    for _, r in load_runs(dirs, legacy_forward):
         runs.setdefault(int(r["args"]["n_substeps"]), []).append(r)
         sources.add(r.get("forward_source", "forward (trapezoid sampling, recorded)"))
     stats = {}
@@ -260,13 +289,16 @@ def forward_summary(f: tp.ForwardResult) -> dict:
 def main(argv: list[str] | None = None) -> int:
     if argv is None and len(sys.argv) > 1 and sys.argv[1] == "--table":
         rest = sys.argv[2:]
-        ref, allow_legacy = 64, False
-        while rest[:1] in (["--ref"], ["--allow-legacy"]):
+        ref, legacy = 64, None
+        while rest[:1] in (["--ref"], ["--legacy-forward"], ["--allow-legacy"]):
+            if rest[0] == "--allow-legacy":
+                raise SystemExit("--allow-legacy is replaced by --legacy-forward left|trap")
             if rest[0] == "--ref":
-                ref, rest = int(rest[1]), rest[2:]
+                ref = int(rest[1])
             else:
-                allow_legacy, rest = True, rest[1:]
-        print(table([Path(p) for p in rest], ref=ref, allow_legacy=allow_legacy))
+                legacy = rest[1]
+            rest = rest[2:]
+        print(table([Path(p) for p in rest], ref=ref, legacy_forward=legacy))
         return 0
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("out", type=Path)

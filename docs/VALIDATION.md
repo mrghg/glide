@@ -749,7 +749,9 @@ the receptor during the window.
 **Results: sub-step counts 16, 32, 64 (and 128)**, same outer step (60 s),
 met, release and gridding (`scripts/validation/reciprocity/run_pulse.py`;
 outputs in `outputs/agents/PULSE/{cpu,gpu}/`, table in
-`outputs/agents/PULSE/tables.md`; measured). Each run is 20 backward members
+`outputs/agents/PULSE/tables.md`; measured; reproduced by `run_pulse.py --table
+[--ref 128] --legacy-forward left outputs/agents/PULSE/cpu
+outputs/agents/PULSE/gpu`, the left rule matching these runs' release rule). Each run is 20 backward members
 (25,000 particles each on CPU, 50,000 on GPU) and 500,000 or 1,000,000
 forward particles; runs are pooled by particle count, ± is one standard
 error. The forward–backward difference and the change against 64 sub-steps
@@ -1027,14 +1029,20 @@ of agent/FREEZE **910e002** (0036, 0037, 32 sub-steps by default), runs made at
 `outputs/agents/RERUN/{pulse,a6/maps,hx}` (not in git). All numbers here are
 measured; ± is one standard error.
 
-**Pulse** (`run_pulse.py --table [--ref 128] --allow-legacy
-outputs/agents/RERUN/pulse`; the records predate the provenance fields, so
-`--allow-legacy`). 6 seeds matched across counts, 20 × 25,000 backward and
+**Pulse** (`run_pulse.py --table [--ref 128] --legacy-forward trap
+outputs/agents/RERUN/pulse`; the records predate the provenance fields, so the
+receptor sampling must be declared). 6 seeds matched across counts, 20 × 25,000 backward and
 500,000 forward particles per run, 3 M each way per count. The forward is
-sampled by the trapezoid rule (decision 0036): these records predate FREEZE2's
-format, in which `forward` held the left rule and `forward_trap` the trapezoid,
-so `--allow-legacy` takes `forward_trap` and says so above the table (a legacy
-record without it is refused).
+sampled by the trapezoid rule, which matches these backward runs' nearest-node
+release (decision 0036): the records hold both forwards (`forward` the left
+rule, `forward_trap` the trapezoid), and `--legacy-forward trap` takes
+`forward_trap` and prints the choice above the table. The PR #89 archive holds
+the same two fields but its backward runs released at the boundary at or
+before the release time, which matches the left rule: it is reproduced by
+`run_pulse.py --table [--ref 128] --legacy-forward left
+outputs/agents/PULSE/cpu outputs/agents/PULSE/gpu` (+0.53%, +0.37%, +0.16%,
++0.08% at 16/32/64/128; with `trap` it would wrongly read +1.21% at 16 and
++1.04% at 32).
 
 | Sub-steps | Runs | Backward particles | Predicted (backward), ppb | Forward, ppb | (B − F)/F | Backward vs 64 | Backward vs 128 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -1057,8 +1065,11 @@ Paired by seed (`paired_change`, Student's $t$ with 5 d.o.f.):
   (B − F)/F is +0.45% and +0.54% at 16 and 32 (about 2.1 and 2.6 s.e.) and
   +0.06% and +0.32% at 64 and 128 (not resolved), the same sign and size as
   PR #89's +0.53%, +0.37%, +0.16% and +0.08%.
-- **32 sub-steps sits about 1% below the converged reference** (−1.00% against
-  128). Under a strict rule that the whole 95% interval lie inside ±1%, 32 is
+- **We retain 32 sub-steps for v1. On the emission-pulse case, the predicted
+  enhancement is about 1% below the 128-sub-step result, the finest count
+  tested. The 32-versus-64 interval crosses the 1% tolerance.** 64 against 128
+  (−0.77% to +0.03%) is another finite refinement; it bounds nothing beyond
+  128. Under a strict rule that the whole 95% interval lie inside ±1%, 32 is
   not shown to meet the tolerance (against 64 the interval reaches −1.23%;
   against 128 it is centred on −1%). 64 is within about 0.4% of 128. These
   supersede the PR #89 table above (32 vs 64 −0.70%, 32 vs 128 −0.96%), which
@@ -1080,9 +1091,14 @@ The fails at 16 are the surface receptor at seeds 0 and 1 (cells) and the
 steady control at seed 0 (cells, sum); at 64, the surface receptor at seeds 1
 and 2 and the steady control at seed 2 (all cells). The entrained receptor
 passes every run. On the same tools, the old runs (PR #88) give +1.78%,
-+1.65% and +0.24% pooled with 5, 4 and 1 fails of 9: the plateau from 16 to
-32 there was noise at 3 seeds, and on the candidate code 32 and 64 are not
-distinguishable on this diagnostic.
++1.65% and +0.24% pooled with 5, 4 and 1 fails of 9: that plateau from 16 to
+32 did not reproduce; sampling variability is a plausible explanation. The ±
+above are in quadrature and omit the covariance of the moving and steady
+cases, which share seeds and random inputs; paired by seed (the two averaged
+within each seed), 32 − 16 is −0.78 points, 95% interval −4.73 to +3.18
+(2 d.o.f.; PR #93 review), so the slope is unresolved. The 0/9 at 32 comes
+from runs with `--production-start`; the slow test uses the harness's default
+start, so the table describes this study run, not the test.
 
 **Tall inlet downwind of a change in $h$ (HXREC near case)**
 (`rerun_tables.py hx outputs/agents/RERUN/hx --old outputs/agents/HXREC/gpu
@@ -1105,7 +1121,8 @@ because the backward run goes through `lpdm.main._run` at a73716b (decision
 - Backward 32 against 64, paired over the 2 seeds: downwind −1.07% ± 0.05%,
   upwind −0.42% ± 0.13% (with 1 d.o.f. the 95% intervals are wide: −1.67% to
   −0.47% and −2.12% to +1.27%). So on the tall inlet's downwind patch, too,
-  32 sits about 1% below 64.
+  32 sits about 1% below 64; the reference here is 64, not 128, and there are
+  only 2 seed pairs.
 - The new forward agrees with the old within noise (−0.06% to +0.53%).
 
 ### A note on scope

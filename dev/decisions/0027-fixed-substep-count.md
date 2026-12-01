@@ -114,7 +114,8 @@ the default is the error on what an inversion uses.
 - *Measured on the v0-physics candidate code* (task RERUN, PR #93: `src/` of
   agent/FREEZE 910e002, with decisions 0036 and 0037; runs made at a73716b,
   same model code; `outputs/agents/RERUN/pulse`, tables by
-  `run_pulse.py --table --allow-legacy`, reproduced in docs/VALIDATION.md §3).
+  `run_pulse.py --table [--ref 128] --legacy-forward trap outputs/agents/RERUN/pulse`,
+  reproduced in docs/VALIDATION.md §3).
   6 seeds matched across counts, 3 M backward and 3 M forward particles per
   count, CPU. Paired differences of the backward-predicted enhancement:
   - 16 vs 64: −2.12%, 95% interval −2.65 to −1.59%.
@@ -127,10 +128,14 @@ the default is the error on what an inversion uses.
   The earlier figures on the code of PR #89 (32 vs 64 −0.70%, 32 vs 128
   −0.96%; `outputs/agents/PULSE/tables.md`) predate 0036 and 0037 and are
   superseded by these; they agree within their noise.
-- *What this says about 32 (derived from the above):* 32 sits **about 1% below
-  the converged reference**: −1.0% against 128 on the pulse, and about −1.1% on
-  the tall-inlet downwind patch of the HXREC near case (B 32 vs 64, paired over
-  2 seeds, docs/VALIDATION.md §3). Under a strict rule that the **whole 95%
+- *What this says about 32 (derived from the above):* **we retain 32 sub-steps
+  for v1. On the emission-pulse case, the predicted enhancement is about 1%
+  below the 128-sub-step result, the finest count tested. The 32-versus-64
+  interval crosses the 1% tolerance.** 128 is a finite reference: 64 against
+  128 (−0.77 to +0.03%) is another finite refinement and bounds nothing beyond
+  128. On the tall-inlet downwind patch of the HXREC near case 32 is about
+  −1.1% against 64 (−1.07%, 64 the reference, only 2 seed pairs;
+  docs/VALIDATION.md §3). Under a strict rule that the **whole 95%
   interval must lie inside ±1%**, 32 is **not shown to meet the tolerance**:
   the interval against 64 reaches −1.23%, and against 128 it is centred on −1%.
 - *Accepted for v1 as a known limitation (Matt, 1 Dec 2026).* The default stays
@@ -143,8 +148,14 @@ the default is the error on what an inversion uses.
   receptor moving and steady pooled, measured) the surface excess is +1.45%
   at 16, +0.68% at 32 and +0.78% at 64 (each ±0.39%), with 3, 0 and 3 failing
   runs of 9 (all three cases). PR #88's apparent plateau from 16 to 32 (+1.8%,
-  +1.7%, against +0.2% at 64) was noise at 3 seeds: on the candidate code 32
-  and 64 are indistinguishable on this diagnostic. The slow test
+  +1.7%, against +0.2% at 64) did not reproduce; sampling variability is a
+  plausible explanation. The ± omits the covariance of the moving and steady
+  cases, which share seeds; paired by seed (moving and steady averaged within
+  each seed), 32 − 16 is −0.78 points, 95% interval −4.73 to +3.18 (PR #93
+  review, 2 d.o.f.), so the slope from 16 to 32 is unresolved. The 0/9 at 32
+  is from runs with `run_moving_h.py --production-start`; the slow test below
+  uses the harness's default start, so these counts describe that study run,
+  not the test. The slow test
   (`test_moving_h_backward_footprint_equals_forward_concentration`) still
   asserts its regression bound (≥ 0.8 of the cells agree, sum in 0.99–1.05)
   before the imperative xfail; that marker is not changed here.

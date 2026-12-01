@@ -90,8 +90,8 @@ def check_poolable(records: Iterable[tuple[Path, dict]], *, allow_legacy: bool =
     if (UNRECORDED,) in groups and not (allow_legacy and len(groups) == 1):
         raise ValueError(
             "refusing to pool runs with no recorded provenance (made before FREEZE2; "
-            "pass --allow-legacy to tabulate an old archive on its own):\n"
-            + "\n".join(f"- {p}" for p in groups[(UNRECORDED,)])
+            "run_pulse.py --table: pass --legacy-forward left|trap to tabulate an old archive "
+            "on its own):\n" + "\n".join(f"- {p}" for p in groups[(UNRECORDED,)])
         )
     if len(groups) > 1:
         lines = [f"- {k}: {', '.join(v)}" for k, v in groups.items()]

@@ -43,14 +43,15 @@
   rule's half-step bias). Remaining 35 jobs queued in `outputs/agents/RERUN/rr_jobs.txt`, run by
   three detached workers (`rr_worker.sh`, log `rr_queue.log`); ~4.5–5 h of wall time at 3 × 8
   threads. Tables when done:
-  `run_pulse.py --table [--ref 64|128] --allow-legacy outputs/agents/RERUN/pulse`;
+  `run_pulse.py --table [--ref 64|128] --legacy-forward trap outputs/agents/RERUN/pulse`;
   `rerun_tables.py a6 outputs/agents/RERUN/a6/maps <old A6 v3_same/maps,v3_n32/maps>`;
   `rerun_tables.py hx outputs/agents/RERUN/hx --old <HXREC gpu> <HXREC eul>`.
 - results (measured; all 37 jobs done; tables regenerated on the merged FREEZE2 tools,
   reproducing the coordinator-verified figures exactly; full tables in docs/VALIDATION.md §3,
   "Re-measured on the v0-physics candidate"):
-  - PULSE (`run_pulse.py --table [--ref 128] --allow-legacy outputs/agents/RERUN/pulse`; the
-    records predate provenance). Backward, paired by seed, 6 seeds, 3 M per count:
+  - PULSE (`run_pulse.py --table [--ref 128] --legacy-forward trap outputs/agents/RERUN/pulse`;
+    the records predate provenance; the PR #89 archive reproduces with `--legacy-forward left
+    outputs/agents/PULSE/cpu outputs/agents/PULSE/gpu`: +0.53/+0.37/+0.16/+0.08%). Backward, paired by seed, 6 seeds, 3 M per count:
     16 vs 64 −2.12% (95% −2.65 to −1.59); 32 vs 64 −0.64% (−1.23 to −0.05); 64 vs 128 −0.37%
     (−0.77 to +0.03); 32 vs 128 −1.00% (−1.40 to −0.61); 16 vs 128 −2.48% (−2.70 to −2.25).
     (B − F_trap)/F_trap +0.45, +0.54, +0.06, +0.32% (± 0.21%) at 16/32/64/128: within 0.6% at
@@ -62,9 +63,20 @@
     changes were unaffected. `rerun_tables.py` checked: A6 reads sum ratios of instantaneous
     releases on step boundaries and HX reads steady-state forward means with no left/trap
     variant, so neither has the same mistake (derived from the record formats).
+    Second correction (external review, PR-93-REVIEW.md): taking `forward_trap` for every legacy
+    record broke the PR #89 archive, whose at-or-before release matches the left rule (+0.37% at
+    32 became +1.04%). Legacy input now needs `--legacy-forward left|trap` (printed above the
+    table); `left` uses `diagnostic_left_rule_forward`, or `forward` only when it differs from
+    `forward_trap` (after 3421946 `forward` was already the trapezoid); both interpretations
+    tested (`test_legacy_pulse_record_takes_the_declared_forward_sampling`). #89 → left,
+    RERUN → trap. Wording: "converged" replaced by the 128-sub-step result (finest tested); the
+    A6 plateau "did not reproduce" rather than "was noise".
   - A6 (`rerun_tables.py a6 outputs/agents/RERUN/a6/maps`): surface excess pooled over moving and
     steady +1.45% at 16 (3/9 runs failing), +0.68% at 32 (0/9), +0.78% at 64 (3/9), each ±0.39%.
-    PR #88's 16→32 plateau (+1.78/+1.65/+0.24%, 5/4/1 fails, same tool) was noise at 3 seeds.
+    PR #88's 16→32 plateau (+1.78/+1.65/+0.24%, 5/4/1 fails, same tool) did not reproduce;
+    sampling variability is a plausible explanation (paired by seed, 32 − 16 −0.78 points, 95%
+    −4.73 to +3.18, review; the quadrature ± omits the moving/steady covariance from shared
+    seeds). The 0/9 at 32 used `--production-start`; the slow test uses the default start.
   - HXREC near case (`rerun_tables.py hx outputs/agents/RERUN/hx --old <HXREC gpu> <HXREC eul>`).
     The HX JSONs predate the `backward_start` provenance field, so `rerun_tables.py` now reads
     them with its own `_legacy_load` (FREEZE2's `run_hx._load` refuses them) and labels the
@@ -72,8 +84,10 @@
     Downwind (B − F)/F −2.69% at 32, −1.15% at 64 (zero start, old: −17.19 / −16.52%);
     upwind −1.92% / −1.64%. B 32 vs 64 paired over 2 seeds: downwind −1.07% ± 0.05%,
     upwind −0.42% ± 0.13% (1 d.o.f.). New forward against old: −0.06% to +0.53%.
-  - Reading (derived): 32 sits about 1% below the converged reference (−1.0% vs 128 on the
-    pulse, about −1.1% vs 64 on the downwind patch); not shown inside ±1% under a strict
+  - Reading (derived): 32 sits about 1% below the 128-sub-step result, the finest count tested
+    (−1.0% vs 128 on the pulse; about −1.1% vs 64 on the downwind patch, 2 seed pairs, 64 the
+    reference); 64 vs 128 is another finite refinement; the 32-vs-64 interval crosses 1%; not
+    shown inside ±1% under a strict
     whole-interval rule. Decision (Matt, 1 Dec 2026): keep 32 for v1 as a documented limitation;
     64 is the fallback; the turbulence-integrator study (post-v1) is the long-term fix.
 - verified: smoke runs of all three harnesses (`outputs/agents/RERUN/smoke` in the main checkout);
