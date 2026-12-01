@@ -45,6 +45,9 @@
     relaxation over T_L (not "never scaled"); keeping the Eulerian start is the conservative choice.
   - Stale "16": module docstring Results now lead with RERUN at 32; STATUS.md and VALIDATION.md
     "shipped 16" sentences say 32 (and that the other outstanding items were measured at 16).
+  - Verified after the review fixes (measured): slow production cases 2 passed (`pytest_review.log`,
+    824 s at 4 threads, same values as before); default suite of the file 4 passed, 4 skipped; ruff
+    clean.
 - handoff: release reporting must list either receptor's xfail explicitly.
 - proposed follow-ups: a multi-seed slow test (e.g. pass if ≥ 2 of 3 seeds pass) would give a
   false-fail rate of a few % for a correct model instead of 10–14% per seed, at 3x the cost.
