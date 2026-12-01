@@ -28,7 +28,11 @@ started at the boundary **at or before** its release, on average half a step
   release exactly at a midpoint going to the later node, capped at the last
   boundary at or before its release window's end. It is active in the steps whose
   upper ends $c$ satisfy node − length $< c \le$ node, so it is counted for
-  exactly the run length (`lpdm.main._nearest_release_node_offsets`, once per
+  exactly the run length when that is a whole number of steps, which the config
+  requires (`simulation.length_seconds` a multiple of `dt_seconds`; otherwise it
+  would be counted for $\lceil L/\Delta t\rceil\Delta t$, e.g. 7,500 s for
+  $L$ = 7,320 s at $\Delta t$ = 300 s, found in the #91 review)
+  (`lpdm.main._nearest_release_node_offsets`, once per
   batch, a per-particle tensor op; the per-step mask compares that tensor with the
   cursor instead of the release time). The cap keeps every counted age
   non-negative: ages run from the window's end (decision 0016), and a node after
