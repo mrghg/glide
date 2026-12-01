@@ -175,8 +175,9 @@ $\rho_s K(s \to r) = \rho_r K(r \to s)$ between cells. It cannot say whether
 an error is "forward" or "backward". Two limits:
 
 - The harness starts both directions from the equilibrium (Eulerian)
-  turbulent velocities, as the theorem assumes. Production releases start at
-  $w' = 0$; what that does near the receptor is not measured.
+  turbulent velocities, as the theorem assumes. Production releases start from
+  the same Eulerian distribution since decision 0037 (#91); before it they
+  started at $w' = 0$.
 - The column is steady with a fixed $h$. The test of the backward
   formulation itself is the moving-$h$, time-varying case below.
 
@@ -698,23 +699,26 @@ the receptor during the window.
   $M = F\,|S|\,T_e$ enters as $F\,T_e$ (derived). The mixing ratio is
   counted with $1/\rho_d$ at each particle
   ([physics.md §4](physics.md#4-running-backward-in-time)) at the times
-  the production backward run samples the receptor window: a release is
-  started from the step boundary at or below its release time, so the window
-  is sampled at $T_0$ + 3 h + $k$ · 60 s, $k$ = 0…59. Sampling the window by the
-  trapezoid rule instead (the continuous window) lowers the forward value by
-  0.65–0.67% in every run (measured, same particles): the production
-  rounding of release times down to the step grid moves this receptor's
-  sampled window half a step early, which with a plume crossing the inlet is
-  a 0.7% effect on the predicted enhancement. It is a convention of the
-  runtime (physics.md §4, "When a particle stops"), not part of the
-  forward–backward comparison, and is listed under open issues below.
-- **Release velocities.** The production backward release starts at
-  $u' = v' = w' = 0$ (`HannaScheme.initialize_state`); the forward tracer
-  starts from the Eulerian Gaussian at its emission point (the theorem's
-  premise, and what an emitted tracer does). Starting the forward tracer at
-  $u' = 0$ instead changes it by +0.10% (16 sub-steps, same seeds, 500,000
-  particles; within the 0.47% noise of the two runs, so not resolved;
-  measured).
+  the production backward run sampled the receptor window when this study was
+  made (task PULSE, before #91): a release started from the step boundary at
+  or below its release time, so the window was sampled at $T_0$ + 3 h + $k$ ·
+  60 s, $k$ = 0…59, and the test's forward tracer still samples it so.
+  Sampling the window by the trapezoid rule instead (the continuous window)
+  lowers the forward value by 0.65–0.67% in every run (measured, same
+  particles): rounding release times down to the step grid moved this
+  receptor's sampled window half a step early, a 0.7% effect on the predicted
+  enhancement. Since decision 0036 (#91) a release starts from the nearest step
+  boundary, capped at its window's end, which samples a window whose ends lie
+  on the step grid by the trapezoid rule (decision 0036, derived); the test's forward sampling and the
+  numbers here are not yet updated to it (a re-measure of this study on the
+  0036/0037 code is a FREEZE follow-up).
+- **Release velocities.** When this study was made the production backward
+  release started at $u' = v' = w' = 0$; since decision 0037 (#91) it starts
+  from the Eulerian Gaussian at the particle (`HannaScheme.initialize_state`),
+  as the forward tracer does at its emission point (the theorem's premise, and
+  what an emitted tracer does). Starting the forward tracer at $u' = 0$
+  instead changed it by +0.10% (16 sub-steps, same seeds, 500,000 particles;
+  within the 0.47% noise of the two runs, so not resolved; measured).
 - **Particles reaching the other end.** 25.0–25.4% of the forward particles
   are in the receptor volume at one or more sample times (`forward_n_reaching`,
   every run), and 18.0% of the backward particles are in the source cells'
