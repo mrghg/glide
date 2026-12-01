@@ -1,6 +1,6 @@
 # FX-A6 — the slow moving-h surface case after RERUN: production start, updated xfail
 
-- status: PR OPEN (draft; number in the PR)
+- status: PR OPEN #95 (draft)
 - queue: A (coordinator follow-up, 1 Dec 2026)   model: claude-opus-5-5   branch: agent/A6-xfail-32
 - started: 2026-12-01   updated: 2026-12-01
 - plan: the slow test marks the moving-h surface receptor at the default 32 sub-steps as an
