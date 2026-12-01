@@ -96,7 +96,77 @@ def table(dirs: list[Path], ref: int = 64, half_width: float = 0.005) -> str:
             f"{s['cv_b']:.2f} ({ref}: {r0['cv_b']:.2f}); a 95% half-width of "
             f"{half_width:.1%} on the change needs about {need:,.0f} backward particles per count."
         )
+    lines.append(
+        f"\nPaired change of the backward prediction against {ref} (seeds matched within "
+        "each device; the quadrature errors in the table ignore that pairing):"
+    )
+    for n in stats:
+        if n != ref and ref in stats:
+            lines.append("- " + paired_change(runs[n], runs[ref], n, ref)["text"])
     return "\n".join(lines)
+
+
+def paired_change(runs_n: list[dict], runs_ref: list[dict], n: int, ref: int) -> dict:
+    """The change of the backward prediction at ``n`` sub-steps against ``ref`` from
+    runs paired by seed within each device (the same seed on one device gives both
+    counts the same releases and the same initial noise stream, so the two
+    estimates are correlated).
+
+    Per device d with matched seeds i = 1..m_d: the ratio estimator
+    R_d = Σ B_n,i / Σ B_ref,i, with s.e. sqrt(var_i(B_n,i − R_d B_ref,i) / m_d) / mean_i B_ref,i
+    (the sample variance across matched seeds). Devices are combined weighted by
+    their matched backward particles; the 95% interval is Welch's t with
+    Welch–Satterthwaite degrees of freedom. Left out, and counted in the text:
+    runs without a partner (same device and seed) at the other count, and the
+    pairs of a device with only one pair (no variance across seeds)."""
+
+    from scipy.stats import t as student_t
+
+    def key(r: dict) -> tuple[str, int]:
+        return r["args"]["device"], int(r["args"]["seed"])
+
+    a = {key(r): r for r in runs_n}
+    b = {key(r): r for r in runs_ref}
+    matched = sorted(set(a) & set(b))
+    unmatched = len(a) + len(b) - 2 * len(matched)
+    lone_pairs = 0
+    parts = []
+    for dev in sorted({k[0] for k in matched}):
+        ks = [k for k in matched if k[0] == dev]
+        m = len(ks)
+        if m < 2:  # no variance across seeds: left out, and counted
+            lone_pairs += m
+            continue
+        bn = np.array([a[k]["backward"] for k in ks])
+        br = np.array([b[k]["backward"] for k in ks])
+        r_d = bn.sum() / br.sum()
+        se = np.sqrt(np.var(bn - r_d * br, ddof=1) / m) / br.mean()
+        weight = sum(
+            int(a[k]["args"]["n_back"]) * int(a[k]["args"]["members"])
+            + int(b[k]["args"]["n_back"]) * int(b[k]["args"]["members"])
+            for k in ks
+        )
+        parts.append((dev, m, r_d, se, weight))
+    if not parts:
+        return {"text": f"{n} vs {ref}: no device with two or more matched seeds"}
+    w = np.array([p[4] for p in parts], dtype=float)
+    w /= w.sum()
+    ratio = float(np.dot(w, [p[2] for p in parts]))
+    var_terms = np.array([(wi * p[3]) ** 2 for wi, p in zip(w, parts, strict=True)])
+    se = float(np.sqrt(var_terms.sum()))
+    dof = float(
+        var_terms.sum() ** 2 / sum(v**2 / (p[1] - 1) for v, p in zip(var_terms, parts, strict=True))
+    )
+    q = float(student_t.ppf(0.975, dof))
+    per_dev = ", ".join(f"{p[0]} {p[1]} pairs {p[2] - 1:+.2%} ± {p[3]:.2%}" for p in parts)
+    text = (
+        f"{n} vs {ref}: {ratio - 1:+.2%} ± {se:.2%}, 95% interval {ratio - 1 - q * se:+.2%} to "
+        f"{ratio - 1 + q * se:+.2%} (t, {dof:.1f} d.o.f.; {per_dev}; left out: {unmatched} "
+        f"unmatched runs, {lone_pairs} pairs on a device with one pair)"
+    )
+    return {"change": ratio - 1, "se": se, "dof": dof, "lo": ratio - 1 - q * se,
+            "hi": ratio - 1 + q * se, "unmatched": unmatched, "lone_pairs": lone_pairs,
+            "text": text}  # fmt: skip
 
 
 def main(argv: list[str] | None = None) -> int:

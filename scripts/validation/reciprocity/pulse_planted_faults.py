@@ -113,7 +113,7 @@ def main(argv: list[str] | None = None) -> int:
         if not any(CALLS.values()):
             raise SystemExit(f"{name}: no deposit call was intercepted; the faults are not planted")
         c = res["production"]
-        quick_ok = abs(c.ratio - 1.0) <= tp.QUICK_BAND
+        quick_ok = c.n_reaching > 0 and abs(c.ratio - 1.0) <= tp.QUICK_BAND
         row = {"plant": name, "calls": dict(CALLS), "slow_verdict": tp._verdict(c) if args.slow else None,
                "quick_band_ok": quick_ok, **c.summary()}  # fmt: skip
         print(json.dumps(row), flush=True)
