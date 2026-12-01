@@ -176,7 +176,8 @@ an error is "forward" or "backward". Two limits:
 
 - The harness starts both directions from the equilibrium (Eulerian)
   turbulent velocities, as the theorem assumes. Production releases start at
-  $w' = 0$; what that does near the receptor is not measured.
+  $w' = 0$; for a 700 m inlet that is measured in the horizontal-$h$ case
+  below (a surface source 1–5 km upwind 16% low).
 - The column is steady with a fixed $h$. The test of the backward
   formulation itself is the moving-$h$, time-varying case below.
 
@@ -812,6 +813,183 @@ inhomogeneity of the met. Meander is configured as shipped but does nothing
 here: its σ is proportional to the horizontal variability of the wind, zero
 in a horizontally uniform column.
 
+### An elevated receptor downwind of a change in $h$ — `test_reciprocity_hx.py`
+
+Every case above uses horizontally uniform meteorology, so the column a
+particle's turbulence is computed from never depends on where the particle
+is. This one (task HXREC, the "high priority before freeze" case of the
+reciprocity recommendation of 30 Nov 2026) makes $h$ change along the wind
+and puts an elevated inlet downwind of the change: it probes advection across
+a turbulence-regime change, and the sampling of the column at each particle's
+own horizontal position. It reuses the PULSE machinery: the production run
+path writing `footprints.zarr` (`WindowReader` into `main._run`), the
+documented units, and the production step in forward mode.
+
+**Set-up** (`HX` in the test, the `near` case). Steady meteorology: a uniform
+westerly $U$ = 5 m/s at every height, u\* 0.35 m/s, sensible heat flux
+150 W m⁻² (unstable throughout, $h/L$ −16 to −39), θ and pressure
+horizontally uniform (so $\rho$ is steady and the flow non-divergent), and
+$h(x) = 700 + 300\tanh((x - x_c)/w)$ m with $x_c$ = −7 km (upwind of the
+receptor) and $w$ = 1.25 km, on a 0.01° (787 m) met grid: $h$ rises from 10%
+to 90% of its change over 2.75 km, 3.5 met cells. Receptor: the point
+(0° E, 45° N), 650–750 m above ground (inside the 1,000 m layer, above the
+400 m one), a one-hour window, 60 s steps, `trapezoid` counting, Hanna with
+meander, no convection. Two surface patches (0–40 m layer, whole 0.025°
+footprint cells, 0.5° wide in latitude, far wider than the plume):
+
+- **upwind**, 10.8–18.7 km upwind, under the shallow layer ($h$ 400–401 m):
+  its tracer reaches the inlet only after it has been carried into the deep
+  layer and mixed up through the transition;
+- **downwind**, 1.0–4.9 km upwind, under the deep layer ($h$ 984–1,000 m).
+
+The quantity is the steady enhancement from a constant flux $F$ over one
+patch. Backward (`predict_steady`): $\sum f\,F\,M_{\rm air}/h_{\rm sfc}$
+over the patch's cells and every age bin, read from the store; the run
+(1.5 h) is long enough that the oldest bin holds none of it (checked in
+every run). Forward (`forward_steady`): particles start uniformly over the
+patch in $x$ and over 0–40 m, with Eulerian velocities, and step until all
+have passed the receptor; each one's residence time in a receptor box
+(650–750 m, ±250 m along $x$), weighted by $1/\rho_d$, gives
+$\chi = F\,M_{\rm air}\,L_x/(\Delta x\,\Delta z)\,\mathrm{E}[\sum_k \Delta t\,\mathbf{1}\{\text{in box}\}/\rho_d]$
+(derived). The met does not vary in $y$, so the $y$ start is integrated as
+PULSE does; $x$ cannot be. The box width changes the forward value by under
+0.4% between 250 m and 1 km (same particles; measured). The forward step
+samples $h$ at each particle's own position (`_interp_surface_field`,
+bilinear, after the step's advection, on both step paths; checked in the
+code and in the default-suite test).
+
+A `far` variant (transition 20 km upwind and 11 km wide on a 0.04° grid,
+patches 35–46 km and 7–13 km upwind, 1 km box) and a `uniform` control (the
+near geometry with $h$ = 1,000 m everywhere) run through the same code.
+
+**Results** (`scripts/validation/reciprocity/run_hx.py`, GPU, 0.5–2 million
+backward and 2 million forward particles per run; outputs in
+`outputs/agents/HXREC/`, tables in `outputs/agents/HXREC/tables.md`;
+measured; ± one standard error). $B_0$ is the production backward
+prediction, whose releases start at $u' = v' = w' = 0$; $B_E$ the same run
+with releases started from the Eulerian Gaussian (a diagnostic patch of
+`initialize_state`, `eulerian_release`: the start the reciprocity theorem
+assumes, and the forward tracer's).
+
+Near case, upwind patch (shallow $h$):
+
+| Sub-steps | $B_0$ (ppb) | $B_E$ (ppb) | Forward (ppb) | $(B_0 - F)/F$ | $(B_E - F)/F$ | $B_0$ vs 64 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 16 | 32.876 ± 0.054 | 33.102 ± 0.037 | 34.094 ± 0.052 | −3.57% ± 0.22% | −2.91% ± 0.18% | −0.61% ± 0.18% |
+| 32 | 33.044 ± 0.026 | 33.403 ± 0.031 | 34.027 ± 0.033 | −2.89% ± 0.12% | −1.83% ± 0.13% | −0.10% ± 0.11% |
+| 64 | 33.077 ± 0.025 | 33.422 ± 0.028 | 34.034 ± 0.030 | −2.81% ± 0.11% | −1.80% ± 0.12% | — |
+| 128 | 33.087 ± 0.049 | 33.465 ± 0.020 | 33.978 ± 0.052 | −2.62% ± 0.21% | −1.51% ± 0.16% | +0.03% ± 0.17% |
+
+Near case, downwind patch (deep $h$):
+
+| Sub-steps | $B_0$ (ppb) | $B_E$ (ppb) | Forward (ppb) | $(B_0 - F)/F$ | $(B_E - F)/F$ | $B_0$ vs 64 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 16 | 4.364 ± 0.008 | 5.204 ± 0.012 | 5.398 ± 0.015 | −19.15% ± 0.26% | −3.58% ± 0.34% | −1.94% ± 0.22% |
+| 32 | 4.421 ± 0.006 | 5.234 ± 0.012 | 5.339 ± 0.009 | −17.19% ± 0.18% | −1.96% ± 0.28% | −0.66% ± 0.19% |
+| 64 | 4.450 ± 0.006 | 5.258 ± 0.008 | 5.331 ± 0.009 | −16.52% ± 0.18% | −1.36% ± 0.22% | — |
+| 128 | 4.468 ± 0.011 | 5.272 ± 0.016 | 5.339 ± 0.015 | −16.32% ± 0.31% | −1.25% ± 0.40% | +0.39% ± 0.28% |
+
+What the numbers say (measured unless marked):
+
+- **The release start dominates the near field.** With production releases
+  ($w'$ = 0) the prediction for the downwind patch, 1–5 km from a 700 m
+  inlet, is 16.5% ± 0.2% below the forward tracer at 64 sub-steps; started
+  from the Eulerian Gaussian, 1.4% ± 0.2% below. The uniform control gives
+  the same (−16.0% ± 0.4%, and −0.3% ± 0.5% with the Eulerian start), so this
+  is not a horizontal effect: particles released at rest at 700 m take about
+  a Lagrangian time scale to start descending, and a source whose
+  sensitivity rises steeply with travel time sees them late (argued). In the far case
+  (7–13 km) the same start costs 0.9%; for the upwind patch here, 1.0%.
+  docs/physics.md §8 lists the zero start as harmless because "particles
+  equilibrate within one $T_L$": for near-field sources of an elevated inlet
+  that is not so.
+- **Across the transition, forward and backward agree to the outer-step
+  splitting plus a residual that the uniform column has too.** With the
+  Eulerian start the upwind patch is 1.8% ± 0.1% low at 64 sub-steps, and
+  about the same at 32 and 128 (−1.8%, −1.5%), so it is not a sub-step error. Two
+  parts are identified. (i) The outer step reads the column at the end of
+  its advection: forward in time that is the end of the step, backward it is
+  the start, so the forward tracer and the backward run see the transition
+  $U\Delta t$ = 300 m apart. Moving the backward run's read of $h$ 300 m
+  downwind raises its upwind prediction by 1.09% ± 0.32%, and moving the
+  forward read 300 m upwind lowers the forward value by 1.23% ± 0.43%
+  (paired runs, same random numbers, `hx_paired.py`). It is an outer-step
+  error, which the sub-step count does not touch (measured: the difference
+  is −1.8% at 32 and 64 sub-steps and −1.5% at 128). If the continuous answer lies between the two
+  reads, each direction is about 0.6% from it, and the offset $U\Delta t$
+  makes the error first order in $\Delta t$ (argued; not shown: that needs
+  the outer step refined in this transition case, and the 30 s run below is
+  the uniform control, which has no horizontal gradient to measure it).
+  Against a forward run with the read moved back by $U\Delta t$ (which
+  removes only the mean-advection offset: the step's own turbulent
+  displacement, about 60 m, and the noise still differ between the
+  directions) the Eulerian
+  backward is 0.80% ± 0.17% low on the upwind patch and 1.02% ± 0.32% on the
+  downwind one (2 × 2 million forward particles). (ii) The remainder is about −1%, and the uniform
+  control has it too (−1.1% ± 0.3% on the upwind patch), unchanged with
+  $\rho_d$ held constant through the boundary layer (−1.4% ± 0.3%) and with a
+  30 s outer step at the same sub-step length (−1.4% ± 0.3%). It is not
+  explained here (open issue below). The far case, where the deep layer is
+  well mixed long before the inlet, agrees to −0.6% ± 0.2% (upwind) and
+  −0.8% ± 0.3% (downwind) with the Eulerian start.
+- **The sub-step count barely moves the prediction for this elevated
+  inlet.** The runs at different counts share seeds (the same seed gives the
+  same releases and initial noise), so the changes are taken paired by seed
+  (`run_hx.py --table` / `--summary`, as `run_pulse.py`'s `paired_change`).
+  Against 64 sub-steps, the production prediction changes at 32 by
+  −0.084% (95% interval −0.478% to +0.311%) for the upwind patch and
+  −0.657% (−1.428% to +0.114%) for the downwind one (5 seed pairs, Student's t
+  with 4 d.o.f.). Both point estimates are inside a 1% tolerance on the
+  predicted enhancement; the upwind one resolves equivalence (the whole
+  interval is inside ±1%); the downwind one is inconclusive (its interval
+  reaches −1.43%). At 16 the changes are −0.52% and −1.85%, and at 128
+  +0.12% and +0.48% (2 seed pairs each, too few for a useful interval; the
+  unpaired estimates, −0.61% ± 0.18% and −1.94% ± 0.22% at 16, put the
+  downwind change at 16 outside 1%). The
+  forward–backward difference with the Eulerian start for the downwind patch
+  shrinks from 16 to 64 (−3.6%, −2.0%, −1.4% at 16, 32, 64; −1.3% ± 0.4% at
+  128), as the near-surface sub-step error of the sections above does.
+- **The far design is a mass budget, not a probe of the transition.** With
+  the transition 20 km upwind the deep layer is well mixed before the
+  inlet, and the inlet sees $F L_x/(U h_{\rm deep})$ whatever the
+  transition does (about 50 ppb, derived; 47.7 ppb measured): reading $h$ one
+  0.04° met cell (3.15 km) off moves the upwind prediction by only
+  +0.6% ± 0.5% (unresolved). Hence the near case.
+
+**Planted faults** (in the backward run only, patched into the scheme's
+gather of $h$; `column_shift`). $h$ frozen at the receptor's column for every
+particle (a model that ignored the horizontal variation of $h$ along a
+trajectory): +9.0% to +9.3% on the upwind patch (two slow-test runs), fails the slow test (the downwind
+patch, under nearly the same $h$, is unchanged). $h$ read one met cell
+(787 m) downwind: +2.60% ± 0.27% upwind, −0.04% ± 0.04% downwind (paired).
+$h$ read at the particle's start-of-step position (300 m downwind):
++1.09% ± 0.32% (paired). Horizontally uniform meteorology is blind to all
+three, so none of the cases above can catch them; the slow test resolves
+the first, the paired study the other two.
+
+| Test | Asserts |
+| --- | --- |
+| `test_hx_met_has_the_transition_on_the_grid_and_is_otherwise_uniform` (near, far) | default suite, no particles: $h$ near 400 m under the upwind patch and near 1,000 m from the downwind patch on, a 10–90% rise over 3–4 met cells, no variation in $y$, the scheme reading $h$ at the particle's position, and the planted shift moving that read by one cell |
+| `test_hx_steady_enhancement_backward_equals_forward_on_both_sides` (slow) | **release check**, near case, 64 sub-steps, Eulerian release start, forward with the reversed read, 8 × 40,000 backward and 200,000 (upwind) / 500,000 (downwind) forward particles (15 minutes on 8 CPU threads): for both patches the difference within its 95% range (Student's t, Welch–Satterthwaite) plus `SYSTEMATIC_REL` = 1.5% (the residual above, which the uniform column shares), on a comparison with at most 1.5% relative noise, at least 10,000 forward particles reaching the receptor and no truncated age tail, else "insufficient"; with $h$ frozen at the receptor's column the upwind comparison is a "fail" |
+
+**Open issues.** (1) The production zero-velocity release under-predicts
+near-field sources of an elevated inlet (−16% at 1–5 km, measured); this
+should be decided before the freeze (start releases from the local Eulerian
+Gaussian, or document the near-field limit). (2) The column is read once per
+outer step after the advection, a splitting that puts forward and backward
+300 m apart at 5 m/s and 60 s. Reading it at the step's midpoint is a
+candidate to test, not a demonstrated fix (a physics change, not made here);
+showing the order of the error, and what the midpoint read gains, needs the
+outer step refined in this transition case.
+(3) A residual of about −1% for the elevated inlet, present with $h$
+uniform and independent of the sub-step, the outer step and the density
+profile, is unexplained; it could be in the harness (the forward box or
+start) or the model, and is the next thing to isolate (for example with A6's
+cell-level comparison in a uniform column with an elevated receptor row).
+Not exercised: wind shear across the transition (the wind is uniform), a
+change of u\* or heat flux with $h$, a stable or neutral regime, terrain,
+convection (off), real meteorology.
+
 ### A note on scope
 
 The OU and Taylor tests are verified at the **engine** level with prescribed
@@ -900,7 +1078,13 @@ met time axis reversed) fail clearly. The emission-pulse case (task PULSE)
 reads the written footprint with its documented units and agrees with a
 forward tracer to 0.5% at 16 sub-steps and 0.2% at 64; the sub-step count
 itself moves that predicted enhancement by −2.2% (16) and −0.7% (32)
-against 64. The slow cases are a release check;
+against 64. The case with $h$ changing along the wind (task HXREC) adds an
+elevated inlet: across the transition the two directions agree to the
+outer-step splitting (about 1%; an outer-step error, its order not yet
+shown) and a residual of
+about 1% that a uniform column shares, while the production zero-velocity
+release under-predicts a surface patch 1–5 km upwind of the 700 m inlet by
+16%. The slow cases are a release check;
 A6 is open (§3).
 
 **Release checklist for reciprocity (A6).** Before sign-off: (1) rerun the
@@ -916,7 +1100,9 @@ sampled comparison; (4) agree the provisional coverage constants (20 cells,
 the emission-pulse case (`test_reciprocity_pulse.py`, slow test and the
 sub-step study of `run_pulse.py`) at the release's sub-step count and
 report the forward–backward difference and the change against the finer
-counts.
+counts; (6) rerun the horizontal-$h$ case (`test_reciprocity_hx.py`, slow test
+and `run_hx.py --summary`) and report, separately, the release-start effect,
+the splitting term and the residual.
 
 **Sequencing caveat.** Both the terrain-following coordinate and the move to
 native model levels change footprint magnitudes *everywhere*, not only over
