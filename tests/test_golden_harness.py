@@ -125,6 +125,32 @@ def test_parse_phase_table_and_time_v(tmp_path):
     assert "| met_fetch | 943.31 | 78.4 | 17280 | 54.590 |" in md
 
 
+@pytest.mark.parametrize(
+    ("source", "label"),
+    [
+        ("allocator_high_water_mark", "| peak GPU allocated / reserved | 3.38 / 4.38 GiB |"),
+        (None, "| GPU allocated / reserved, largest step sample (under-reports the peak) |"),
+    ],
+)
+def test_benchmark_labels_sampled_device_memory_as_not_the_peak(tmp_path, source, label):
+    """Metadata from before the high-water-mark fix (no ``peak_device_memory_source``)
+    holds the largest step-boundary sample, which missed the transients (0.85 GiB on a
+    run whose batch peak was 3.38 GiB): the table must not call it the peak."""
+
+    import json
+
+    runtime = {"peak_device_allocated_bytes": int(3.38 * 2**30)}
+    runtime["peak_device_reserved_bytes"] = int(4.38 * 2**30)
+    if source is not None:
+        runtime["peak_device_memory_source"] = source
+    (tmp_path / gc.METADATA_FILE).write_text(json.dumps({"runtime": runtime}))
+    log = tmp_path / "run.log"
+    log.write_text(LOG)
+    md = benchmark.to_markdown(benchmark.summarise(log, tmp_path, None))
+    assert label in md
+    assert ("| peak GPU" in md) == (source is not None)
+
+
 def test_parse_phase_table_absent():
     assert benchmark.parse_phase_table("no timers here\n") is None
 
