@@ -683,7 +683,11 @@ the receptor during the window.
   $\sum f\,F\,M_{\rm air}/h_{\rm sfc}$ over the source cells of that layer
   and the age bins, each bin weighted by the fraction of its absolute
   interval (window end minus its ages) that the pulse covers. No cell area
-  enters. A default-suite test checks the arithmetic by hand on a synthetic
+  enters. The fractional weight assumes the sensitivity is uniform within a
+  bin: the store holds bin totals, so no time profile finer than a bin can be
+  recovered from it, and a pulse that covers part of a bin is exact only if
+  the footprint is constant across that bin. Here the pulse covers whole
+  bins, so the weights are 0 or 1 and nothing is assumed. A default-suite test checks the arithmetic by hand on a synthetic
   store, including a pulse that covers half of two bins and a release whose
   window ends a bin later.
 - **Forward: an independent tracer calculation** (`forward_run`) through
@@ -747,13 +751,23 @@ are relative.
   64 and 128. No units or age-bin error of the size the planted faults
   produce (5–22%, below) is present.
 - **Against a 1% tolerance on the predicted enhancement relative to 64
-  sub-steps:** 16 sub-steps fails it (−2.15% ± 0.14%; resolved). 32 meets it
-  (−0.72% ± 0.12%; 95% interval −0.96% to −0.48%). 64 is not the converged
-  value: 128 is 0.26% ± 0.14% higher, and against 128 the change at 32 is
-  −0.97% ± 0.14%, on the tolerance. The changes against 128 (−2.40%, −0.97%,
-  −0.25% at 16, 32, 64) fall by a factor 2.5–4 per halving, roughly first
-  order, so the converged value is likely another 0.2–0.3% above 128 and 32
-  about 1.2% below it (argued, from the trend).
+  sub-steps:** 16 sub-steps fails it, 32 meets it. The table's ± treats the
+  counts as independent, but each device reuses its seeds across counts
+  (same releases, same initial noise stream), so the changes are better
+  estimated paired (`paired_change` in `run_pulse.py`, printed by
+  `--table`): per device the ratio estimator over matched seeds, with the
+  sample variance across seeds of $B_n - R\,B_{64}$; devices weighted by
+  matched particles; a Welch $t$ interval. Runs without a partner (same
+  device and seed) at the other count are left out, as are the pairs of a
+  device with only one pair. Paired, 16 against 64 is −2.12% ± 0.12% (95%
+  interval −2.43% to −1.80%; 6 CPU + 4 GPU pairs) and 32 against 64 is
+  −0.70% ± 0.09% (−0.91% to −0.49%; 7 CPU + 6 GPU pairs, one unmatched run
+  left out); measured. Whether 64 is converged is not resolved: paired
+  (GPU, 6 pairs) 128 is +0.10% ± 0.17% above it (unpaired +0.26% ± 0.14%),
+  and 32 against 128 is −0.96% ± 0.20% (−1.46% to −0.45%), on the tolerance.
+  The changes against 128 (unpaired −2.40%, −0.97%, −0.25% at 16, 32, 64)
+  fall by a factor 2.5–4 per halving, roughly first order (argued, from the
+  trend).
 - **A small forward–backward difference remains at 16 and 32 sub-steps,
   resolved and shrinking with refinement:** +0.53% ± 0.14% and
   +0.37% ± 0.11%, against +0.16% ± 0.12% at 64 and +0.08% ± 0.14% at 128.
@@ -794,6 +808,7 @@ difference at each end.
 | Test | Asserts |
 | --- | --- |
 | `test_prediction_from_a_store_applies_the_documented_units_by_hand` | default suite, no particles: the prediction from a synthetic store by hand, including a pulse half a bin off the edges and a release whose window ends a bin later; the planted reading faults give what they should; a plain-seconds store is refused |
+| `test_verdict_with_no_forward_arrivals_is_insufficient` | default suite, no particles: a forward run with no particle at the receptor is "insufficient" (arrivals are tested before anything is divided by the forward mean), and its summary keeps the counts that explain it |
 | `test_pulse_prediction_matches_forward_and_planted_faults_fail_quick` | default suite, about 40 s on 8 threads: the end-to-end chain at small counts (4 × 4,000 backward, 16,000 forward); the production prediction within 8% of the forward value and both reading faults outside it |
 | `test_pulse_enhancement_from_the_written_footprint_equals_the_forward_tracer` (slow) | **release check**, 16 sub-steps, 8 × 25,000 backward and 200,000 forward particles (about 3 minutes): the difference within its 95% range (Student's t, Welch–Satterthwaite degrees of freedom), on a comparison with at most 1.5% relative noise and at least 10,000 forward particles reaching the receptor, else "insufficient"; both reading faults are a "fail". Its 95% range is about ±1.4%, so it does not resolve the 0.5% difference of the table: it is the units and age-bin gate; the sub-step question is the study above |
 
