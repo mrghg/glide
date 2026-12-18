@@ -414,6 +414,9 @@ class RunSpec:
 
 def column_of(spec: RunSpec) -> Column:
     kind, arg = spec.column.split(":")
+    if kind == "fixed":  # "fixed:<h m>,<u* m/s>,<sensible heat flux W/m2 upward>", steady
+        h, us, shf = (float(x) for x in arg.split(","))
+        return Column(blh=(h,), ustar=(us,), shf=(shf,))
     return tac_steady(int(arg)) if kind == "steady" else tac_night(int(arg))
 
 
