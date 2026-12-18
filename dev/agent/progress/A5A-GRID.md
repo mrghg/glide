@@ -229,3 +229,38 @@ Both variants agree: at Mace Head and Tacolneston by day the grid sensitivity of
 footprint and the concentration is unchanged when the free-troposphere turbulence is the same
 on every grid (*measured*). At the stable night the closure's grid dependence accounts for the
 (small) concentration difference, −0.24% → ~0 in both variants, and part of the 1–5 km layer.
+
+## Step 4: convection off on both grids — the Mace Head sensitivity disappears
+
+*Measured.* Records `outputs/agents/A5A-GRID/records/realmet_L{40,240}_dt060_n032_p20000x16_h48_cuda_s42_noconv.json`
+(production with `convection.scheme: none`, the configuration's own switch; everything else as
+A5). 40 against 240 levels, paired by member (16):
+
+| receptor / observable | production (A5) | no convection |
+|---|---|---|
+| MHD / 0–40 m | +1.04% ± 0.05% | −0.02% ± 0.04% |
+| MHD / 1–5 km | −1.90% ± 0.10% | +0.19% ± 0.08% |
+| TACd / 0–40 m | +0.67% ± 0.05% | +0.24% ± 0.04% |
+| TACd / concentration | +0.63% ± 0.05% | +0.21% ± 0.04% |
+| TACn / 0–40 m | +0.23% ± 0.12% | +0.38% ± 0.08% |
+| TACn / concentration | −0.24% ± 0.10% | +0.18% ± 0.08% |
+| TACn / 1–5 km | −2.30% ± 0.14% | −1.03% ± 0.11% |
+
+Convection's effect on the 0–40 m footprint (no convection against production, same grid,
+paired): MHD +1.55% ± 0.11% at 40 levels, +2.62% ± 0.08% at 240; TACd −0.12% ± 0.09% and
++0.30% ± 0.09%; TACn −0.59% ± 0.18% and −0.74% ± 0.24%. So convection lowers the Mace Head
+0–40 m footprint by about 1.5% on the 40-level grid and by about 2.6% on the 240-level grid,
+and that difference *is* the grid sensitivity (*derived*: 2.62 − 1.55 ≈ 1.07 percentage points,
+against A5's +1.04%).
+
+Reading: with convection off, the Mace Head grid sensitivity is gone (−0.02% ± 0.04%) and
+Tacolneston's by day falls by two thirds (+0.67% → +0.24%); the residual at Tacolneston (and at
+the night receptor) is outside convection and outside the free-troposphere closure (variants (a),
+(b)). **The convection scheme's use of the grid levels carries the vertical-grid sensitivity at
+Mace Head and most of it at Tacolneston by day** (measured at the 40/240 endpoints). Which part of
+the scheme is the next test: the placement switch (`cellconv`, movers in their layer-mass
+cell) at 40 and 240 levels. Offline the cloud top also moves with the grid (median LNB in the
+receptor box 1,606 → 1,404 m and mean cloud depth 1,271 → 1,116 m from 40 to 240 levels, with the
+firing share and the cloud-base flux unchanged; `scripts/validation/grid_sensitivity/conv_columns.py`,
+measured), which is a second candidate that this study does not separate unless the placement
+switch leaves a residual.
