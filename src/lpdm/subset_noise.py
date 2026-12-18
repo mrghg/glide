@@ -6,8 +6,8 @@ contribution of each of K disjoint particle subsets with the ordinary weights
 ``subset_n_particles`` gives the particles n_k in each subset (particle j of a
 release is in subset j mod K, so the sizes differ by at most one).
 
-**Statistical basis.** The particles of a release are independent and
-identically distributed, and the subsets are fixed before the run, so the K
+**Statistical basis.** Assume the particles of a release are independent and
+identically distributed; the subsets are fixed before the run. Then the K
 subset estimates of any quantity linear in the footprint, L (a regional sum, or
 the footprint times an emission map),
 
@@ -25,6 +25,24 @@ error of the mean of the K subset estimates, sum_k (Lhat_k - L)^2 / (K (K - 1)).
 With K - 1 degrees of freedom, (L - E L) / SE follows Student's t with K - 1
 degrees of freedom when the Lhat_k are close to normal (each sums n_k
 particles), which gives the interval of `linear_functional_noise`.
+
+**When the assumption fails.** (1) On a seeded CPU run the first release's
+particles j and j + 8 share random numbers (release time and starting velocity;
+`lpdm.release_generator.subset_indices`, review S1, pre-existing). With K = 2,
+4 or 8 each such pair stays in one subset and the subsets remain independent;
+with other K they are weakly correlated, which would bias SE low (not detected
+at 30 runs; argued small). Other releases and CUDA runs are not affected
+(argued). (2) The t interval assumes close-to-normal subset estimates. With few
+particles in a subset reaching a quantity, or very skewed contributions (a
+single cell, a short time bin), it undercovers: for exponential per-particle
+values and n_k <= 26 the measured coverage of a 95% interval was 94.1-94.7%
+(review M5), and zero-inflated cell values are worse. A cell or bin that no
+particle reaches has SE = 0 and a zero-width interval. Prefer quantities that
+many particles (tens per subset) contribute to, such as regional sums or
+emission-weighted totals. (3) With bit-rounded storage
+(``footprint_keep_mantissa_bits = b``) each stored subset carries its own
+relative rounding error of up to 2^-(b+1), which enters SE; it matters only
+when the particle noise is that small.
 
 This is subsampling into K fixed groups, not resampling. For a smooth
 non-linear function of the footprint (a score, a ratio) use
@@ -61,21 +79,36 @@ def subset_standard_error(
 
     ``subset_sums`` holds L_k, the quantity computed from each subset's
     ``footprint_subset`` (with the ordinary weights, so that they sum to the
-    run's value L), along ``axis``; ``subset_n_particles`` holds n_k, broadcast
-    against it. Returns L = sum_k L_k and its standard error
+    run's value L), along ``axis``. ``subset_n_particles`` holds n_k: either a
+    1-D array of the K sizes, applied along ``axis``, or an array with the same
+    number of dimensions as ``subset_sums`` (subset axis also at ``axis``) that
+    broadcasts against it. Returns L = sum_k L_k and its standard error
     sqrt(sum_k n_k (Lhat_k - L)^2 / ((K - 1) n)), Lhat_k = n L_k / n_k (module
     docstring), with the subset axis removed. Degrees of freedom: K - 1.
     """
 
-    sums = np.asarray(subset_sums, dtype=np.float64)
-    counts = np.broadcast_to(np.asarray(subset_n_particles, dtype=np.float64), sums.shape)
-    n_subsets = sums.shape[axis]
+    # The subset axis goes last in both arrays before broadcasting, so 1-D sizes
+    # can never be lined up with another axis of the same length (review M2).
+    sums = np.moveaxis(np.asarray(subset_sums, dtype=np.float64), axis, -1)
+    n_subsets = sums.shape[-1]
+    counts = np.asarray(subset_n_particles, dtype=np.float64)
+    if counts.ndim == 1:
+        if counts.shape[0] != n_subsets:
+            raise ValueError(f"{counts.shape[0]} subset sizes for {n_subsets} subsets")
+    elif counts.ndim == sums.ndim:
+        counts = np.moveaxis(counts, axis, -1)
+    else:
+        raise ValueError(
+            "subset_n_particles must be 1-D (the K sizes) or have the same number of "
+            f"dimensions as subset_sums; got {counts.ndim} and {sums.ndim}"
+        )
+    counts = np.broadcast_to(counts, sums.shape)
     _check_counts(counts, n_subsets)
-    total = sums.sum(axis=axis, keepdims=True)
-    n = counts.sum(axis=axis, keepdims=True)
+    total = sums.sum(axis=-1, keepdims=True)
+    n = counts.sum(axis=-1, keepdims=True)
     lhat = n * sums / counts
-    se2 = (counts * (lhat - total) ** 2).sum(axis=axis, keepdims=True) / ((n_subsets - 1) * n)
-    return np.squeeze(total, axis=axis), np.sqrt(np.squeeze(se2, axis=axis))
+    se2 = (counts * (lhat - total) ** 2).sum(axis=-1, keepdims=True) / ((n_subsets - 1) * n)
+    return total[..., 0], np.sqrt(se2[..., 0])
 
 
 def linear_functional_noise(
@@ -161,9 +194,12 @@ def jackknife_standard_error(
     footprint estimated without subset k, and
     ``SE^2 = (K - 1) / K * sum_k (theta_k - mean_k theta_k)^2``. For a linear
     ``func`` and equal subset sizes this equals `subset_standard_error` exactly;
-    with sizes differing by one (n not a multiple of K) it is the usual
-    equal-group jackknife, a close approximation. Like any jackknife it assumes
-    ``func`` is smooth near F; it is not suitable for a maximum or a quantile.
+    with sizes differing by one (n not a multiple of K, as a run writes them) it
+    is the usual equal-group jackknife, a close approximation. Sizes that differ
+    by more than one are refused: the equal-group formula is then biased (by a
+    factor of 2.5 in variance for sizes 1, 5, 50, 200; review M3). Like any
+    jackknife it assumes ``func`` is smooth near F; it is not suitable for a
+    maximum or a quantile.
     """
 
     subsets = np.moveaxis(np.asarray(footprint_subset, dtype=np.float64), axis, 0)
@@ -172,6 +208,11 @@ def jackknife_standard_error(
     if counts.shape[0] != n_subsets:
         raise ValueError(f"{counts.shape[0]} subset sizes for {n_subsets} subsets")
     _check_counts(counts, n_subsets)
+    if counts.max() - counts.min() > 1:
+        raise ValueError(
+            "the delete-one-subset jackknife needs subset sizes within one of each other "
+            f"(as a run writes them); got sizes from {counts.min():g} to {counts.max():g}"
+        )
     full = subsets.sum(axis=0)
     n = counts.sum()
     theta = np.asarray(func(full), dtype=np.float64)

@@ -162,3 +162,40 @@ def test_empty_or_single_subset_is_refused() -> None:
         subset_standard_error(np.array([1.0]), np.array([30]))
     with pytest.raises(ValueError, match="at least one particle"):
         jackknife_standard_error(lambda f: f.sum(), np.ones((3, 2)), np.array([5, 5, 0]))
+
+
+def test_sizes_follow_the_subset_axis_whatever_the_shape() -> None:
+    """Review M2: with a square input and the subset axis first, 1-D sizes must
+    apply along the subset axis, not the trailing one (the earlier broadcast did
+    the latter silently)."""
+
+    rng = np.random.default_rng(7)
+    sums = rng.exponential(size=(3, 3))  # (K, quantity)
+    counts = np.array([10, 20, 70])
+    total, se = subset_standard_error(sums, counts, axis=0)
+    for q in range(3):
+        t_q, se_q = subset_standard_error(sums[:, q], counts)
+        assert total[q] == pytest.approx(t_q, rel=1e-12)
+        assert se[q] == pytest.approx(se_q, rel=1e-12)
+    # Sizes given with the full shape, subset axis also first.
+    full = np.broadcast_to(counts[:, None], sums.shape)
+    np.testing.assert_allclose(subset_standard_error(sums, full, axis=0)[1], se, rtol=1e-12)
+    # Same answer with the subset axis last.
+    np.testing.assert_allclose(subset_standard_error(sums.T, counts, axis=-1)[1], se, rtol=1e-12)
+    with pytest.raises(ValueError, match="subset sizes"):
+        subset_standard_error(sums, np.array([10, 20]), axis=0)
+    with pytest.raises(ValueError, match="dimensions"):
+        subset_standard_error(sums[None], full, axis=1)
+
+
+def test_jackknife_refuses_sizes_differing_by_more_than_one() -> None:
+    """Review M3: the equal-group jackknife is biased for very unequal sizes, so
+    only sizes within one of each other (as a run writes them) are accepted."""
+
+    sub = np.ones((4, 2))
+    with pytest.raises(ValueError, match="within one"):
+        jackknife_standard_error(lambda f: f.sum(), sub, np.array([1, 5, 50, 200]))
+    with pytest.raises(ValueError, match="within one"):
+        jackknife_standard_error(lambda f: f.sum(), sub, np.array([10, 10, 10, 12]))
+    theta, se = jackknife_standard_error(lambda f: f.sum(), sub, np.array([11, 11, 10, 10]))
+    assert theta == pytest.approx(8.0)
