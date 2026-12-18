@@ -123,7 +123,6 @@ def run(dt: float, n_part: int, seed: int, rule: str) -> dict:
     sub = gridder.tensor[:, 0, 0].numpy()  # [subset, NY, NX], seconds
     raw = sub.mean(axis=0)
     x_edges = x0 + np.arange(nx + 1) * dx
-    x_c = 0.5 * (x_edges[1:] + x_edges[:-1])
     y_edges = y0 + np.arange(ny + 1) * dy
     y_c = 0.5 * (y_edges[1:] + y_edges[:-1])
 
