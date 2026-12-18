@@ -283,6 +283,11 @@ def scheme_class(name: str):
 
     if name == "production":
         return HannaScheme
+    if "+" in name:
+        # Several switches at once ("lid_interface+fd_drift_gradient"): each overrides a
+        # different method and defers to super(), so they combine by inheritance.
+        parts = [scheme_class(p) for p in name.split("+")]
+        return type("Combined_" + name.replace("+", "_"), tuple(parts), {})
 
     class FreeInterface(HannaScheme):
         """h is not treated: a particle crossing h keeps its velocity and position
@@ -336,7 +341,24 @@ def scheme_class(name: str):
             finally:
                 hmod.W_PRIME_SIGMA_RATIO_MAX = old
 
+    class ConstantTLw(HannaScheme):
+        """T_Lw held at 30 s (FLEXPART's floor) everywhere below h, so only σ varies with
+        height in the boundary layer (diagnostic: separates the T_L profile from σ's)."""
+
+        def _column_turbulence(self, z_query, **ck):
+            su, sv, sw, tu, tv, tw = super()._column_turbulence(z_query, **ck)
+            tw = torch.where(z_query > ck["blh"], tw, torch.full_like(tw, 30.0))
+            return su, sv, sw, tu, tv, tw
+
+    class NoTLFloor(HannaScheme):
+        """FLEXPART's T_L floors off (the constructor's ``flexpart_tl_floors=False``)."""
+
+        def __init__(self, **kw):
+            super().__init__(**{**kw, "flexpart_tl_floors": False})
+
     return {
+        "constant_tlw": ConstantTLw,
+        "no_tl_floor": NoTLFloor,
         "free_interface": FreeInterface,
         "lid_interface": LidInterface,
         "no_density_drift": NoDensityDrift,

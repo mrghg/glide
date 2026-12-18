@@ -81,7 +81,7 @@ def fit_order(dts: np.ndarray, d: np.ndarray, cov: np.ndarray, dt_ref: float) ->
             "c": float(cs[i0]), "chi2": float(chi[i0]), "dof": int(d.size - 2)}  # fmt: skip
 
 
-def family_table(fam: dict, ref: int, key, label: str, n_boot: int = 200, quiet=False) -> dict:
+def family_table(fam: dict, ref: int, key, label: str, n_boot: int = 0, quiet=False) -> dict:
     counts = sorted(fam)
     chunks = sorted(set.intersection(*(set(fam[n]) for n in counts)))
     x = {n: stack(fam, n, key, chunks) for n in counts}
@@ -112,7 +112,7 @@ def family_table(fam: dict, ref: int, key, label: str, n_boot: int = 200, quiet=
             idx = rng.integers(0, D.shape[1], D.shape[1])
             Db = D[:, idx]
             bp.append(fit_order(dts, Db.mean(1), np.cov(Db) / Db.shape[1], DT / ref)["p"])
-        fit["p_boot_sd"] = float(np.std(bp, ddof=1))
+        fit["p_boot_sd"] = float(np.std(bp, ddof=1)) if len(bp) > 1 else float("nan")
     if not quiet:
         print(f"\n{label} (reference {ref} sub-steps; chunks {chunks}; paired by particle)")
         print("| sub-steps | sub-step (s) | mean | against reference, paired | r |")
@@ -137,6 +137,7 @@ def main() -> int:
     ap.add_argument("--ref", type=int, default=256)
     ap.add_argument("--forward", default="")
     ap.add_argument("--json", type=Path, default=None)
+    ap.add_argument("--boot", type=int, default=200, help="bootstrap resamples, main table")
     a = ap.parse_args()
     fam = load_family(a.records, a.particles, a.prefix)
     if not fam:
@@ -149,7 +150,7 @@ def main() -> int:
     out["tables"].append(family_table(
         fam, a.ref, lambda d: d["res_target_age"].double().sum(1).numpy(),
         f"{a.prefix}: residence in {spec['target_lo']:g}-{spec['target_hi']:g} m over "
-        f"{spec['hours']:g} h (s m3 kg-1)"))  # fmt: skip
+        f"{spec['hours']:g} h (s m3 kg-1)", n_boot=a.boot))  # fmt: skip
     n_age = any_rec["res_target_age"].shape[1]
     for lo, hi in ((0, 3), (3, 6), (6, 9), (9, n_age)):
         out["tables"].append(family_table(
