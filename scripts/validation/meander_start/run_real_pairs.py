@@ -255,7 +255,8 @@ def table(dirs: list[Path], n_bins: int = 6) -> str:
                 )
             lines += [
                 "",
-                "By hourly time-ago bin (bin k: ages k to k + 1 h after release):",
+                "By hourly time-ago bin (bin k: k to k + 1 h before the end of the release hour, "
+                "so bin 0 is the release hour itself):",
                 "",
                 "| region | " + " | ".join(f"bin {k}" for k in range(n_bins)) + " |",
                 "|---|" + "---|" * n_bins,
@@ -266,14 +267,13 @@ def table(dirs: list[Path], n_bins: int = 6) -> str:
                 for k in range(min(n_bins, z.shape[1])):
                     d, se = paired_ratio(s[:, k], z[:, k])
                     share = z[:, k].sum() / total_z.sum()
-                    cells.append(
-                        "—" if not np.isfinite(d) else f"{d:+.2%} ± {se:.2%} ({share:.1%})"
-                    )
+                    # A region and bin with under 0.2% of the footprint: too few particles.
+                    cells.append("—" if share < 0.002 else f"{d:+.2%} ± {se:.2%} ({share:.1%})")
                 lines.append(f"| {ring} | " + " | ".join(cells) + " |")
             lines.append("")
     lines.append(
-        "In the time-bin table the bracket is that region and bin's share of the release's "
-        "total 0–40 m footprint (zero start)."
+        "In the time-bin tables the bracket is that region and bin's share of the release's "
+        "total 0–40 m footprint (zero start); — where it is under 0.2%."
     )
     return "\n".join(lines)
 
