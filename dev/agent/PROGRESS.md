@@ -7,10 +7,10 @@ pull requests never conflict on it. Per-task records are in
 
 ## Current state
 
-- Physics tag: none yet (pre-freeze).
+- Physics tag: none yet (pre-freeze). The candidate is `main` at 50c97d7 (1 Dec 2026).
 - Pre-registration: not yet registered (task A8b, then OSF).
-- Golden fixtures: done
-- Benchmark baseline: 0.125 footprints/s
+- Golden fixtures: done (regenerated 30 Nov 2026 at 32 sub-steps, tasks FIXREGEN and FREEZE)
+- Benchmark baseline: 0.108 footprints/s (task FREEZE, 30 Nov 2026: 32 sub-steps, `ab_multisite_perf`, GPU synchronised, one run; docs/VALIDATION.md §8)
 - Notes: none.
 
 ## Resume requests

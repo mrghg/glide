@@ -591,7 +591,7 @@ What this can and cannot show:
   assumes; production releases did too from 30 Nov 2026 (decision 0037),
   before which they started at $w' = 0$.
 
-At the shipped 60 s step and 16 sub-steps the test does not pass the
+At a 60 s step and 16 sub-steps (the default until 30 Nov 2026; 32 since) the test does not pass the
 validation plan's criteria in every case: near the ground by the scheme's
 near-surface well-mixed error, and for receptors near a stable
 boundary-layer top by the drift defect where $\sigma_w$ reaches its floor
@@ -647,7 +647,7 @@ the forward one (bit for bit they part within 20 steps;
 comparison tests the time reversal itself: the order in which the met is
 read and the carry across a moving $h$. In a morning column ($h$ 450 →
 1,350 m in 3 h, free-troposphere $\sigma$ changing between windows) it passes
-the plan's criteria in 5 of 6 runs at 64 sub-steps; at the shipped 16 a
+the plan's criteria in 5 of 6 runs at 64 sub-steps; at 16 (the default until 30 Nov 2026) a
 surface receptor fails by the near-surface well-mixed error that a steady
 control shows too, and removing the carry or reading the met in the wrong
 order fails clearly (measured). The near-surface error is the leading
@@ -990,7 +990,7 @@ and the switch stays for comparisons.
 
 **Sub-steps long compared with $T_{Lw}$.** In the boundary layer the FLEXPART
 floor $T_{Lw} \ge 30$ s bounds $\Delta t_{\mathrm{sub}}/T_{Lw}$ by
-$\Delta t/(30\,n)$, 0.125 at the defaults. Above the boundary layer there is no
+$\Delta t/(30\,n)$, 0.0625 at the defaults ($n = 32$; 0.125 at $n = 16$). Above the boundary layer there is no
 floor: the free-troposphere closure gives $T_{Lw} = 0.5/N$, a few seconds in
 strong inversions. Every sub-step of every active particle is checked against
 $\Delta t_{\mathrm{sub}} > 0.5\,T_{Lw}$ and $\Delta t_{\mathrm{sub}} > T_{Lw}$,
@@ -1438,7 +1438,7 @@ Stated plainly, because they bound what the model can be trusted for.
 | Approximation | Consequence |
 | --- | --- |
 | Gaussian vertical velocity PDF everywhere — no skewed convective-boundary-layer PDF | Under-represents the updraft/downdraft asymmetry of a strongly convective BL. Thomson (1987, §5.2) found ground-level concentration relatively insensitive to skewness even where dispersion aloft is sensitive, so this is defensible for a surface-flux footprint model — but it is a modelling choice, not a free lunch. |
-| A fixed sub-step count, $n = 16$ at $\Delta t = 60$ s (3.75 s) | Near-surface well-mixed error, closed boundary layer: +3.9% / +4.0% (stable, lowest 5% / 0–40 m), +0.4% / +0.7% (neutral), −2.9% / −3.6% (convective), particle noise about ±1% (§6); the same first-order error leaves the top 50 m of a stable boundary layer 3% short. In the free troposphere $T_{Lw}$ can fall below the sub-step; how often is recorded per run (`runtime.substep_exceedance`). |
+| A fixed sub-step count, $n = 32$ at $\Delta t = 60$ s (1.875 s; 16 until 30 Nov 2026) | Near-surface well-mixed error, closed boundary layer, at $n = 32$: +2.1% / +2.2% (stable, lowest 5% / 0–40 m), +0.6% / +0.9% (neutral), −1.3% / −1.7% (convective), particle noise about ±1% (§6; at $n = 16$: +3.9% / +4.0%, +0.4% / +0.7%, −2.9% / −3.6%); the same first-order error leaves the top 50 m of a stable boundary layer 1.6% short (3.3% at 16). The predicted enhancement of an emission pulse is about 1% below the 128-sub-step result (decision 0027; [VALIDATION.md §3](VALIDATION.md#3-the-analytic-verification-tests)). In the free troposphere $T_{Lw}$ can fall below the sub-step; how often is recorded per run (`runtime.substep_exceedance`). |
 | The boundary-layer top is a jump of $\sigma_w$ and $T_{Lw}$ to the free-troposphere closure, treated as a Thomson–Physick–Maryon interface (§5, decision 0028) | Well-mixed-consistent for any sub-step if $\sigma$ were constant on each side; the interface does not smooth the jump, which is a property of the two parameterisations, not of the atmosphere. $h$ is fixed per particle within an outer step. Horizontal velocities are scaled on transmission like $w'$. The optional surface layer's seam at $0.1h$ is not treated as an interface. |
 | Turbulent exchange across a stable boundary-layer top is set by the numerical floor $\sigma_{\min}$ = 1 mm s⁻¹ (§3.3, decision 0030) | The Hanna profile vanishes at a stable $h$, so the floor, through the interface, passes $\sigma_{\min}/\sqrt{2\pi}$ (0.4 mm s⁻¹) each way; exchange scales with $\sigma_{\min}$ below about 10⁻² m s⁻¹. The value was chosen for numerical safety, not as a physical exchange rate; FLEXPART reflects at $h$ instead. Open question. |
 | Turbulence support fields ($\rho$, free-troposphere $\sigma/T_L$, meander $\sigma$) built once per meteorology hour at the window midpoint | A met-cadence approximation (<1%/hr drift), matching how FLEXPART-class models refresh turbulence fields. Per-particle interpolation through those fields is unchanged. |

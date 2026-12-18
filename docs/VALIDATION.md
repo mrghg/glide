@@ -37,7 +37,7 @@ GLIDE_SLOW_TESTS=1 .venv/bin/python -m pytest -q   # also the slow full-strength
 Tests marked slow (minutes each on CPU) are skipped unless `GLIDE_SLOW_TESTS=1`
 is set; they are full-strength versions of default-suite gates (§4).
 
-**597 tests on `main` at d19755d (26 Nov 2026): 583 passed and 14 skipped (local meteorology, DATEM and ETEX data absent), 14 minutes on 8 CPU threads, no network access.** This count predates PR #72, which split the boundary-layer-top gate into a default tier and a slow tier. The statement-coverage figure (90%) dates from an earlier, smaller suite and has not been remeasured.
+**971 tests on `main` at ee2e7a1 (18 Dec 2026): 939 passed and 32 skipped (the slow tier, and tests that need local meteorology or the DATEM and ETEX data), 42 minutes on 16 CPU threads, no network access.** The statement-coverage figure (90%) dates from an earlier, smaller suite and has not been remeasured.
 End-to-end tests use synthetic meteorology through `AnalyticMetReader`, so
 nothing depends on remote ERA5 or on the restricted validation datasets. Tests
 share no state and run order is irrelevant. Stochastic tests are seeded.
@@ -46,18 +46,20 @@ share no state and run order is irrelevant. Stochastic tests are seeded.
 
 ## 2. What the tests cover
 
+Counts are the tests collected on `main` at ee2e7a1 (18 Dec 2026), slow tier included: 971 in 49 files.
+
 | File | Scope | Tests |
 | --- | --- | --- |
-| `test_met_reader.py` | Reader mechanics: units, ω→w, heat-flux sign, longitude conventions, multi-store stitching, model-level detection, terrain-following wiring | 54 |
-| `test_main_config.py` | Config schema, release expansion, batching | 39 |
-| `test_main_runtime.py` | End-to-end on synthetic met: trajectories, well-mixed through the production scheme, static/dynamic parity, graph guards, outputs, memory-guard aborts | 37 |
-| `test_hanna.py` | Regime formulae, stability classification, meander, sub-step machinery, per-window caches, compile gating, static/dynamic equivalence | 36 |
+| `test_met_reader.py` | Reader mechanics: units, ω→w, heat-flux sign, longitude conventions, multi-store stitching, model-level detection, terrain-following wiring | 76 |
+| `test_main_config.py` | Config schema, release expansion, batching | 51 |
+| `test_main_runtime.py` | End-to-end on synthetic met: trajectories, well-mixed through the production scheme, static/dynamic parity, graph guards, outputs, memory-guard aborts | 102 |
+| `test_hanna.py` | Regime formulae, stability classification, meander, sub-step machinery, per-window caches, compile gating, static/dynamic equivalence | 73 |
 | `test_window_cache.py` | Per-window caches keyed by the window, not its start time alone: a reused `HannaScheme` (both step paths, and through `_run`) and `ParticleDryAirDensity` match fresh instances on a second met source with the same times; static buffer addresses unchanged | 6 |
 | `test_vertical_grid.py` | Terrain-following resample kernels: AGL regrid, sub-surface exclusion, slope correction, hydrostatic model-level pressure | 24 |
 | `test_download_sample_cube.py` | Meteorology download helper | 23 |
-| `test_convection.py` | Emanuel: thermodynamics, LCL/LNB/CAPE, mass-flux matrix non-divergence and well-mixedness | 21 |
-| `test_footprint.py` | Gridder: binning, conservation, drop contracts, per-release scatter | 18 |
-| `test_comparison.py` | STILT conversion + conservative regridding | 18 |
+| `test_convection.py` | Emanuel: thermodynamics, LCL/LNB/CAPE, mass-flux matrix non-divergence and well-mixedness | 28 |
+| `test_footprint.py` | Gridder: binning, conservation, drop contracts, per-release scatter | 20 |
+| `test_comparison.py` | STILT conversion + conservative regridding | 20 |
 | `test_release_generator.py` | Point / column / batch particle generation, seeding | 15 |
 | `test_physics.py` | Engine primitives: RK2 (incl. convergence order), OU/Langevin, reflection, well-mixed drift, coordinate normalisation | 13 |
 | `test_output_writer.py` | Zarr / Parquet output contracts | 9 |
@@ -70,9 +72,33 @@ share no state and run order is irrelevant. Stochastic tests are seeded.
 | `test_reciprocity.py` | Forward–backward reciprocity through the production Hanna scheme (forward-in-time test mode; exact pathwise check of the backward sign construction; the plan's criteria and companions are a slow release check, `GLIDE_SLOW_TESTS=1`; a row-level diagnostic across a stable $h$; the coverage verdict, shared with the moving-$h$ file) | 13 (+8 slow) |
 | `test_reciprocity_moving_h.py` | Reciprocity with time-varying meteorology and a moving $h$ (snapshot maps, the backward run on the reversed met; the cases and planted faults are a slow release check; the coverage-verdict logic in the default suite) | 4 (+4 slow) |
 | `test_cape_cloud_top.py` | CAPE bounded at the diagnosed cloud top (decision 0031): the review's two soundings (35 J/kg in the cloud, one with 30 J/kg more above its top) neither fires at 50 J/kg; scalar and batched CAPE agree and equal the cloud's positive buoyancy; edge cases (no LNB, LCL at the top level, a weak one-level dip ends the cloud) | 10 |
-| `test_convection_closure.py` | Decision 0033: the matrix exponential of the rate generator equals the true exponential, is non-negative, row-stochastic and keeps layer masses stationary; backward = time reversal of forward and the small-step limit of the Euler backward matrix (T1 cycle); 3 h = three 1 h; the scheme's hourly transport within 15% on 23/40/79 levels (old closure ×1.5+ per step); production defaults; the pre-0033 options reproduce the old matrix; Courant numbers beyond the squaring cap counted; the production path runs backward (upper-cloud rows reach the sub-cloud layers backward, not forward); substeps use Δt/n; config and kwargs wiring; ignored options warned | 28 |
+| `test_convection_closure.py` | Decision 0033: the matrix exponential of the rate generator equals the true exponential, is non-negative, row-stochastic and keeps layer masses stationary; backward = time reversal of forward and the small-step limit of the Euler backward matrix (T1 cycle); 3 h = three 1 h; the scheme's hourly transport within 15% on 23/40/79 levels (old closure ×1.5+ per step); production defaults; the pre-0033 options reproduce the old matrix; Courant numbers beyond the squaring cap counted; the production path runs backward (upper-cloud rows reach the sub-cloud layers backward, not forward); substeps use Δt/n; config and kwargs wiring; ignored options warned | 43 |
 | `test_convection_trigger.py` | Decision 0034: the default (FLEXPART cloud-base) trigger fires exactly where the Decision 6 study's did on a fixture of 229 real ERA5 columns (40 levels, stratified near its thresholds), and `glide` where the pre-0034 trigger did; `glide` bit-identical to the pre-0034 expression on 12–80 levels; each FLEXPART skip condition on its own; a parcel 0.5 K colder than the environment at ICB fires and 1.0 K colder does not; glide-only options warned and recorded in run_metadata.json; config default and validation | 16 |
 | `test_sigma_floor_gradient.py` | The drift gradient at $h$ and the σ_w floor (decision 0030): analytic gradient in three regimes, bit identity with the stencil elsewhere, static/dynamic parity, transfer-symmetry gate across a stable $h$ | 33 |
+| `test_age_bin_pieces.py` | The trapezoid rule's exact split of each half step between time-ago bins, in int64 ticks (no float64 on the device, for MPS); agreement with the float64 arithmetic it replaced | 50 |
+| `test_deposition_position.py` | The counting rule `output_grid.deposition.position` (decision 0029): `endpoint` and `trapezoid` through the runtime on both step paths, the first step at the release point, removed rules refused | 32 |
+| `test_trapezoid_nodes.py` | The merged trapezoid deposit (one per node) against the per-step reference of two half deposits | 9 |
+| `test_density_weighting.py` | Dry-air density weighting of the footprint (decision 0022) through the runtime on both step paths, and the helpers that convert FLEXPART and NAME footprints | 24 |
+| `test_hanna_column_pressure.py` | Hanna's density drift and free-troposphere θ from each column's own pressure (decision 0025) | 6 |
+| `test_horizontal_frame.py` | Orientation of the horizontal turbulent velocities, `grid` or `wind` (decision 0032) | 23 |
+| `test_horizontal_gradient.py` | The σ-ratio rescale of $u'$, $v'$ for the vertical gradient of $\sigma_u$, $\sigma_v$ (decision 0035) | 15 |
+| `test_random_start.py` | Released particles start from the local Eulerian velocity distribution (decision 0037), both frames and both step paths | 14 |
+| `test_local_frame.py` | Positions in the local metric frame (task A4): conversions, bit identity of the degrees frame, agreement of the two frames; the 16-bit wind gather | 21 |
+| `test_model_level_pressure_ab.py` | The hydrostatic model-level pressure against ECMWF's L137 a/b definition (task A01) | 3 |
+| `test_reciprocity_pulse.py` | A written footprint times an emission pulse against a forward tracer, through the production run path (task PULSE); planted unit and age-bin faults; the release check is slow, at the default sub-step count | 6 |
+| `test_reciprocity_hx.py` | Reciprocity across a horizontal change in boundary-layer depth, for an elevated inlet (task HXREC); the cases are slow | 6 |
+| `test_reciprocity_tools.py` | The reciprocity study tools: forward-record summaries, and the checks before run records are pooled | 6 |
+| `test_pulse_coverage.py` | The pulse coverage script on the trapezoid runtime: a known hit, a genuine zero, and a hook that was never called | 1 |
+| `test_sample_release.py` | The `samples` release kind (task B12): one backward release per measured sample | 14 |
+| `test_tracer_benchmark.py` | The tracer benchmark (task B12): footprint to concentration against hand calculations and the exact forward solution in a uniform wind; OKC80 tests skip without `$GLIDE_DATEM` | 30 |
+| `test_tracer_scoring.py` | Tracer readers and DATEM / ATMES-II scoring (task B10); tests that reproduce DATEM's posted statistics skip without `$GLIDE_DATEM` or `$GLIDE_ETEX` | 36 |
+| `test_shipped_configs_preflight.py` | Every shipped and validation config passes the spatial preflight against the store it reads (skipped where the store is absent) | 16 |
+| `test_footprint_storage.py` | Footprint compression (bit-rounding, zstd) and the sparse layout (task B2) | 10 |
+| `test_golden_harness.py` | The golden-fixture comparison and the benchmark parser, on synthetic arrays and log text | 12 |
+| `test_golden_archive.py` | The archive made before the reference fixture's data are overwritten: a failed or partial copy stops the caller with the data untouched | 6 |
+| `test_convmem_scripts.py` | The convection memory measurement scripts (task CONVMEM) | 5 |
+| `test_phase_timers.py` | The whole-run phase accountant (task A1) | 5 |
+| `test_validation_figures.py` | The validation figure library (task B7): statistics, provenance stamp, gallery page | 9 |
 
 ---
 
@@ -463,7 +489,7 @@ horizontally uniform column.
 - **The backward formulation passes where the sub-step error is small.**
   At 64 sub-steps 5 of 6 runs pass the plan's criteria, with every sum
   within 1.3% of 1 and inside its range; the sixth misses the cell
-  criterion by one cell (0.886, 4 of 35 outside). At the default 16 the
+  criterion by one cell (0.886, 4 of 35 outside). At 16 (the default until 30 Nov 2026) the
   entrained receptor passes in 2 of 3 seeds and the surface receptor in none.
   No row or cell pattern points at the time handling: the cells outside
   their range are scattered, mostly at the upwind and downwind edges of the
@@ -828,7 +854,7 @@ difference at each end.
 | `test_prediction_from_a_store_applies_the_documented_units_by_hand` | default suite, no particles: the prediction from a synthetic store by hand, including a pulse half a bin off the edges and a release whose window ends a bin later; the planted reading faults give what they should; a plain-seconds store is refused |
 | `test_verdict_with_no_forward_arrivals_is_insufficient` | default suite, no particles: a forward run with no particle at the receptor is "insufficient" (arrivals are tested before anything is divided by the forward mean), and its summary keeps the counts that explain it |
 | `test_pulse_prediction_matches_forward_and_planted_faults_fail_quick` | default suite, about 40 s on 8 threads: the end-to-end chain at small counts (4 × 4,000 backward, 16,000 forward); the production prediction within 8% of the forward value and both reading faults outside it |
-| `test_pulse_enhancement_from_the_written_footprint_equals_the_forward_tracer` (slow) | **release check**, 16 sub-steps, 8 × 25,000 backward and 200,000 forward particles (about 3 minutes): the difference within its 95% range (Student's t, Welch–Satterthwaite degrees of freedom), on a comparison with at most 1.5% relative noise and at least 10,000 forward particles reaching the receptor, else "insufficient"; both reading faults are a "fail". Its 95% range is about ±1.4%, so it does not resolve the 0.5% difference of the table: it is the units and age-bin gate; the sub-step question is the study above |
+| `test_pulse_enhancement_from_the_written_footprint_equals_the_forward_tracer` (slow) | **release check**, at the default sub-step count (32; it ran at 16 until 18 Dec 2026), 8 × 25,000 backward and 200,000 forward particles (about 5 minutes on 8 threads; at 32 on `main` ee2e7a1: production −0.50% ± 0.66%, pass; the faults 0.814 and 0.815 of the forward value, fail): the difference within its 95% range (Student's t, Welch–Satterthwaite degrees of freedom), on a comparison with at most 1.5% relative noise and at least 10,000 forward particles reaching the receptor, else "insufficient"; both reading faults are a "fail". Its 95% range is about ±1.4%, so it does not resolve the 0.5% difference of the table: it is the units and age-bin gate; the sub-step question is the study above |
 
 Not exercised: real meteorology, terrain, convection (off), horizontal
 inhomogeneity of the met. Meander is configured as shipped but does nothing
