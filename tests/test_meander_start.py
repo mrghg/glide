@@ -1,0 +1,278 @@
+"""The test-only stationary start of the meander velocities (task MEANDER).
+
+Production starts each particle's meander velocities (u_m, v_m) at zero
+(`HannaScheme.initialize_state`); they reach their stationary distribution
+N(0, σ_m²) over the meander timescale τ_m (docs/turbulence.md §7). The private
+`HannaScheme._meander_stationary_start` starts them from N(0, σ_m²) instead, with
+σ_m at the particle at its first step, so that the effect of the zero start can
+be measured (`scripts/validation/meander_start/`). No configuration sets it.
+
+Here σ_m is prescribed (a field that varies along longitude, so a wrong or
+repeated scaling shows), the small-scale turbulence is replaced by the identity
+and the wind is zero, so the meander is the only thing that moves a particle.
+"""
+
+from __future__ import annotations
+
+import math
+from datetime import UTC, datetime
+
+import numpy as np
+import pytest
+import torch
+from test_hanna import _window_with
+
+from lpdm.gpu_engine import GPUEngine
+from lpdm.local_frame import DEGREES
+from lpdm.turbulence import HannaScheme
+from lpdm.turbulence.hanna import EXCEEDANCE_COUNT_KEYS
+
+TAU_S = 1800.0
+DT_S = 60.0
+A = math.exp(-DT_S / TAU_S)
+T0 = datetime(2024, 1, 1, 12, 0, 0, tzinfo=UTC)
+# The engine's metres per degree of longitude (at the equator, where the particles are)
+# and of latitude.
+M_PER_DEG_LON = 111_320.0
+M_PER_DEG_LAT = 110_540.0
+
+
+def _sigma_u(lon: torch.Tensor) -> torch.Tensor:
+    return 0.1 + 0.1 * (lon + 2.0)  # 0.1 at -2°E to 0.5 at 2°E (m/s)
+
+
+def _sigma_v(lon: torch.Tensor) -> torch.Tensor:
+    return 0.5 - 0.1 * (lon + 2.0)
+
+
+def _scheme(*, static: bool, stationary: bool, uniform_sigma: float | None = None):
+    """A scheme whose only motion is the meander, with a prescribed σ_m field, and
+    its met window (zero wind)."""
+
+    met = _window_with(T0, u=0.0, v=0.0, w=0.0)
+    scheme = HannaScheme(
+        meander_enabled=True, meander_timescale_seconds=TAU_S, static_substeps=static
+    )
+    scheme._meander_stationary_start = stationary  # the instance only
+    lon = torch.as_tensor(np.asarray(met.metadata.lon), dtype=torch.float32)
+    shape = met.hour_start.shape[1:]
+    if uniform_sigma is None:
+        fields = torch.stack(
+            [_sigma_u(lon).view(1, 1, -1).expand(shape), _sigma_v(lon).view(1, 1, -1).expand(shape)]
+        ).contiguous()
+    else:
+        fields = torch.full((2, *shape), uniform_sigma, dtype=torch.float32)
+    scheme._meander_sigma_fields = lambda met_window, device, dtype, frame=DEGREES: (
+        fields,
+        HannaScheme._grid_bounds(met_window, frame),
+    )
+
+    def _no_small_scale_turbulence(*, active_xyz, u_prime_in, v_prime_in, w_prime_in, **_):
+        counts = torch.zeros(len(EXCEEDANCE_COUNT_KEYS), dtype=torch.int64)
+        return active_xyz, u_prime_in, v_prime_in, w_prime_in, counts, torch.zeros(2), None
+
+    scheme._integrate_vertical_substeps = _no_small_scale_turbulence
+    return scheme, met
+
+
+def _particles(n: int, seed: int = 3) -> torch.Tensor:
+    gen = torch.Generator().manual_seed(seed)
+    p = torch.zeros(n, 4, dtype=torch.float32)
+    p[:, 0] = -1.5 + 3.0 * torch.rand(n, generator=gen)
+    p[:, 2] = 500.0
+    p[:, 3] = 1.0 / n
+    return p
+
+
+def _step(scheme, met, particles, state, active):
+    return scheme.step(
+        particles=particles,
+        state=state,
+        met_window=met,
+        t_alpha=0.5,
+        dt_seconds=DT_S,
+        active_mask=active,
+        engine=GPUEngine(device="cpu"),
+    )
+
+
+def _init(scheme, n: int, seed: int = 11):
+    torch.manual_seed(seed)
+    return scheme.initialize_state(n, device=torch.device("cpu"), dtype=torch.float32)
+
+
+def _check_standard_normal_by_band(x: torch.Tensor, lon: torch.Tensor, label) -> None:
+    """Mean 0 and variance 1 in each of four longitude bands (σ_m differs by band)."""
+
+    band = ((lon + 1.5) / 3.0 * 4).floor().clamp(0, 3).long()
+    for b in range(4):
+        xb = x[band == b]
+        assert xb.shape[0] > 8_000, (label, b, xb.shape)
+        # About 10,000 per band: sampling s.d. 0.010 for the mean, 0.014 for the variance.
+        assert abs(float(xb.mean())) < 0.05, (label, b, float(xb.mean()))
+        assert abs(float(xb.var()) - 1.0) < 0.07, (label, b, float(xb.var()))
+
+
+@pytest.mark.parametrize("static", [False, True], ids=["dynamic", "static"])
+def test_stationary_start_is_the_local_stationary_distribution(static: bool) -> None:
+    """After a particle's first step u_m/σ_m,u and v_m/σ_m,v (σ_m where the step
+    read it) are N(0, 1) wherever the particle is, the first displacement is that
+    velocity times Δt (backward: −u_m Δt), and the marker is cleared. With the
+    production zero start the variance after one step is 1 − a² = 0.064."""
+
+    n = 40_000
+    for stationary in (True, False):
+        scheme, met = _scheme(static=static, stationary=stationary)
+        p0 = _particles(n)
+        state = _init(scheme, n)
+        assert ("meander_unstarted" in state) is stationary
+        p1, state = _step(scheme, met, p0.clone(), state, torch.ones(n, dtype=torch.bool))
+        lon0 = p0[:, 0]
+        un, vn = state["u_meander"] / _sigma_u(lon0), state["v_meander"] / _sigma_v(lon0)
+        if stationary:
+            _check_standard_normal_by_band(un, lon0, "u")
+            _check_standard_normal_by_band(vn, lon0, "v")
+            assert abs(float(torch.corrcoef(torch.stack([un, vn]))[0, 1])) < 0.03
+            assert not bool(state["meander_unstarted"].any())
+        else:
+            for x in (un, vn):
+                assert abs(float(x.var()) - (1.0 - A * A)) < 0.005, float(x.var())
+        # The displacement of the step is the velocity after the update times Δt.
+        dx = (p1[:, 0] - p0[:, 0]).double() * M_PER_DEG_LON
+        dy = (p1[:, 1] - p0[:, 1]).double() * M_PER_DEG_LAT
+        np.testing.assert_allclose(dx, -state["u_meander"].double() * DT_S, atol=0.15)
+        np.testing.assert_allclose(dy, -state["v_meander"].double() * DT_S, atol=0.15)
+        assert torch.equal(p1[:, 2], p0[:, 2])
+
+
+@pytest.mark.parametrize("static", [False, True], ids=["dynamic", "static"])
+def test_a_particle_released_late_starts_when_it_first_moves(static: bool) -> None:
+    """A particle inactive at the first step keeps its draw, its marker and its
+    position; at its own first step it gets N(0, σ_m²). A particle already started
+    is not scaled a second time (σ_m is 0.15 to 0.45 here, so a second scaling
+    would leave a variance below 0.25)."""
+
+    n = 80_000
+    scheme, met = _scheme(static=static, stationary=True)
+    p0 = _particles(n)
+    state = _init(scheme, n)
+    xi_u = state["u_meander"].clone()
+    early = torch.arange(n) % 2 == 0
+    p1, state = _step(scheme, met, p0.clone(), state, early)
+    assert torch.equal(state["meander_unstarted"], ~early)
+    assert torch.equal(state["u_meander"][~early], xi_u[~early])
+    assert torch.equal(p1[~early], p0[~early])
+    p2, state = _step(scheme, met, p1.clone(), state, torch.ones(n, dtype=torch.bool))
+    assert not bool(state["meander_unstarted"].any())
+    # σ_m is read at the start-of-step position: p1 for this step.
+    lon1 = p1[:, 0]
+    un = state["u_meander"] / _sigma_u(lon1)
+    vn = state["v_meander"] / _sigma_v(lon1)
+    for sel, label in ((early, "second step"), (~early, "first step, released late")):
+        _check_standard_normal_by_band(un[sel], p0[sel, 0], ("u", label))
+        _check_standard_normal_by_band(vn[sel], p0[sel, 0], ("v", label))
+
+
+def _stationary_displacement_variance(sigma: float, k: int) -> float:
+    """Var X_k for x_k = x_{k−1} + u_k Δt with u stationary: u_0 ~ N(0, σ²),
+    u_k = a u_{k−1} + σ(1 − a²)^½ η_k. Cov(u_i, u_j) = σ² a^|i−j|, so
+    Var X_k = Δt² σ² [k + 2 Σ_{m=1}^{k−1} (k − m) a^m]."""
+
+    m = np.arange(1, k, dtype=np.float64)
+    return DT_S**2 * sigma**2 * (k + 2.0 * float(np.sum((k - m) * A**m)))
+
+
+@pytest.mark.parametrize("static", [False, True], ids=["dynamic", "static"])
+def test_stationary_start_gives_the_stationary_ou_displacement_variance(static: bool) -> None:
+    """With a uniform σ_m the cloud's horizontal variance after k steps from the
+    stationary start is that of a stationary Ornstein–Uhlenbeck velocity (the
+    counterpart of `test_meander_alone_gives_the_exact_ou_displacement_variance`,
+    which is the zero start): 12 times the zero start's at 5 minutes, 2.7 times at
+    30 minutes, 1.2 times at 3 hours."""
+
+    sigma, n = 0.25, 20_000
+    scheme, met = _scheme(static=static, stationary=True, uniform_sigma=sigma)
+    particles = torch.zeros(n, 4, dtype=torch.float32)
+    particles[:, 2] = 500.0
+    state = _init(scheme, n, seed=2024)
+    active = torch.ones(n, dtype=torch.bool)
+    checks = (5, 30, 180)
+    for k in range(1, max(checks) + 1):
+        particles, state = _step(scheme, met, particles, state, active)
+        if k in checks:
+            x = particles[:, 0].double() * M_PER_DEG_LON
+            y = particles[:, 1].double() * M_PER_DEG_LAT
+            var = 0.5 * (float(x.var()) + float(y.var()))
+            expected = _stationary_displacement_variance(sigma, k)
+            # 4 standard errors of a variance pooled over two axes of n particles.
+            assert abs(var / expected - 1.0) < 4.0 / math.sqrt(n), (k, var, expected)
+
+
+def test_the_default_start_and_the_default_random_stream_are_untouched() -> None:
+    """The flag is off unless a test sets it; with it off the state has zero
+    meander velocities and no marker; with it on or off the default generator
+    gives the same release velocities and the same next draws (the stationary
+    start draws from the scheme's own generator), and the stationary draws are
+    reproducible for a seed and differ from one batch to the next."""
+
+    assert HannaScheme._meander_stationary_start is False
+    n = 1_000
+    out = {}
+    for stationary in (False, True):
+        scheme, _ = _scheme(static=False, stationary=stationary)
+        state = _init(scheme, n, seed=5)
+        nxt = torch.rand(8)
+        second = scheme.initialize_state(n, device=torch.device("cpu"), dtype=torch.float32)
+        out[stationary] = (state, nxt, second)
+    off, on = out[False][0], out[True][0]
+    assert set(off) == {"u_prime", "v_prime", "w_prime", "sigma_last", "u_meander", "v_meander"}
+    assert not bool(off["u_meander"].any()) and not bool(off["v_meander"].any())
+    for k in ("u_prime", "v_prime", "w_prime", "sigma_last"):
+        assert torch.equal(off[k], on[k]), k
+    assert torch.equal(out[False][1], out[True][1])
+    assert on["meander_unstarted"].all() and on["meander_unstarted"].dtype == torch.bool
+    assert abs(float(on["u_meander"].var()) - 1.0) < 0.2
+    assert not torch.equal(on["u_meander"], on["v_meander"])
+    assert not torch.equal(on["u_meander"], out[True][2]["u_meander"])  # next batch
+    again, _ = _scheme(static=False, stationary=True)
+    assert torch.equal(_init(again, n, seed=5)["u_meander"], on["u_meander"])
+    other, _ = _scheme(static=False, stationary=True)
+    assert not torch.equal(_init(other, n, seed=6)["u_meander"], on["u_meander"])
+
+
+@pytest.mark.parametrize("static", [False, True], ids=["dynamic", "static"])
+def test_the_start_changes_only_the_meander_in_a_full_step(static: bool) -> None:
+    """One full step (the real sub-step loop, uniform met) from the same seed with
+    the flag off and on: u′, v′, w′ and the height are bit-identical (same
+    default-generator draws, and nothing vertical depends on the meander in
+    uniform met), the meander velocities differ, and off gives exactly the
+    velocity the production update gives from zero."""
+
+    n = 2_000
+    met = _window_with(T0, u=0.0, v=0.0, w=0.0, shf=50.0)
+    results = {}
+    for stationary in (False, True):
+        scheme = HannaScheme(
+            meander_enabled=True, meander_timescale_seconds=TAU_S, static_substeps=static
+        )
+        scheme._meander_stationary_start = stationary
+        fields = torch.full((2, *met.hour_start.shape[1:]), 0.25, dtype=torch.float32)
+        scheme._meander_sigma_fields = lambda met_window, device, dtype, frame=DEGREES, f=fields: (
+            f,
+            HannaScheme._grid_bounds(met_window, frame),
+        )
+        particles = torch.zeros(n, 4, dtype=torch.float32)
+        particles[:, 2] = torch.linspace(5.0, 1400.0, n)
+        state = _init(scheme, n, seed=17)
+        results[stationary] = _step(scheme, met, particles, state, torch.ones(n, dtype=torch.bool))
+    (p_off, s_off), (p_on, s_on) = results[False], results[True]
+    for k in ("u_prime", "v_prime", "w_prime", "sigma_last"):
+        assert torch.equal(s_off[k], s_on[k]), k
+    assert torch.equal(p_off[:, 2], p_on[:, 2])
+    assert not torch.equal(s_off["u_meander"], s_on["u_meander"])
+    # Off: u_1 = σ_m (1 − a²)^½ η, so u_1 / σ_m has variance 1 − a²; on: 1.
+    assert abs(float((s_off["u_meander"] / 0.25).var()) - (1.0 - A * A)) < 0.01
+    assert abs(float((s_on["u_meander"] / 0.25).var()) - 1.0) < 0.15
+    # The same η in both: on − off = a ξ σ_m, exactly the carried start.
+    diff = (s_on["u_meander"] - s_off["u_meander"]) / (A * 0.25)
+    assert abs(float(diff.var()) - 1.0) < 0.15
