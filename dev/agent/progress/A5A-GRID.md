@@ -325,3 +325,13 @@ Reading (*derived* from the measured pairs):
   grid sensitivity; the convection scheme does, through how it uses grid levels: the placement
   of movers (a defect against its own layer masses and FLEXPART's `redist`) and, with that fixed,
   the cloud-top/detrainment construction.
+
+## 160 levels with the placement corrected
+
+*Measured.* Record `outputs/agents/A5A-GRID/records/realmet_L160_dt060_n032_p20000x16_h48_cuda_s42_cellconv.json`.
+Paired by member (16), movers in their mass cell: MHD 0–40 m 40 vs 160 −1.47% ± 0.08%,
+160 vs 240 +0.20% ± 0.07% (production: +0.64% ± 0.04% and +0.40% ± 0.05%); TACd 0–40 m −0.98% ±
+0.06% and +0.10% ± 0.05% (production +0.50% ± 0.05%, +0.17% ± 0.03%); TACn 0–40 m −0.22% ± 0.10%
+and −0.20% ± 0.07%. With the placement corrected the remaining grid dependence is mostly between
+40 and 160 levels and the 160→240 step halves at Mace Head (+0.40% → +0.20%), but it is still
+above its noise at Mace Head and at night.
