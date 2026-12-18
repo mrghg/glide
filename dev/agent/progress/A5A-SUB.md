@@ -191,7 +191,7 @@
   - The half kick against the existing gates (diagnostic, `halfkick_plugin.py`, no `src/`
     change): `tests/test_near_surface_well_mixed.py`, `test_bl_top_well_mixed.py`,
     `test_sigma_floor_gradient.py` and the well-mixed tests of `test_physics.py` pass with every
-    sub-step moved by w' − ½Δ·D: 41 passed, 3 skipped (CUDA) in 22 min
+    sub-step moved by w' − ½Δ·D: 41 passed, 3 skipped (the slow `_full` BL-top variants; GLIDE_SLOW_TESTS unset) in 22 min
     (`outputs/agents/A5A-SUB/fixcheck/pytest_halfkick.log`, `collected.txt`); the patch is
     exercised (15,360 adjusted calls in the stable near-surface case and the stable-top
     exchange test, `fixcheck/pytest_halfkick_verify.log`). Both sub-step paths (static and
@@ -212,6 +212,15 @@
     `_integrate_vertical_substeps`, and a CPU smoke run counted 5,600 adjusted calls; restored.
   - own: a draft figure for the forward run's own 128 vs 256 (+0.07% ± 1.4%, from differences of
     pooled rows) was replaced by the direct pooled value (+0.09% ± 1.22%).
+  - own: the first forward half-kick runs of the steady case (`item2f`, 22:45 UTC) ran without
+    the half kick: `move_kick` lived only in the coupled engine, and forward specs had
+    `n_fine` 0, so the plain engine ran and the option was ignored (caught because they matched
+    the production forward runs to the last digit). Records set aside in
+    `item2f/invalid_no_halfkick/`, the four running 128s stopped (my PIDs), the harness now
+    refuses `move_kick` without `n_fine`, and the forward runs were relaunched with
+    `n_fine = n_substeps`. All other half-kick runs (items 2d, 2e, backward 2f) had `n_fine`
+    128 and are valid. While stopping them, my own `pgrep -f` loop matched and killed its own
+    shell (no other process affected).
   - GLIDE: none found. The steady case's backward/forward mismatch is recorded under follow-ups,
     not as an error.
 - question:

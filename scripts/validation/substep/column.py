@@ -450,6 +450,8 @@ def run(spec: RunSpec) -> dict:
                                         n=n, move_kick=spec.move_kick, device="cpu",
                                         dtype=torch.float32)  # fmt: skip
     else:
+        if spec.move_kick != 1.0:  # the diagnostic lives in the coupled engine only
+            raise ValueError("move_kick != 1 needs n_fine > 0 (use n_fine = n_substeps)")
         engine = GPUEngine(device="cpu", dtype=torch.float32)
     from test_reciprocity import eulerian_sigmas
 
