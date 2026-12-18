@@ -93,8 +93,12 @@ def build_config(args: argparse.Namespace, out: Path):
     cfg = base.model_dump(mode="json")
     day = datetime.fromisoformat(args.date).replace(tzinfo=UTC)
     samples = []
+    hours_used = []
     for label, hour in sorted(RELEASE_HOURS.items(), key=lambda kv: kv[1]):
         for site, (lon, lat, alt) in SITES.items():
+            if args.only and f"{site}_{label}" not in args.only:
+                continue
+            hours_used.append(hour)
             for m in range(args.members):
                 samples.append({
                     "name": f"{site}_{label}" + (f"_m{m}" if args.members > 1 else ""),
@@ -102,7 +106,9 @@ def build_config(args: argparse.Namespace, out: Path):
                     "start_time": (day + timedelta(hours=hour)).isoformat(),
                     "duration_seconds": 3600, "alt_min_agl_m": alt, "alt_max_agl_m": alt,
                 })  # fmt: skip
-    first = day + timedelta(hours=min(RELEASE_HOURS.values()))
+    if not samples:
+        raise SystemExit(f"--only {args.only}: no such release")
+    first = day + timedelta(hours=min(hours_used))
     earliest_met = first - timedelta(hours=args.hours)
     if earliest_met < datetime(2024, 1, 1, 1, tzinfo=UTC):
         raise SystemExit("the run would need meteorology before January 2024")
@@ -508,6 +514,13 @@ def main(argv: list[str] | None = None) -> int:
         help="independent samples of every release in one run (release seeds seed + index)",
     )
     ap.add_argument("--grid", choices=sorted(GRIDS), default="europe")
+    ap.add_argument(
+        "--only",
+        nargs="+",
+        default=None,
+        metavar="SITE_night|SITE_day",
+        help="run these releases only (e.g. MHD_night); use a separate OUT_DIR",
+    )
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--keep-store", action="store_true")
     ap.add_argument(
