@@ -848,6 +848,12 @@ class HannaScheme(TurbulenceScheme):
     # PRIVATE, for A/B tests only (no configuration sets it): True restores the
     # ±δ stencil for every particle, i.e. the drift gradient before decision 0030.
     _fd_drift_gradient_only: bool = False
+    # PRIVATE, for A/B tests only (no configuration sets it; task A5A-GRID): a
+    # callable ``(scheme, met_window, device, dtype) -> [4, Z, Y, X]`` that replaces
+    # the free-troposphere stack ``(σ_w, σ_uv, T_Lw, T_Luv)`` the closure would build
+    # on the run's grid, e.g. the closure's stack from a fixed reference grid, or
+    # constants. None (production) builds it with the closure.
+    _ft_fields_override: ClassVar[Callable[..., torch.Tensor] | None] = None
     # PRIVATE, for A/B tests only (no configuration sets it): with the "wind" frame,
     # True carries u', v' from step to step as along-wind and cross-wind components,
     # unrotated when the wind turns, as FLEXPART does; False (production) carries
@@ -2476,6 +2482,8 @@ class HannaScheme(TurbulenceScheme):
         height = met_window.height_agl_m.to(device=device, dtype=dtype)  # [Z, Y, X]
 
         def _build() -> torch.Tensor:
+            if self._ft_fields_override is not None:  # A/B tests only (A5A-GRID)
+                return type(self)._ft_fields_override(self, met_window, device, dtype)
             # Grid-wide FT σ/T_L stack at the window midpoint; cached per window.
             # θ from each column's own pressure (decision 0025).
             pressure_pa = self._column_pressure_pa_mid(met_window, device, dtype)
