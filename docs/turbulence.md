@@ -281,7 +281,7 @@ $K$ was running 3–8× below FLEXPART's. Turning the floors on was the fix.
 
 The floor also bounds the sub-step ratio in the boundary layer: with
 $T_{Lw} \ge 30$ s, a sub-step of $\Delta t/n$ is at most $\Delta t/(30n)$ of
-$T_{Lw}$ there, 0.125 at the default $n = 16$ and $\Delta t = 60$ s
+$T_{Lw}$ there, 0.0625 at the default $n = 32$ and $\Delta t = 60$ s
 ([physics.md](physics.md) §6). Above the boundary layer there is no such floor;
 `runtime.substep_exceedance` in `run_metadata.json` reports how often the sub-step is long
 compared with $T_{Lw}$ there.

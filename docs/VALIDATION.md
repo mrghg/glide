@@ -37,7 +37,7 @@ GLIDE_SLOW_TESTS=1 .venv/bin/python -m pytest -q   # also the slow full-strength
 Tests marked slow (minutes each on CPU) are skipped unless `GLIDE_SLOW_TESTS=1`
 is set; they are full-strength versions of default-suite gates (§4).
 
-**597 tests on `main` at d19755d (26 Nov 2026): 583 passed and 14 skipped (local meteorology, DATEM and ETEX data absent), 14 minutes on 8 CPU threads, no network access.** This count predates PR #72, which split the boundary-layer-top gate into a default tier and a slow tier. The statement-coverage figure (90%) dates from an earlier, smaller suite and has not been remeasured.
+**971 tests on `main` at ee2e7a1 (18 Dec 2026): 939 passed and 32 skipped (the slow tier, and tests that need local meteorology or the DATEM and ETEX data), 42 minutes on 16 CPU threads, no network access.** The per-file counts in §2 date from 26 Nov 2026 (597 tests) and have not been recounted. The statement-coverage figure (90%) dates from an earlier, smaller suite and has not been remeasured.
 End-to-end tests use synthetic meteorology through `AnalyticMetReader`, so
 nothing depends on remote ERA5 or on the restricted validation datasets. Tests
 share no state and run order is irrelevant. Stochastic tests are seeded.
@@ -463,7 +463,7 @@ horizontally uniform column.
 - **The backward formulation passes where the sub-step error is small.**
   At 64 sub-steps 5 of 6 runs pass the plan's criteria, with every sum
   within 1.3% of 1 and inside its range; the sixth misses the cell
-  criterion by one cell (0.886, 4 of 35 outside). At the default 16 the
+  criterion by one cell (0.886, 4 of 35 outside). At 16 (the default until 30 Nov 2026) the
   entrained receptor passes in 2 of 3 seeds and the surface receptor in none.
   No row or cell pattern points at the time handling: the cells outside
   their range are scattered, mostly at the upwind and downwind edges of the

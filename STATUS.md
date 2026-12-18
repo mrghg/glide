@@ -5,7 +5,7 @@ what GLIDE is, see [README.md](README.md); for the physics and engineering, see
 [docs/](docs/); for why the major choices were made, see
 [dev/decisions/](dev/decisions/). Narrative history lives in git.
 
-_Last updated: 2026-12-01._
+_Last updated: 2026-12-18._
 
 > **Research code under active development. The physics has not been validated
 > against other models or observations. Not for production use.**
@@ -25,7 +25,7 @@ _Last updated: 2026-12-01._
 | **Multi-site releases** | `multi_point_periodic` — sites share meteorology windows, so per-window costs amortise across the whole network. |
 | **Streaming output** | `footprints.zarr` (5-D), `endpoint_particles.parquet`, `trajectory_diagnostics.parquet`, `run_metadata.json`, written per batch. |
 | **GPU execution** | Whole per-step body captured as one CUDA graph, device-gated; the eager CPU path is the numerical reference. ([docs/architecture.md](docs/architecture.md)) Particle positions are held in metres from the met domain's centre (task A4; a float32-rounding-level change, [docs/physics.md](docs/physics.md) §2); an optional bfloat16 wind gather exists and is off (no measurable gain; dev/agent/progress/A4.md). The venv must be built on uv's own Python, which ships `Python.h`; without it `torch.compile` silently falls back to eager, and `scripts/gpu_env.sh` warns and borrows the `cray-python` headers. |
-| **Tests** | 597 (583 passed, 14 skipped without local data or DATEM/ETEX archives) on `main` at d19755d, 26 Nov 2026: 14 min on 8 CPU threads, no network. Includes analytic dispersion checks, well-mixed gates near the ground (60 s step) and across the boundary-layer top, and fault-injection-checked tests for backward convection, terrain slope and multi-site assignment. ([docs/VALIDATION.md](docs/VALIDATION.md)) |
+| **Tests** | 971 (939 passed, 32 skipped: the slow tier, and tests that need local data or the DATEM/ETEX archives) on `main` at ee2e7a1, 18 Dec 2026: 42 min on 16 CPU threads, no network. Includes analytic dispersion checks, well-mixed gates near the ground (60 s step) and across the boundary-layer top, and fault-injection-checked tests for backward convection, terrain slope and multi-site assignment. ([docs/VALIDATION.md](docs/VALIDATION.md)) |
 
 ---
 
@@ -235,10 +235,11 @@ relevant docs page with its consequence.
   sub-step count per particle put 1.66–1.79 times the well-mixed share of
   particles in the lowest 5% of neutral and stable boundary layers, in every
   footprint made so far, the golden fixtures included. One fixed count for
-  every particle, 16 at the 60 s step, with every coefficient re-evaluated each
-  sub-step, brings all three regimes within 0.04 of 1 in the lowest 5% and in
-  0–40 m ([docs/physics.md](docs/physics.md) §6). The golden fixtures are not
-  yet regenerated (planned once, after the A2 residence-counting decision).
+  every particle, with every coefficient re-evaluated each sub-step, brings
+  all three regimes within 0.04 of 1 in the lowest 5% and in 0–40 m at 16
+  sub-steps and within 0.025 at 32, the default since 30 Nov 2026
+  ([docs/physics.md](docs/physics.md) §6). The golden fixtures were
+  regenerated on 30 Nov 2026 (tasks FIXREGEN and FREEZE).
 - **The boundary-layer top: fixed (decision 0028).** $\sigma_w$ jumps at $h$
   between the boundary-layer profile and the free-troposphere closure. The
   drift's ±1 m finite difference straddled the jump and a crossing particle kept
@@ -293,7 +294,11 @@ relevant docs page with its consequence.
   formulation itself: at 64 sub-steps 5 of 6 runs (2 receptors, 3 seeds)
   pass the plan's criteria, the sixth by one cell short; at 16 the entrained
   receptor passes in 2 of 3 seeds and the surface receptor fails (sum 1–3%
-  high, as in a steady control: the near-surface error). Same code, 9 runs
+  high, as in a steady control: the near-surface error). (These and the next
+  sentence's counts predate decisions 0036 and 0037; rerun on the v0-physics
+  candidate, task RERUN, 3, 0 and 3 of 9 fail at 16, 32 and 64, and the
+  16-to-32 plateau did not reproduce: [docs/VALIDATION.md](docs/VALIDATION.md)
+  §3.) Same code, 9 runs
   per count (surface, entrained, steady-control surface; seeds 0–2; task
   A6-32): 5, 4 and 1 fail at 16, 32 and 64 (measured; the counts and
   failure modes are the evidence; about 1.2 of 9 would fail by chance if
