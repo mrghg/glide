@@ -99,6 +99,8 @@ Counts are the tests collected on `main` at ee2e7a1 (18 Dec 2026), slow tier inc
 | `test_convmem_scripts.py` | The convection memory measurement scripts (task CONVMEM) | 5 |
 | `test_phase_timers.py` | The whole-run phase accountant (task A1) | 5 |
 | `test_validation_figures.py` | The validation figure library (task B7): statistics, provenance stamp, gallery page | 9 |
+| `test_convergence_grading.py` | The convergence grading of validation-plan §3 (task A5): the fitted rate over the points above the noise, the 25% tolerance, "cannot be evaluated", the refinement rule under both readings of the noise; the ungraded two-term fit and the mixed-sign flag | 18 |
+| `test_convergence_analysis.py` | The convergence analysis end to end on fabricated run records (task A5): a known first-order error recovered, records of two model sources refused, the results page rendered; the record validator on complete, truncated, altered, unlogged and unfinished records | 6 |
 
 ---
 

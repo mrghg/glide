@@ -21,6 +21,7 @@ whose ``src/lpdm`` tree differs are refused: one study, one model source.
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
 import math
 import sys
@@ -497,8 +498,35 @@ def levels_block(lev: dict) -> dict:
                 to_finest=to_finest | {"against": finest},
                 production_noise=rows["40"]["member_cv"],
             )
+    # Each grid against the next finer one: whether refining is still changing the answer.
+    successive = {}
+    for site in SITES:
+        for name in PRIMARY:
+            successive[f"{site} / {name}"] = [
+                grading.paired_ratio(obs[a][site][name], obs[b][site][name])
+                | {"coarse": a, "fine": b}
+                for a, b in itertools.pairwise(stretched)
+            ]
     return {"order": order, "reference": finest, "table": table, "grades": grades,
+            "successive": successive, "grids": {k: grid_description(k) for k in order},
             "n_levels": {k: lev[k]["settings"]["n_levels"] for k in order}}  # fmt: skip
+
+
+def grid_description(levels: str, alt_max_m: float = 15_000.0) -> dict:
+    """Where a vertical grid of the sweep puts its levels (heights above ground)."""
+
+    from lpdm.vertical_grid import default_agl_levels, stretched_agl_levels
+
+    z = np.asarray(default_agl_levels(alt_max_m) if levels == "ladder23"
+                   else stretched_agl_levels(int(levels), alt_max_m), dtype=float)  # fmt: skip
+    dz = np.diff(z)
+
+    def spacing(h: float) -> float:
+        return float(dz[min(np.searchsorted(z, h, side="right") - 1, dz.size - 1)])
+
+    return {"n": int(z.size), "below_200_m": int((z < 200).sum()),
+            "below_1_km": int((z < 1000).sum()),
+            "spacing_m": {str(h): spacing(h) for h in (100, 500, 1500, 5000)}}  # fmt: skip
 
 
 def realmet_dt_block(pts: dict[int, dict]) -> dict:
@@ -629,19 +657,25 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", type=Path, default=common.REPO / "docs" / "validation")
     ap.add_argument("--logs", type=Path, default=None,
                     help="the run logs: every record must also match what its run printed")  # fmt: skip
+    ap.add_argument("--while-running", action="store_true",
+                    help="an interim table while sweeps run: run directories without a "
+                         "record yet are reported, not refused")  # fmt: skip
     args = ap.parse_args(argv)
     # No table from a record that is incomplete, malformed or unvouched for.
     import validate_records
 
     checked = validate_records.validate_dir(args.records, args.logs)
     bad = [r for r in checked["records"] if r["problems"]]
-    if bad or checked["stray"]:
+    if args.while_running and checked["stray"]:
+        print("in progress, not pooled:", *checked["stray"], sep="\n  ")
+    if bad or (checked["stray"] and not args.while_running):
         lines = [f"- {r['kind']}/{r['name']}: {'; '.join(r['problems'])}" for r in bad]
         lines += [f"- unfinished: {s}" for s in checked["stray"]]
         raise SystemExit("records failed validation (validate_records.py):\n" + "\n".join(lines))
     summary = build(args.records, args.rerun_pulse)
     summary["provenance"]["validated"] = {
-        "records": len(checked["records"]), "against_logs": args.logs is not None}  # fmt: skip
+        "records": len(checked["records"]), "against_logs": args.logs is not None,
+        "runs_in_progress": len(checked["stray"])}  # fmt: skip
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "convergence-summary.json").write_text(
         json.dumps(summary, indent=1, default=float) + "\n"

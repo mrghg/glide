@@ -321,8 +321,27 @@ def render(summary: dict) -> str:
                 "hand-made ladder that was the default before task A01; the others are "
                 "stretched grids with a 10 m first layer (40 is the default). Members and "
                 "noise streams are shared across grids.", ""]  # fmt: skip
+        if b.get("grids"):
+            out += ["| grid | levels | below 200 m | below 1 km | spacing at 100 m (m) "
+                    "| at 500 m | at 1.5 km | at 5 km |", "|---|---|---|---|---|---|---|---|"]  # fmt: skip
+            for k, g in b["grids"].items():
+                sp = g["spacing_m"]
+                out.append(f"| {k} | {g['n']} | {g['below_200_m']} | {g['below_1_km']} "
+                           f"| {sp['100']:.0f} | {sp['500']:.0f} | {sp['1500']:.0f} "
+                           f"| {sp['5000']:.0f} |")  # fmt: skip
+            out.append("")
         out += realmet_paired_tables(b, "", rm["site_labels"],
                                      fmt=lambda k: f"{k} levels" if k != "ladder23" else k)  # fmt: skip
+        if b.get("successive"):
+            out += ["**Each stretched grid against the next finer one** (paired by member): "
+                    "where these are above the noise, refining the grid is still changing "
+                    "the answer.", ""]  # fmt: skip
+            first = next(iter(b["successive"].values()))
+            out += ["| observable | " + " | ".join(f"{d['coarse']} → {d['fine']}" for d in first)
+                    + " |", "|---|" + "---|" * len(first)]  # fmt: skip
+            for key, steps in b["successive"].items():
+                out.append(f"| {key} | " + " | ".join(pm(d) for d in steps) + " |")
+            out.append("")
         out += ["Grades (no rate is graded for this setting):", ""]
         out += refinement_lines(b["grades"]) + [""]
     # ------------------------------------------------------------------ particle count

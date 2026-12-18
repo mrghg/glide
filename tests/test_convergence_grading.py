@@ -117,3 +117,25 @@ def test_refinement_grade_needs_a_falling_error_and_a_default_within_the_noise()
     # A rise inside the noise is not a rise.
     g = _refinement([0.002, 0.003, 0.0], [0.001, 0.001, 0.0], (0.0, 0.001), (0.0, 0.001), 0.02)
     assert g["falls"]
+
+
+def test_two_order_fit_separates_a_first_and_a_second_order_term() -> None:
+    x = np.array([15.0, 30.0, 60.0, 90.0, 180.0, 300.0, 900.0])
+    ref = 15.0
+    err = -2e-5 * (x - ref) - 3e-8 * (x**2 - ref**2)
+    fit = grading.fit_two_orders(x, err, np.full(x.size, 1e-4), ref)
+    assert fit["evaluable"] and fit["n_points"] == 6  # the reference itself carries nothing
+    assert fit["first"] == pytest.approx(-2e-5, rel=1e-6)
+    assert fit["second"] == pytest.approx(-3e-8, rel=1e-6)
+    assert fit["chi2"] == pytest.approx(0.0, abs=1e-12) and fit["dof"] == 4
+    assert not grading.fit_two_orders(x[:3], err[:3], np.full(3, 1e-4), ref)["evaluable"]
+
+
+def test_a_fit_over_errors_of_both_signs_is_flagged() -> None:
+    x = np.array([10.0, 25.0, 50.0, 100.0])
+    se = np.full(4, 1e-5)
+    one_sign = grading.fit_rate(x, -1e-6 * x**2, se)
+    both = grading.fit_rate(x, np.array([2e-3, 1e-3, -2e-2, -8e-2]), se)
+    assert one_sign["evaluable"] and not one_sign["mixed_signs"]
+    assert both["evaluable"] and both["mixed_signs"]
+    assert grading.grade_rate(both, 2.0)["mixed_signs"]
