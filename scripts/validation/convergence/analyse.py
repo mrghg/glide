@@ -38,6 +38,10 @@ SITE_LABELS = {
     "TACn": "Tacolneston 185 m, 06 UTC (stable)",
 }
 LEVEL_ORDER = ("ladder23", "40", "60", "80", "120", "160")
+# Hours back of the real-meteorology runs: the vertical-grid sweep, and the shorter runs of
+# the time-step and particle-count sweeps (an eager GPU run costs about 0.24 s a step).
+LEVELS_HOURS = 48
+SHORT_HOURS = 24
 
 
 def load(dirpath: Path, pattern: str) -> list[dict]:
@@ -99,6 +103,8 @@ def synthetic_points(records: list[dict], case: str, key: str) -> dict[tuple[int
     by = defaultdict(list)
     for r in records:
         s = r["settings"]
+        if s["family"] == "count":  # single-release members of other sizes: their own table
+            continue
         if s["case"] == case and s["deposition"] == "trapezoid" and "backward" in r:
             by[(int(s["dt_seconds"]), int(s["n_substeps"]))].append(r)
     out = {}
@@ -178,6 +184,7 @@ def rate_block(rows: list[dict], field: str, predicted: float) -> dict:
     return {
         "grade": grading.grade_rate(fit, predicted),
         "finite_reference_fit": grading.fit_rate_finite_reference(x, e, s, x_ref),
+        "two_orders": grading.fit_two_orders(x, e, s, x_ref),
         "reference_dt": x_ref,
     }
 
@@ -288,7 +295,7 @@ def plume_block(records: list[dict]) -> dict:
     for r in records:
         s = r["settings"]
         by[(s["family"], float(s["dt_seconds"]), int(s["n_particles"]), s["deposition"])].append(r)
-    dt_rows, count_rows, rule_rows = [], [], []
+    dt_rows, centred_rows, count_rows, rule_rows = [], [], [], []
     for (fam, dt, n, rule), recs in sorted(by.items()):
         tot = np.array([r["result"]["total_ratio"] - 1.0 for r in recs])
         row = {"dt": dt, "n": n, "rule": rule, "runs": len(recs),
@@ -303,6 +310,8 @@ def plume_block(records: list[dict]) -> dict:
         row["width_se"] = float(w.std(ddof=1) / math.sqrt(w.size)) if w.size > 1 else None
         if fam == "dt":
             dt_rows.append(row)
+        elif fam == "dt_centred":
+            centred_rows.append(row)
         elif fam == "count":
             row.update(rms_total=float(np.sqrt(np.mean(tot**2))),
                        rms_cell=float(np.sqrt(np.mean(
@@ -311,14 +320,20 @@ def plume_block(records: list[dict]) -> dict:
             count_rows.append(row)
         else:
             rule_rows.append(row)
-    out = {"dt_rows": dt_rows, "count_rows": count_rows, "rule_rows": rule_rows}
-    if dt_rows:
-        x = np.array([r["dt"] for r in dt_rows])
+    out = {"dt_rows": dt_rows, "centred_rows": centred_rows, "count_rows": count_rows,
+           "rule_rows": rule_rows}  # fmt: skip
+    for rows, suffix in ((dt_rows, ""), (centred_rows, "_centred")):
+        if not rows:
+            continue
+        x = np.array([r["dt"] for r in rows])
         for name, e_key, s_key in (("total", "total_rel", "total_se"),
                                    ("width", "width_rel", "width_se")):  # fmt: skip
-            e = np.array([r[e_key] for r in dt_rows])
-            s = np.array([r[s_key] for r in dt_rows])
-            out[f"rate_{name}"] = grading.grade_rate(grading.fit_rate(x, e, s), 2.0)
+            e = np.array([r[e_key] for r in rows], dtype=float)
+            sd = np.array([r[s_key] for r in rows], dtype=float)
+            ok = np.isfinite(e) & np.isfinite(sd)
+            out[f"rate_{name}{suffix}"] = grading.grade_rate(
+                grading.fit_rate(x[ok], e[ok], sd[ok]), 2.0
+            )
     if count_rows:
         n = np.array([r["n"] for r in count_rows], dtype=float)
         floor = abs(count_rows[-1]["total_rel"])
@@ -379,34 +394,36 @@ def realmet_block(records: list[dict]) -> dict:
 
     out: dict = {"site_labels": SITE_LABELS}
     # --- vertical levels
-    lev = {lv: pick(levels=lv, **base) for lv in LEVEL_ORDER}
+    lev = {lv: pick(levels=lv, hours=LEVELS_HOURS, **base) for lv in LEVEL_ORDER}
     lev = {k: v for k, v in lev.items() if v is not None}
     if len(lev) >= 2:
         out["levels"] = levels_block(lev)
     # --- time step (two ways), against the finest step of each sweep
-    dts = sorted({int(r["settings"]["dt_seconds"]) for r in records
-                  if str(r["settings"]["levels"]) == "40"
-                  and r["settings"]["n_particles"] == PRODUCTION_PARTICLES})  # fmt: skip
+    short = [r for r in records if str(r["settings"]["levels"]) == "40"
+             and r["settings"]["hours"] == SHORT_HOURS]  # fmt: skip
+    dts = sorted({int(r["settings"]["dt_seconds"]) for r in short
+                  if r["settings"]["n_particles"] == PRODUCTION_PARTICLES})  # fmt: skip
     for fam in ("S", "N"):
         pts = {}
         for dt in dts:
             n = round(dt / common.DEFAULT_SUBSTEP_S) if fam == "S" else common.DEFAULT_N_SUBSTEPS
-            r = pick(levels="40", dt_seconds=dt, n_substeps=n,
+            r = pick(levels="40", hours=SHORT_HOURS, dt_seconds=dt, n_substeps=n,
                      n_particles=PRODUCTION_PARTICLES)  # fmt: skip
             if r is not None:
                 pts[dt] = r
         if len(pts) >= 2:
             out[f"dt_{fam}"] = realmet_dt_block(pts)
     # --- particle count
-    cnt = {int(r["settings"]["n_particles"]): r for r in records
-           if str(r["settings"]["levels"]) == "40"
-           and r["settings"]["dt_seconds"] == common.DEFAULT_DT_S
+    cnt = {int(r["settings"]["n_particles"]): r for r in short
+           if r["settings"]["dt_seconds"] == common.DEFAULT_DT_S
            and r["settings"]["n_substeps"] == common.DEFAULT_N_SUBSTEPS}  # fmt: skip
     if len(cnt) >= 3:
         out["count"] = realmet_count_block(cnt)
+    out["hours"] = {"levels": LEVELS_HOURS, "time_step_and_count": SHORT_HOURS}
     out["runs"] = [
         {"name": r["name"], "levels": r["settings"]["levels"], "n_levels": r["settings"]["n_levels"],
          "dt": r["settings"]["dt_seconds"], "n": r["settings"]["n_substeps"],
+         "hours": r["settings"]["hours"],
          "particles": r["settings"]["n_particles"] * r["settings"]["members"] * len(SITES),
          "wall_seconds": r["wall_seconds"], "steps": r["runtime"]["steps"],
          "peak_rss_gib": (r["runtime"]["peak_rss_bytes"] or 0) / 2**30,

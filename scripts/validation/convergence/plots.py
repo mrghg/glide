@@ -58,6 +58,13 @@ def physics_tag_of(src_tree: str) -> str:
     return core.physics_tag()
 
 
+def _note(ax, values) -> None:
+    """Remember the positive values drawn on a log axis, for :func:`frame`."""
+
+    v = np.asarray(values, dtype=float)
+    ax.__dict__.setdefault("_a5_values", []).extend(v[np.isfinite(v) & (v > 0)].tolist())
+
+
 def signed(ax, x, e, color, marker, label, ls="-"):
     """|error| on log axes; open markers where the error is negative."""
 
@@ -66,6 +73,7 @@ def signed(ax, x, e, color, marker, label, ls="-"):
     neg = e < 0
     ax.plot(x[~neg], np.abs(e[~neg]), marker, color=color, ls="none")
     ax.plot(x[neg], np.abs(e[neg]), marker, mfc=style.SURFACE, mec=color, mew=1.6, ls="none")
+    _note(ax, np.abs(e))
 
 
 def noise(ax, x, se, color, label=None):
@@ -75,14 +83,29 @@ def noise(ax, x, se, color, label=None):
     order = np.argsort(x)
     ax.fill_between(x[order], 1e-12, SIG * se[order], color=color, alpha=style.BAND_ALPHA, lw=0,
                     label=label)  # fmt: skip
+    _note(ax, SIG * se)
 
 
 def slope_line(ax, x, y_anchor, slope, label):
+    """A guide of the predicted slope through ``y_anchor`` at the smallest ``x``."""
+
     x = np.asarray(sorted(x), dtype=float)
-    y = y_anchor * (x / x[0]) ** slope
-    ax.plot(x, y, color=style.EXACT, ls="--", lw=1.2)
-    ax.annotate(label, (x[-1], y[-1]), xytext=(4, -2), textcoords="offset points", fontsize=8,
-                color=style.INK2)  # fmt: skip
+    ax.plot(x, y_anchor * (x / x[0]) ** slope, color=style.EXACT, ls="--", lw=1.2, label=label)
+
+
+def frame(ax, legend: bool = True) -> None:
+    """Limits from what was drawn (the noise bands reach down to nothing), the legend
+    under the axes, where it covers no data, and the grid."""
+
+    vals = ax.__dict__.get("_a5_values", [])
+    if vals:
+        hi = max(vals)
+        lo = max(min(vals), hi * 1e-4)
+        ax.set_ylim(lo / 2.5, hi * 2.5)
+    if legend and ax.get_legend_handles_labels()[0]:
+        ax.legend(loc="upper left", bbox_to_anchor=(-0.02, -0.2), fontsize=6.8, frameon=False,
+                  borderaxespad=0.0)  # fmt: skip
+    core.recessive_grid(ax, "both")
 
 
 def ticks(ax, values) -> None:
@@ -116,28 +139,34 @@ def _verdict(g: dict) -> str:
 
 
 def time_step(summary: dict, root: Path, tag: str) -> Path:
-    fig, axes = core.new_figure(4, width=3.9, height=3.7)
+    fig, axes = core.new_figure(4, width=4.0, height=5.0)
     a1, a2, a3, a4 = axes[0]
     metrics = {}
-    # (a) analytic plume
+    # (a) analytic plume: the total residence, as designed and with centred nodes
     plume = summary.get("plume", {})
-    rows = plume.get("dt_rows", [])
-    if rows:
+    all_x = []
+    for key, suffix, col, mk, ls, lab in (
+        ("dt_rows", "", style.MUTED, "s", ":", "nodes off-centre (as designed)"),
+        ("centred_rows", "_centred", style.GLIDE, "o", "-", "nodes centred"),
+    ):
+        rows = plume.get(key, [])
+        if not rows:
+            continue
         x = np.array([r["dt"] for r in rows])
-        for key, sek, col, mk, lab in (("total_rel", "total_se", style.GLIDE, "o", "total"),
-                                       ("width_rel", "width_se", style.ALT, "s", "width")):  # fmt: skip
-            e = np.array([r[key] for r in rows])
-            s = np.array([r[sek] for r in rows])
-            noise(a1, x, s, col)
-            signed(a1, x, e, col, mk, f"{lab}: {_verdict(plume.get('rate_' + lab.split()[0]))}")
-        big = x >= 25
-        if big.any():
-            slope_line(a1, x[big], 2.0 * abs(rows[int(np.argmax(big))]["total_rel"]) + 1e-5, 2,
-                       "slope 2")  # fmt: skip
-        ticks(a1, x)
-        metrics["plume_total_rate"] = (plume.get("rate_total") or {}).get("slope")
+        e = np.array([r["total_rel"] for r in rows])
+        sd = np.array([r["total_se"] for r in rows])
+        noise(a1, x, sd, col)
+        signed(a1, x, e, col, mk, f"{lab}: {_verdict(plume.get('rate_total' + suffix))}", ls)
+        all_x += list(x)
+        metrics[f"plume_total_rate{suffix}"] = (plume.get("rate_total" + suffix) or {}).get("slope")
+    if all_x:
+        xs = np.array(sorted(set(all_x)))
+        # the derived error of the surface residence: −(Δt/T_L)²/24 to leading order
+        a1.plot(xs, (xs / 100.0) ** 2 / 24.0, color=style.EXACT, ls="--", lw=1.2,
+                label="derived: (Δt/T_L)²/24, slope 2")  # fmt: skip
+        ticks(a1, [v for v in xs if v in (5, 10, 25, 50, 100, 200)])
     a1.set_xlabel("time step Δt (s); T_L = 100 s")
-    a1.set_ylabel("|relative error| against the exact solution")
+    a1.set_ylabel("|total surface residence against the exact solution|")
     a1.set_title("Analytic plume")
     # (b) pulse and (c) horizontal-h: backward against the finest step
     blocks = [(a2, "Emission pulse", summary.get("pulse", {}), [("", style.GLIDE)])]
@@ -155,7 +184,13 @@ def time_step(summary: dict, root: Path, tag: str) -> Path:
         ax.set_title(title)
     if "S" in summary.get("pulse", {}):
         x, e, _ = _series(summary["pulse"]["S"]["rows"], "vs_finest")
-        slope_line(a2, x, 1.6 * abs(e[np.argmin(x)]) + 2e-4, 1, "slope 1")
+        slope_line(
+            a2,
+            x,
+            abs(e[np.argmax(x)]) * x.min() / x.max(),
+            1,
+            "predicted: slope 1 (through the largest step)",
+        )
         ticks(a2, sorted(x))
     for patch, col, mk in (("upwind", style.GLIDE, "o"), ("downwind", style.ALT, "^")):
         block = hx.get(patch, {})
@@ -170,7 +205,13 @@ def time_step(summary: dict, root: Path, tag: str) -> Path:
             signed(a3, x, e, col, mk, lab, ls)
             metrics[f"hx_{patch}_{fam}_rate"] = g.get("slope")
             if patch == "upwind" and fam == "S":
-                slope_line(a3, x, 1.6 * abs(e[np.argmin(x)]) + 2e-4, 1, "slope 1")
+                slope_line(
+                    a3,
+                    x,
+                    abs(e[np.argmax(x)]) * x.min() / x.max(),
+                    1,
+                    "predicted: slope 1 (through the largest step)",
+                )
                 ticks(a3, sorted(x))
     a3.set_title("Horizontal change in h")
     for ax in (a2, a3):
@@ -197,11 +238,10 @@ def time_step(summary: dict, root: Path, tag: str) -> Path:
     a4.set_title("Reciprocity gap")
     for ax in (a1, a2, a3):
         ax.axvline(60.0, color=style.MUTED, lw=1, ls=":") if ax is not a1 else None
-        ax.legend(loc="upper left", fontsize=6.5)
-        core.recessive_grid(ax, "both")
-    a4.legend(loc="best", fontsize=7)
+        frame(ax)
+    a4.legend(loc="upper left", bbox_to_anchor=(-0.02, -0.2), fontsize=6.8, frameon=False)
     core.recessive_grid(a4, "y")
-    fig.subplots_adjust(wspace=0.45, top=0.8)
+    fig.subplots_adjust(wspace=0.42, top=0.84, bottom=0.36, left=0.06, right=0.98)
     caption = (
         "Error against the time step on log axes, with the slope the scheme's order predicts "
         "(dashed) and each series' particle-noise band (shaded: below 2 standard errors); "
@@ -225,7 +265,7 @@ def vertical_levels(summary: dict, root: Path, tag: str) -> Path | None:
     if not block:
         return None
     labels = summary["realmet"]["site_labels"]
-    fig, axes = core.new_figure(2, width=5.0, height=3.9)
+    fig, axes = core.new_figure(2, width=5.0, height=5.0)
     metrics = {}
     order = [k for k in block["order"] if k != block["reference"]]
     n_lev = [block["n_levels"][k] for k in order]
@@ -251,9 +291,8 @@ def vertical_levels(summary: dict, root: Path, tag: str) -> Path | None:
                       "; default 40")  # fmt: skip
         ax.set_ylabel(f"|{name}: difference from the finest grid|")
         ax.set_title("0–40 m footprint" if name == "0–40 m" else "Footprint × synthetic emissions")
-        ax.legend(loc="lower left", fontsize=7)
-        core.recessive_grid(ax, "both")
-    fig.subplots_adjust(wspace=0.3, top=0.8)
+        frame(ax)
+    fig.subplots_adjust(wspace=0.3, top=0.84, bottom=0.36, left=0.08, right=0.97)
     caption = (
         "Real meteorology (ERA5, 17 January 2024): difference from the finest vertical grid "
         "against the number of levels, paired by member, on log axes. Shaded: each series' "
@@ -268,7 +307,7 @@ def vertical_levels(summary: dict, root: Path, tag: str) -> Path | None:
 
 
 def particle_count(summary: dict, root: Path, tag: str) -> Path:
-    fig, axes = core.new_figure(3, width=4.2, height=3.7)
+    fig, axes = core.new_figure(3, width=4.3, height=5.0)
     a1, a2, a3 = axes[0]
     metrics = {}
     plume = summary.get("plume", {})
@@ -281,10 +320,12 @@ def particle_count(summary: dict, root: Path, tag: str) -> Path:
                                        "count_rate_cell")):  # fmt: skip
             y = np.array([r[key] for r in rows])
             g = plume[gk]["all_points"]
-            core.log_band(a1, x, y, y * rows[0]["rms_se_fraction"], color=col, label=None)
+            core.log_band(
+                a1, x, y, y * np.array([r["rms_se_fraction"] for r in rows]), color=col, label=None
+            )
             a1.loglog(x, y, mk + "-", color=col, label=f"{lab}: {_verdict(g)}")
             metrics[f"plume_{key}_rate"] = g.get("slope")
-        slope_line(a1, x, 1.7 * rows[0]["rms_total"], -0.5, "slope −½")
+        slope_line(a1, x, 1.7 * rows[0]["rms_total"], -0.5, "predicted: slope −½")
     a1.set_title("Analytic plume")
     cnt = summary.get("pulse", {}).get("count")
     if cnt:
@@ -292,10 +333,17 @@ def particle_count(summary: dict, root: Path, tag: str) -> Path:
         for label, col, mk in (("forward", style.GLIDE, "o"), ("backward", style.ALT, "s")):
             y = np.array([r[f"rms_vs_{label}"] for r in cnt["rows"]])
             g = cnt["rates"][label]["all_points"]
-            core.log_band(a2, x, y, y * cnt["rows"][0]["rms_se_fraction"], color=col, label=None)
+            core.log_band(
+                a2,
+                x,
+                y,
+                y * np.array([r["rms_se_fraction"] for r in cnt["rows"]]),
+                color=col,
+                label=None,
+            )
             a2.loglog(x, y, mk + "-", color=col, label=f"against {label}: {_verdict(g)}")
             metrics[f"pulse_vs_{label}_rate"] = g.get("slope")
-        slope_line(a2, x, 1.7 * cnt["rows"][0]["rms_vs_forward"], -0.5, "slope −½")
+        slope_line(a2, x, 1.7 * cnt["rows"][0]["rms_vs_forward"], -0.5, "predicted: slope −½")
     a2.set_title("Emission pulse")
     block = summary.get("realmet", {}).get("count")
     if block:
@@ -306,17 +354,18 @@ def particle_count(summary: dict, root: Path, tag: str) -> Path:
             y = np.array([r["rms"] for r in t])
             g = block["rates"][f"{site} / 0–40 m"]
             col = style.CATEGORICAL[slot]
-            core.log_band(a3, x, y, y * t[0]["rms_se_fraction"], color=col, label=None)
+            core.log_band(
+                a3, x, y, y * np.array([r["rms_se_fraction"] for r in t]), color=col, label=None
+            )
             a3.loglog(x, y, mk + "-", color=col, label=f"{labels[site]}: {_verdict(g)}")
             metrics[f"realmet_{site}_rate"] = g.get("slope")
-        slope_line(a3, x, 1.7 * y[0], -0.5, "slope −½")
+        slope_line(a3, x, 1.7 * y[0], -0.5, "predicted: slope −½")
     a3.set_title("Real meteorology, 0–40 m")
     for ax in (a1, a2, a3):
         ax.set_xlabel("particles N")
         ax.set_ylabel("RMS relative error of an N-particle estimate")
-        ax.legend(loc="lower left", fontsize=6.5)
-        core.recessive_grid(ax, "both")
-    fig.subplots_adjust(wspace=0.4, top=0.8)
+        frame(ax)
+    fig.subplots_adjust(wspace=0.4, top=0.84, bottom=0.36, left=0.07, right=0.98)
     caption = (
         "RMS error of independent N-particle estimates against the reference, on log axes, "
         "with the predicted slope −½ (dashed); bands are ±2 standard errors of the RMS. "
@@ -330,7 +379,7 @@ def particle_count(summary: dict, root: Path, tag: str) -> Path:
 
 
 def substeps_and_real_dt(summary: dict, root: Path, tag: str) -> Path:
-    fig, axes = core.new_figure(3, width=4.2, height=3.7)
+    fig, axes = core.new_figure(3, width=4.3, height=5.0)
     a1, a2, a3 = axes[0]
     metrics = {}
     sub = summary.get("substeps_cited") or {}
@@ -341,14 +390,13 @@ def substeps_and_real_dt(summary: dict, root: Path, tag: str) -> Path:
         s = np.array([r["vs_finest"]["se"] for r in rows])
         noise(a1, x, s, style.GLIDE, "particle noise (2 s.e.)")
         signed(a1, x, e, style.GLIDE, "o", "emission pulse, Δt = 60 s (task RERUN)")
-        slope_line(a1, x, 1.5 * abs(e[0]), -1, "slope −1")
+        slope_line(a1, x, 1.5 * abs(e[0]), -1, "guide: slope −1 (no rate is predicted)")
         a1.axvline(32, color=style.MUTED, lw=1, ls=":")
         ticks(a1, x)
         metrics["substeps_32_vs_finest"] = float(e[list(x).index(32.0)]) if 32.0 in x else None
     a1.set_xlabel("sub-steps per 60 s step; reference 128; default 32")
     a1.set_ylabel("|predicted enhancement against the finest count|")
     a1.set_title("Sub-step count (cited)")
-    a1.legend(loc="lower left", fontsize=7)
     rm = summary.get("realmet", {})
     for ax, fam, title in ((a2, "S", "Real met: Δt at sub-step 1.875 s"),
                            (a3, "N", "Real met: Δt at 32 sub-steps")):  # fmt: skip
@@ -370,10 +418,9 @@ def substeps_and_real_dt(summary: dict, root: Path, tag: str) -> Path:
             ax.set_xlabel(f"outer step Δt (s); reference {block['reference']} s")
         ax.set_ylabel("|0–40 m footprint against the finest step|")
         ax.set_title(title)
-        ax.legend(loc="upper left", fontsize=6.5)
     for ax in (a1, a2, a3):
-        core.recessive_grid(ax, "both")
-    fig.subplots_adjust(wspace=0.4, top=0.8)
+        frame(ax)
+    fig.subplots_adjust(wspace=0.4, top=0.84, bottom=0.36, left=0.07, right=0.98)
     caption = (
         "(a) The sub-step count on the emission pulse, from task RERUN's records (decision "
         "0027; not rerun): the predicted enhancement against 128 sub-steps, paired by seed. "

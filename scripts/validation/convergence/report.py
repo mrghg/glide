@@ -37,6 +37,18 @@ Reading the tables:
 """
 
 
+PLUME_CENTRED = (
+    "**With the step nodes centred in the cells** (added after the sweep above was seen; "
+    "not the design fixed beforehand). This plume has one release instant and no along-wind "
+    "turbulence, so all particles sit on one along-wind lattice of spacing U·Δt at the step "
+    "nodes. Off-centre in the cells (above), the node sum of the residence is a one-sided "
+    "quadrature of the exact integral over each cell: an error of first order in U·Δt whose "
+    "sign depends on where the lattice falls, which is why the total above changes sign "
+    "below 50 s. Centred, that term vanishes to first order and what is left is the "
+    "scheme's own error. Steps that divide the 50 s a particle spends over a cell."
+)
+
+
 def pct(x: float | None, digits: int = 2) -> str:
     return "—" if x is None else f"{x:+.{digits}%}"
 
@@ -63,15 +75,30 @@ def rate_line(label: str, g: dict) -> str:
                 f"({g['reason']}).")  # fmt: skip
     return (f"- {label}: predicted rate {g['predicted']:g} (allowed {lo:g} to {hi:g}); fitted "
             f"**{g['slope']:+.2f} ± {g['slope_se']:.2f}** over {g['n_points']} points "
-            f"({', '.join(f'{x:g}' for x in g['x_used'])}): **{g['verdict']}**.")  # fmt: skip
+            f"({', '.join(f'{x:g}' for x in g['x_used'])}): **{g['verdict']}**."
+            + (" The errors fitted do not all have one sign, so no single power law describes "
+               "them and the slope means little." if g.get("mixed_signs") else ""))  # fmt: skip
 
 
 def finite_line(block: dict) -> str:
+    """The ungraded fits beside a graded slope: the power law against a finite
+    reference, and the sizes of a first- and a second-order term."""
+
+    parts = []
     f = block.get("finite_reference_fit") or {}
-    if not f.get("evaluable"):
-        return ""
-    return (f"  Not graded: fitting c·(Δt^p − {block['reference_dt']:g}^p), which allows for the "
-            f"finite reference, gives p = {f['slope']:+.2f} ± {f['slope_se']:.2f}.")  # fmt: skip
+    if f.get("evaluable"):
+        parts.append(f"fitting c·(Δt^p − {block['reference_dt']:g}^p) over the same points, "
+                     f"which allows for the finite reference, gives p = {f['slope']:+.2f} ± "
+                     f"{f['slope_se']:.2f}")  # fmt: skip
+    t = block.get("two_orders") or {}
+    if t.get("evaluable"):
+        parts.append(
+            f"fitting a first- and a second-order term together over all {t['n_points']} "
+            f"points gives {t['first'] * 60:+.3%} ± {t['first_se'] * 60:.3%} per 60 s (first "
+            f"order) and {t['second'] * 3600:+.3%} ± {t['second_se'] * 3600:.3%} per (60 s)² "
+            f"(second order), χ² {t['chi2']:.1f} on {t['dof']} degrees of freedom"
+        )
+    return ("  Not graded: " + "; ".join(parts) + ".") if parts else ""
 
 
 def exceed_cells(ex: dict) -> list[str]:
@@ -225,15 +252,24 @@ def render(summary: dict) -> str:
                 "variance of the exact-OU update is the exact one times 1 + (Δt/T_L)²/12; "
                 "T_L = 100 s). Error of the surface residence summed over the plume from "
                 "2 T_L of travel, and of the crosswind width, against the exact solution; "
-                "mean over seeds.", "",
-                "| Δt (s) | Δt / T_L | particles × seeds | total residence | crosswind width |",
-                "|---|---|---|---|---|"]  # fmt: skip
-        for r in plume["dt_rows"]:
-            out.append(f"| {r['dt']:g} | {r['dt'] / 100:.3g} | {r['n'] / 1e6:.1f} M × {r['runs']} "
-                       f"| {pm({'rel': r['total_rel'], 'se': r['total_se']}, 3)} "
-                       f"| {pm({'rel': r['width_rel'], 'se': r['width_se']}, 3)} |")  # fmt: skip
-        out += ["", rate_line("Total residence", plume.get("rate_total", {})),
-                rate_line("Crosswind width", plume.get("rate_width", {})), ""]  # fmt: skip
+                "mean and standard error over seeds.", ""]  # fmt: skip
+        tables = [("dt_rows", "", "**As designed before the sweep** (grid moved 0.37 of a cell; "
+                   "the width is not defined where a step skips cells, Δt > 50 s).")]  # fmt: skip
+        if plume.get("centred_rows"):
+            tables.append(("centred_rows", "_centred", PLUME_CENTRED))
+        for key, suffix, lead in tables:
+            out += [lead, "",
+                    "| Δt (s) | Δt / T_L | particles × seeds | total residence "
+                    "| crosswind width |", "|---|---|---|---|---|"]  # fmt: skip
+            for r in plume[key]:
+                wid = ({"rel": r["width_rel"], "se": r["width_se"]}
+                       if r["width_se"] is not None and r["width_rel"] == r["width_rel"] else None)  # fmt: skip
+                out.append(f"| {r['dt']:g} | {r['dt'] / 100:.3g} "
+                           f"| {r['n'] / 1e6:.1f} M × {r['runs']} "
+                           f"| {pm({'rel': r['total_rel'], 'se': r['total_se']}, 3)} "
+                           f"| {pm(wid, 3)} |")  # fmt: skip
+            out += ["", rate_line("Total residence", plume.get(f"rate_total{suffix}", {})),
+                    rate_line("Crosswind width", plume.get(f"rate_width{suffix}", {})), ""]  # fmt: skip
         if plume.get("rule_rows"):
             same = []
             for r in plume["rule_rows"]:

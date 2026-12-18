@@ -66,8 +66,10 @@ def fit_rate(x: Sequence[float], err: Sequence[float], se: Sequence[float], *,
     x, err, se = (np.asarray(v, dtype=float) for v in (x, err, se))
     sel = above_noise(err, se) if use is None else np.asarray(use, dtype=bool)
     sel &= (np.abs(err) > 0) & (x > 0)
+    signs = np.sign(err[sel])
     out = {"n_points": int(sel.sum()), "x_used": x[sel].tolist(), "evaluable": False,
-           "slope": None, "slope_se": None, "prefactor": None}  # fmt: skip
+           "slope": None, "slope_se": None, "prefactor": None,
+           "mixed_signs": bool(signs.size and signs.min() != signs.max())}  # fmt: skip
     if sel.sum() < MIN_POINTS:
         return out
     lx, ly = np.log(x[sel]), np.log(np.abs(err[sel]))
@@ -122,6 +124,27 @@ def fit_rate_finite_reference(x: Sequence[float], err: Sequence[float], se: Sequ
     return out
 
 
+def fit_two_orders(x: Sequence[float], err: Sequence[float], se: Sequence[float],
+                   x_ref: float) -> dict:  # fmt: skip
+    """Fit ``err = a·(x − x_ref) + b·(x² − x_ref²)`` by weighted least squares over
+    every point (noise-dominated ones included, with their weights): the sizes of
+    a first-order and a second-order term against a finite reference. Reported
+    beside the graded slope; not part of the grade."""
+
+    x, err, se = (np.asarray(v, dtype=float) for v in (x, err, se))
+    keep = (x != x_ref) & (se > 0)
+    if keep.sum() < 3:
+        return {"evaluable": False}
+    a = np.vstack([x[keep] - x_ref, x[keep] ** 2 - x_ref**2]).T / se[keep, None]
+    coef, *_ = np.linalg.lstsq(a, err[keep] / se[keep], rcond=None)
+    cov = np.linalg.inv(a.T @ a)
+    chi2 = float((((err[keep] - coef[0] * (x[keep] - x_ref)
+                    - coef[1] * (x[keep] ** 2 - x_ref**2)) / se[keep]) ** 2).sum())  # fmt: skip
+    return {"evaluable": True, "first": float(coef[0]), "first_se": float(math.sqrt(cov[0, 0])),
+            "second": float(coef[1]), "second_se": float(math.sqrt(cov[1, 1])),
+            "chi2": chi2, "dof": int(keep.sum()) - 2, "n_points": int(keep.sum())}  # fmt: skip
+
+
 def grade_rate(fit: dict, predicted: float) -> dict:
     """Pass when the fitted slope is within 25% of the predicted rate."""
 
@@ -136,7 +159,8 @@ def grade_rate(fit: dict, predicted: float) -> dict:
             f"slope {fit['slope']:+.3f} ± {fit['slope_se']:.3f}; allowed {lo:+.3f} to {hi:+.3f}"
         )
     return {"predicted": predicted, "allowed": [lo, hi], "verdict": verdict, "reason": reason,
-            **{k: fit.get(k) for k in ("slope", "slope_se", "n_points", "x_used")}}  # fmt: skip
+            **{k: fit.get(k) for k in ("slope", "slope_se", "n_points", "x_used",
+                                       "mixed_signs")}}  # fmt: skip
 
 
 def grade_refinement(labels: Sequence[str], err: Sequence[float], se: Sequence[float], *,

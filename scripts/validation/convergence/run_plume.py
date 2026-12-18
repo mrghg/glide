@@ -25,7 +25,18 @@ at the cell centre, an error of the reference of up to 0.3% in the near
 columns). A step that does not divide the 50 s a particle spends over a cell
 gives columns alternately too many and too few samples, so the column and cell
 measures mean something only for steps that divide 50 s; the total over the
-band does not have that restriction. For every run it writes
+band does not have that restriction.
+
+``--centred`` (added after the first time-step sweep, to separate two errors;
+dev/agent/progress/A5.md) moves the grid instead by U·dt/2 of a cell, for steps
+that divide 50 s. This plume has no along-wind turbulence and one release
+instant, so every particle is at the same along-wind positions at the step
+nodes, a lattice of spacing U·dt. With the 0.37 offset the lattice is not
+centred in the cells, and the node sum of the residence is a one-sided
+quadrature of the exact along-wind integral: an error of first order in U·dt
+whose sign and size depend on where the lattice falls in the cells, on top of
+the scheme's own. Centred, the node sum is the midpoint rule over each cell and
+that term vanishes to first order. For every run it writes
 ``OUT_DIR/plume_dt<DT>_n<N>_<rule>_s<S>.json`` with, over the columns between
 2 T_L of travel and the last fully sampled column: the total surface residence
 over the exact value, the crosswind-integrated column errors, the cell-wise L2
@@ -54,7 +65,7 @@ N_SUBSETS = 10
 T_TOTAL_S = 4000.0
 
 
-def run(dt: float, n_part: int, seed: int, rule: str) -> dict:
+def run(dt: float, n_part: int, seed: int, rule: str, centred: bool = False) -> dict:
     import test_plume_footprint as tpf
 
     from lpdm.footprint_gridder import FootprintGridder
@@ -64,7 +75,17 @@ def run(dt: float, n_part: int, seed: int, rule: str) -> dict:
     u, sigma2, t_l, z_r, h_surf = tpf.U_MS, tpf.SIGMA2, tpf.T_L, tpf.Z_R, tpf.H_SURF
     dx, dy, nx, ny = tpf.DX_M, tpf.DY_M, tpf.NX, tpf.NY
     # 0.37 of a cell west of the test's origin: no multiple of U·dt is a cell edge.
-    x0, y0 = tpf.X0_M - 0.37 * dx, tpf.Y0_M
+    # Centred: half a node spacing, so the nodes sit symmetrically in every cell.
+    offset = 0.37
+    if centred:
+        per_cell = dx / (u * dt)
+        if (
+            abs(per_cell - round(per_cell)) > 1e-9
+            or abs(tpf.X0_M / dx - round(tpf.X0_M / dx)) > 1e-9
+        ):
+            raise ValueError(f"--centred needs a step that divides {dx / u:g} s; got {dt:g}")
+        offset = 0.5 / round(per_cell)
+    x0, y0 = tpf.X0_M - offset * dx, tpf.Y0_M
     n_steps = round(T_TOTAL_S / dt)
     if abs(n_steps * dt - T_TOTAL_S) > 1e-9:
         raise ValueError(f"dt {dt} does not divide {T_TOTAL_S} s")
@@ -169,6 +190,7 @@ def run(dt: float, n_part: int, seed: int, rule: str) -> dict:
         "width_rel_mean": float(np.mean(width_rel)),
         "n_columns": int(cols.size),
         "n_steps": n_steps,
+        "grid_offset_cells": offset,
     }
 
 
@@ -181,6 +203,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--rules", nargs="+", default=["trapezoid", "endpoint"],
                     choices=("trapezoid", "endpoint"))  # fmt: skip
     ap.add_argument("--family", default="")
+    ap.add_argument("--centred", action="store_true",
+                    help="centre the step nodes in the cells (module docstring)")  # fmt: skip
     args = ap.parse_args(argv)
     common.assert_worktree_lpdm()
     import test_plume_footprint as tpf
@@ -190,14 +214,18 @@ def main(argv: list[str] | None = None) -> int:
             for rule in args.rules:
                 for seed in args.seeds:
                     name = f"plume_dt{dt:g}_n{n}_{rule}_s{seed}"
+                    if args.centred:
+                        name += "_centred"
                     path = args.out / f"{name}.json"
                     if path.exists():
                         continue
                     t = time.perf_counter()
-                    res = run(dt, n, seed, rule)
+                    res = run(dt, n, seed, rule, args.centred)
                     settings = {"case": "plume", "dt_seconds": dt, "n_particles": n,
                                 "deposition": rule, "family": args.family,
                                 "travel_seconds": T_TOTAL_S}  # fmt: skip
+                    if args.centred:
+                        settings["centred"] = True
                     case = {
                         k: getattr(tpf, k)
                         for k in (
