@@ -3,7 +3,8 @@
     PYTHONPATH=src python scripts/validation/meander_start/run_real_pairs.py OUT_DIR \
         --seed S --start zero|stationary [--date 2024-01-15] [--hours 24] \
         [--n-particles N] [--members K] [--device cuda|cpu] [--keep-store]
-    PYTHONPATH=src python scripts/validation/meander_start/run_real_pairs.py --table DIR [DIR ...]
+    PYTHONPATH=src python scripts/validation/meander_start/run_real_pairs.py \
+        --table|--summary DIR [DIR ...]
 
 One run is the smoke configuration (``configs/smoke_mhd_single_release.yaml``:
 Hanna with the meander, Emanuel convection, the EUROPE output grid) with
@@ -31,7 +32,9 @@ sqrt(var(S_i − R·Z_i)/n)/mean(Z). A pair is one release sample run with both
 starts from one seed; ``--members K`` puts K independent samples of every
 release in one run (release seeds seed + index, their own particles and noise),
 which costs little more on a GPU than one. The last column is the relative
-standard error of the zero-start value itself, for scale.
+standard error of the zero-start value itself, for scale. ``--summary`` prints
+one table per date instead (regions by releases, all time-ago bins summed) and
+counts how many hourly cells lie beyond 2 and 3 standard errors.
 """
 
 from __future__ import annotations
@@ -299,10 +302,60 @@ def table(dirs: list[Path], n_bins: int = 6) -> str:
     return "\n".join(lines)
 
 
+def summary(dirs: list[Path], n_bins: int = 6) -> str:
+    """One table per date: the paired change of each region, summed over all
+    time-ago bins, for every release; then how the hourly cells of ``table``
+    scatter about zero in units of their standard errors."""
+
+    lines = []
+    for date, by_rel in load_pairs(dirs).items():
+        rels = [k for k in by_rel if k not in ("pairs", "n_particles")]
+        n_pairs = by_rel[rels[0]]["total"][0].shape[0]
+        lines += [
+            f"{date}: {n_pairs} pairs ({'; '.join(by_rel['pairs'])}), "
+            f"{by_rel['n_particles']:,} particles per release sample. "
+            "(stationary − zero)/zero ± one standard error (share of the release's footprint):",
+            "",
+            "| region | " + " | ".join(rels) + " |",
+            "|---|" + "---|" * len(rels),
+        ]
+        for ring in RINGS:
+            cells = []
+            for rel in rels:
+                z, s = by_rel[rel][ring]
+                d, se = paired_ratio(s.sum(axis=1), z.sum(axis=1))
+                share = z.sum() / by_rel[rel]["total"][0].sum()
+                cells.append(f"{d:+.2%} ± {se:.2%} ({share:.0%})")
+            lines.append(f"| {ring} | " + " | ".join(cells) + " |")
+        t_all, worst = [], (0.0, "")
+        for rel in rels:
+            total = by_rel[rel]["total"][0].sum()
+            for ring in ("receptor cell", "ring 1", "rings 2–3", "total"):
+                z, s = by_rel[rel][ring]
+                for k in range(min(n_bins, z.shape[1])):
+                    if z[:, k].sum() / total < 0.002:
+                        continue
+                    d, se = paired_ratio(s[:, k], z[:, k])
+                    t_all.append(d / se)
+                    if abs(d) > abs(worst[0]):
+                        worst = (d, f"{rel}, {ring}, bin {k}: {d:+.2%} ± {se:.2%}")
+        t = np.abs(np.array(t_all))
+        lines += [
+            "",
+            f"Hourly cells (receptor cell, ring 1, rings 2–3 and the total, time-ago bins 0–"
+            f"{n_bins - 1}, cells with at least 0.2% of the footprint): {t.size} cells, "
+            f"{int((t > 2).sum())} beyond 2 standard errors and {int((t > 3).sum())} beyond 3; "
+            f"largest change {worst[1]}.",
+            "",
+        ]
+    return "\n".join(lines)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("dirs", type=Path, nargs="+")
     ap.add_argument("--table", action="store_true")
+    ap.add_argument("--summary", action="store_true", help="one compact table per date")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--start", choices=STARTS, default="zero")
     ap.add_argument("--date", default="2024-01-15")
@@ -322,8 +375,8 @@ def main(argv: list[str] | None = None) -> int:
         help="do not run if OUT_DIR/run_<name>/footprints.zarr exists; write its JSON again",
     )
     args = ap.parse_args(argv)
-    if args.table:
-        print(table(args.dirs))
+    if args.table or args.summary:
+        print(summary(args.dirs) if args.summary else table(args.dirs))
         return 0
     return run(args)
 
