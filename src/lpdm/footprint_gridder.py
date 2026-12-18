@@ -66,7 +66,17 @@ class FootprintGridder:
         device: torch.device | str = DEVICE,
         dtype: torch.dtype = torch.float32,
         frame: HorizontalFrame,
+        n_subsets: int | None = None,
+        subset_idx: torch.Tensor | None = None,
     ) -> None:
+        """``n_subsets`` and ``subset_idx`` (task A7, both or neither): also sum each
+        particle subset's contribution into ``subset_tensor``, shaped
+        ``(n_releases, n_subsets, n_time_bins, n_z, n_y, n_x)``; ``subset_idx`` is
+        the (N,) int64 subset of each row of the particle buffer that every
+        ``accumulate`` call will pass (`lpdm.release_generator.subset_indices`).
+        Each contribution goes into ``tensor`` exactly as without subsets and, with
+        the same value, into its subset's slice, so the subsets sum to ``tensor``
+        up to the order of the additions."""
         z_edges_arr = np.asarray(list(z_edges_m), dtype=float)
         if z_edges_arr.ndim != 1 or z_edges_arr.size < 2:
             raise ValueError("z_edges_m must be a 1D sequence with at least 2 values")
@@ -77,6 +87,11 @@ class FootprintGridder:
         if min(n_time_bins, n_y, n_x, n_releases) <= 0 or n_z_bins <= 0:
             raise ValueError("All footprint dimensions must be > 0")
 
+        if (n_subsets is None) != (subset_idx is None):
+            raise ValueError("n_subsets and subset_idx must be given together")
+        if n_subsets is not None and n_subsets < 1:
+            raise ValueError(f"n_subsets must be >= 1, got {n_subsets}")
+
         self.device = torch.device(device)
         self.dtype = dtype
 
@@ -84,6 +99,8 @@ class FootprintGridder:
         # misconfigured run fails with a clear message instead of OOM.
         bytes_per_element = torch.empty((), dtype=self.dtype).element_size()
         n_elements = int(n_releases) * int(n_time_bins) * n_z_bins * int(n_y) * int(n_x)
+        # The subset accumulator (task A7) is K more grids of the same size.
+        n_elements *= 1 + (int(n_subsets) if n_subsets is not None else 0)
         requested_bytes = n_elements * bytes_per_element
         env_cap = os.environ.get("LPDM_FOOTPRINT_MAX_GIB")
         cap_gib = float(env_cap) if env_cap else self.MAX_FOOTPRINT_GIB
@@ -93,7 +110,13 @@ class FootprintGridder:
                 "Footprint tensor would require "
                 f"{requested_bytes / (1024**3):.2f} GiB "
                 f"(shape (n_releases={n_releases}, n_time_bins={n_time_bins}, "
-                f"n_z={n_z_bins}, n_y={n_y}, n_x={n_x}), {self.dtype}). "
+                f"n_z={n_z_bins}, n_y={n_y}, n_x={n_x}), {self.dtype}"
+                + (
+                    f", plus {n_subsets} subset grids of that shape"
+                    if n_subsets is not None
+                    else ""
+                )
+                + "). "
                 f"Cap is {cap_gib:.2f} GiB; raise it via LPDM_FOOTPRINT_MAX_GIB or "
                 "reduce n_time_bins / spatial resolution / n_releases. Note: the "
                 "FLEXPART comparison uses time-integrated footprints, so "
@@ -123,6 +146,21 @@ class FootprintGridder:
         self.n_z = n_z_bins
         self.n_y = n_y
         self.n_x = n_x
+
+        # Particle-subset accumulator (task A7); None leaves `accumulate_pieces`
+        # exactly as it was.
+        self.n_subsets = int(n_subsets) if n_subsets is not None else None
+        self.subset_tensor: torch.Tensor | None = None
+        self.subset_idx: torch.Tensor | None = None
+        if n_subsets is not None:
+            if subset_idx.ndim != 1:
+                raise ValueError("subset_idx must be a 1D tensor")
+            self.subset_idx = subset_idx.to(device=self.device, dtype=torch.int64)
+            self.subset_tensor = torch.zeros(
+                (n_releases, self.n_subsets, n_time_bins, n_z_bins, n_y, n_x),
+                device=self.device,
+                dtype=self.dtype,
+            )
 
     def accumulate(
         self,
@@ -248,6 +286,20 @@ class FootprintGridder:
         if inv_density is not None:
             inv_density = inv_density.to(self.dtype)
         flat_grid = self.tensor.view(-1)
+        # Task A7: the same contribution also goes to its subset's slice of
+        # `subset_tensor`, (release, subset, t, z, y, x), at the same (t, z, y, x).
+        flat_subsets = None
+        if self.subset_tensor is not None:
+            if self.subset_idx.shape[0] != particles.shape[0]:
+                raise ValueError(
+                    f"subset_idx has {self.subset_idx.shape[0]} rows, the particles "
+                    f"{particles.shape[0]}"
+                )
+            flat_subsets = self.subset_tensor.view(-1)
+            s_c = self.subset_idx.clamp(0, self.n_subsets - 1)
+            subset_space_idx = (
+                (r_c * self.n_subsets + s_c) * stride_r + z_c * stride_z + y_c * self.n_x + x_c
+            )
         for t_idx, dt_seconds in pieces:
             valid = valid_space & (t_idx >= 0) & (t_idx < self.n_t)
             flat_idx = space_idx + t_idx.clamp(0, self.n_t - 1) * stride_t
@@ -260,3 +312,7 @@ class FootprintGridder:
                     valid, weights * dt_seconds * inv_density, torch.zeros_like(weights)
                 )
             flat_grid.scatter_add_(0, flat_idx, w_eff)
+            if flat_subsets is not None:
+                flat_subsets.scatter_add_(
+                    0, subset_space_idx + t_idx.clamp(0, self.n_t - 1) * stride_t, w_eff
+                )

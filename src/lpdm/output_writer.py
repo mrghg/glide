@@ -55,6 +55,26 @@ def footprint_encoding(
     return {"footprint": enc}
 
 
+# Particle-subset footprints (task A7): the subset axis follows the release axis.
+FOOTPRINT_SUBSET_DIMS: tuple[str, ...] = (
+    "release",
+    "subset",
+    "time_ago",
+    "z_bin",
+    "latitude",
+    "longitude",
+)
+
+# How `footprint_subset` is normalised, recorded on the variable.
+FOOTPRINT_SUBSET_NORMALISATION = (
+    "footprint_subset[r, k] is the contribution of subset k's particles with their "
+    "ordinary weights (1/n_r), so the subsets sum to footprint[r] up to float32 "
+    "rounding; subset k alone estimates footprint[r] as "
+    "(n_r / subset_n_particles[r, k]) * footprint_subset[r, k]. Particle j of a release "
+    "(generation order) is in subset j mod K (task A7; lpdm.subset_noise)."
+)
+
+
 def _ensure_parent_dir(path: str) -> None:
     """Create local parent directories when writing local files."""
 
@@ -208,6 +228,7 @@ class OutputWriter:
         attrs: Mapping[str, Any] | None = None,
         keep_mantissa_bits: int | None = None,
         zstd_level: int | None = None,
+        subset_n_particles: np.ndarray | None = None,
     ) -> None:
         """Create an empty 5D footprint Zarr store sized for the whole schedule.
 
@@ -217,6 +238,13 @@ class OutputWriter:
         materialised in memory. Fill it incrementally with
         :meth:`write_footprint_region`. Chunked one release per chunk so each
         region write touches a disjoint set of chunks.
+
+        ``subset_n_particles`` (task A7), an (R, K) int array of the particles in
+        each subset of each release, adds the variable ``footprint_subset``
+        (``FOOTPRINT_SUBSET_DIMS``, one (release, subset) per chunk, the same
+        encoding and attributes as ``footprint``) and the coordinates ``subset``
+        and ``subset_n_particles``. None (default) creates the store exactly as
+        before.
         """
 
         import dask.array as da_mod
@@ -235,6 +263,28 @@ class OutputWriter:
             # carry the weighting and units (decision 0022).
             ds["footprint"].attrs.update(dict(attrs))
 
+        encoding = footprint_encoding(keep_mantissa_bits, zstd_level)
+        if subset_n_particles is not None:
+            counts = np.asarray(subset_n_particles, dtype=np.int64)
+            if counts.ndim != 2 or counts.shape[0] != shape[0]:
+                raise ValueError(
+                    f"subset_n_particles must be (R={shape[0]}, K); got {counts.shape}"
+                )
+            n_subsets = counts.shape[1]
+            subset_shape = (shape[0], n_subsets, *shape[1:])
+            subset_data = da_mod.zeros(
+                subset_shape, chunks=(1, 1) + tuple(shape[1:]), dtype="float32"
+            )
+            ds["footprint_subset"] = (FOOTPRINT_SUBSET_DIMS, subset_data)
+            ds = ds.assign_coords(
+                subset=("subset", np.arange(n_subsets, dtype=np.int64)),
+                subset_n_particles=(("release", "subset"), counts),
+            )
+            ds["footprint_subset"].attrs.update(dict(attrs or {}))
+            ds["footprint_subset"].attrs["subset_normalisation"] = FOOTPRINT_SUBSET_NORMALISATION
+            if encoding is not None:
+                encoding["footprint_subset"] = dict(encoding["footprint"])
+
         if not _is_remote_path(path):
             Path(path).mkdir(parents=True, exist_ok=True)
 
@@ -242,7 +292,7 @@ class OutputWriter:
             store=path,
             mode="w",
             compute=False,
-            encoding=footprint_encoding(keep_mantissa_bits, zstd_level),
+            encoding=encoding,
         )
 
     def write_footprint_region(
@@ -253,13 +303,16 @@ class OutputWriter:
         release_start: int,
         release_stop: int,
         dims: tuple[str, str, str, str, str] = FOOTPRINT_DIMS,
+        footprint_subset: torch.Tensor | None = None,
     ) -> None:
         """Write one contiguous block of releases into an existing footprint store.
 
         ``footprint`` is shaped ``(release_stop - release_start, T, Z, Y, X)`` and
         lands in ``release[release_start:release_stop]`` of the store created
         by :meth:`create_footprint_store`. Only the data variable is written (no
-        coords), so the call is a pure region update.
+        coords), so the call is a pure region update. ``footprint_subset`` (task
+        A7), shaped ``(release_stop - release_start, K, T, Z, Y, X)``, is written
+        to the same releases of ``footprint_subset`` in the same call.
         """
 
         arr = footprint.detach().to(device="cpu").numpy()
@@ -273,4 +326,12 @@ class OutputWriter:
             )
 
         ds = xr.Dataset({"footprint": (dims, arr)})
+        if footprint_subset is not None:
+            sub = footprint_subset.detach().to(device="cpu").numpy()
+            if sub.ndim != 6 or sub.shape[0] != expected or sub.shape[2:] != arr.shape[1:]:
+                raise ValueError(
+                    f"footprint_subset shape {sub.shape} does not match the footprint "
+                    f"{arr.shape} as (R, K, T, Z, Y, X)"
+                )
+            ds["footprint_subset"] = (FOOTPRINT_SUBSET_DIMS, sub)
         ds.to_zarr(store=path, region={dims[0]: slice(release_start, release_stop)})
