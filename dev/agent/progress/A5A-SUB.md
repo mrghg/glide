@@ -181,11 +181,39 @@
     through A5's +3.41% at 32 vs 128 would put 128 about 1.1% above the limit (derived, assumes
     p = 1).
 - verified:
+  - No change under `src/`, so the CPU suite, golden fixtures, GPU parity and graph capture are
+    not affected (not rerun). `ruff format`, `ruff check` and pre-commit (gitleaks) on every
+    commit. Every harness run asserts that `lpdm` is imported from this worktree.
+  - Harness checks: the analysis reproduces A5's +3.41% ± 0.35% and +0.94% ± 0.21% from A5's
+    records (`nights_table.py`); the closed-column production numbers match physics.md §8's
+    (stable +2.2% at 32 in 0-40 m there, 32 − 128 +2.2% here); the derived profile
+    (`mechanism.py`) matches the measured stable one layer by layer.
+  - The half kick against the existing gates (diagnostic, `halfkick_plugin.py`, no `src/`
+    change): `tests/test_near_surface_well_mixed.py`, `test_bl_top_well_mixed.py`,
+    `test_sigma_floor_gradient.py` and the well-mixed tests of `test_physics.py` pass with every
+    sub-step moved by w' − ½Δ·D: 41 passed, 3 skipped (CUDA) in 22 min
+    (`outputs/agents/A5A-SUB/fixcheck/pytest_halfkick.log`, `collected.txt`); the patch is
+    exercised (15,360 adjusted calls in the stable near-surface case and the stable-top
+    exchange test, `fixcheck/pytest_halfkick_verify.log`). Both sub-step paths (static and
+    dynamic) call the patched engine methods, so the static/dynamic bit-identity test still
+    holds.
 - docs:
 - handoff:
 - proposed follow-ups:
 - reference issues: none
 - incidents:
+  - own: the item-2c launcher chain did not start the first time (a shell chain failed silently);
+    caught from the empty log, switches smoke-tested, relaunched. No result affected.
+  - own: a first estimate of the mechanism with T_Lw = 30 s everywhere over-predicted the top
+    layer about 2x and was written in the progress file; replaced by `mechanism.py` with the
+    scheme's own T_Lw, which matches.
+  - own: I reverted the real-meteorology half-kick option believing the CUDA static path does
+    not call the engine methods; reading `hanna.py` showed both paths call
+    `_integrate_vertical_substeps`, and a CPU smoke run counted 5,600 adjusted calls; restored.
+  - own: a draft figure for the forward run's own 128 vs 256 (+0.07% ± 1.4%, from differences of
+    pooled rows) was replaced by the direct pooled value (+0.09% ± 1.22%).
+  - GLIDE: none found. The steady case's backward/forward mismatch is recorded under follow-ups,
+    not as an error.
 - question:
 - handled:
   - in-session: 2026-12-18 task A5A-SUB assigned by the operator (Matt) through the coordinating
