@@ -151,7 +151,7 @@ Outputs land under `io.output_uri`:
 
 | File | Contents |
 | --- | --- |
-| `footprints.zarr` | the 5-D footprint store, written one batch at a time as each finishes |
+| `footprints.zarr` | the 5-D footprint store, written one batch at a time as each finishes; with `output_grid.footprint_subsets: K` (off by default, task A7) also the 6-D `footprint_subset` (a `subset` axis after `release`) and `subset_n_particles`, for particle-noise standard errors (README "Outputs") |
 | `endpoint_particles.parquet` | final particle states |
 | `trajectory_diagnostics.parquet` | per-step ensemble diagnostics |
 | `run_metadata.json` | provenance, a copy of the config, timings, escape counts, any memory-guard report |
