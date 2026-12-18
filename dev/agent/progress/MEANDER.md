@@ -194,7 +194,13 @@
     alike than separate runs, in at least one release, and the standard errors may be too
     small by a factor this study did not measure. Results of 10 standard errors or more do not
     hang on it; results of 2–4 standard errors should not be read as resolved. The test that
-    would have measured it was queued and not run (not done, below).
+    would have measured it on the GPU was queued and not run (not done, below). A CPU test did
+    finish (dynamic path; 6 runs with different global seeds × 8 members × 25,000 particles,
+    that release only, 4 h; `outputs/agents/MEANDER/real/runlevel_mhd_night_cpu/`): the
+    members scatter by 0.47% (receptor cell), 1.09% (ring 1), 1.05% (rings 2–3), and the run
+    means scatter as independent members predict (variance ratios 1.1, 0.2, 0.5). So on the
+    CPU path members are independent samples, and ring 1's scatter is 0.54% at 100,000
+    particles; the five GPU members' 0.055% is ten times smaller than that.
 - docs: `docs/VALIDATION.md` §3 (new subsection with every table; two rows in the test
   inventory); `docs/turbulence.md` §7 (what the zero start costs); `docs/physics.md`
   approximations table (one row). STATUS.md is not touched: its test count is a measurement

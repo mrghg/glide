@@ -1534,7 +1534,11 @@ made wider:
   15 January the zero-start ring sums of two separate runs (seeds 1 and 2) agree
   with the five members of seed 11 in 38 of 40 comparisons, but in ring 1 of
   Mace Head by night the members agree to 0.055% while the two separate runs
-  lie +0.48% and −0.52% from them. For the paired changes the one separate
+  lie +0.48% and −0.52% from them. On the CPU (dynamic path) six runs of that
+  release, eight members of 25,000 particles each, show members scattering as
+  separate runs do, by 1.09% in that ring, which is 0.54% at 100,000 particles:
+  what the separate GPU runs show, and ten times what the GPU members show.
+  For the paired changes the one separate
   pair (seed 1) against the five members gives a root mean square of 1.63
   member standard deviations over 64 cells where 1.41 is expected, and 6 cells
   beyond the 95% level where 3 are expected. So the standard errors of the
