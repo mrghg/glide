@@ -65,10 +65,11 @@
       coupled, r 0.2: the interface coin is not coupled and crossings drive this case). Only 19% of
       backward particles reach the boundary layer in 12 h (through the floor-set transmission,
       σ_min/σ_FT). Not resolved as a model of the effect at this precision. It shows something
-      else instead: backward against forward (12-h residence; V_R·b / V_S·f) is **1.225 ± 0.030 at
-      32 and 1.090 ± 0.025 at 128**; the forward run (surface to above h) moves by −10% between 32 and
-      128 while the backward moves by −0.8% (measured). The exchange across a stable top through the
-      σ_w floor is not converged at 128 in the upward direction (see incidents/follow-ups).
+      else instead: backward against forward (12-h residence; V_R·b / V_S·f; forward 4 x 25k)
+      is **1.215 ± 0.023 at 32 and 1.101 ± 0.021 at 128**; the forward run (surface to above h)
+      moves by −8.7% between 32 and 128 while the backward moves by −0.8% (measured). With the
+      half kick the ratio is 1.059 ± 0.020 and 1.029 ± 0.019 (`item2f/steady_recip.md`; see
+      follow-ups).
     - *Moving h* (the hourly TAC night, h falling through the inlet height in forward time; t_r
       06 UTC, 12 h back; 4 x 25k, coupled to 256, seed 1): 0-40 m residence against 256, paired:
       **16: +4.70% ± 0.07%, 32: +2.13% ± 0.06%, 64: +0.86% ± 0.06%, 128: +0.25% ± 0.06%**
