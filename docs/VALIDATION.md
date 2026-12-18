@@ -37,7 +37,7 @@ GLIDE_SLOW_TESTS=1 .venv/bin/python -m pytest -q   # also the slow full-strength
 Tests marked slow (minutes each on CPU) are skipped unless `GLIDE_SLOW_TESTS=1`
 is set; they are full-strength versions of default-suite gates (§4).
 
-**971 tests on `main` at ee2e7a1 (18 Dec 2026): 939 passed and 32 skipped (the slow tier, and tests that need local meteorology or the DATEM and ETEX data), 42 minutes on 16 CPU threads, no network access.** The statement-coverage figure (90%) dates from an earlier, smaller suite and has not been remeasured.
+**971 tests on `main` at ee2e7a1 (18 Dec 2026): 939 passed and 32 skipped (the slow tier, and tests that need local meteorology or the DATEM and ETEX data), 42 minutes on 16 CPU threads, no network access.** Task A7 adds 59 (1030 on its branch: 994 passed, 36 skipped, in a worktree without two of the local data links; the CUDA test of `test_footprint_subsets.py` skips without a GPU). The statement-coverage figure (90%) dates from an earlier, smaller suite and has not been remeasured.
 End-to-end tests use synthetic meteorology through `AnalyticMetReader`, so
 nothing depends on remote ERA5 or on the restricted validation datasets. Tests
 share no state and run order is irrelevant. Stochastic tests are seeded.
