@@ -3,11 +3,12 @@
 free-troposphere variant and the January 2024 store only.
 
     PYTHONPATH=src python scripts/validation/grid_sensitivity/run_grid.py OUT_DIR \
-        --variant closure|ref40|const [--levels N | --levels-file F --grid-name G] [run_realmet options]
+        --variant closure|ref40|const|noconv [--levels N | --levels-file F --grid-name G] [run_realmet options]
 
 - ``closure``: production (the hook is not installed);
 - ``ref40``: the closure's fields from the 40-level grid, interpolated to the run's grid;
-- ``const``: K = 0.1 m2 s-1, T_L = 100 s above the boundary layer.
+- ``const``: K = 0.1 m2 s-1, T_L = 100 s above the boundary layer;
+- ``noconv``: production with ``convection.scheme: none`` (step 4).
 
 The met windows come from A5's cache (read only); a window not there is read from
 the store and saved under ``--own-cache`` (never into A5's directory). The
@@ -71,9 +72,12 @@ def install_two_level_cache(a5: Path, own: Path) -> dict:
     return stats
 
 
+TAGS = {"closure": "", "ref40": "ftref40", "const": "ftconst", "noconv": "noconv"}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    ap.add_argument("--variant", choices=("closure", "ref40", "const"), required=True)
+    ap.add_argument("--variant", choices=tuple(TAGS), required=True)
     ap.add_argument("--own-cache", type=Path, default=OWN_CACHE)
     ap.add_argument("--levels-file", type=Path, default=None,
                     help="JSON list of AGL heights (m): an explicit grid, named by --grid-name")  # fmt: skip
@@ -84,7 +88,7 @@ def main(argv: list[str] | None = None) -> int:
     stats = install_two_level_cache(A5_CACHE, args.own_cache)
     run_realmet.install_met_cache = lambda d: stats  # the two-level cache above
     used: list[str] = []
-    if args.variant != "closure":
+    if args.variant in ("ref40", "const"):
         from lpdm.turbulence.hanna import HannaScheme
 
         if args.variant == "ref40":
@@ -108,19 +112,40 @@ def main(argv: list[str] | None = None) -> int:
 
         run_realmet.build_config = build_config
         rest = [*rest, "--levels", args.grid_name or "custom"]
-    tag = {"closure": "", "ref40": "ftref40", "const": "ftconst"}[args.variant]
+    if args.variant == "noconv":  # production otherwise; the configuration's own switch
+        prev_build = run_realmet.build_config
+
+        def build_config_noconv(a, out):
+            cfg = prev_build(a, out)
+            cfg["convection"] = {"scheme": "none"}
+            return cfg
+
+        run_realmet.build_config = build_config_noconv
+    seen: dict = {}
+    last_build = run_realmet.build_config
+
+    def build_config_seen(a, out):
+        cfg = last_build(a, out)
+        seen["convection"] = cfg["convection"]
+        seen["vertical_levels"] = cfg["met_domain"]["vertical_levels"]
+        return cfg
+
+    run_realmet.build_config = build_config_seen
+    tag = TAGS[args.variant]
     if tag:
         rest = [*rest, "--tag", tag]
     rest = [*rest, "--met-cache", str(args.own_cache)]
     out = Path(rest[0])
     rc = run_realmet.main(rest)
-    if rc == 0:
+    if rc == 0 and "--prefetch" not in rest:
         recs = sorted(out.glob("realmet_*.json"), key=lambda p: p.stat().st_mtime)
         rec_path = recs[-1]
         rec = json.loads(rec_path.read_text())
         rec["a5a_grid"] = {"variant": args.variant, "store": JAN_STORE,
                            "met_cache": stats, "reference_windows": sorted(set(used)),
-                           "levels_file": str(args.levels_file) if args.levels_file else None}  # fmt: skip
+                           "levels_file": str(args.levels_file) if args.levels_file else None,
+                           "convection": seen.get("convection"),
+                           "vertical_levels": seen.get("vertical_levels")}  # fmt: skip
         common.write_record(rec_path, rec)
         print(
             f"{rec_path.name}: variant {args.variant}, cache {stats}, "

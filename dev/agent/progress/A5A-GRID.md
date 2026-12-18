@@ -34,7 +34,8 @@
 - handoff:
 - proposed follow-ups:
 - reference issues: none so far
-- incidents: none so far
+- incidents:
+  - (GLIDE, convection) `EmanuelReducedConvection._redistribute_particles` places a mover uniformly in [z(dest−1), z(dest)], the interval below its destination level, while the layer masses and the host-layer assignment are centred on the levels (FLEXPART `redist` places it between the half levels). Effect: a well-mixed ensemble is not kept well mixed; one hourly event raises the 0–40 m share in a firing column by +3.9% to +4.8% depending on the grid (measured offline, `offline/conv_grids.json`); `docs/convection.md` says "within the destination layer". The tests check stationarity of the layer masses under the matrix, not of particle positions after placement, so nothing caught it. Caught by reading the code while looking for grid-level dependence (this task). Not fixed here.
 - question:
 - handled:
   - in-session: 2026-12-18 the operator (via the coordinating session) assigned A5a item 5
@@ -86,3 +87,66 @@ is expected up to ~160 levels aloft. Hence the prediction: the closure's fields 
 to 80 to 160 levels, mostly above 5 km and in a small volume fraction, and change little from
 160 to 240. If that holds, the closure could explain part of the 40 → 160 difference but not
 steps that *grow* from 120 → 160 → 240; the particle runs (variants (a) and (b)) are the test.
+
+## Step 1 result: the closure's fields offline (no particle run)
+
+*Measured* with `scripts/validation/grid_sensitivity/ft_offline.py` on A5's saved windows (9
+windows, every 6 h from 2024-01-15 13 UTC to 2024-01-17 13 UTC, all 65,341 columns of the met
+box, points above the column's ERA5 `blh` only), record
+`outputs/agents/A5A-GRID/offline/ft_closure_grids.json`. K is what a particle sees,
+(lerp σ_w)² · lerp T_Lw, on a common 10 m height axis. Cells: mean K (m² s⁻¹) averaged over the
+windows, with the share of points more than 5% above the 0.1 floor in brackets.
+
+| grid | 0–1 km | 1–2 km | 2–5 km | 5–9 km | 9–14 km | h to h+300 m | h+300 m to h+1 km | ∫K dz above h (m³ s⁻¹) |
+|---|---|---|---|---|---|---|---|---|
+| 40 | 0.224 (1.7%) | 0.120 (1.0%) | 0.102 (0.4%) | 0.101 (1.2%) | 0.101 (4.3%) | 0.145 (1.5%) | 0.155 (1.3%) | 1396 |
+| 80 | 0.278 (1.4%) | 0.145 (0.6%) | 0.121 (0.3%) | 0.126 (0.5%) | 0.108 (1.4%) | 0.173 (0.9%) | 0.189 (0.9%) | 1627 |
+| 160 | 0.306 (1.3%) | 0.165 (0.4%) | 0.140 (0.2%) | 0.150 (0.3%) | 0.138 (0.5%) | 0.195 (0.7%) | 0.212 (0.7%) | 1960 |
+| 240 | 0.315 (1.2%) | 0.172 (0.4%) | 0.148 (0.2%) | 0.159 (0.3%) | 0.150 (0.4%) | 0.202 (0.7%) | 0.220 (0.7%) | 2089 |
+
+Reading (*derived* from the table): the prediction holds in form. K sits at the 0.1 floor at
+98–99.8% of free-troposphere points on every grid; the mean is carried by thin sub-critical
+layers. Mean K rises with refinement and the increments shrink: just above h (h to h+300 m),
++0.028 ± 0.002 (40→80), +0.022 ± 0.002 (80→160), +0.007 ± 0.001 (160→240) m² s⁻¹ (mean ±
+standard error over the 9 windows, paired by window). Aloft (above 5 km, where 80 levels is
+still coarser than ERA5) the change continues to 240 but also slows. Nothing in the closure's
+fields grows from 160 to 240; its change there is a third of the 80→160 change, while A5's
+footprint step at Mace Head is +0.40% (160→240) against +0.53% (80→160, A5's two steps
+combined). *Argued:* the closure's grid dependence is real but converging, and on its own is not
+expected to explain a step that does not shrink. The particle runs (variants (a), (b)) are the
+test.
+
+## Step 4 (started early, offline): the convection scheme's use of levels
+
+The CPU smoke log shows Emanuel convection displacing 15–18% of particles per hour in a
+January case, so the convection scheme is the next candidate that works on grid levels. Read
+from `src/lpdm/convection/emanuel.py`: (i) the layer masses are centred on the levels
+(`_layer_masses_per_area`: half-way to each neighbour), and a particle's host layer is its
+nearest level, but (ii) `_redistribute_particles` places a mover uniformly between level
+`dest−1` and level `dest`, i.e. in the interval *below* its destination level, not in the cell
+the layer mass describes (and at exactly z = 0 when `dest = 0`); FLEXPART's `redist`
+(`conv_mod.f90`) places it between the half levels around the destination level. (iii) The
+detrainment weights are linear in level *index* between LCL and LNB (`_detrainment_weights`),
+so the detrainment profile in height changes with the grid's stretching; the stretched grids'
+near-uniform region grows from ~67 m (40 levels) to ~800 m (240 levels).
+
+*Measured* with `scripts/validation/grid_sensitivity/conv_offline.py`
+(`outputs/agents/A5A-GRID/offline/conv_grids.json`): in up to 400 firing columns per window in a
+box around the receptors (lon −20..10, lat 45..62; 9 windows), 8,000 particles per column placed
+in proportion to air mass, moved once (one hour) with the production backward matrices and
+`_redistribute_particles`. The 0–40 m count after / before − 1, mean ± standard error over the 9
+windows:
+
+| grid | production placement | placed in the layer-mass cell (computed in the script) | 40–200 m, production | particles moved |
+|---|---|---|---|---|
+| 40 | +4.84% ± 0.27% | +0.35% ± 0.09% | +2.48% | 3.2% |
+| 80 | +4.35% ± 0.21% | +0.34% ± 0.07% | +1.82% | 5.1% |
+| 160 | +3.90% ± 0.21% | +0.20% ± 0.07% | +1.55% | 7.4% |
+| 240 | +3.87% ± 0.15% | +0.21% ± 0.09% | +1.44% | 8.7% |
+
+The share of firing columns (73%) and the cloud-base flux (0.0110 → 0.0108 kg m⁻² s⁻¹) hardly
+change with the grid. So the redistribution is not well mixed at the particle level: one hourly
+event raises a well-mixed ensemble's 0–40 m share by ~4–5% in a firing column, and by less on
+finer grids (*measured*, offline). This is a defect candidate (incidents), flagged, not fixed.
+Whether it, or the index-linear detrainment, carries the footprint's grid dependence is for the
+particle runs (`noconv` variant: production with `convection.scheme: none`).
