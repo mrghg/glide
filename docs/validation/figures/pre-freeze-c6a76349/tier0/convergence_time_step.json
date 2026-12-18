@@ -6,8 +6,8 @@
   "image": "convergence_time_step.png",
   "physics_tag": "pre-freeze-c6a76349",
   "config_hash": "d4b8b515e7",
-  "git_rev": "ecd448543bb7f90d07f83f87c12ef7e1b1c5c838",
-  "created": "2026-12-18T13:40:04Z",
+  "git_rev": "94aaa0467a0d4bc9e62b3c08c9fbaf116c41151f",
+  "created": "2026-12-18T13:41:06Z",
   "config": {
     "figure": "convergence_time_step",
     "src_tree": "b8835ced5dbdd1c0978405fbea0044633ea885d7",

@@ -135,7 +135,10 @@ def _verdict(g: dict) -> str:
         return "no data"
     if g["verdict"] == "cannot be evaluated":
         return "rate: cannot be evaluated"
-    return f"rate {g['slope']:+.2f} ± {g['slope_se']:.2f}: {g['verdict']}"
+    lo, hi = g["allowed"]
+    # as in the report: a slope that rounds onto a bound is printed with a third decimal
+    nd = 3 if min(abs(g["slope"] - lo), abs(g["slope"] - hi)) < 0.01 else 2
+    return f"rate {g['slope']:+.{nd}f} ± {g['slope_se']:.{nd}f}: {g['verdict']}"
 
 
 def time_step(summary: dict, root: Path, tag: str) -> Path:
