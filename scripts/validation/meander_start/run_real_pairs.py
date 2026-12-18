@@ -2,7 +2,7 @@
 
     PYTHONPATH=src python scripts/validation/meander_start/run_real_pairs.py OUT_DIR \
         --seed S --start zero|stationary [--date 2024-01-15] [--hours 24] \
-        [--n-particles N] [--members K] [--device cuda|cpu] [--keep-store]
+        [--n-particles N] [--members K] [--grid europe|fine] [--device cuda|cpu] [--keep-store]
     PYTHONPATH=src python scripts/validation/meander_start/run_real_pairs.py \
         --table|--summary DIR [DIR ...]
 
@@ -13,7 +13,9 @@ Hanna with the meander, Emanuel convection, the EUROPE output grid) with
 - four releases of one hour on ``--date``: Mace Head (10 m) and Tacolneston
   (185 m; the site of ``configs/ab_multisite_perf.yaml``), each at 02:00 UTC
   (night) and 13:00 UTC (day), followed ``--hours`` backward;
-- hourly time-ago bins;
+- hourly time-ago bins, on the configuration's output grid or, with ``--grid
+  fine``, on cells of about 2.7 × 2.8 km over the British Isles (use a separate
+  OUT_DIR: the two are never pooled);
 - the meander velocities started at zero (production) or, with ``--start
   stationary``, from N(0, σ_m²) at each particle's first step (the private
   ``HannaScheme._meander_stationary_start``; no configuration key).
@@ -62,6 +64,13 @@ RELEASE_HOURS = {"night": 2, "day": 13}
 RINGS = {"receptor cell": (0, 0), "ring 1": (1, 1), "rings 2–3": (2, 3), "rings 4–10": (4, 10),
          "beyond 10": (11, 10**9), "total": (0, 10**9)}  # fmt: skip
 STARTS = ("zero", "stationary")
+# Output grids: the configuration's own (EUROPE, cells of 0.352° × 0.234°, about
+# 23 × 26 km at the sites) and a fine one over the British Isles, cells of 0.04° ×
+# 0.025° (about 2.7 × 2.8 km), to see the first kilometres at real σ_m.
+GRIDS = {
+    "europe": None,
+    "fine": {"lon_bounds": [-14.0, 6.0], "lat_bounds": [49.0, 57.0], "n_x": 500, "n_y": 320},
+}
 
 
 def build_config(args: argparse.Namespace, out: Path):
@@ -98,6 +107,7 @@ def build_config(args: argparse.Namespace, out: Path):
     }
     cfg["batch"] = {"max_releases_per_batch": len(samples)}
     cfg["output_grid"] |= {"n_time_bins": args.hours, "time_bin_seconds": 3600}
+    cfg["output_grid"] |= GRIDS[args.grid] or {}
     cfg["memory"] |= {"met_cache_max_hours": 8, "log_every_steps": 500}
     return RunConfig.model_validate(cfg)
 
@@ -213,9 +223,12 @@ def load_pairs(dirs: list[Path]) -> dict[str, dict]:
             r = json.loads(p.read_text())
             a = r["args"]
             recs[(a["date"], int(a["seed"]), int(a.get("members", 1)), a["start"])] = r
-    shapes = {(r["args"]["n_particles"], r["args"]["hours"]) for r in recs.values()}
+    shapes = {
+        (r["args"]["n_particles"], r["args"]["hours"], r["args"].get("grid", "europe"))
+        for r in recs.values()
+    }
     if len(shapes) > 1:
-        raise ValueError(f"runs with different particle counts or lengths mixed: {shapes}")
+        raise ValueError(f"runs with different particle counts, lengths or grids mixed: {shapes}")
     out: dict[str, dict] = {}
     for date in sorted({k[0] for k in recs}):
         runs = sorted(
@@ -240,6 +253,7 @@ def load_pairs(dirs: list[Path]) -> dict[str, dict]:
         out[date] = {
             "pairs": labels,
             "n_particles": recs[(date, *runs[0], "zero")]["args"]["n_particles"],
+            "grid": recs[(date, *runs[0], "zero")]["args"].get("grid", "europe"),
         }
         for base, per_ring in stacks.items():
             out[date][base] = {
@@ -248,17 +262,20 @@ def load_pairs(dirs: list[Path]) -> dict[str, dict]:
     return out
 
 
+META = ("pairs", "n_particles", "grid")
+
+
 def table(dirs: list[Path], n_bins: int = 6) -> str:
     lines = []
     for date, by_rel in load_pairs(dirs).items():
-        first = next(v for k, v in by_rel.items() if k not in ("pairs", "n_particles"))
+        first = next(v for k, v in by_rel.items() if k not in META)
         lines += [
             f"## {date}: {first['total'][0].shape[0]} pairs ({'; '.join(by_rel['pairs'])}), "
-            f"{by_rel['n_particles']:,} particles per release sample",
+            f"{by_rel['n_particles']:,} particles per release sample, {by_rel['grid']} grid",
             "",
         ]
         for rel, rings in by_rel.items():
-            if rel in ("pairs", "n_particles"):
+            if rel in META:
                 continue
             total_z = rings["total"][0].sum(axis=1)
             lines += [
@@ -309,11 +326,11 @@ def summary(dirs: list[Path], n_bins: int = 6) -> str:
 
     lines = []
     for date, by_rel in load_pairs(dirs).items():
-        rels = [k for k in by_rel if k not in ("pairs", "n_particles")]
+        rels = [k for k in by_rel if k not in META]
         n_pairs = by_rel[rels[0]]["total"][0].shape[0]
         lines += [
             f"{date}: {n_pairs} pairs ({'; '.join(by_rel['pairs'])}), "
-            f"{by_rel['n_particles']:,} particles per release sample. "
+            f"{by_rel['n_particles']:,} particles per release sample, {by_rel['grid']} grid. "
             "(stationary − zero)/zero ± one standard error (share of the release's footprint):",
             "",
             "| region | " + " | ".join(rels) + " |",
@@ -367,6 +384,7 @@ def main(argv: list[str] | None = None) -> int:
         default=1,
         help="independent samples of every release in one run (release seeds seed + index)",
     )
+    ap.add_argument("--grid", choices=sorted(GRIDS), default="europe")
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--keep-store", action="store_true")
     ap.add_argument(
