@@ -541,20 +541,29 @@ step), same seed and same other random draws as the zero start:
   ([physics.md](physics.md), known limitations: single crossings).
 - **Real meteorology, paired runs** (`scripts/validation/meander_start/run_real_pairs.py`;
   Mace Head 10 m and Tacolneston 185 m, a night and a day hour, January 2024,
-  five to seven paired samples of 100,000 particles per release). On the output
-  grid of the shipped configurations (cells of about 23 × 26 km) the 0–40 m
-  footprint summed over ages changes by less than 0.2% in the receptor's cell
-  and in every ring of cells around it on an ordinary day (15 January). On the
-  night of the month's largest $\sigma_m$ at Tacolneston (5 January: 0.45–0.68
-  m s⁻¹ in 2–5 m s⁻¹ of wind) the receptor's cell gains 0.49% ± 0.04%, and hourly
-  cells holding up to 2% of the footprint change by 1–3%. On cells of about
-  2.8 km the same night gives +2.1% ± 0.1% in the first ring around the receptor
-  and −1.0% ± 0.05% in the next two.
+  five or six paired samples of 100,000 particles per release; 0–40 m footprint
+  summed over ages).
+  - *Sums over rings of cells around the receptor* hide most of the change,
+    because the cells under the plume's axis and those beside it change in
+    opposite senses. On the output grid of the shipped configurations (cells of
+    about 23 × 26 km) every ring is within 0.2% on an ordinary day (15 January);
+    the largest change is +0.49% ± 0.04%, in Tacolneston's own cell on the
+    night of the month's largest $\sigma_m$ there (5 January: 0.45–0.68 m s⁻¹ in
+    2–5 m s⁻¹ of wind).
+  - *Single cells of the shipped grid*: on that night the twelve cells holding
+    40% of Tacolneston's footprint change by 2.0% root mean square (standard
+    errors 0.3%), about −1% along the plume and up to +6.2% ± 0.3% beside it.
+    The day's other three releases, and 15 January in blocks of 25 km, show at
+    most 0.35% beyond their noise.
+  - *Single cells of 2.8 km*: on the ordinary day the cells with at least 0.5%
+    of the footprint change by 1.0–1.5% root mean square at three of the four
+    releases (0.3% at the fourth), and single cells by up to 5%.
 
-So the zero start is at or below half a per cent on grids of tens of kilometres,
-and matters where the output cells or the sources are not much wider than
-$\sigma_m\tau_m$ and $\sigma_m$ is large beside the wind. Production starts the
-meander at zero. The tables are in
+So the zero start costs little on cells of tens of kilometres on ordinary days,
+and one to several per cent per cell where the cells or the plume are not much
+wider than $\sigma_m\tau_m$: on kilometre-scale grids, and on the shipped grid
+when $\sigma_m$ is large and the plume narrow. Production starts the meander at
+zero. The tables are in
 [VALIDATION.md §3](VALIDATION.md#how-the-meander-velocities-start--test_reciprocity_meanderpy);
 the options are in `dev/agent/progress/MEANDER.md`.
 

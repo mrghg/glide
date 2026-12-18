@@ -1421,6 +1421,19 @@ about 29 km from the receptor):
 
 Hourly cells (receptor cell, ring 1, rings 2–3 and the total, time-ago bins 0–5, cells with at least 0.2% of the footprint): 43 cells, 18 beyond 2 standard errors and 12 beyond 3 (about 5 and 2 expected with no effect, from Student's t with 4 degrees of freedom); largest change TAC_night, ring 1, bin 1: +3.94% ± 0.23%.
 
+2024-01-15: 5 pairs (seed 11 × 5 members), 100,000 particles per release sample, fine grid. (stationary − zero)/zero ± one standard error (share of the release's footprint):
+
+| region | MHD_night | TAC_night | MHD_day | TAC_day |
+|---|---|---|---|---|
+| receptor cell | +0.03% ± 0.01% (14.7%) | −0.00% ± 1.11% (0.0%) | −0.13% ± 0.00% (18.7%) | +5.29% ± 0.45% (0.0%) |
+| ring 1 | −0.02% ± 0.04% (6.3%) | +0.01% ± 0.07% (0.3%) | +0.40% ± 0.01% (5.6%) | −0.30% ± 0.03% (1.9%) |
+| rings 2–3 | −0.11% ± 0.04% (7.6%) | +0.02% ± 0.04% (1.7%) | +0.06% ± 0.03% (5.6%) | +0.13% ± 0.02% (3.6%) |
+| rings 4–10 | −0.07% ± 0.02% (15.9%) | +0.03% ± 0.01% (6.8%) | −0.14% ± 0.03% (12.2%) | +0.07% ± 0.06% (7.9%) |
+| beyond 10 | +0.02% ± 0.04% (55.5%) | +0.05% ± 0.01% (91.3%) | −0.07% ± 0.04% (57.9%) | −0.04% ± 0.06% (86.5%) |
+| total | −0.01% ± 0.02% (100.0%) | +0.05% ± 0.01% (100.0%) | −0.05% ± 0.02% (100.0%) | −0.03% ± 0.05% (100.0%) |
+
+Hourly cells (receptor cell, ring 1, rings 2–3 and the total, time-ago bins 0–5, cells with at least 0.2% of the footprint): 42 cells, 14 beyond 2 standard errors and 8 beyond 3 (about 5 and 2 expected with no effect, from Student's t with 4 degrees of freedom); largest change MHD_day, ring 1, bin 0: +0.58% ± 0.05%.
+
 Tacolneston, night of 5 January, fine grid, by hourly time-ago bin:
 
 | region | bin 0 | bin 1 | bin 2 | bin 3 | bin 4 | bin 5 |
@@ -1430,28 +1443,96 @@ Tacolneston, night of 5 January, fine grid, by hourly time-ago bin:
 | rings 2–3 | −0.72% ± 0.06% (3.6%) | −1.21% ± 0.08% (4.1%) | — | — | — | — |
 | total | −0.01% ± 0.04% (6.8%) | −0.09% ± 0.05% (16.9%) | +0.15% ± 0.08% (13.5%) | −0.15% ± 0.07% (16.3%) | −0.04% ± 0.03% (12.1%) | −0.03% ± 0.11% (7.8%) |
 
+**Single cells.** A ring sums the cells around the receptor, so a plume that is
+too narrow shows in it only by its ends: the cells under the axis and the cells
+beside it change in opposite senses and cancel. `run_real_pairs.py --cells`
+reads the stores kept from the paired runs and compares single output cells
+(0–40 m, all ages summed), for the cells that each hold at least 0.5% of the
+release's footprint: the root mean square of the paired change
+$d$ = (stationary − zero)/zero over those cells, the root mean square of its
+standard errors, and the part of the first beyond the second. `jan05` and
+`jan22` are the shipped grid; the `fine` directories are the 2.8 km grid, also
+summed in blocks of 3 × 3 (8 km) and 9 × 9 cells (25 km, about the shipped
+grid's cell; shares are then of the footprint inside the fine grid's domain).
+
+jan05: 5 pairs with kept stores. Cells holding at least 0.5% of the release's 0–40 m footprint (zero start, all ages); d = (stationary − zero)/zero of one cell. With no effect, 12% of cells would lie beyond 2 standard errors and 4% beyond 3 (Student's t, 4 degrees of freedom).
+
+| release | cells summed | cells | their share | rms d | rms s.e. | rms d beyond noise | beyond 2 s.e. | beyond 3 s.e. | largest d ± s.e. (share) |
+|---|---|---|---|---|---|---|---|---|---|
+| MHD_night | 1 × 1 | 60 | 90% | 0.33% | 0.30% | 0.14% | 10 | 5 | −1.16% ± 0.44% (0.8%) |
+| TAC_night | 1 × 1 | 12 | 40% | 2.00% | 0.32% | 1.98% | 9 | 7 | +6.18% ± 0.29% (1.4%) |
+| MHD_day | 1 × 1 | 60 | 92% | 0.23% | 0.24% | 0.00% | 4 | 0 | −0.87% ± 0.45% (1.1%) |
+| TAC_day | 1 × 1 | 57 | 87% | 0.36% | 0.57% | 0.00% | 5 | 1 | −1.07% ± 0.28% (2.0%) |
+
+jan15_fine: 5 pairs with kept stores. Cells holding at least 0.5% of the release's 0–40 m footprint (zero start, all ages); d = (stationary − zero)/zero of one cell. With no effect, 12% of cells would lie beyond 2 standard errors and 4% beyond 3 (Student's t, 4 degrees of freedom).
+
+| release | cells summed | cells | their share | rms d | rms s.e. | rms d beyond noise | beyond 2 s.e. | beyond 3 s.e. | largest d ± s.e. (share) |
+|---|---|---|---|---|---|---|---|---|---|
+| MHD_night | 1 × 1 | 30 | 58% | 1.51% | 0.34% | 1.47% | 21 | 19 | +4.60% ± 0.49% (0.7%) |
+| MHD_night | 3 × 3 | 30 | 81% | 0.38% | 0.27% | 0.26% | 7 | 4 | +1.28% ± 0.30% (0.9%) |
+| MHD_night | 9 × 9 | 16 | 98% | 0.12% | 0.13% | 0.00% | 3 | 0 | +0.26% ± 0.27% (5.0%) |
+| TAC_night | 1 × 1 | 7 | 5% | 0.29% | 0.07% | 0.28% | 4 | 4 | −0.49% ± 0.04% (0.8%) |
+| TAC_night | 3 × 3 | 26 | 24% | 0.34% | 0.36% | 0.00% | 2 | 1 | −0.92% ± 0.26% (0.5%) |
+| TAC_night | 9 × 9 | 60 | 94% | 0.36% | 0.50% | 0.00% | 3 | 0 | +1.03% ± 0.72% (0.8%) |
+| MHD_day | 1 × 1 | 34 | 51% | 1.31% | 0.51% | 1.20% | 17 | 14 | +5.01% ± 0.13% (0.5%) |
+| MHD_day | 3 × 3 | 32 | 81% | 0.47% | 0.43% | 0.17% | 8 | 4 | −0.89% ± 0.21% (3.2%) |
+| MHD_day | 9 × 9 | 20 | 99% | 0.34% | 0.32% | 0.12% | 2 | 1 | −0.82% ± 0.50% (1.2%) |
+| TAC_day | 1 × 1 | 11 | 10% | 1.03% | 0.20% | 1.01% | 8 | 8 | −1.99% ± 0.10% (0.5%) |
+| TAC_day | 3 × 3 | 17 | 22% | 0.45% | 0.27% | 0.36% | 4 | 2 | −1.24% ± 0.28% (0.5%) |
+| TAC_day | 9 × 9 | 62 | 91% | 0.70% | 0.61% | 0.35% | 6 | 4 | +3.02% ± 0.49% (0.8%) |
+
+Tacolneston, night of 5 January, shipped grid: the twelve cells with the largest
+share. The backward plume runs east and then south-east. With the stationary
+start the cells along it lose about 1% and the cell beside it at (+39, −15)
+gains 6%; four more cells on its sides, each with 0.3–0.5% of the footprint and
+so below this table, gain 2–5% (± 0.5–0.9%). That is the pattern of a plume
+made wider:
+
+| east | north | share | d ± s.e. |
+|---|---|---|---|
+| +15 | +11 | 13.5% | −0.18% ± 0.07% |
+| +39 | +11 | 7.1% | −1.07% ± 0.11% |
+| +63 | −15 | 4.5% | −1.41% ± 0.20% |
+| +63 | +11 | 3.5% | −0.92% ± 0.24% |
+| −9 | +11 | 2.9% | +0.49% ± 0.04% |
+| +63 | −41 | 2.0% | −0.31% ± 0.22% |
+| +87 | −15 | 1.5% | −0.92% ± 0.23% |
+| +39 | −15 | 1.4% | +6.18% ± 0.29% |
+| +87 | −41 | 1.2% | −1.22% ± 0.34% |
+| +63 | −67 | 1.0% | −0.36% ± 0.48% |
+| +87 | −67 | 0.8% | −1.62% ± 0.59% |
+| +63 | −93 | 0.6% | −0.73% ± 0.46% |
+
 **Reading.**
 
 - The zero start under-disperses the meander by a known amount: a displacement
   variance $(\sigma_m\tau_m)^2(1 - e^{-t/\tau_m})^2$ is missing in each
-  horizontal direction. With the stationary start the backward run reproduces
-  a forward run whose meander is stationary, in every row tested.
-- On the shipped output grid, in ordinary conditions, nothing is resolved:
-  on 15 January every ring sum is within 0.2% and the hourly cells scatter as
-  chance would have them (22 January is still running). The start shows where $\sigma_m$ is large
-  beside the wind: on the night of 5 January at Tacolneston (the month's
-  largest $\sigma_m$ there, 2–5 m s⁻¹ of wind, a boundary layer of 160–540 m)
-  the receptor's cell gains 0.49% ± 0.04% summed over ages, and hourly cells
-  that hold up to 2% of the footprint change by 1–3%; at Mace Head the same
-  night ring 1 loses 0.30% ± 0.03%.
-- On cells of about 2.8 km the same night gives +2.1% ± 0.1% in ring 1 and
-  −1.0% ± 0.05% in rings 2–3 at Tacolneston, and changes within 0.35% at Mace
-  Head. (The +33% in Tacolneston's own cell is on less than 0.05% of the
-  footprint: few particles from 185 m reach the lowest 40 m within 1.4 km.)
-  The same cells on 15 January are still running.
-- So the cost grows with $\sigma_m\tau_m$ against the cell size and with
-  $\sigma_m$ against the wind speed. Standard errors here come from 5 to 7
-  pairs, so a 95% interval is about ±2.6 standard errors, not ±2.
+  horizontal direction, from the first hour on and for the rest of the run.
+  With the stationary start the backward run reproduces a forward run whose
+  meander is stationary, in every row tested.
+- Sums over rings of cells hide most of it. On the shipped grid they change by
+  less than 0.2% on an ordinary day (15 January); the largest ring
+  change is +0.49% ± 0.04%, in Tacolneston's own cell on the night of
+  5 January.
+- Single cells show it. On the shipped grid, on the night of 5 January at
+  Tacolneston (the month's largest $\sigma_m$ there, 2–5 m s⁻¹ of wind, a
+  boundary layer of 160–540 m), the twelve cells that hold 40% of the footprint
+  change by 2.0% root mean square (standard errors 0.3%): about −1% along the
+  plume and up to +6.2% ± 0.3% beside it. The other three releases of that day
+  show at most 0.14% beyond their noise. On 15 January, in blocks of
+  25 km, at most 0.35% beyond the noise.
+- On cells of 2.8 km an ordinary day is enough: on 15 January the cells with at
+  least 0.5% of the footprint change by 1.0–1.5% root mean square at Mace Head
+  (night and day) and at Tacolneston by day, 0.3% at Tacolneston by night, and
+  single cells by up to 5%. In blocks of 8 km that falls to 0.2–0.4%.
+- So the cost is set by $\sigma_m\tau_m$ (0.1–0.2 km usually, about 1 km in the
+  top per cent of $\sigma_m$) against the width of the plume and of the cells:
+  under the noise of these runs for cells of 25 km on ordinary days, one to
+  several per cent per cell on kilometre-scale grids, and on the shipped grid
+  when $\sigma_m$ is large and the plume narrow.
+- Standard errors here come from 5 or 6 pairs, so a 95% interval is about ±2.6
+  standard errors, not ±2; the counts beyond 2 and 3 standard errors are given
+  with what chance alone would produce.
 - Production starts the meander at zero. Whether to start it from
   $N(0, \sigma_m^2)$ is a decision for the physics freeze; the options are in
   `dev/agent/progress/MEANDER.md`.
@@ -1459,7 +1540,8 @@ Tacolneston, night of 5 January, fine grid, by hourly time-ago bin:
 Reproduce: `run_synthetic.py OUT --case C --sigma S --seed N --n-back 250000
 --members 8 --n-fwd 2000000 --device cuda` and `--table OUT`;
 `run_real_pairs.py OUT --date D --seed N --members 5 --start zero|stationary
---n-particles 100000 [--grid fine]` and `--summary OUT` or `--table OUT`;
+--n-particles 100000 [--grid fine] [--keep-store]`, then `--summary OUT`,
+`--table OUT` or `--cells OUT [--block 1 3 9] [--list 12]`;
 `cell_profile.py OUT --case stable_low --sigma S --start zero|stationary` and
 `--compare A.json B.json` (all under `scripts/validation/meander_start/`; one
 synthetic run is about 2 min and one real-meteorology run about 9 min on a
