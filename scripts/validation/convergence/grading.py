@@ -92,7 +92,8 @@ def fit_rate(x: Sequence[float], err: Sequence[float], se: Sequence[float], *,
     dof = int(sel.sum()) - 2
     se_scatter = math.sqrt((w * resid**2).sum() / dof * sw / det) if dof > 0 else 0.0
     out.update(evaluable=True, slope=float(slope), slope_se=float(max(se_w, se_scatter)),
-               prefactor=float(math.exp(icpt)))  # fmt: skip
+               prefactor=float(math.exp(icpt)),
+               chi2=float((w * resid**2).sum()) if known else None, dof=dof)  # fmt: skip
     return out
 
 
@@ -153,6 +154,18 @@ def grade_rate(fit: dict, predicted: float) -> dict:
         verdict = "cannot be evaluated"
         reason = (f"{fit.get('n_points', 0)} point(s) above the particle noise; "
                   f"a rate needs {MIN_POINTS}")  # fmt: skip
+    elif fit.get("mixed_signs"):
+        # The plan measures the rate as "the slope of the error against the setting on
+        # logarithmic axes". An error that changes sign over the fitted range has no such
+        # slope; the slope of its absolute value is kept and reported, not graded.
+        verdict = "cannot be evaluated"
+        reason = ("the errors above the particle noise do not all have one sign, so the error "
+                  "has no slope on logarithmic axes; the slope of its absolute value is "
+                  f"{fit['slope']:+.2f} ± {fit['slope_se']:.2f}"
+                  + (f" (χ² {fit['chi2']:.0f} on {fit['dof']} degrees of freedom)"
+                     if fit.get("chi2") is not None and fit.get("dof") else "")
+                  + f", which would lie {'inside' if lo <= fit['slope'] <= hi else 'outside'} "
+                  f"the allowed {lo:g} to {hi:g} and is not a rate")  # fmt: skip
     else:
         verdict = "pass" if lo <= fit["slope"] <= hi else "fail"
         reason = (
@@ -160,7 +173,7 @@ def grade_rate(fit: dict, predicted: float) -> dict:
         )
     return {"predicted": predicted, "allowed": [lo, hi], "verdict": verdict, "reason": reason,
             **{k: fit.get(k) for k in ("slope", "slope_se", "n_points", "x_used",
-                                       "mixed_signs")}}  # fmt: skip
+                                       "mixed_signs", "chi2", "dof")}}  # fmt: skip
 
 
 def grade_refinement(labels: Sequence[str], err: Sequence[float], se: Sequence[float], *,

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import grading
 
 HEADER = """# Convergence studies (task A5)
@@ -34,6 +36,24 @@ Reading the tables:
   noise. The plan does not say which noise, so the last is judged against this
   study's own noise and against that of one production release of 20,000
   particles, and both verdicts are given.
+- How a rate is fitted and graded. The slope is a weighted least-squares fit
+  of log |error| against log setting, each point weighted by (|error| / s.e.)²,
+  the inverse variance of log |error|; the largest errors therefore carry the
+  fit. The slope's `±` is the larger of the uncertainty the weights imply and
+  the one the scatter about the line implies (with 3 points the scatter has 1
+  degree of freedom). **The verdict compares the fitted slope itself with the
+  allowed range and ignores its uncertainty**; where the uncertainty reaches
+  a bound the line says so, for a pass as for a fail. Where the errors above
+  the noise do not all have one sign, the error has no slope on logarithmic
+  axes and the verdict is "cannot be evaluated"; the slope of |error| is
+  printed with the reason. This last rule was added on 18 Dec 2026 after
+  review of the first tables, which had printed "pass" for the one such fit.
+- An error measured against the finest step of a sweep, not against a zero
+  step, has a log-log slope above the true order: an exactly first-order
+  error against a 30 s reference gives slopes of 1.2 to 1.6 over 60 to 300 s
+  (*derived*). The plan's rule does not allow for this. The graded slope is
+  the plan's; beside it, and not graded, is the exponent p of
+  c·(Δt^p − Δt_ref^p) fitted over the same points.
 """
 
 
@@ -89,14 +109,12 @@ def rate_line(label: str, g: dict) -> str:
     near = min(abs(g["slope"] - lo), abs(g["slope"] - hi)) < 0.01
     slope = f"{g['slope']:+.3f} ± {g['slope_se']:.3f}" if near else (
         f"{g['slope']:+.2f} ± {g['slope_se']:.2f}")  # fmt: skip
-    inside = (" (the slope's uncertainty spans the bound)"
-              if (g["slope"] - lo) * (g["slope"] - hi) > 0
-              and min(abs(g["slope"] - lo), abs(g["slope"] - hi)) < g["slope_se"] else "")  # fmt: skip
+    # said of a pass as of a fail: the verdict is the point estimate's
+    inside = (" (the slope's uncertainty spans a bound)"
+              if min(abs(g["slope"] - lo), abs(g["slope"] - hi)) < g["slope_se"] else "")  # fmt: skip
     return (f"- {label}: predicted rate {g['predicted']:g} (allowed {lo:g} to {hi:g}); fitted "
             f"**{slope}** over {g['n_points']} points "
-            f"({', '.join(f'{x:g}' for x in g['x_used'])}): **{g['verdict']}**{inside}."
-            + (" The errors fitted do not all have one sign, so no single power law describes "
-               "them and the slope means little." if g.get("mixed_signs") else ""))  # fmt: skip
+            f"({', '.join(f'{x:g}' for x in g['x_used'])}): **{g['verdict']}**{inside}.")  # fmt: skip
 
 
 def finite_line(block: dict) -> str:
@@ -260,6 +278,65 @@ def refinement_lines(grades: dict) -> list[str]:
     return out
 
 
+GRADE_CONTEXTS = (
+    "As designed before the sweep",
+    "With the step nodes centred",
+    "Sub-step length held",
+    "Sub-step count held",
+)
+
+
+def with_grades_table(out: list[str], summary: dict) -> list[str]:
+    """Insert, before section 1, one table of every graded line of the page, read back from
+    the lines themselves so that none can be left out of it."""
+
+    lines = "\n".join(out).split("\n")
+    rows, h2, h3, ctx = [], "", "", ""
+    for i, line in enumerate(lines):
+        if line.startswith("## "):
+            h2, h3, ctx = line[3:], "", ""
+        elif line.startswith("### "):
+            h3, ctx = line[4:], ""
+        elif line.startswith("**"):
+            bold = line[2:].split("**")[0]
+            if bold.startswith(GRADE_CONTEXTS):
+                ctx = bold.split(" (")[0].rstrip(".")
+        if not line.startswith("- "):
+            continue
+        sec = f"§{h2.split('.')[0]} " if h2[:1].isdigit() else ""
+        where = sec + (h3 or h2.split(". ", 1)[-1]).split(" (`")[0] + (
+            f"; {ctx.lower()}" if ctx else "")  # fmt: skip
+        m = re.search(r"\*\*(pass|fail|cannot be evaluated)\*\*", line)
+        if ": predicted rate" in line and m:
+            label = line[2:].split(": predicted rate")[0]
+            pred = re.search(r"predicted rate ([-+0-9.]+)", line).group(1)
+            fitted = re.search(r"fitted \*\*(.+?)\*\*", line)
+            nxt = lines[i + 1] if i + 1 < len(lines) else ""
+            fin = re.search(r"gives p = ([-+0-9.]+ ± [0-9]+\.[0-9]+)", nxt)
+            absv = re.search(r"absolute value is ([-+0-9.]+ ± [0-9]+\.[0-9]+)", line)
+            shown = (fitted.group(1) if fitted
+                     else f"(of the absolute error: {absv.group(1)}; not a rate)" if absv
+                     else "—")  # fmt: skip
+            rows.append(f"| {where} | {label} | {pred} | {shown} "
+                        f"| {fin.group(1) if fin else '—'} | {m.group(1)} |")  # fmt: skip
+        elif "Verdict against this study's noise" in line:
+            label = line[2:].split(": error rises")[0]
+            v = re.findall(r"noise: \*\*(pass|fail)\*\*", line)
+            rows.append(f"| {where} | {label} | none | — | — | this study's noise: {v[0]}; "
+                        f"one production release's noise: {v[1]} |")  # fmt: skip
+    if not rows:
+        return lines
+    table = ["## Every grade of this page", "",
+             "One row for each graded line below, in the page's order, read back from those "
+             "lines. \"Fitted\" is the graded slope; \"finite reference\" is the exponent of "
+             "c·(Δt^p − Δt_ref^p) over the same points, reported and not graded. The forward "
+             "tracer is not the model's product; its rows are reported for completeness.", "",
+             "| where | quantity | predicted rate | fitted | finite reference | verdict |",
+             "|---|---|---|---|---|---|", *rows, ""]  # fmt: skip
+    at = next(i for i, ln in enumerate(lines) if ln.startswith("## 1. "))
+    return lines[:at] + table + lines[at:]
+
+
 def render(summary: dict) -> str:
     out = [HEADER.format(sig=grading.NOISE_SIGMAS, tol=grading.RATE_TOLERANCE,
                          minp=grading.MIN_POINTS)]  # fmt: skip
@@ -329,7 +406,14 @@ def render(summary: dict) -> str:
                 "sweep. The steps do not share a noise stream, so the pairing by member "
                 "matches the release draws only.", ""]  # fmt: skip
         out += realmet_paired_tables(b, "Δt =", rm["site_labels"], fmt=lambda k: f"{k} s")
-        out += [rate_line(k, g) for k, g in b["rates"].items()] + [""]
+        for k, g in b["rates"].items():
+            out.append(rate_line(k, g))
+            f = (b.get("finite_reference_fit") or {}).get(k) or {}
+            if f.get("evaluable"):
+                out.append(f"  Not graded: fitting c·(Δt^p − {b['reference']:g}^p) over the "
+                           "same points, which allows for the finite reference, gives p = "
+                           f"{f['slope']:+.2f} ± {f['slope_se']:.2f}.")  # fmt: skip
+        out.append("")
     if rm.get("substep_at_fixed_dt"):
         rows = rm["substep_at_fixed_dt"]
         keys = list(rows[0]["change"])
@@ -407,7 +491,8 @@ def render(summary: dict) -> str:
                 rate_line("Cells (L2), every N", plume["count_rate_cell"]["all_points"]), ""]  # fmt: skip
     cnt = summary.get("pulse", {}).get("count")
     if cnt:
-        out += ["### Emission pulse, Δt = 60 s, 32 sub-steps", "",
+        out += ["### Emission pulse, Δt = 60 s, 32 sub-steps (added after the designed sweeps; "
+                "not in the design)", "",
                 "Each member of a run is one independent backward release of N particles. "
                 "References: the forward tracer and the pooled backward prediction at the "
                 "same setting.", "",
@@ -462,7 +547,10 @@ def render(summary: dict) -> str:
                 "there directly: the receptors and releases of section 1, followed back "
                 f"{b['hours']} hours instead of 24 to fit one GPU hold. Sub-step length by "
                 f"count: {lens}. The reference is the largest count, a finite refinement. "
-                "The counts do not share a noise stream.", ""]  # fmt: skip
+                "The counts do not share a noise stream. Each release lasts one hour and "
+                f"ages are counted from its start, so \"{b['hours']} hours back\" is "
+                f"approximate: a few per cent of the footprint lies in the band beyond "
+                f"{b['hours']} h.", ""]  # fmt: skip
         out += realmet_paired_tables(b, "", rm["site_labels"], fmt=lambda k: f"{k} sub-steps")
     out += exceedance_section(summary)
     # ------------------------------------------------------------------ cost
@@ -488,4 +576,4 @@ def render(summary: dict) -> str:
             "- Regenerate: `PYTHONPATH=src python scripts/validation/convergence/analyse.py "
             "outputs/agents/A5/records --rerun-pulse outputs/agents/RERUN/pulse`, "
             "then `scripts/validation/convergence/plots.py`.", ""]  # fmt: skip
-    return "\n".join(out)
+    return "\n".join(with_grades_table(out, summary))

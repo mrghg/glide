@@ -6,8 +6,8 @@
   "image": "convergence_vertical_levels.png",
   "physics_tag": "pre-freeze-c6a76349",
   "config_hash": "a8f0e55e68",
-  "git_rev": "26cdf2c86ea1972c7177a984fb9b6f3145410407",
-  "created": "2026-12-18T16:08:49Z",
+  "git_rev": "848ff01787f55ba9ca76b9c04f14f6a4f41044cf",
+  "created": "2026-12-18T16:59:27Z",
   "config": {
     "figure": "convergence_vertical_levels",
     "src_tree": "b8835ced5dbdd1c0978405fbea0044633ea885d7",

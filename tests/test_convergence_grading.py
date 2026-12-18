@@ -138,4 +138,9 @@ def test_a_fit_over_errors_of_both_signs_is_flagged() -> None:
     both = grading.fit_rate(x, np.array([2e-3, 1e-3, -2e-2, -8e-2]), se)
     assert one_sign["evaluable"] and not one_sign["mixed_signs"]
     assert both["evaluable"] and both["mixed_signs"]
-    assert grading.grade_rate(both, 2.0)["mixed_signs"]
+    graded = grading.grade_rate(both, 2.0)
+    assert graded["mixed_signs"]
+    # an error that changes sign has no slope on logarithmic axes: no rate, whatever the
+    # slope of its absolute value happens to be
+    assert graded["verdict"] == "cannot be evaluated" and "one sign" in graded["reason"]
+    assert grading.grade_rate(one_sign, 2.0)["verdict"] == "pass"

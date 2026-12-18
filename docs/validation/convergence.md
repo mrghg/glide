@@ -28,6 +28,79 @@ Reading the tables:
   noise. The plan does not say which noise, so the last is judged against this
   study's own noise and against that of one production release of 20,000
   particles, and both verdicts are given.
+- How a rate is fitted and graded. The slope is a weighted least-squares fit
+  of log |error| against log setting, each point weighted by (|error| / s.e.)²,
+  the inverse variance of log |error|; the largest errors therefore carry the
+  fit. The slope's `±` is the larger of the uncertainty the weights imply and
+  the one the scatter about the line implies (with 3 points the scatter has 1
+  degree of freedom). **The verdict compares the fitted slope itself with the
+  allowed range and ignores its uncertainty**; where the uncertainty reaches
+  a bound the line says so, for a pass as for a fail. Where the errors above
+  the noise do not all have one sign, the error has no slope on logarithmic
+  axes and the verdict is "cannot be evaluated"; the slope of |error| is
+  printed with the reason. This last rule was added on 18 Dec 2026 after
+  review of the first tables, which had printed "pass" for the one such fit.
+- An error measured against the finest step of a sweep, not against a zero
+  step, has a log-log slope above the true order: an exactly first-order
+  error against a 30 s reference gives slopes of 1.2 to 1.6 over 60 to 300 s
+  (*derived*). The plan's rule does not allow for this. The graded slope is
+  the plan's; beside it, and not graded, is the exponent p of
+  c·(Δt^p − Δt_ref^p) fitted over the same points.
+
+## Every grade of this page
+
+One row for each graded line below, in the page's order, read back from those lines. "Fitted" is the graded slope; "finite reference" is the exponent of c·(Δt^p − Δt_ref^p) over the same points, reported and not graded. The forward tracer is not the model's product; its rows are reported for completeness.
+
+| where | quantity | predicted rate | fitted | finite reference | verdict |
+|---|---|---|---|---|---|
+| §1 Analytic plume (exact reference); as designed before the sweep | Total residence | 2 | (of the absolute error: +1.67 ± 0.03; not a rate) | — | cannot be evaluated |
+| §1 Analytic plume (exact reference); as designed before the sweep | Crosswind width | 2 | — | — | cannot be evaluated |
+| §1 Analytic plume (exact reference); with the step nodes centred in the cells | Total residence | 2 | +2.09 ± 0.06 | — | pass |
+| §1 Analytic plume (exact reference); with the step nodes centred in the cells | Crosswind width | 2 | +1.75 ± 0.09 | — | pass |
+| §1 Emission pulse; sub-step length held at 1.875 s | Backward prediction against the finest Δt | 1 | +1.92 ± 0.11 | +1.95 ± 0.10 | fail |
+| §1 Emission pulse; sub-step length held at 1.875 s | Forward tracer against the finest Δt (not the model's product; reported) | 1 | +2.54 ± 0.21 | — | fail |
+| §1 Emission pulse; sub-step count held at 32 | Backward prediction against the finest Δt | 1 | +1.33 ± 0.05 | +1.27 ± 0.06 | fail |
+| §1 Emission pulse; sub-step count held at 32 | Forward tracer against the finest Δt (not the model's product; reported) | 1 | +1.28 ± 0.03 | — | fail |
+| §1 Horizontal change in h, upwind patch; sub-step length held at 1.875 s | Backward prediction against the finest Δt | 1 | +1.30 ± 0.12 | +1.17 ± 0.14 | fail |
+| §1 Horizontal change in h, upwind patch; sub-step length held at 1.875 s | Forward tracer against the finest Δt (not the model's product; reported) | 1 | +1.03 ± 0.33 | — | pass |
+| §1 Horizontal change in h, upwind patch; sub-step count held at 32 | Backward prediction against the finest Δt | 1 | +1.253 ± 0.130 | +1.14 ± 0.11 | fail |
+| §1 Horizontal change in h, upwind patch; sub-step count held at 32 | Forward tracer against the finest Δt (not the model's product; reported) | 1 | +0.98 ± 0.20 | — | pass |
+| §1 Horizontal change in h, downwind patch; sub-step length held at 1.875 s | Backward prediction against the finest Δt | 1 | — | — | cannot be evaluated |
+| §1 Horizontal change in h, downwind patch; sub-step length held at 1.875 s | Forward tracer against the finest Δt (not the model's product; reported) | 1 | — | — | cannot be evaluated |
+| §1 Horizontal change in h, downwind patch; sub-step count held at 32 | Backward prediction against the finest Δt | 1 | +0.91 ± 0.12 | +0.67 ± 0.19 | pass |
+| §1 Horizontal change in h, downwind patch; sub-step count held at 32 | Forward tracer against the finest Δt (not the model's product; reported) | 1 | +0.84 ± 0.39 | — | pass |
+| §1 Real meteorology, sub-step length held at 1.875 s | MHD / 0–40 m | 1 | — | — | cannot be evaluated |
+| §1 Real meteorology, sub-step length held at 1.875 s | MHD / concentration | 1 | — | — | cannot be evaluated |
+| §1 Real meteorology, sub-step length held at 1.875 s | TACd / 0–40 m | 1 | — | — | cannot be evaluated |
+| §1 Real meteorology, sub-step length held at 1.875 s | TACd / concentration | 1 | — | — | cannot be evaluated |
+| §1 Real meteorology, sub-step length held at 1.875 s | TACn / 0–40 m | 1 | — | — | cannot be evaluated |
+| §1 Real meteorology, sub-step length held at 1.875 s | TACn / concentration | 1 | — | — | cannot be evaluated |
+| §1 Real meteorology, sub-step count held at 32 | MHD / 0–40 m | 1 | — | — | cannot be evaluated |
+| §1 Real meteorology, sub-step count held at 32 | MHD / concentration | 1 | — | — | cannot be evaluated |
+| §1 Real meteorology, sub-step count held at 32 | TACd / 0–40 m | 1 | +1.30 ± 0.13 | +1.11 ± 0.11 | fail |
+| §1 Real meteorology, sub-step count held at 32 | TACd / concentration | 1 | +1.27 ± 0.13 | +1.08 ± 0.10 | fail |
+| §1 Real meteorology, sub-step count held at 32 | TACn / 0–40 m | 1 | +1.31 ± 0.09 | +1.07 ± 0.06 | fail |
+| §1 Real meteorology, sub-step count held at 32 | TACn / concentration | 1 | +1.30 ± 0.07 | +1.05 ± 0.06 | fail |
+| §2 The vertical grid | MHD / 0–40 m | none | — | — | this study's noise: fail; one production release's noise: fail |
+| §2 The vertical grid | MHD / concentration | none | — | — | this study's noise: fail; one production release's noise: fail |
+| §2 The vertical grid | TACd / 0–40 m | none | — | — | this study's noise: fail; one production release's noise: pass |
+| §2 The vertical grid | TACd / concentration | none | — | — | this study's noise: fail; one production release's noise: pass |
+| §2 The vertical grid | TACn / 0–40 m | none | — | — | this study's noise: fail; one production release's noise: pass |
+| §2 The vertical grid | TACn / concentration | none | — | — | this study's noise: fail; one production release's noise: pass |
+| §3 Analytic plume, Δt = 5 s | Total residence, every N | -0.5 | -0.52 ± 0.03 | — | pass |
+| §3 Analytic plume, Δt = 5 s | Total residence, N with RMS error ≥ twice the bias floor (0.012%) | -0.5 | -0.52 ± 0.03 | — | pass |
+| §3 Analytic plume, Δt = 5 s | Cells (L2), every N | -0.5 | -0.49 ± 0.03 | — | pass |
+| §3 Emission pulse, Δt = 60 s, 32 sub-steps (added after the designed sweeps; not in the design) | Against the forward reference, every N | -0.5 | -0.52 ± 0.02 | — | pass |
+| §3 Emission pulse, Δt = 60 s, 32 sub-steps (added after the designed sweeps; not in the design) | Against the forward reference, N with RMS error ≥ twice the floor (0.16%) | -0.5 | -0.52 ± 0.02 | — | pass |
+| §3 Emission pulse, Δt = 60 s, 32 sub-steps (added after the designed sweeps; not in the design) | Against the backward reference, every N | -0.5 | -0.53 ± 0.02 | — | pass |
+| §3 Emission pulse, Δt = 60 s, 32 sub-steps (added after the designed sweeps; not in the design) | Against the backward reference, N with RMS error ≥ twice the floor (0.11%) | -0.5 | -0.53 ± 0.02 | — | pass |
+| §3 Real meteorology | MHD / 0–40 m | -0.5 | -0.52 ± 0.09 | — | pass |
+| §3 Real meteorology | MHD / concentration | -0.5 | -0.52 ± 0.09 | — | pass |
+| §3 Real meteorology | TACd / 0–40 m | -0.5 | -0.60 ± 0.09 | — | pass |
+| §3 Real meteorology | TACd / concentration | -0.5 | -0.60 ± 0.09 | — | pass |
+| §3 Real meteorology | TACn / 0–40 m | -0.5 | -0.53 ± 0.09 | — | pass |
+| §3 Real meteorology | TACn / concentration | -0.5 | -0.628 ± 0.090 | — | fail |
+| §4 The sub-step count (decided in decision 0027; cited) | emission pulse, predicted enhancement | none | — | — | this study's noise: fail; one production release's noise: pass |
 
 ## 1. The time step
 
@@ -47,7 +120,7 @@ Homogeneous turbulence and a uniform wind: no splitting error and no coefficient
 | 100 | 1 | 3.2 M × 8 | **-6.010% ± 0.010%** | — |
 | 200 | 2 | 3.2 M × 8 | **-19.011% ± 0.008%** | — |
 
-- Total residence: predicted rate 2 (allowed 1.5 to 2.5); fitted **+1.67 ± 0.03** over 6 points (5, 10, 25, 50, 100, 200): **pass**. The errors fitted do not all have one sign, so no single power law describes them and the slope means little.
+- Total residence: predicted rate 2; **cannot be evaluated** (the errors above the particle noise do not all have one sign, so the error has no slope on logarithmic axes; the slope of its absolute value is +1.67 ± 0.03 (χ² 514 on 4 degrees of freedom), which would lie inside the allowed 1.5 to 2.5 and is not a rate).
 - Crosswind width: predicted rate 2; **cannot be evaluated** (2 point(s) above the particle noise; a rate needs 3).
 
 **With the step nodes centred in the cells** (added after the sweep above was seen; not the design fixed beforehand). This plume has one release instant and no along-wind turbulence, so all particles sit on one along-wind lattice of spacing U·Δt at the step nodes. Off-centre in the cells (above), the node sum of the residence is a one-sided quadrature of the exact integral over each cell: an error of first order in U·Δt whose sign depends on where the lattice falls, which is why the total above changes sign below 50 s. Centred, that term vanishes to first order and what is left is the scheme's own error. Steps that divide the 50 s a particle spends over a cell.
@@ -101,7 +174,7 @@ The predicted receptor enhancement from the written footprint times an emission 
 
 - Backward prediction against the finest Δt: predicted rate 1 (allowed 0.75 to 1.25); fitted **+1.33 ± 0.05** over 4 points (300, 180, 90, 60): **fail**.
   Not graded: fitting c·(Δt^p − 15^p) over the same points, which allows for the finite reference, gives p = +1.27 ± 0.06; fitting a first- and a second-order term together over all 5 points gives -1.164% ± 0.106% per 60 s (first order) and -0.118% ± 0.023% per (60 s)² (second order), χ² 0.8 on 3 degrees of freedom.
-- Forward tracer against the finest Δt (not the model's product; reported): predicted rate 1 (allowed 0.75 to 1.25); fitted **+1.28 ± 0.03** over 5 points (300, 180, 90, 60, 30): **fail** (the slope's uncertainty spans the bound).
+- Forward tracer against the finest Δt (not the model's product; reported): predicted rate 1 (allowed 0.75 to 1.25); fitted **+1.28 ± 0.03** over 5 points (300, 180, 90, 60, 30): **fail** (the slope's uncertainty spans a bound).
 - Reciprocity gap (B − F)/F against Δt, not graded: a straight line gives -0.01% ± 0.07% at Δt → 0 and +0.20% ± 0.03% per 60 s (χ² 1.2 on 4 d.o.f.; a line in Δt² instead: χ² 3.3).
 
 **The sub-step count at each Δt** (count 32 against the count that gives 1.875 s, paired; from the two sweeps above).
@@ -128,9 +201,9 @@ The steady enhancement at an elevated receptor downwind of a deepening boundary 
 | 30 | 16 | 1.875 | 16 M | 33.4851 ± 0.0204 | 33.9529 ± 0.0245 | **-1.38% ± 0.09%** | -0.19% ± 0.10% | -0.12 | -0.02% ± 0.10% |
 | 15 | 8 | 1.875 | 16 M | 33.5503 ± 0.0260 | 33.9590 ± 0.0242 | **-1.20% ± 0.10%** | reference | — | reference |
 
-- Backward prediction against the finest Δt: predicted rate 1 (allowed 0.75 to 1.25); fitted **+1.30 ± 0.12** over 3 points (180, 90, 60): **fail** (the slope's uncertainty spans the bound).
+- Backward prediction against the finest Δt: predicted rate 1 (allowed 0.75 to 1.25); fitted **+1.30 ± 0.12** over 3 points (180, 90, 60): **fail** (the slope's uncertainty spans a bound).
   Not graded: fitting c·(Δt^p − 15^p) over the same points, which allows for the finite reference, gives p = +1.17 ± 0.14; fitting a first- and a second-order term together over all 4 points gives -0.651% ± 0.132% per 60 s (first order) and -0.051% ± 0.043% per (60 s)² (second order), χ² 0.0 on 2 degrees of freedom.
-- Forward tracer against the finest Δt (not the model's product; reported): predicted rate 1 (allowed 0.75 to 1.25); fitted **+1.03 ± 0.33** over 3 points (180, 90, 60): **pass**.
+- Forward tracer against the finest Δt (not the model's product; reported): predicted rate 1 (allowed 0.75 to 1.25); fitted **+1.03 ± 0.33** over 3 points (180, 90, 60): **pass** (the slope's uncertainty spans a bound).
 - Reciprocity gap (B − F)/F against Δt, not graded: a straight line gives -0.86% ± 0.07% at Δt → 0 and -1.12% ± 0.05% per 60 s (χ² 0.6 on 3 d.o.f.; a line in Δt² instead: χ² 25.9).
 
 **Sub-step count held at 32 (the sub-step length follows Δt).**
@@ -143,7 +216,7 @@ The steady enhancement at an elevated receptor downwind of a deepening boundary 
 | 30 | 32 | 0.9375 | 8 M | 33.5761 ± 0.0234 | 33.9305 ± 0.0347 | **-1.04% ± 0.12%** | -0.19% ± 0.12% | -0.50 | +0.26% ± 0.14% |
 | 15 | 32 | 0.4688 | 8 M | 33.6407 ± 0.0235 | 33.8428 ± 0.0341 | **-0.60% ± 0.12%** | reference | — | reference |
 
-- Backward prediction against the finest Δt: predicted rate 1 (allowed 0.75 to 1.25); fitted **+1.253 ± 0.130** over 3 points (180, 90, 60): **fail** (the slope's uncertainty spans the bound).
+- Backward prediction against the finest Δt: predicted rate 1 (allowed 0.75 to 1.25); fitted **+1.253 ± 0.130** over 3 points (180, 90, 60): **fail** (the slope's uncertainty spans a bound).
   Not graded: fitting c·(Δt^p − 15^p) over the same points, which allows for the finite reference, gives p = +1.14 ± 0.11; fitting a first- and a second-order term together over all 4 points gives -1.064% ± 0.158% per 60 s (first order) and -0.074% ± 0.054% per (60 s)² (second order), χ² 2.2 on 2 degrees of freedom.
 - Forward tracer against the finest Δt (not the model's product; reported): predicted rate 1 (allowed 0.75 to 1.25); fitted **+0.98 ± 0.20** over 3 points (180, 90, 60): **pass**.
 - Reciprocity gap (B − F)/F against Δt, not graded: a straight line gives -0.10% ± 0.09% at Δt → 0 and -1.91% ± 0.07% per 60 s (χ² 0.9 on 3 d.o.f.; a line in Δt² instead: χ² 60.2).
@@ -188,7 +261,7 @@ The steady enhancement at an elevated receptor downwind of a deepening boundary 
 
 - Backward prediction against the finest Δt: predicted rate 1 (allowed 0.75 to 1.25); fitted **+0.91 ± 0.12** over 4 points (180, 90, 60, 30): **pass**.
   Not graded: fitting c·(Δt^p − 15^p) over the same points, which allows for the finite reference, gives p = +0.67 ± 0.19; fitting a first- and a second-order term together over all 4 points gives -1.717% ± 0.337% per 60 s (first order) and +0.156% ± 0.109% per (60 s)² (second order), χ² 2.7 on 2 degrees of freedom.
-- Forward tracer against the finest Δt (not the model's product; reported): predicted rate 1 (allowed 0.75 to 1.25); fitted **+0.84 ± 0.39** over 3 points (180, 90, 60): **pass**.
+- Forward tracer against the finest Δt (not the model's product; reported): predicted rate 1 (allowed 0.75 to 1.25); fitted **+0.84 ± 0.39** over 3 points (180, 90, 60): **pass** (the slope's uncertainty spans a bound).
 - Reciprocity gap (B − F)/F against Δt, not graded: a straight line gives -0.50% ± 0.17% at Δt → 0 and -1.64% ± 0.13% per 60 s (χ² 4.8 on 3 d.o.f.; a line in Δt² instead: χ² 23.8).
 
 **The sub-step count at each Δt** (count 32 against the count that gives 1.875 s, paired; from the two sweeps above).
@@ -319,10 +392,14 @@ Sub-steps per outer step: 300 s: 32, 120 s: 32, 60 s: 32, 30 s: 32. The referenc
 
 - MHD / 0–40 m: predicted rate 1; **cannot be evaluated** (2 point(s) above the particle noise; a rate needs 3).
 - MHD / concentration: predicted rate 1; **cannot be evaluated** (2 point(s) above the particle noise; a rate needs 3).
-- TACd / 0–40 m: predicted rate 1 (allowed 0.75 to 1.25); fitted **+1.30 ± 0.13** over 3 points (300, 120, 60): **fail** (the slope's uncertainty spans the bound).
-- TACd / concentration: predicted rate 1 (allowed 0.75 to 1.25); fitted **+1.27 ± 0.13** over 3 points (300, 120, 60): **fail** (the slope's uncertainty spans the bound).
-- TACn / 0–40 m: predicted rate 1 (allowed 0.75 to 1.25); fitted **+1.31 ± 0.09** over 3 points (300, 120, 60): **fail** (the slope's uncertainty spans the bound).
-- TACn / concentration: predicted rate 1 (allowed 0.75 to 1.25); fitted **+1.30 ± 0.07** over 3 points (300, 120, 60): **fail** (the slope's uncertainty spans the bound).
+- TACd / 0–40 m: predicted rate 1 (allowed 0.75 to 1.25); fitted **+1.30 ± 0.13** over 3 points (300, 120, 60): **fail** (the slope's uncertainty spans a bound).
+  Not graded: fitting c·(Δt^p − 30^p) over the same points, which allows for the finite reference, gives p = +1.11 ± 0.11.
+- TACd / concentration: predicted rate 1 (allowed 0.75 to 1.25); fitted **+1.27 ± 0.13** over 3 points (300, 120, 60): **fail** (the slope's uncertainty spans a bound).
+  Not graded: fitting c·(Δt^p − 30^p) over the same points, which allows for the finite reference, gives p = +1.08 ± 0.10.
+- TACn / 0–40 m: predicted rate 1 (allowed 0.75 to 1.25); fitted **+1.31 ± 0.09** over 3 points (300, 120, 60): **fail** (the slope's uncertainty spans a bound).
+  Not graded: fitting c·(Δt^p − 30^p) over the same points, which allows for the finite reference, gives p = +1.07 ± 0.06.
+- TACn / concentration: predicted rate 1 (allowed 0.75 to 1.25); fitted **+1.30 ± 0.07** over 3 points (300, 120, 60): **fail** (the slope's uncertainty spans a bound).
+  Not graded: fitting c·(Δt^p − 30^p) over the same points, which allows for the finite reference, gives p = +1.05 ± 0.06.
 
 ### Real meteorology, the sub-step length at each Δt
 
@@ -443,7 +520,7 @@ The RMS error of independent N-particle estimates against the reference; predict
 - Total residence, N with RMS error ≥ twice the bias floor (0.012%): predicted rate -0.5 (allowed -0.625 to -0.375); fitted **-0.52 ± 0.03** over 6 points (2000, 8000, 32000, 128000, 512000, 2.048e+06): **pass**.
 - Cells (L2), every N: predicted rate -0.5 (allowed -0.625 to -0.375); fitted **-0.49 ± 0.03** over 6 points (2000, 8000, 32000, 128000, 512000, 2.048e+06): **pass**.
 
-### Emission pulse, Δt = 60 s, 32 sub-steps
+### Emission pulse, Δt = 60 s, 32 sub-steps (added after the designed sweeps; not in the design)
 
 Each member of a run is one independent backward release of N particles. References: the forward tracer and the pooled backward prediction at the same setting.
 
@@ -473,10 +550,10 @@ Members of 1,250, 5,000, 20,000 particles against the mean of the members of the
 
 - MHD / 0–40 m: predicted rate -0.5 (allowed -0.625 to -0.375); fitted **-0.52 ± 0.09** over 3 points (1250, 5000, 20000): **pass**.
 - MHD / concentration: predicted rate -0.5 (allowed -0.625 to -0.375); fitted **-0.52 ± 0.09** over 3 points (1250, 5000, 20000): **pass**.
-- TACd / 0–40 m: predicted rate -0.5 (allowed -0.625 to -0.375); fitted **-0.60 ± 0.09** over 3 points (1250, 5000, 20000): **pass**.
-- TACd / concentration: predicted rate -0.5 (allowed -0.625 to -0.375); fitted **-0.60 ± 0.09** over 3 points (1250, 5000, 20000): **pass**.
+- TACd / 0–40 m: predicted rate -0.5 (allowed -0.625 to -0.375); fitted **-0.60 ± 0.09** over 3 points (1250, 5000, 20000): **pass** (the slope's uncertainty spans a bound).
+- TACd / concentration: predicted rate -0.5 (allowed -0.625 to -0.375); fitted **-0.60 ± 0.09** over 3 points (1250, 5000, 20000): **pass** (the slope's uncertainty spans a bound).
 - TACn / 0–40 m: predicted rate -0.5 (allowed -0.625 to -0.375); fitted **-0.53 ± 0.09** over 3 points (1250, 5000, 20000): **pass**.
-- TACn / concentration: predicted rate -0.5 (allowed -0.625 to -0.375); fitted **-0.628 ± 0.090** over 3 points (1250, 5000, 20000): **fail** (the slope's uncertainty spans the bound).
+- TACn / concentration: predicted rate -0.5 (allowed -0.625 to -0.375); fitted **-0.628 ± 0.090** over 3 points (1250, 5000, 20000): **fail** (the slope's uncertainty spans a bound).
 
 ## 4. The sub-step count (decided in decision 0027; cited)
 
@@ -495,7 +572,7 @@ Grade (no rate is graded for this setting):
 
 ### Real meteorology, Δt = 60 s, 12 hours back (added after the time-step sweeps; not in the design)
 
-The real-meteorology time-step sweeps of section 1 showed the sub-step length to matter most at the stable night-time receptor, so the count was varied there directly: the receptors and releases of section 1, followed back 12 hours instead of 24 to fit one GPU hold. Sub-step length by count: 32: 1.875 s, 64: 0.9375 s, 128: 0.4688 s. The reference is the largest count, a finite refinement. The counts do not share a noise stream.
+The real-meteorology time-step sweeps of section 1 showed the sub-step length to matter most at the stable night-time receptor, so the count was varied there directly: the receptors and releases of section 1, followed back 12 hours instead of 24 to fit one GPU hold. Sub-step length by count: 32: 1.875 s, 64: 0.9375 s, 128: 0.4688 s. The reference is the largest count, a finite refinement. The counts do not share a noise stream. Each release lasts one hour and ages are counted from its start, so "12 hours back" is approximate: a few per cent of the footprint lies in the band beyond 12 h.
 
 **Mace Head 10 m, 13 UTC.** Relative difference from 128 sub-steps, paired by member; the last column is the standard error of one release of 20,000 particles at the default. A ring or an age band holding under 1% of the site's 0–40 m footprint is not compared (—).
 

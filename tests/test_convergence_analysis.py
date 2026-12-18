@@ -55,7 +55,7 @@ def _pulse(root: Path, dt: int, n: int, value: float, rng, *, tree: str = TREE) 
 
 
 def _realmet(root: Path, levels: str, shift: float, rng, *, hours: int | None = None,
-             n_substeps: int = 32) -> None:  # fmt: skip
+             n_substeps: int = 32, dt: int = 60) -> None:  # fmt: skip
     hours = analyse.LEVELS_HOURS if hours is None else hours
     names = [f"{site}_{k:02d}" for site in analyse.SITES for k in range(4)]
     base = np.random.default_rng(7).uniform(0.9, 1.1, len(names))  # shared by every grid: paired
@@ -69,9 +69,9 @@ def _realmet(root: Path, levels: str, shift: float, rng, *, hours: int | None = 
         "conc_mol_mol": (1e-9 * val).tolist(),
     }
     rec = {
-        "name": f"realmet_L{levels}_n{n_substeps}_h{hours}",
+        "name": f"realmet_L{levels}_dt{dt}_n{n_substeps}_h{hours}",
         "settings": {"case": "realmet", "levels": levels, "n_levels": int(levels),
-                     "dt_seconds": 60, "n_substeps": n_substeps, "n_particles": 20_000,
+                     "dt_seconds": dt, "n_substeps": n_substeps, "n_particles": 20_000,
                      "members": 4, "hours": hours, "family": "levels"},
         "observables": obs,
         "wall_seconds": 1.0,
@@ -131,6 +131,38 @@ def test_summary_compares_sub_step_counts_on_real_meteorology(records: Path) -> 
     assert summary["realmet"]["levels"]["order"] == ["40", "80", "160"]
     text = report.render(summary)
     assert "not in the design" in text and "128 sub-steps" in text
+
+
+def test_a_first_order_error_against_a_finite_reference_is_reported_both_ways(
+    records: Path,
+) -> None:
+    rng = np.random.default_rng(11)
+    for dt in (30, 60, 120, 300):  # exactly first order: 1e-4 per second of step
+        _realmet(records, "40", 1e-4 * dt, rng, hours=analyse.SHORT_HOURS, dt=dt)
+    summary = analyse.build(records, None)
+    block = summary["realmet"]["dt_N"]
+    assert block["reference"] == 30
+    graded = block["rates"]["TACn / 0–40 m"]
+    finite = block["finite_reference_fit"]["TACn / 0–40 m"]
+    # against the 30 s run the log-log slope of a first-order error is above 1 ...
+    assert graded["slope"] > 1.15 and graded["verdict"] in ("pass", "fail")
+    # ... and the fit that allows for the finite reference recovers the order
+    assert finite["slope"] == pytest.approx(1.0, abs=0.08)
+    text = report.render(summary)
+    assert "allows for the finite reference, gives p = +1.0" in text
+
+
+def test_every_graded_line_is_in_the_table_of_grades(records: Path) -> None:
+    text = report.render(analyse.build(records, None))
+    head, body = text.split("## 1. The time step")
+    table = [ln for ln in head.splitlines() if ln.startswith("| ") and "---" not in ln][1:]
+    graded = [ln for ln in body.splitlines() if ln.startswith("- ")
+              and (": predicted rate" in ln or "Verdict against this study's noise" in ln)]  # fmt: skip
+    assert graded and len(table) == len(graded)
+    for verdict in ("pass", "fail", "cannot be evaluated"):
+        assert sum(f"**{verdict}**" in ln for ln in graded if ": predicted rate" in ln) == sum(
+            ln.rstrip(" |").endswith(verdict) for ln in table if "| none |" not in ln
+        )
 
 
 def test_records_of_two_model_sources_are_refused(records: Path) -> None:

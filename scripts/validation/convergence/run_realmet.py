@@ -16,8 +16,10 @@ counting):
 
 - ``MHD``: Mace Head, 10 m, 13:00–14:00 UTC;
 - ``TACd``: Tacolneston, 185 m, 13:00–14:00 UTC (daytime);
-- ``TACn``: Tacolneston, 185 m, 06:00–07:00 UTC (a stable night: ERA5's boundary
-  layer is 130–170 m deep there, below the inlet).
+- ``TACn``: Tacolneston, 185 m, 06:00–07:00 UTC (a stable night: ERA5's
+  boundary-layer height at the nearest grid point is 168 m at 06 UTC and 153 m
+  at 07 UTC, 17 to 32 m below the inlet; it was 230 to 510 m in the twelve
+  hours before).
 
 The meteorology box is a part of the store (``MET_DOMAIN``), not all of it,
 to keep the read short; a particle that leaves it stops, at every setting

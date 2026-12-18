@@ -581,15 +581,20 @@ def realmet_dt_block(pts: dict[int, dict]) -> dict:
     order = sorted(pts, reverse=True)
     finest = order[-1]
     table = _paired_table({k: pts[k] for k in order}, finest)
-    rates = {}
+    rates, finite = {}, {}
     for site in SITES:
         for name in PRIMARY:
             rows = [r for r in table[site][name] if "vs_ref" in r]
             x = np.array([r["setting"] for r in rows], dtype=float)
             e = np.array([r["vs_ref"]["rel"] for r in rows])
             s = np.array([r["vs_ref"]["se"] for r in rows])
-            rates[f"{site} / {name}"] = grading.grade_rate(grading.fit_rate(x, e, s), 1.0)
+            key = f"{site} / {name}"
+            rates[key] = grading.grade_rate(grading.fit_rate(x, e, s), 1.0)
+            # beside the graded slope, as for the synthetic cases: the power law against the
+            # finite reference (not graded)
+            finite[key] = grading.fit_rate_finite_reference(x, e, s, float(finest))
     return {"order": order, "reference": finest, "table": table, "rates": rates,
+            "finite_reference_fit": finite,
             "n_substeps": {k: pts[k]["settings"]["n_substeps"] for k in order}}  # fmt: skip
 
 
