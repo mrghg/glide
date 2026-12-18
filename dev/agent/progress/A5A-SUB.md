@@ -1,0 +1,70 @@
+# A5A-SUB — A5a items 1-4: where the stable-night sub-step error comes from
+
+- status: CLAIMED
+- queue: A   model: claude-opus-5-5   branch: agent/A5A-substep (stacked on agent/A5-convergence, PR #98)
+- started: 2026-12-18   updated: 2026-12-18
+- plan:
+  - **Scope.** QUEUE.md (main) A5a items 1-4 only; item 5 (vertical grid) is another agent's.
+    No change under `src/`, no default, not decision 0027. Switches are private subclasses
+    inside the harness script, so the production path is untouched by construction.
+  - **Harness** `scripts/validation/substep/column.py`: one horizontally uniform column, the
+    production `HannaScheme.step` (dynamic CPU path) backward and, with the A6 forward mode
+    (`_forward_in_time`), forward. No advection (uniform column, no mean vertical motion: it
+    cannot change a height); the step's met time weight is the runtime's (step midpoint).
+    Eulerian-Gaussian start velocities in both directions (the theorem's premise; decision 0037's
+    start has the same law). Counts dt/ρ by layer and age; snapshots at 3/6/9/12 h back.
+    Per-particle diagnostics: first age inside the boundary layer, residence in/above h.
+  - **Coupled noise** (`coupled_engine_class`): runs at different sub-step counts share one
+    Brownian path (a coarse sub-step's OU normal is the sum of the fine ones over √m: exactly
+    N(0,1), so each run has the production law). Differences between counts are then paired
+    by particle. Pilot (3 h, 5,000 particles, 16 vs 64): per-particle correlation 0.89, SE of the
+    difference 3x smaller than unpaired. The interface's uniform draw is not coupled.
+  - **Item 1 case (how the profile is taken).** ERA5 at the Tacolneston grid point (52.50 N,
+    1.25 E), January 2024 EUROPE store: hourly h, u*, upward sensible heat flux (GLIDE's
+    de-accumulation, -J m-2 / 3600) from 16 Jan 18 UTC to 17 Jan 06 UTC
+    (`outputs/agents/A5A-SUB/met/surface_series.csv`; 06 UTC: h 168 m, u* 0.237, H -12.1 W m-2,
+    h/L 1.7, stable regime). θ: uniform N = 0.02 s-1 (ERA5 at TAC 06 UTC: 1.1-1.2 K per 100 m from
+    10 to 400 m), steady so ρ is steady. Wind 2.5 m/s at the ground rising linearly to 7 m/s at h,
+    constant above, so the free-troposphere closure is at its floor just above h (K = 0.1 m2 s-1;
+    ERA5's levels give Ri 10-25 there). Receptor row 175-195 m (the 185 m inlet ± 10 m) at
+    06 UTC; source layer 0-40 m; 12 h back.
+    - steady: the 06 UTC column held for 12 h; backward 16/32/128 (2 x 25k, coupled); forward
+      12-h residence in the receptor row from 0-40 m at 32 and 128 (2 x 25k each).
+    - moving h: the hourly night column; backward 16/32/64/128/256 (4 x 25k, coupled, seed 1);
+      forward reference from 0-40 m at 18, 21, 00, 03 UTC to the receptor row at 06 UTC, at 128
+      and 256 (2 x 25k each, independent seeds) — the snapshot form of reciprocity.
+  - **Item 2 switches** (on the case that reproduces; each at 32 and 128, coupled and paired with
+    production at the same seed): free interface (TPM97 rule off), lid at h, decision 0030 off
+    (`_fd_drift_gradient_only`), density drift off, basal layer (`basal_zero_gradient`, `z_ubl_m`
+    10 m), the 4σ clip off; receptor height 50/100/150/185/250/400 m; outer step 30/60/120 s at
+    fixed sub-step lengths; particle diagnostics (first-crossing age, residence above/below h).
+  - **Item 3**: error against sub-step length per switch, order fitted with uncertainty, 128
+    against the forward reference (forward's own 128 vs 256 stated).
+  - **Item 4 night-selection rule (fixed before any item-4 run; from
+    `outputs/agents/A5A-SUB/met/classify_nights.out`, surface fields only).** Release 06-07 UTC,
+    12 h back (6 h if GPU time is short; stated), A5's `run_realmet.py` physics and observables,
+    32/64/128, 16 members x 20,000 per site, sites TAC 185 m, TAC 10 m and MHD 10 m in one run.
+    Nights where TAC is in GLIDE's stable regime at 06 UTC (h/L > 1), excluding 15-17 Jan, by
+    ERA5 h at 06 UTC against the 185 m inlet: (A) inlet above h (h < 185 m): all such nights
+    (25 Jan, h 103 m); (B) inlet near h (185-300 m): the two with h closest to 185 m (29 Jan
+    192 m, 19 Jan 214 m); (C) inlet well inside (h >= 370 m): the first in date order with
+    370-600 m (4 Jan, 430 m) and the first with h >= 900 m (2 Jan, 963 m). MHD's regime on each
+    night is reported, not selected on. Order of running if GPU time runs short: 25, 29, 4, 19,
+    2 Jan.
+  - **Runtime/memory.** CPU: up to 26 single-thread processes, about 0.4-1 µs per
+    particle-sub-step; item 1 about 670 CPU-minutes (about 50 min wall); item 2 about 1,500
+    CPU-minutes. Host memory under 15 GB. GPU (item 4, after 00:30 UTC, under the shared lock,
+    eager, holds <= 25 min): about 5 / 10 / 18 min per night at 32 / 64 / 128 (A5: 301 / 573 /
+    1,099 s for 12 h), about 2.75 GPU-hours for five nights; met cache
+    /scratch/u6za/chxmr.u6za/glide-A5A-SUB-cache.
+- done:
+- verified:
+- docs:
+- handoff:
+- proposed follow-ups:
+- reference issues: none
+- incidents:
+- question:
+- handled:
+  - in-session: 2026-12-18 task A5A-SUB assigned by the operator (Matt) through the coordinating
+    session: A5a items 1-4, unattended overnight, report by 03:30 UTC 19 Dec.
