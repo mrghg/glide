@@ -688,23 +688,61 @@ class OutputPaths:
     metadata: str
 
 
+def _device_peak_bytes(device: torch.device) -> tuple[int | None, int | None]:
+    """The caching allocator's allocated and reserved high-water marks since the last
+    ``torch.cuda.reset_peak_memory_stats`` (CUDA only). Host-side counters: no device
+    sync. ``(None, None)`` elsewhere: CPU has no device memory and ``torch.mps`` has no
+    high-water mark."""
+
+    if device.type == "cuda" and torch.cuda.is_available():
+        idx = device.index if device.index is not None else torch.cuda.current_device()
+        return int(torch.cuda.max_memory_allocated(idx)), int(torch.cuda.max_memory_reserved(idx))
+    return None, None
+
+
+def _reset_device_peak(device: torch.device) -> None:
+    """Start a new allocator high-water mark (per batch, for the log's ``peak=``)."""
+
+    if device.type == "cuda":
+        torch.cuda.reset_peak_memory_stats(device)
+
+
 @dataclass
 class MemoryStats:
+    """Run-level memory peaks for ``run_metadata.json``.
+
+    ``peak_device_*_bytes`` are the allocator's high-water marks (CUDA), folded over the
+    run by ``record_device_peak``, which the runtime calls before each per-batch
+    ``reset_peak_memory_stats``, at each ``observe`` and before the metadata is written.
+    They include transient tensors inside a step, which the step-boundary samples of
+    ``torch.cuda.memory_allocated`` miss (those under-reported the batch peak ~4x).
+    ``None`` (JSON null) on CPU and MPS. ``peak_rss_bytes`` is the largest sampled RSS
+    (VmRSS at the log and guard steps)."""
+
     peak_rss_bytes: int = 0
-    peak_device_allocated_bytes: int = 0
-    peak_device_reserved_bytes: int = 0
+    peak_device_allocated_bytes: int | None = None
+    peak_device_reserved_bytes: int | None = None
+
+    def record_device_peak(self, device: torch.device) -> None:
+        """Fold the allocator's high-water marks since the last reset into the run
+        peaks; call it before every ``reset_peak_memory_stats``."""
+
+        allocated, reserved = _device_peak_bytes(device)
+        if allocated is not None:
+            self.peak_device_allocated_bytes = max(self.peak_device_allocated_bytes or 0, allocated)
+        if reserved is not None:
+            self.peak_device_reserved_bytes = max(self.peak_device_reserved_bytes or 0, reserved)
 
     def observe(self, device: torch.device) -> tuple[int | None, int | None, int | None]:
+        """Current RSS and device allocated / reserved bytes (for the log line and the
+        memory guard); also folds in the device high-water marks, so a guard abort's
+        metadata includes the current batch's peak so far."""
+
         rss_bytes = _current_rss_bytes()
         allocated, reserved = _device_memory_bytes(device)
-
         if rss_bytes is not None:
             self.peak_rss_bytes = max(self.peak_rss_bytes, rss_bytes)
-        if allocated is not None:
-            self.peak_device_allocated_bytes = max(self.peak_device_allocated_bytes, allocated)
-        if reserved is not None:
-            self.peak_device_reserved_bytes = max(self.peak_device_reserved_bytes, reserved)
-
+        self.record_device_peak(device)
         return rss_bytes, allocated, reserved
 
 
@@ -764,6 +802,13 @@ def _runtime_metadata(
         "peak_rss_bytes": memory_stats.peak_rss_bytes,
         "peak_device_allocated_bytes": memory_stats.peak_device_allocated_bytes,
         "peak_device_reserved_bytes": memory_stats.peak_device_reserved_bytes,
+        # How the two device peaks were measured; metadata without this key (before
+        # Dec 2026) holds the largest step-boundary sample, which misses transients.
+        "peak_device_memory_source": (
+            "allocator_high_water_mark"
+            if memory_stats.peak_device_allocated_bytes is not None
+            else None
+        ),
     }
     runtime.update(extra)
     return runtime
@@ -2263,8 +2308,9 @@ def _run(
     phase_timer.add("setup", time.perf_counter() - t_setup_start)
     for batch in batches:
         batch_setup_phase = phase_timer.start("batch_setup")
-        if device.type == "cuda":
-            torch.cuda.reset_peak_memory_stats(device)
+        # The previous batch's (or the setup's) high-water mark, before it is reset.
+        memory_stats.record_device_peak(device)
+        _reset_device_peak(device)
         _log_device_memory(f"batch {batch.batch_idx} start", device)
         with phase_timer.phase("particle_generation"):
             particle_batch = generate_batch_particles(batch, device=device_str)
@@ -2886,6 +2932,8 @@ def _run(
             sparse_path,
         )
 
+    # The last batch and the output writes since its reset.
+    memory_stats.record_device_peak(device)
     metadata = {
         "config": _config_metadata(cfg, schedule_release_end, schedule_sim_start),
         "runtime": _runtime_metadata(

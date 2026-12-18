@@ -425,6 +425,19 @@ diagnostics into `run_metadata.json`, instead of failing deep inside a memory
 allocation. Separately, the footprint grid refuses to allocate more than 32 GiB
 (`LPDM_FOOTPRINT_MAX_GIB`), with a message saying which dimension to reduce.
 
+**What `run_metadata.json` records about memory.** `runtime.peak_device_allocated_bytes`
+and `peak_device_reserved_bytes` are the CUDA caching allocator's high-water marks
+(`torch.cuda.max_memory_allocated` / `max_memory_reserved`), read before each batch's
+reset and at the end of the run, so they include the transient tensors inside a
+step; `peak_device_memory_source` says so (`allocator_high_water_mark`). They are
+null on CPU (no device memory) and on MPS (`torch.mps` has no high-water mark; the
+log lines carry its sampled current values). Metadata written before December 2026
+has no source key: its device "peaks" were the largest of the current allocations
+sampled at the log and guard steps, which missed the transients (0.7–0.85 GiB
+recorded on runs whose batch peaks were 3.3–4.2 GiB). `peak_rss_bytes` is still the
+largest sampled RSS (`VmRSS` at the log and guard steps). The memory guards compare
+the sampled current values, not the peaks.
+
 **An alternative that was rejected: one continuous sweep.** Keeping a single
 sweep over all releases and writing out each footprint as its window closed would
 bound the *footprint* memory but not the *particle* memory, since all particles
