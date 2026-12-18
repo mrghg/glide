@@ -94,6 +94,24 @@
     32 − 128 paired **+0.0219 ± 0.0008**, with the same profile as the night case (0-10 m +0.026,
     300-377 m −0.016). The error is the sub-step's stationary (well-mixed) error inside the
     stable boundary layer; it needs no interface.
+  - **Item 2b/2c switches in the closed column (measured; 32 − 128, 0-40 m, paired, 2 x 25k
+    unless marked; `wm.py`):** production +0.0219 ± 0.0008; decision 0030 off +0.0219 ± 0.0008;
+    density drift off +0.0222 ± 0.0008; zero basal gradient +0.0225 ± 0.0008; 4σ clip off
+    +0.0213 ± 0.0011 (1 chunk); T_Lw held at 30 s in the whole boundary layer +0.0305 ± 0.0008
+    (larger); T_L floors off +0.0356 ± 0.0002 (larger, mostly in 0-10 m: +0.051). None of the
+    boundary terms carries it; it grows where T_L is shorter.
+  - **Mechanism (derived; checked against the measured profile).** The sub-step adds the drift
+    kick Δ·D to w' and then moves the particle with the new w', so the drift's displacement
+    within a sub-step is D·Δ² against the exact D·Δ²/2. The excess D·Δ²/2 per sub-step is a
+    spurious mean velocity v_s = (Δ/2)·E[D] = (Δ/2)·∂σ_w²/∂z in the well-mixed state (E[1 +
+    w'²/σ_w²] = 2; the density part is negligible). Balancing v_s·p against K·∂p/∂z with
+    K = σ_w²·T_Lw gives a stationary bias δ ln p(z) = ∫ (Δ / 2T_Lw) ∂ ln σ_w²/∂z dz: first order in
+    Δ, scaled by Δ/T_Lw, and of the sign of ∂σ_w²/∂z. Stable profile (σ_w ∝ 1 − z/h): downward
+    v_s, excess near the ground. With T_Lw = 30 s it predicts 32 − 128 contrasts of +3.0% between
+    0-10 m and 160-200 m and +5.2% between 0-10 m and 200-300 m; measured +3.0% and +4.4% (the top
+    layer, where σ_w → 0 at h, is over-predicted by about 2x). Convective σ_w² rises with height
+    near the ground, so the same term gives a deficit there, the sign of physics.md §8's
+    convective −1.7% and of A5's daytime −0.5% to −0.6% (argued).
 - verified:
 - docs:
 - handoff:
