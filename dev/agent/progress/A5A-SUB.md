@@ -149,7 +149,8 @@
     at most about a tenth of it; the half kick removes it. (Interface off and density drift off
     change the 128 value itself by −2.7% and −2.0%: they matter for the answer, not for its
     sub-step dependence.)
-    - receptor height (20 m rows; same count pairing): 50 m +1.74% ± 0.04%, 100 m +1.91%,
+    - receptor height (20 m rows; same count pairing): 10 m (0-20 m row, added at 23:30,
+      `specs_extra.py rz010`) +1.73% ± 0.04%, 50 m +1.74% ± 0.04%, 100 m +1.91%,
       150 m +1.91%, 185 m +1.87%, 250 m +1.92%, 400 m +1.66% ± 0.12%. No peak near h (h falls
       from 430 to 153 m over the night); a receptor inside the boundary layer all night (50 m)
       has nearly the same error.
