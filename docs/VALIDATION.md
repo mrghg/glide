@@ -1158,6 +1158,311 @@ because the backward run goes through `lpdm.main._run` at a73716b (decision
   only 2 seed pairs.
 - The new forward agrees with the old within noise (−0.06% to +0.53%).
 
+### How the meander velocities start — `test_reciprocity_meander.py`
+
+The turbulent velocities of a released particle are drawn from their local
+distribution (decision 0037). The meander velocities
+([turbulence.md §7](turbulence.md#7-meander-unresolved-mesoscale-motion)) start
+at zero and reach $N(0, \sigma_m^2)$ over $\tau_m$ (1,800 s on hourly
+meteorology). The reciprocity theorem assumes the backward release is drawn from
+the stationary distribution of every velocity the particle carries, so the zero
+start is an approximation. This subsection (task MEANDER, 18 Dec 2026) measures
+what it costs. **Nothing in production changed.** The comparison uses a
+test-only class attribute, `HannaScheme._meander_stationary_start` (default
+False, no configuration key): the meander velocities start from
+$N(0, \sigma_m^2)$ with $\sigma_m$ at the particle at its first step, from a
+generator of their own, so a zero-start run and a stationary-start run of the
+same seed share every other random draw and are compared pairwise.
+
+**The size of $\sigma_m$.** In the January 2024 EUROPE store
+(`scripts/validation/meander_start/sigma_m_stats.py`; 248 three-hourly windows,
+25° W–20° E, 40–65° N; $\sigma_m = \sqrt{(\sigma_{m,u}^2 + \sigma_{m,v}^2)/2}$,
+m s⁻¹):
+
+| height (m) | mean | median | 90th pct. | 99th pct. | 99.9th pct. | maximum |
+|---|---|---|---|---|---|---|
+| 10 | 0.086 | 0.062 | 0.177 | 0.366 | 0.590 | 1.246 |
+| 185 | 0.110 | 0.085 | 0.206 | 0.446 | 0.791 | 1.613 |
+| 700 | 0.117 | 0.091 | 0.219 | 0.464 | 0.793 | 1.743 |
+
+At Mace Head (10 m) the month's mean is 0.19 and its maximum 0.40; at
+Tacolneston (185 m) 0.09 and 0.68. The synthetic runs below use 0.1 m s⁻¹ as a
+representative value and 0.45 m s⁻¹ as a high one.
+
+**What the zero start removes (derived).** For a uniform $\sigma_m$ the
+displacement variance of a meander that starts from its stationary distribution
+is $2\sigma_m^2\tau_m^2\left[t/\tau_m - (1 - e^{-t/\tau_m})\right]$; from rest
+it is that less
+
+$$
+(\sigma_m\tau_m)^2\left(1 - e^{-t/\tau_m}\right)^2 .
+$$
+
+The plume of a zero start is therefore too narrow, along and across the wind,
+by a variance that grows to $(\sigma_m\tau_m)^2$ within a few $\tau_m$ and then
+stays. The length $\sigma_m\tau_m$ is 0.18 km at 0.1 m s⁻¹ and 0.81 km at
+0.45 m s⁻¹.
+
+**Forward against backward with a prescribed $\sigma_m$ (measured).** The
+harness of `test_reciprocity_hx.py` (steady meteorology, a uniform 5 m s⁻¹
+westerly, the backward run through `lpdm.main._run` and its `footprints.zarr`,
+a steady forward tracer through the production step in forward mode), with
+three changes. The synthetic wind is uniform, so the model's own $\sigma_m$
+would be zero: `prescribed_meander` replaces the field by a uniform value in
+both directions. The forward tracer starts its meander from
+$N(0, \sigma_m^2)$, which is exact for a uniform $\sigma_m$. And each band of
+longitude is split into rows across the wind, because a source 58 km wide
+integrates the cross-wind displacement out: `axis` is the row of cells that
+holds the receptor (±1.38 km), `flank` the rows either side (1.38–4.15 km from
+the axis, both sides summed), `wide` the full ±29 km. The bands are HXREC's:
+"upwind" is 10.8–18.7 km from the receptor (36–62 min of travel) and
+"downwind" 1.0–4.9 km (3–16 min); the names refer to HXREC's change in $h$.
+Three cases: `near` is HXREC's near case (inlet 650–750 m, unstable, $h$ 400 →
+1,000 m along the wind); `low` the same meteorology with the inlet at 5–15 m;
+`stable_low` a 5–15 m inlet in a horizontally uniform stable layer ($h$ =
+200 m, u\* 0.2 m s⁻¹, $H$ = −20 W m⁻²).
+
+Pooled (`run_synthetic.py --table outputs/agents/MEANDER/synthetic/main`; GPU,
+32 sub-steps; each member is 250,000 backward particles per start, each run
+2,000,000 forward particles per band; ppb for 1e-6 mol m⁻² s⁻¹; ± one standard
+error; sources under 0.02 ppb omitted). The last column is the paired change
+between the two starts, member by member:
+
+| case | σ_m (m/s) | members | source | forward F (ppb) | (B_zero − F)/F | (B_stationary − F)/F | (B_s − B_z)/B_z, paired |
+|---|---|---|---|---|---|---|---|
+| low | 0 | 8 | upwind/wide | 48.108 ± 0.251 | +2.61% ± 0.55% | +2.61% ± 0.55% | 0 (identical) |
+| | | | upwind/axis | 44.348 ± 0.242 | +2.96% ± 0.58% | +2.96% ± 0.58% | 0 (identical) |
+| | | | upwind/flank | 3.760 ± 0.070 | −1.54% ± 1.93% | −1.54% ± 1.93% | 0 (identical) |
+| | | | downwind/wide | 69.000 ± 0.210 | −0.17% ± 0.31% | −0.17% ± 0.31% | 0 (identical) |
+| | | | downwind/axis | 68.916 ± 0.210 | −0.17% ± 0.31% | −0.17% ± 0.31% | 0 (identical) |
+| | | | downwind/flank | 0.084 ± 0.007 | +0.51% ± 9.20% | +0.51% ± 9.20% | 0 (identical) |
+| low | 0.1 | 16 | upwind/wide | 48.146 ± 0.178 | +2.47% ± 0.39% | +2.51% ± 0.39% | +0.04% ± 0.02% |
+| | | | upwind/axis | 43.749 ± 0.170 | +3.36% ± 0.41% | +2.89% ± 0.41% | −0.46% ± 0.03% |
+| | | | upwind/flank | 4.397 ± 0.054 | −6.44% ± 1.23% | −1.22% ± 1.28% | +5.58% ± 0.17% |
+| | | | downwind/wide | 68.898 ± 0.148 | −0.02% ± 0.22% | −0.03% ± 0.22% | −0.01% ± 0.00% |
+| | | | downwind/axis | 68.802 ± 0.148 | −0.01% ± 0.22% | −0.03% ± 0.22% | −0.02% ± 0.00% |
+| | | | downwind/flank | 0.096 ± 0.006 | −9.91% ± 5.47% | −0.97% ± 6.02% | +9.92% ± 0.70% |
+| low | 0.45 | 16 | upwind/wide | 48.526 ± 0.178 | +1.88% ± 0.39% | +1.86% ± 0.39% | −0.02% ± 0.05% |
+| | | | upwind/axis | 34.606 ± 0.151 | +11.13% ± 0.50% | +1.95% ± 0.46% | −8.26% ± 0.07% |
+| | | | upwind/flank | 13.801 ± 0.096 | −20.66% ± 0.57% | +1.69% ± 0.76% | +28.17% ± 0.24% |
+| | | | downwind/wide | 68.776 ± 0.148 | +0.24% ± 0.22% | +0.14% ± 0.22% | −0.10% ± 0.01% |
+| | | | downwind/axis | 68.328 ± 0.148 | +0.66% ± 0.23% | +0.14% ± 0.22% | −0.52% ± 0.01% |
+| | | | downwind/flank | 0.448 ± 0.012 | −63.88% ± 1.06% | +0.13% ± 2.80% | +177.20% ± 2.30% |
+| near | 0 | 8 | upwind/wide | 33.990 ± 0.073 | −1.96% ± 0.25% | −1.96% ± 0.25% | 0 (identical) |
+| | | | upwind/axis | 31.297 ± 0.071 | −1.57% ± 0.26% | −1.57% ± 0.26% | 0 (identical) |
+| | | | upwind/flank | 2.693 ± 0.021 | −6.43% ± 0.82% | −6.43% ± 0.82% | 0 (identical) |
+| | | | downwind/wide | 5.361 ± 0.021 | −2.33% ± 0.60% | −2.33% ± 0.60% | 0 (identical) |
+| | | | downwind/axis | 5.339 ± 0.021 | −2.31% ± 0.60% | −2.31% ± 0.60% | 0 (identical) |
+| | | | downwind/flank | 0.022 ± 0.001 | −8.82% ± 7.35% | −8.82% ± 7.35% | 0 (identical) |
+| near | 0.1 | 8 | upwind/wide | 33.965 ± 0.073 | −1.83% ± 0.24% | −1.93% ± 0.26% | −0.10% ± 0.07% |
+| | | | upwind/axis | 30.806 ± 0.070 | −0.83% ± 0.27% | −1.47% ± 0.28% | −0.65% ± 0.08% |
+| | | | upwind/flank | 3.159 ± 0.023 | −11.58% ± 0.70% | −6.41% ± 0.76% | +5.86% ± 0.28% |
+| | | | downwind/wide | 5.366 ± 0.021 | −2.42% ± 0.59% | −2.37% ± 0.60% | +0.05% ± 0.03% |
+| | | | downwind/axis | 5.342 ± 0.021 | −2.38% ± 0.59% | −2.36% ± 0.60% | +0.01% ± 0.03% |
+| | | | downwind/flank | 0.024 ± 0.001 | −12.45% ± 6.61% | −4.49% ± 6.88% | +9.09% ± 2.09% |
+| near | 0.45 | 16 | upwind/wide | 34.102 ± 0.052 | −1.97% ± 0.19% | −2.03% ± 0.21% | −0.06% ± 0.08% |
+| | | | upwind/axis | 24.143 ± 0.044 | +7.39% ± 0.25% | −1.64% ± 0.24% | −8.40% ± 0.11% |
+| | | | upwind/flank | 9.878 ± 0.029 | −24.24% ± 0.31% | −2.97% ± 0.43% | +28.08% ± 0.26% |
+| | | | downwind/wide | 5.474 ± 0.015 | −3.37% ± 0.36% | −1.87% ± 0.36% | +1.56% ± 0.06% |
+| | | | downwind/axis | 5.360 ± 0.015 | −2.09% ± 0.37% | −1.89% ± 0.36% | +0.20% ± 0.06% |
+| | | | downwind/flank | 0.114 ± 0.002 | −63.79% ± 1.21% | −0.66% ± 2.58% | +174.37% ± 5.43% |
+| stable_low | 0 | 8 | upwind/wide | 327.234 ± 0.662 | −0.53% ± 0.21% | −0.53% ± 0.21% | 0 (identical) |
+| | | | upwind/axis | 327.234 ± 0.662 | −0.53% ± 0.21% | −0.53% ± 0.21% | 0 (identical) |
+| | | | downwind/wide | 324.571 ± 0.438 | −2.49% ± 0.13% | −2.49% ± 0.13% | 0 (identical) |
+| | | | downwind/axis | 324.571 ± 0.438 | −2.49% ± 0.13% | −2.49% ± 0.13% | 0 (identical) |
+| stable_low | 0.1 | 16 | upwind/wide | 326.426 ± 0.467 | −0.24% ± 0.16% | −0.24% ± 0.16% | −0.00% ± 0.00% |
+| | | | upwind/axis | 326.426 ± 0.467 | −0.24% ± 0.16% | −0.24% ± 0.16% | −0.00% ± 0.00% |
+| | | | downwind/wide | 324.770 ± 0.310 | −2.65% ± 0.10% | −2.73% ± 0.10% | −0.08% ± 0.00% |
+| | | | downwind/axis | 324.770 ± 0.310 | −2.65% ± 0.10% | −2.73% ± 0.10% | −0.08% ± 0.00% |
+| stable_low | 0.45 | 16 | upwind/wide | 326.011 ± 0.467 | −0.04% ± 0.15% | −0.14% ± 0.16% | −0.10% ± 0.01% |
+| | | | upwind/axis | 266.285 ± 0.427 | +10.53% ± 0.19% | −0.11% ± 0.17% | −9.63% ± 0.03% |
+| | | | upwind/flank | 59.658 ± 0.209 | −47.13% ± 0.23% | −0.26% ± 0.40% | +88.64% ± 0.41% |
+| | | | downwind/wide | 324.572 ± 0.310 | −2.46% ± 0.10% | −0.98% ± 0.10% | +1.52% ± 0.00% |
+| | | | downwind/axis | 324.542 ± 0.310 | −2.46% ± 0.10% | −0.98% ± 0.10% | +1.51% ± 0.00% |
+| | | | downwind/flank | 0.031 ± 0.003 | — | −2.61% ± 11.50% | — |
+
+- **Without the meander the two starts are the same run** (σ_m = 0: identical
+  footprints), so the test-only start changes nothing else. Those rows are also
+  each case's residual with no meander at all: −2% for `near` (HXREC's own
+  residual at 32 sub-steps; −6.4% ± 0.8% in its flank rows), up to +3% for
+  `low` upwind, and −2.5% for `stable_low` downwind (see the last point).
+- **Across the wind the zero start is resolved, and the stationary start
+  removes it.** At 0.45 m s⁻¹ the zero start puts 7–11% too much in the axis row
+  11–19 km upwind and 21–47% too little in the rows either side, against the
+  forward; the stationary start is within −3 to +2% of the forward, no further
+  than the same cases are with no meander. At 0.1 m s⁻¹ the stationary start
+  lowers the axis row by 0.5–0.7% and raises the flank rows by 6% in the two
+  unstable cases; in the stable case the plume is narrower than the row at this
+  $\sigma_m$ and nothing changes.
+- **The size is the derived one.** Stable case at 0.45 m s⁻¹, where the small-scale
+  turbulence adds little: the share of the upwind band's footprint in the axis
+  row is 0.903 from rest and 0.817 stationary (forward 0.817); a Gaussian with
+  the variances above, weighted along the band, gives 0.907 and 0.819.
+- **A source 58 km wide, 11–19 km upwind, does not see the start**: the paired
+  change is within 0.2% in every case.
+- **In the first 5 km the wide source changes at 0.45 m s⁻¹**, by +1.5% in
+  `near` and `stable_low` and −0.1% in `low`. In `near` the forward rises with
+  $\sigma_m$ as the stationary backward run does (from 0.1 to 0.45 m s⁻¹: +2.0% ±
+  0.5% forward, +2.5% backward): velocities that differ between particles spread
+  the arrival times along the wind, and from rest they do not yet. In
+  `stable_low` the forward does not change with $\sigma_m$ (0.0% ± 0.2% from 0 to
+  0.45 m s⁻¹, where the stationary backward run rises by 1.5%), and
+  most of the backward change is something else: an aliasing of the cell edges
+  against the particles' own spacing. The backward particles leave a point at
+  step boundaries into a steady uniform wind, so at every step boundary they
+  stand near multiples of $U\Delta t$ = 300 m from the receptor; the trapezoid
+  deposit counts half of each step at each of its ends
+  ([physics.md](physics.md), known limitations: single crossings), and where
+  the horizontal turbulence is weak the edge of the receptor's cell (984 m)
+  falls between two of those positions. Per column of cells
+  (`scripts/validation/meander_start/cell_profile.py`, CPU, 400,000 particles
+  per run, footprint summed across the wind and over ages):
+
+| km upwind of the receptor | σ_m = 0 | σ_m = 0.45 m/s, stationary start | change |
+|---|---|---|---|
+| −0.98 to 0.98 | 165.71 | 159.65 | −3.66% ± 0.04% |
+| 0.98 to 2.95 | 234.08 | 246.59 | +5.35% ± 0.10% |
+| 2.95 to 4.92 | 202.20 | 196.43 | −2.85% ± 0.07% |
+| 4.92 to 6.89 | 164.91 | 166.96 | +1.24% ± 0.16% |
+| 6.89 to 8.86 | 147.74 | 147.52 | −0.15% ± 0.08% |
+| 8.86 to 10.82 | 133.61 | 133.43 | −0.13% ± 0.17% |
+
+  With no meander the receptor's column holds 3.8% more than when the particles'
+  positions are spread by a stationary 0.45 m s⁻¹ meander, and the next column
+  5.1% less; from rest at 0.45 m s⁻¹ the first two columns are still 3.5% high
+  and 2.9% low. The downwind band is the second and third rows: 1.5% less with
+  no meander than with the stationary one. So up to about 1.5 points of
+  `stable_low`'s −2.5% downwind residual are this aliasing, a property of the
+  synthetic case (steady uniform wind, weak turbulence, one point receptor), not
+  of the meander start.
+
+**Real meteorology, paired (measured).**
+`scripts/validation/meander_start/run_real_pairs.py`: the smoke configuration
+(Hanna with the meander, Emanuel convection, the January 2024 EUROPE store,
+GPU, eager), hourly time-ago bins, four one-hour releases per date, Mace Head
+at 10 m and Tacolneston at 185 m at 02:00 UTC (night) and 13:00 UTC (day),
+100,000 particles per release sample, 24 hourly age bins. A pair is one release
+sample run with both starts from one seed; a run with five members holds five
+independent samples of every release. The 0–40 m footprint is summed over the
+receptor's cell and over rings of cells around it (Chebyshev distance), and
+(stationary − zero)/zero is the ratio of the sums over the pairs, with the
+standard error of that ratio. The three dates differ in how much the meander
+could matter:
+
+| date | release | wind at the lowest model level in the 4 h before (m s⁻¹) | boundary-layer height (m) | σ_m at the inlet height, the two nearest samples (m s⁻¹) |
+|---|---|---|---|---|
+| 5 Jan | Mace Head, night | 7.3–7.7 | 790–850 | 0.19–0.20 |
+| | Tacolneston, night | 1.8–4.9 | 160–540 | 0.45–0.68 (the month's maximum there) |
+| | Mace Head, day | 7.2–8.9 | 770–900 | 0.19–0.21 |
+| | Tacolneston, day | 4.9–5.2 | 730–800 | 0.23–0.35 |
+| 15 Jan | Mace Head, night | 5.0–5.8 | 910–1,080 | 0.19 |
+| | Tacolneston, night | 4.7–5.2 | 580–610 | 0.08–0.10 |
+| | Mace Head, day | 2.6–3.9 | 690–810 | 0.13–0.18 |
+| | Tacolneston, day | 5.5–7.2 | 950–1,120 | 0.13–0.18 |
+| 22 Jan | Mace Head, night | 15–17 | 1,750–1,840 | 0.28–0.30 |
+| | Tacolneston, night | 11–13 | 1,600–1,670 | 0.08–0.12 |
+| | Mace Head, day | 14–17 | 1,830–2,030 | 0.27–0.31 |
+| | Tacolneston, day | 6.9–8.4 | 1,490–1,770 | 0.05–0.07 |
+
+On the output grid of the shipped configurations (cells of 0.352° × 0.234°,
+about 23 × 26 km at the sites):
+
+2024-01-05: 5 pairs (seed 1 × 5 members), 100,000 particles per release sample, europe grid. (stationary − zero)/zero ± one standard error (share of the release's footprint):
+
+| region | MHD_night | TAC_night | MHD_day | TAC_day |
+|---|---|---|---|---|
+| receptor cell | +0.01% ± 0.02% (13.2%) | +0.49% ± 0.04% (2.9%) | +0.01% ± 0.01% (10.8%) | −0.03% ± 0.01% (4.5%) |
+| ring 1 | −0.30% ± 0.03% (8.1%) | −0.07% ± 0.07% (13.5%) | +0.09% ± 0.10% (5.3%) | −0.07% ± 0.04% (3.2%) |
+| rings 2–3 | −0.03% ± 0.08% (7.8%) | −0.12% ± 0.03% (20.5%) | −0.00% ± 0.05% (6.0%) | +0.00% ± 0.08% (5.6%) |
+| rings 4–10 | −0.01% ± 0.03% (19.6%) | +0.08% ± 0.03% (17.8%) | +0.02% ± 0.03% (17.9%) | +0.04% ± 0.05% (17.2%) |
+| beyond 10 | +0.01% ± 0.07% (51.3%) | −0.02% ± 0.09% (45.2%) | −0.05% ± 0.05% (60.0%) | −0.02% ± 0.08% (69.5%) |
+| total | −0.02% ± 0.04% (100.0%) | −0.02% ± 0.04% (100.0%) | −0.02% ± 0.02% (100.0%) | −0.01% ± 0.06% (100.0%) |
+
+Hourly cells (receptor cell, ring 1, rings 2–3 and the total, time-ago bins 0–5, cells with at least 0.2% of the footprint): 58 cells, 14 beyond 2 standard errors and 10 beyond 3 (about 7 and 2 expected with no effect, from Student's t with 4 degrees of freedom); largest change TAC_night, rings 2–3, bin 1: +2.70% ± 0.42%.
+
+2024-01-15: 6 pairs (seed 1; seed 11 × 5 members), 100,000 particles per release sample, europe grid. (stationary − zero)/zero ± one standard error (share of the release's footprint):
+
+| region | MHD_night | TAC_night | MHD_day | TAC_day |
+|---|---|---|---|---|
+| receptor cell | −0.03% ± 0.01% (19.7%) | +0.03% ± 0.02% (4.9%) | +0.01% ± 0.01% (22.1%) | +0.03% ± 0.02% (6.3%) |
+| ring 1 | −0.05% ± 0.02% (12.5%) | +0.07% ± 0.03% (6.5%) | −0.04% ± 0.04% (11.1%) | +0.04% ± 0.10% (4.5%) |
+| rings 2–3 | +0.05% ± 0.07% (10.8%) | +0.05% ± 0.05% (9.5%) | −0.09% ± 0.13% (14.2%) | −0.05% ± 0.10% (7.3%) |
+| rings 4–10 | +0.05% ± 0.07% (15.3%) | +0.05% ± 0.06% (37.7%) | −0.13% ± 0.05% (17.4%) | −0.07% ± 0.05% (22.5%) |
+| beyond 10 | +0.01% ± 0.05% (41.7%) | +0.03% ± 0.05% (41.5%) | +0.16% ± 0.07% (35.3%) | −0.12% ± 0.03% (59.3%) |
+| total | +0.00% ± 0.03% (100.0%) | +0.04% ± 0.02% (100.0%) | +0.02% ± 0.03% (100.0%) | −0.09% ± 0.02% (100.0%) |
+
+Hourly cells (receptor cell, ring 1, rings 2–3 and the total, time-ago bins 0–5, cells with at least 0.2% of the footprint): 57 cells, 6 beyond 2 standard errors and 2 beyond 3 (about 6 and 2 expected with no effect, from Student's t with 5 degrees of freedom); largest change MHD_day, ring 1, bin 4: +1.10% ± 0.22%.
+
+Tacolneston, night of 5 January, by hourly time-ago bin (bin k: k to k + 1 h before the end of the release hour; the bracket is the cell's share of the release's 0–40 m footprint; — under 0.2%):
+
+| region | bin 0 | bin 1 | bin 2 | bin 3 | bin 4 | bin 5 |
+|---|---|---|---|---|---|---|
+| receptor cell | +0.03% ± 0.07% (2.3%) | +2.20% ± 0.11% (0.6%) | — | — | — | — |
+| ring 1 | −0.05% ± 0.08% (1.9%) | −0.31% ± 0.06% (9.5%) | +0.96% ± 0.23% (2.1%) | — | — | — |
+| rings 2–3 | — | +2.70% ± 0.42% (0.2%) | −0.13% ± 0.13% (6.2%) | −0.39% ± 0.08% (9.4%) | +0.17% ± 0.07% (4.2%) | +1.41% ± 0.75% (0.4%) |
+| total | −0.01% ± 0.04% (4.2%) | −0.09% ± 0.05% (10.4%) | +0.15% ± 0.08% (8.3%) | −0.15% ± 0.07% (10.0%) | −0.04% ± 0.03% (7.5%) | −0.03% ± 0.11% (4.8%) |
+
+On a fine grid (`--grid fine`: cells of 0.04° × 0.025°, about 2.7 × 2.8 km, over
+14° W–6° E, 49–57° N; the rings are then 2.8 km wide, so "beyond 10" starts
+about 29 km from the receptor):
+
+2024-01-05: 5 pairs (seed 1 × 5 members), 100,000 particles per release sample, fine grid. (stationary − zero)/zero ± one standard error (share of the release's footprint):
+
+| region | MHD_night | TAC_night | MHD_day | TAC_day |
+|---|---|---|---|---|
+| receptor cell | +0.15% ± 0.01% (8.7%) | +32.57% ± 0.32% (0.0%) | +0.02% ± 0.01% (7.9%) | −0.35% ± 0.36% (0.0%) |
+| ring 1 | −0.19% ± 0.03% (7.0%) | +2.12% ± 0.13% (2.1%) | −0.14% ± 0.01% (7.7%) | +0.06% ± 0.04% (1.2%) |
+| rings 2–3 | +0.07% ± 0.08% (5.4%) | −0.98% ± 0.05% (7.7%) | +0.09% ± 0.03% (6.8%) | −0.01% ± 0.02% (3.8%) |
+| rings 4–10 | −0.34% ± 0.05% (11.4%) | +0.19% ± 0.07% (17.7%) | +0.15% ± 0.10% (9.7%) | −0.05% ± 0.03% (8.7%) |
+| beyond 10 | −0.07% ± 0.04% (67.5%) | −0.03% ± 0.02% (72.5%) | +0.03% ± 0.01% (67.9%) | −0.01% ± 0.05% (86.3%) |
+| total | −0.08% ± 0.03% (100.0%) | −0.02% ± 0.03% (100.0%) | +0.03% ± 0.01% (100.0%) | −0.02% ± 0.05% (100.0%) |
+
+Hourly cells (receptor cell, ring 1, rings 2–3 and the total, time-ago bins 0–5, cells with at least 0.2% of the footprint): 43 cells, 18 beyond 2 standard errors and 12 beyond 3 (about 5 and 2 expected with no effect, from Student's t with 4 degrees of freedom); largest change TAC_night, ring 1, bin 1: +3.94% ± 0.23%.
+
+Tacolneston, night of 5 January, fine grid, by hourly time-ago bin:
+
+| region | bin 0 | bin 1 | bin 2 | bin 3 | bin 4 | bin 5 |
+|---|---|---|---|---|---|---|
+| receptor cell | — | — | — | — | — | — |
+| ring 1 | +1.44% ± 0.11% (1.5%) | +3.94% ± 0.23% (0.6%) | — | — | — | — |
+| rings 2–3 | −0.72% ± 0.06% (3.6%) | −1.21% ± 0.08% (4.1%) | — | — | — | — |
+| total | −0.01% ± 0.04% (6.8%) | −0.09% ± 0.05% (16.9%) | +0.15% ± 0.08% (13.5%) | −0.15% ± 0.07% (16.3%) | −0.04% ± 0.03% (12.1%) | −0.03% ± 0.11% (7.8%) |
+
+**Reading.**
+
+- The zero start under-disperses the meander by a known amount: a displacement
+  variance $(\sigma_m\tau_m)^2(1 - e^{-t/\tau_m})^2$ is missing in each
+  horizontal direction. With the stationary start the backward run reproduces
+  a forward run whose meander is stationary, in every row tested.
+- On the shipped output grid, in ordinary conditions, nothing is resolved:
+  on 15 January every ring sum is within 0.2% and the hourly cells scatter as
+  chance would have them (22 January is still running). The start shows where $\sigma_m$ is large
+  beside the wind: on the night of 5 January at Tacolneston (the month's
+  largest $\sigma_m$ there, 2–5 m s⁻¹ of wind, a boundary layer of 160–540 m)
+  the receptor's cell gains 0.49% ± 0.04% summed over ages, and hourly cells
+  that hold up to 2% of the footprint change by 1–3%; at Mace Head the same
+  night ring 1 loses 0.30% ± 0.03%.
+- On cells of about 2.8 km the same night gives +2.1% ± 0.1% in ring 1 and
+  −1.0% ± 0.05% in rings 2–3 at Tacolneston, and changes within 0.35% at Mace
+  Head. (The +33% in Tacolneston's own cell is on less than 0.05% of the
+  footprint: few particles from 185 m reach the lowest 40 m within 1.4 km.)
+  The same cells on 15 January are still running.
+- So the cost grows with $\sigma_m\tau_m$ against the cell size and with
+  $\sigma_m$ against the wind speed. Standard errors here come from 5 to 7
+  pairs, so a 95% interval is about ±2.6 standard errors, not ±2.
+- Production starts the meander at zero. Whether to start it from
+  $N(0, \sigma_m^2)$ is a decision for the physics freeze; the options are in
+  `dev/agent/progress/MEANDER.md`.
+
+Reproduce: `run_synthetic.py OUT --case C --sigma S --seed N --n-back 250000
+--members 8 --n-fwd 2000000 --device cuda` and `--table OUT`;
+`run_real_pairs.py OUT --date D --seed N --members 5 --start zero|stationary
+--n-particles 100000 [--grid fine]` and `--summary OUT` or `--table OUT`;
+`cell_profile.py OUT --case stable_low --sigma S --start zero|stationary` and
+`--compare A.json B.json` (all under `scripts/validation/meander_start/`; one
+synthetic run is about 2 min and one real-meteorology run about 9 min on a
+GH200, under 5 GiB of device memory).
+
 ### A note on scope
 
 The OU and Taylor tests are verified at the **engine** level with prescribed

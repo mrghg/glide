@@ -343,7 +343,7 @@ def summary(dirs: list[Path], n_bins: int = 6) -> str:
                 z, s = by_rel[rel][ring]
                 d, se = paired_ratio(s.sum(axis=1), z.sum(axis=1))
                 share = z.sum() / by_rel[rel]["total"][0].sum()
-                cells.append(f"{d:+.2%} ± {se:.2%} ({share:.0%})")
+                cells.append(f"{d:+.2%} ± {se:.2%} ({share:.1%})")
             lines.append(f"| {ring} | " + " | ".join(cells) + " |")
         t_all, worst = [], (0.0, "")
         for rel in rels:

@@ -539,18 +539,24 @@ step), same seed and same other random draws as the zero start:
   wind, and in the stable case they also remove an aliasing of the cell edges
   against the 300 m spacing that the particles keep there
   ([physics.md](physics.md), known limitations: single crossings).
-- **Real meteorology, the output grid of the shipped configurations** (cells
-  of about 23 × 26 km; Mace Head 10 m and Tacolneston 185 m, a night and a day
-  hour, 15 January 2024, six paired samples of 100,000 particles,
-  `scripts/validation/meander_start/run_real_pairs.py`): the 0–40 m footprint
-  summed over all ages changes by less than 0.2% in the receptor's cell and in
-  every ring of cells around it (standard errors 0.01–0.13%).
+- **Real meteorology, paired runs** (`scripts/validation/meander_start/run_real_pairs.py`;
+  Mace Head 10 m and Tacolneston 185 m, a night and a day hour, January 2024,
+  five to seven paired samples of 100,000 particles per release). On the output
+  grid of the shipped configurations (cells of about 23 × 26 km) the 0–40 m
+  footprint summed over ages changes by less than 0.2% in the receptor's cell
+  and in every ring of cells around it on an ordinary day (15 January). On the
+  night of the month's largest $\sigma_m$ at Tacolneston (5 January: 0.45–0.68
+  m s⁻¹ in 2–5 m s⁻¹ of wind) the receptor's cell gains 0.49% ± 0.04%, and hourly
+  cells holding up to 2% of the footprint change by 1–3%. On cells of about
+  2.8 km the same night gives +2.1% ± 0.1% in the first ring around the receptor
+  and −1.0% ± 0.05% in the next two.
 
-So on grids of tens of kilometres the zero start is not visible, and it matters
-where the output cells or the sources are not much wider than
-$\sigma_m\tau_m$: a few hundred metres usually, a kilometre or more where
-$\sigma_m$ is at the top of its range. Production starts the meander at zero;
-the tables and the options are in `dev/agent/progress/MEANDER.md`.
+So the zero start is at or below half a per cent on grids of tens of kilometres,
+and matters where the output cells or the sources are not much wider than
+$\sigma_m\tau_m$ and $\sigma_m$ is large beside the wind. Production starts the
+meander at zero. The tables are in
+[VALIDATION.md §3](VALIDATION.md#how-the-meander-velocities-start--test_reciprocity_meanderpy);
+the options are in `dev/agent/progress/MEANDER.md`.
 
 Meander is **off by default** in code so existing baselines stay bit-identical,
 and **on** in every shipped example config.

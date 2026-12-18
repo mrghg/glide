@@ -41,9 +41,9 @@ through the production step in forward mode).
   turbulence is weakest and the meander matters most.
 
 The study script is ``scripts/validation/meander_start/run_synthetic.py``; the
-measured tables are in ``dev/agent/progress/MEANDER.md`` and summarised in
-docs/turbulence.md §7. The default-suite tests here only check the machinery
-(seconds).
+measured tables are in docs/VALIDATION.md §3 ("How the meander velocities
+start") and summarised in docs/turbulence.md §7. The default-suite tests here
+only check the machinery (seconds).
 """
 
 from __future__ import annotations
