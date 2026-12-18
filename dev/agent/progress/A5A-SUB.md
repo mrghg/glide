@@ -203,6 +203,24 @@
 - docs:
 - handoff:
 - proposed follow-ups:
+  - **A decision on the displacement within a sub-step** (the fix, described, not made): in
+    `HannaScheme._integrate_vertical_substeps`, displace by (w' − ½Δ·a)·Δ, where a is the
+    drift passed with the w' update (`drift_w`), and keep the stored w' as now. Evidence above:
+    it removes the sub-step dependence in stable, neutral and convective closed columns and on
+    the synthetic night, flips sign at a full kick removed, passes the existing well-mixed,
+    BL-top (fast and slow) and σ-floor gates, and brings the steady case's backward/forward
+    ratio from 1.10 to 1.03 ± 0.02 at 128. Open before adopting it: how it interacts with the
+    TPM interface's remainder flight and with the ground reflection (tests pass; not analysed),
+    the small convective 0-10 m residual (+0.4% at 32), golden fixtures and GPU parity (the
+    default path changes), and whether the default count of 32 can then come down (cost).
+  - The steady case (receptor 17 m above a held stable h): backward/forward 1.215 ± 0.023 at
+    32 and 1.101 ± 0.021 at 128 in production; 1.059 ± 0.020 and 1.029 ± 0.019 with the half
+    kick (`item2f/steady_recip.md`, measured; backward 2 x 25k, forward 4 x 25k, independent
+    seeds). Most of the production mismatch is the same term in the forward (upward) run; the
+    forward half-kick run still moves +3.1% ± 2% from 32 to 128 (the floor-set exchange across
+    the top, decision 0030's first-order residual; argued).
+  - Why the real night's 32-vs-128 error (+3.41%) is about twice the synthetic one (+1.88%):
+    not explained here (item 4 and the 17 Jan half-kick run below bear on it).
 - reference issues: none
 - incidents:
   - own: the item-2c launcher chain did not start the first time (a shell chain failed silently);
