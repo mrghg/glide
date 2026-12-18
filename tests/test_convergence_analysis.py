@@ -127,3 +127,72 @@ def test_report_renders_every_section_present(records: Path) -> None:
     assert "Sub-step exceedance counters" in text
     assert "**pass**" in text and "**fail**" in text
     assert "$" not in text  # no LaTeX: the page must render as plain GitHub Markdown
+
+
+# --------------------------------------------------------------------------- record validation
+
+
+def _plume_record(root: Path, seed: int = 0) -> Path:
+    import validate_records  # noqa: F401  (import check: the module is on the path)
+
+    sub = (1.0 + 1e-3 * np.random.default_rng(seed).standard_normal(10)).tolist()
+    settings = {"case": "plume", "dt_seconds": 5.0, "n_particles": 1000,
+                "deposition": "trapezoid", "family": "dt", "travel_seconds": 4000.0}  # fmt: skip
+    rec = {
+        "name": f"plume_dt5_n1000_trapezoid_s{seed}",
+        "settings": settings,
+        "result": {"total_ratio": float(np.mean(sub)),
+                   "total_ratio_se": float(np.std(sub, ddof=1) / np.sqrt(10)),
+                   "subset_total_ratios": sub, "column_rel_rms": 0.01, "column_rel_mean": 0.0,
+                   "column_rel_max": 0.02, "cell_l2_rel": 0.05, "width_rel_mean": 0.001,
+                   "n_columns": 74, "n_steps": 800},
+        "seconds": 1.0,
+        "provenance": {"source_sha": "b" * 40, "src_tree": TREE, "config_hash": "0123456789",
+                       "lpdm": "/repo/src/lpdm/__init__.py", "seeds": {"seed": seed},
+                       "device": "cpu", "settings": settings},
+    }  # fmt: skip
+    path = root / "plume" / f"{rec['name']}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(rec))
+    return path
+
+
+def _log_line(path: Path) -> str:
+    r = json.loads(path.read_text())
+    res = r["result"]
+    return (f"{r['name']}: total {res['total_ratio'] - 1:+.4%} ± {res['total_ratio_se']:.4%}, "
+            "columns rms 1.0000%, width +0.1000% (1 s)\n")  # fmt: skip
+
+
+def test_a_complete_record_that_its_log_vouches_for_is_valid(tmp_path: Path) -> None:
+    import validate_records
+
+    path = _plume_record(tmp_path / "records")
+    (tmp_path / "logs").mkdir()
+    (tmp_path / "logs" / "plume.log").write_text(_log_line(path))
+    out = validate_records.validate_dir(tmp_path / "records", tmp_path / "logs")
+    assert [r["problems"] for r in out["records"]] == [[]] and out["stray"] == []
+
+
+def test_truncated_altered_unlogged_and_unfinished_records_are_reported(tmp_path: Path) -> None:
+    import validate_records
+
+    root = tmp_path / "records"
+    good, cut, altered, unlogged = (_plume_record(root, seed) for seed in range(4))
+    (tmp_path / "logs").mkdir()
+    (tmp_path / "logs" / "plume.log").write_text(
+        _log_line(good) + _log_line(cut) + _log_line(altered)
+    )
+    cut.write_text(cut.read_text()[:200])  # a write that ran out of disk
+    rec = json.loads(altered.read_text())
+    rec["result"]["total_ratio"] += 0.01  # no longer the mean of its subsets, nor the logged value
+    altered.write_text(json.dumps(rec))
+    (root / "plume" / "run_plume_dt5_unfinished").mkdir()  # a run that never reached its record
+    out = validate_records.validate_dir(root, tmp_path / "logs")
+    problems = {r["name"]: r["problems"] for r in out["records"]}
+    assert problems[good.stem] == []
+    assert any("does not load" in p for p in problems[cut.stem])
+    assert any("not the mean of its subsets" in p for p in problems[altered.stem])
+    assert problems[unlogged.stem] == ["no log line"]
+    assert len(out["stray"]) == 1 and out["stray"][0].endswith("run_plume_dt5_unfinished")
+    assert validate_records.main([str(root), "--logs", str(tmp_path / "logs")]) == 1

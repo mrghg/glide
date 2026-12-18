@@ -1,0 +1,21 @@
+{
+  "figure_id": "convergence_substeps_real_met",
+  "tier": 0,
+  "title": "Convergence: sub-step count, and the time step on real meteorology",
+  "caption": "(a) The sub-step count on the emission pulse, from task RERUN's records (decision 0027; not rerun): the predicted enhancement against 128 sub-steps, paired by seed. (b, c) Real meteorology: the 0\u201340 m footprint against the finest outer step of each sweep, with the sub-step length held (b) and with the count held (c). Shaded: below 2 standard errors. Open markers are negative differences.",
+  "image": "convergence_substeps_real_met.png",
+  "physics_tag": "pre-freeze-c6a76349",
+  "config_hash": "6a195b839a",
+  "git_rev": "c2a6f4bf47da974e93a78aa0f34b88f57e1d7af0",
+  "created": "2026-12-18T12:00:34Z",
+  "config": {
+    "figure": "convergence_substeps_real_met",
+    "src_tree": "b8835ced5dbdd1c0978405fbea0044633ea885d7",
+    "records": 217
+  },
+  "metrics": {
+    "substeps_32_vs_finest": -0.0100438
+  },
+  "source": "scripts/validation/convergence (task A5)",
+  "command": "plots.py"
+}

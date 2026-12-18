@@ -10,6 +10,9 @@ which the sub-step count's numbers are regenerated with that study's own tool
 (``scripts/validation/reciprocity/run_pulse.py``); the sub-step count is
 decided (decision 0027) and is graded here only from those records.
 
+Every record is first checked by ``validate_records.py`` (complete, well formed,
+and with ``--logs`` equal to what its run printed); one failure stops the analysis.
+
 Writes ``<out>/convergence-summary.json`` (every number of the tables and
 figures, and the grades) and ``<out>/convergence.md`` (the tables). Records
 whose ``src/lpdm`` tree differs are refused: one study, one model source.
@@ -379,6 +382,8 @@ def realmet_observables(rec: dict) -> dict[str, dict[str, np.ndarray]]:
 
 
 PRIMARY = ("0–40 m", "concentration")
+# Share of a site's 0–40 m footprint below which a ring or an age band is not compared.
+NEGLIGIBLE = 0.01
 
 
 def realmet_block(records: list[dict]) -> dict:
@@ -429,7 +434,10 @@ def realmet_block(records: list[dict]) -> dict:
          "peak_rss_gib": (r["runtime"]["peak_rss_bytes"] or 0) / 2**30,
          "peak_device_gib": (r["runtime"]["peak_device_allocated_bytes"] or 0) / 2**30,
          "met_cache": r.get("met_cache"), "exceedance": exceedance_row([r])}
-        for r in sorted(records, key=lambda r: r["name"])
+        for r in sorted(records, key=lambda r: (
+            -r["settings"]["hours"], LEVEL_ORDER.index(str(r["settings"]["levels"])),
+            -r["settings"]["dt_seconds"], r["settings"]["n_substeps"],
+            r["settings"]["n_particles"]))
     ]  # fmt: skip
     return out
 
@@ -442,15 +450,21 @@ def _paired_table(recs: dict, ref_key) -> dict:
     table: dict = {}
     for site in SITES:
         table[site] = {}
+        surface = float(obs[ref_key][site]["0–40 m"].mean())
         for name in obs[ref_key][site]:
             rows = []
             ref = obs[ref_key][site][name]
+            # A ring or an age band that holds next to nothing of the footprint has no
+            # relative difference worth the name (a few particles decide it).
+            negligible = name.startswith(("ring", "age")) and ref.mean() < NEGLIGIBLE * surface
             for k in recs:
                 v = obs[k][site][name]
                 row = {"setting": k, "mean": float(v.mean()),
                        "se": float(v.std(ddof=1) / math.sqrt(v.size)),
                        "member_cv": float(v.std(ddof=1) / v.mean()) if v.mean() else None}  # fmt: skip
-                if k != ref_key and v.size == ref.size and ref.mean() > 0:
+                if negligible:
+                    row["negligible"] = True
+                elif k != ref_key and v.size == ref.size and ref.mean() > 0:
                     row["vs_ref"] = grading.paired_ratio(v, ref)
                 rows.append(row)
             table[site][name] = rows
@@ -613,8 +627,21 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("records", type=Path)
     ap.add_argument("--rerun-pulse", type=Path, default=None)
     ap.add_argument("--out", type=Path, default=common.REPO / "docs" / "validation")
+    ap.add_argument("--logs", type=Path, default=None,
+                    help="the run logs: every record must also match what its run printed")  # fmt: skip
     args = ap.parse_args(argv)
+    # No table from a record that is incomplete, malformed or unvouched for.
+    import validate_records
+
+    checked = validate_records.validate_dir(args.records, args.logs)
+    bad = [r for r in checked["records"] if r["problems"]]
+    if bad or checked["stray"]:
+        lines = [f"- {r['kind']}/{r['name']}: {'; '.join(r['problems'])}" for r in bad]
+        lines += [f"- unfinished: {s}" for s in checked["stray"]]
+        raise SystemExit("records failed validation (validate_records.py):\n" + "\n".join(lines))
     summary = build(args.records, args.rerun_pulse)
+    summary["provenance"]["validated"] = {
+        "records": len(checked["records"]), "against_logs": args.logs is not None}  # fmt: skip
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "convergence-summary.json").write_text(
         json.dumps(summary, indent=1, default=float) + "\n"

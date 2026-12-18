@@ -212,7 +212,8 @@ def time_step(summary: dict, root: Path, tag: str) -> Path:
                     1,
                     "predicted: slope 1 (through the largest step)",
                 )
-                ticks(a3, sorted(x))
+    if "S" in hx.get("upwind", {}):  # after the last log-axis call, which resets the ticks
+        ticks(a3, sorted(next(iter(_series(hx["upwind"]["S"]["rows"], "vs_finest")))))
     a3.set_title("Horizontal change in h")
     for ax in (a2, a3):
         ax.set_xlabel("outer step Δt (s); shipped 60 s")
@@ -285,6 +286,10 @@ def vertical_levels(summary: dict, root: Path, tag: str) -> Path | None:
             cv = rows["40"]["member_cv"]
             ax.plot([x.min(), x.max()], [SIG * cv] * 2, color=col, ls=(0, (1, 2)), lw=1)
             metrics[f"{site}_{name}_40_vs_finest"] = rows["40"]["vs_ref"]["rel"]
+        ax.plot([], [], color=style.MUTED, ls=(0, (1, 2)), lw=1,
+                label="2 s.e. of one release of 20,000 particles (site's colour)")  # fmt: skip
+        ax.fill_between([], [], [], color=style.MUTED, alpha=style.BAND_ALPHA, lw=0,
+                        label="shaded: below 2 s.e. of this study's paired difference")  # fmt: skip
         ax.axvline(40, color=style.MUTED, lw=1, ls=":")
         ticks(ax, sorted(set(n_lev)))
         ax.set_xlabel(f"vertical levels to 15 km; reference {block['n_levels'][block['reference']]}"
@@ -441,6 +446,28 @@ BUILDERS = {
 }
 
 
+FIGURES_START, FIGURES_END = "<!-- figures:start -->", "<!-- figures:end -->"
+
+
+def write_figure_section(root: Path, drawn: list[Path]) -> None:
+    """Put the figures, with their captions, at the end of ``<root>/convergence.md``
+    (``analyse.py`` rewrites that page without them; this adds them back)."""
+
+    page = root / "convergence.md"
+    if not page.exists():
+        return
+    text = page.read_text()
+    if FIGURES_START in text:
+        text = text[: text.index(FIGURES_START)]
+    block = [FIGURES_START, "## Figures", ""]
+    for path in drawn:
+        meta = json.loads(path.with_suffix(".json").read_text())
+        block += [f"![{meta['title']}]({path.relative_to(root).as_posix()})", "",
+                  meta["caption"], ""]  # fmt: skip
+    block.append(FIGURES_END)
+    page.write_text(text.rstrip("\n") + "\n\n" + "\n".join(block) + "\n")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--root", type=Path, default=core.REPO_ROOT / "docs" / "validation")
@@ -448,8 +475,13 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     summary = json.loads((args.summary or args.root / "convergence-summary.json").read_text())
     tag = physics_tag_of(summary["provenance"]["src_tree"])
+    drawn = []
     for name, build in BUILDERS.items():
-        print(name, build(summary, args.root, tag))
+        path = build(summary, args.root, tag)
+        print(name, path)
+        if path:
+            drawn.append(Path(path))
+    write_figure_section(args.root, drawn)
     return 0
 
 

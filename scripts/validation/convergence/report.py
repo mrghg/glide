@@ -194,7 +194,8 @@ def exceedance_section(summary: dict) -> list[str]:
                 out.append(f"| {case} | {r['dt']} | {r['n']} | — | "
                            + " | ".join(exceed_cells(r["exceedance"])) + " |")  # fmt: skip
     for r in summary.get("realmet", {}).get("runs", []):
-        out.append(f"| real met ({r['particles'] / 1e6:.2f} M particles) | {r['dt']} | {r['n']} "
+        out.append(f"| real met, {r['hours']} h ({r['particles'] / 1e6:.2f} M particles) "
+                   f"| {r['dt']} | {r['n']} "
                    f"| {r['levels']} | " + " | ".join(exceed_cells(r["exceedance"])) + " |")  # fmt: skip
     return out + [""]
 
@@ -205,9 +206,10 @@ def realmet_paired_tables(block: dict, setting_name: str, labels: dict, fmt=str)
     order = block["order"]
     ref = block["reference"]
     for site, site_label in labels.items():
-        out += [f"**{site_label}.** Relative difference from {setting_name} {fmt(ref)}, "
+        out += [f"**{site_label}.** Relative difference from {f'{setting_name} {fmt(ref)}'.strip()}, "
                 "paired by member; the last column is the standard error of one release of "
-                "20,000 particles at the default.", "",
+                "20,000 particles at the default. A ring or an age band holding under 1% of "
+                "the site's 0–40 m footprint is not compared (—).", "",
                 "| observable | " + " | ".join(fmt(k) for k in order if k != ref)
                 + " | r (default) | one release |",
                 "|---|" + "---|" * (len(order) + 1)]  # fmt: skip
@@ -216,7 +218,7 @@ def realmet_paired_tables(block: dict, setting_name: str, labels: dict, fmt=str)
             cells = [pm(by[k].get("vs_ref")) for k in order if k != ref]
             dflt = by.get("40") or by.get(60) or rows[0]
             corr = dflt.get("vs_ref", {}).get("corr")
-            cv = dflt.get("member_cv")
+            cv = None if dflt.get("negligible") else dflt.get("member_cv")
             out.append(f"| {name} | " + " | ".join(cells)
                        + f" | {'—' if corr is None else f'{corr:+.2f}'} "
                        f"| {'—' if cv is None else f'{cv:.2%}'} |")  # fmt: skip
@@ -396,10 +398,11 @@ def render(summary: dict) -> str:
                 "Eager GPU runs (no `torch.compile`) on one GH200, the met windows read from "
                 "this study's on-disk cache, so the wall time is the transport and output "
                 "and not the meteorology read. Peak memory from `run_metadata.json`.", "",
-                "| levels | Δt (s) | sub-steps | particles | steps | wall (s) | host peak (GiB) "
-                "| device peak (GiB) |", "|---|---|---|---|---|---|---|---|"]  # fmt: skip
+                "| levels | hours back | Δt (s) | sub-steps | particles | steps | wall (s) "
+                "| host peak (GiB) | device peak (GiB) |",
+                "|---|---|---|---|---|---|---|---|---|"]  # fmt: skip
         for r in rm["runs"]:
-            out.append(f"| {r['levels']} ({r['n_levels']}) | {r['dt']} | {r['n']} "
+            out.append(f"| {r['levels']} ({r['n_levels']}) | {r['hours']} | {r['dt']} | {r['n']} "
                        f"| {r['particles'] / 1e6:.2f} M | {r['steps']} | {r['wall_seconds']:.0f} "
                        f"| {r['peak_rss_gib']:.1f} | {r['peak_device_gib']:.1f} |")  # fmt: skip
         out.append("")
