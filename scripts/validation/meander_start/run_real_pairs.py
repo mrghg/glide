@@ -1,0 +1,305 @@
+"""Real-meteorology paired check of the meander start (task MEANDER).
+
+    PYTHONPATH=src python scripts/validation/meander_start/run_real_pairs.py OUT_DIR \
+        --seed S --start zero|stationary [--date 2024-01-15] [--hours 24] \
+        [--n-particles N] [--device cuda|cpu] [--keep-store]
+    PYTHONPATH=src python scripts/validation/meander_start/run_real_pairs.py --table DIR [DIR ...]
+
+One run is the smoke configuration (``configs/smoke_mhd_single_release.yaml``:
+Hanna with the meander, Emanuel convection, the EUROPE output grid) with
+
+- the meteorology restricted to the January 2024 EUROPE store;
+- four releases of one hour on ``--date``: Mace Head (10 m) and Tacolneston
+  (185 m; the site of ``configs/ab_multisite_perf.yaml``), each at 02:00 UTC
+  (night) and 13:00 UTC (day), followed ``--hours`` backward;
+- hourly time-ago bins;
+- the meander velocities started at zero (production) or, with ``--start
+  stationary``, from N(0, σ_m²) at each particle's first step (the private
+  ``HannaScheme._meander_stationary_start``; no configuration key).
+
+The two starts of a seed share the release positions and times, the release
+velocities and the step noise (the stationary draws come from their own
+generator), so their footprints are compared pairwise. Each run writes
+``OUT_DIR/<date>_s<S>_<start>.json``: for every release, the 0–40 m footprint
+summed over the cells of each Chebyshev ring around the receptor's cell, per
+time-ago bin.
+
+``--table`` prints, per release, the paired change (stationary − zero)/zero of
+each ring's footprint summed over all time-ago bins, and of the first hourly
+bins, with standard errors over seeds: R = ΣS/ΣZ over seeds, s.e.
+sqrt(var(S_s − R·Z_s)/n)/mean(Z). The column "zero, s.e. over seeds" is the
+relative standard error of the zero-start value itself, for scale.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import shutil
+import sys
+import time
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import numpy as np
+
+REPO = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO / "scripts" / "validation" / "reciprocity"))
+
+import provenance  # noqa: E402
+
+STORE = "data/era5-arco/EUROPE_20240101-20240131_ERA5-ARCO.zarr"
+SITES = {"MHD": (-9.9046, 53.3267, 10.0), "TAC": (1.1387, 52.5176, 185.0)}
+RELEASE_HOURS = {"night": 2, "day": 13}
+# Chebyshev distance (cells) from the receptor's cell: [first, last].
+RINGS = {"receptor cell": (0, 0), "ring 1": (1, 1), "rings 2–3": (2, 3), "rings 4–10": (4, 10),
+         "beyond 10": (11, 10**9), "total": (0, 10**9)}  # fmt: skip
+STARTS = ("zero", "stationary")
+
+
+def build_config(args: argparse.Namespace, out: Path):
+    from lpdm.config import RunConfig
+
+    base = RunConfig.from_yaml(REPO / "configs" / "smoke_mhd_single_release.yaml")
+    cfg = base.model_dump(mode="json")
+    day = datetime.fromisoformat(args.date).replace(tzinfo=UTC)
+    samples = []
+    for label, hour in sorted(RELEASE_HOURS.items(), key=lambda kv: kv[1]):
+        for site, (lon, lat, alt) in SITES.items():
+            samples.append({
+                "name": f"{site}_{label}", "lon": lon, "lat": lat,
+                "start_time": (day + timedelta(hours=hour)).isoformat(),
+                "duration_seconds": 3600, "alt_min_agl_m": alt, "alt_max_agl_m": alt,
+            })  # fmt: skip
+    first = day + timedelta(hours=min(RELEASE_HOURS.values()))
+    earliest_met = first - timedelta(hours=args.hours)
+    if earliest_met < datetime(2024, 1, 1, 1, tzinfo=UTC):
+        raise SystemExit("the run would need meteorology before January 2024")
+    cfg["io"] = {"zarr_store": str(REPO / STORE), "output_uri": str(out)}
+    cfg["simulation"] |= {
+        "start_time": first.isoformat(),
+        "length_seconds": args.hours * 3600,
+        "device": args.device,
+    }
+    cfg["release"] = {
+        "kind": "samples",
+        "samples": samples,
+        "n_particles_per_release": args.n_particles,
+        "seed": args.seed,
+    }
+    cfg["batch"] = {"max_releases_per_batch": len(samples)}
+    cfg["output_grid"] |= {"n_time_bins": args.hours, "time_bin_seconds": 3600}
+    cfg["memory"] |= {"met_cache_max_hours": 8, "log_every_steps": 500}
+    return RunConfig.model_validate(cfg)
+
+
+def ring_sums(store: Path) -> dict:
+    """Per release: the 0–40 m footprint summed over each ring, per time-ago bin."""
+
+    import xarray as xr
+
+    ds = xr.open_zarr(store)
+    fp = ds["footprint"]
+    k0 = int(np.flatnonzero(ds["z_bottom_m"].values == 0.0)[0])
+    assert float(ds["z_top_m"].values[k0]) == 40.0
+    layer = fp.isel(z_bin=k0).transpose("release", "time_ago", "latitude", "longitude")
+    values = layer.values.astype(np.float64)
+    lon_e, lat_e = ds["longitude_edge"].values, ds["latitude_edge"].values
+    names = [str(n) for n in ds["site"].values]  # the samples' names
+    out = {}
+    for r in range(values.shape[0]):
+        name = names[r]
+        lon, lat, alt = SITES[name.split("_")[0]]
+        assert abs(float(ds["release_lon"].values[r]) - lon) < 1e-9
+        assert abs(float(ds["release_lat"].values[r]) - lat) < 1e-9
+        assert float(ds["release_alt_agl_m"].values[r]) == alt
+        i0 = int(np.searchsorted(lon_e, lon, side="right") - 1)
+        j0 = int(np.searchsorted(np.sort(lat_e), lat, side="right") - 1)
+        lat_idx = np.arange(values.shape[2])
+        if lat_e[0] > lat_e[-1]:  # latitude stored north to south
+            j0 = values.shape[2] - 1 - j0
+        cheb = np.maximum(np.abs(lat_idx[:, None] - j0), np.abs(np.arange(values.shape[3]) - i0))
+        out[name] = {
+            "receptor_cell": [j0, i0],
+            "rings": {
+                ring: values[r][:, (cheb >= lo) & (cheb <= hi)].sum(axis=1).tolist()
+                for ring, (lo, hi) in RINGS.items()
+            },
+        }
+    out["_units"] = fp.attrs.get("units")
+    return out
+
+
+def run(args: argparse.Namespace) -> int:
+    import lpdm
+    from lpdm.main import _run
+    from lpdm.turbulence import HannaScheme
+
+    assert Path(lpdm.__file__).resolve().is_relative_to(REPO), (lpdm.__file__, REPO)
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
+    )
+    out = args.dirs[0]
+    out.mkdir(parents=True, exist_ok=True)
+    name = f"{args.date}_s{args.seed}_{args.start}"
+    run_dir = out / f"run_{name}"
+    cfg = build_config(args, run_dir)
+    assert not HannaScheme._meander_stationary_start
+    HannaScheme._meander_stationary_start = args.start == "stationary"
+    t0 = time.time()
+    reused = args.reuse_store and (run_dir / "footprints.zarr").exists()
+    if reused:  # tabulate a finished run again (its metadata must match this request)
+        meta = json.loads((run_dir / "run_metadata.json").read_text())
+        assert meta["runtime"]["rng_seed"] == args.seed, meta["runtime"]["rng_seed"]
+        assert meta["runtime"]["device"] == args.device
+    else:
+        try:
+            meta = _run(cfg)
+        finally:
+            HannaScheme._meander_stationary_start = False
+    assert meta["runtime"]["status"] == "completed", meta["runtime"]
+    rec = {
+        "args": vars(args) | {"dirs": [str(d) for d in args.dirs]},
+        "lpdm": lpdm.__file__,
+        "provenance": provenance.provenance(
+            lpdm.__file__,
+            {
+                "meander_start": args.start,
+                "store": STORE,
+                "base_config": "smoke_mhd_single_release",
+            },
+        ),
+        "seconds": None if reused else time.time() - t0,
+        "runtime": {k: meta["runtime"].get(k) for k in ("device", "steps", "rng_seed")},
+        "releases": ring_sums(run_dir / "footprints.zarr"),
+    }
+    (out / f"{name}.json").write_text(json.dumps(rec, indent=1) + "\n")
+    if not args.keep_store:
+        shutil.rmtree(run_dir, ignore_errors=True)
+    print(name, "reused store" if reused else f"{rec['seconds']:.0f}s", flush=True)
+    return 0
+
+
+def paired_ratio(s: np.ndarray, z: np.ndarray) -> tuple[float, float]:
+    """R − 1 and its standard error for R = Σs/Σz over paired seeds."""
+
+    if not z.sum() > 0:
+        return float("nan"), float("nan")
+    r = s.sum() / z.sum()
+    se = np.sqrt(np.var(s - r * z, ddof=1) / z.size) / z.mean()
+    return float(r - 1.0), float(se)
+
+
+def load_pairs(dirs: list[Path]) -> dict[str, dict]:
+    """{date: {release: {ring: (zero [seed, bin], stationary [seed, bin])}, 'seeds': [...]}}."""
+
+    recs: dict[tuple, dict] = {}
+    for d in dirs:
+        for p in sorted(d.glob("*_s*_*.json")):
+            r = json.loads(p.read_text())
+            a = r["args"]
+            recs[(a["date"], int(a["seed"]), a["start"])] = r
+    shapes = {(r["args"]["n_particles"], r["args"]["hours"]) for r in recs.values()}
+    if len(shapes) > 1:
+        raise ValueError(f"runs with different particle counts or lengths mixed: {shapes}")
+    out: dict[str, dict] = {}
+    for date in sorted({k[0] for k in recs}):
+        seeds = sorted(
+            s for (d, s, st) in recs if d == date and st == "zero" and (d, s, "stationary") in recs
+        )
+        releases = [k for k in recs[(date, seeds[0], "zero")]["releases"] if not k.startswith("_")]
+        out[date] = {
+            "seeds": seeds,
+            "n_particles": recs[(date, seeds[0], "zero")]["args"]["n_particles"],
+        }
+        for rel in releases:
+            out[date][rel] = {
+                ring: tuple(
+                    np.array([recs[(date, s, st)]["releases"][rel]["rings"][ring] for s in seeds])
+                    for st in STARTS
+                )
+                for ring in RINGS
+            }
+    return out
+
+
+def table(dirs: list[Path], n_bins: int = 6) -> str:
+    lines = []
+    for date, by_rel in load_pairs(dirs).items():
+        seeds = by_rel["seeds"]
+        lines += [
+            f"## {date}: {len(seeds)} seeds ({', '.join(map(str, seeds))}), "
+            f"{by_rel['n_particles']:,} particles per release",
+            "",
+        ]
+        for rel, rings in by_rel.items():
+            if rel in ("seeds", "n_particles"):
+                continue
+            total_z = rings["total"][0].sum(axis=1)
+            lines += [
+                f"### {rel}",
+                "",
+                "0–40 m footprint summed over all time-ago bins:",
+                "",
+                "| region | share of the total (zero start) | (stationary − zero)/zero, paired "
+                "| zero, s.e. over seeds |",
+                "|---|---|---|---|",
+            ]
+            for ring, (z, s) in rings.items():
+                zt, st = z.sum(axis=1), s.sum(axis=1)
+                d, se = paired_ratio(st, zt)
+                own = zt.std(ddof=1) / np.sqrt(zt.size) / zt.mean() if zt.mean() > 0 else np.nan
+                lines.append(
+                    f"| {ring} | {zt.sum() / total_z.sum():.1%} | {d:+.2%} ± {se:.2%} | {own:.2%} |"
+                )
+            lines += [
+                "",
+                "By hourly time-ago bin (bin k: ages k to k + 1 h after release):",
+                "",
+                "| region | " + " | ".join(f"bin {k}" for k in range(n_bins)) + " |",
+                "|---|" + "---|" * n_bins,
+            ]
+            for ring in ("receptor cell", "ring 1", "rings 2–3", "total"):
+                z, s = rings[ring]
+                cells = []
+                for k in range(min(n_bins, z.shape[1])):
+                    d, se = paired_ratio(s[:, k], z[:, k])
+                    share = z[:, k].sum() / total_z.sum()
+                    cells.append(
+                        "—" if not np.isfinite(d) else f"{d:+.2%} ± {se:.2%} ({share:.1%})"
+                    )
+                lines.append(f"| {ring} | " + " | ".join(cells) + " |")
+            lines.append("")
+    lines.append(
+        "In the time-bin table the bracket is that region and bin's share of the release's "
+        "total 0–40 m footprint (zero start)."
+    )
+    return "\n".join(lines)
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("dirs", type=Path, nargs="+")
+    ap.add_argument("--table", action="store_true")
+    ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--start", choices=STARTS, default="zero")
+    ap.add_argument("--date", default="2024-01-15")
+    ap.add_argument("--hours", type=int, default=24)
+    ap.add_argument("--n-particles", type=int, default=20_000)
+    ap.add_argument("--device", default="cuda")
+    ap.add_argument("--keep-store", action="store_true")
+    ap.add_argument(
+        "--reuse-store",
+        action="store_true",
+        help="do not run if OUT_DIR/run_<name>/footprints.zarr exists; write its JSON again",
+    )
+    args = ap.parse_args(argv)
+    if args.table:
+        print(table(args.dirs))
+        return 0
+    return run(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
