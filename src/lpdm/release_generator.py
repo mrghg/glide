@@ -251,11 +251,25 @@ def subset_indices(n_particles: int, n_subsets: int) -> torch.Tensor:
     particles. The rule uses no random numbers and depends on nothing but
     ``(n_particles, n_subsets)``: not on the batch the release is in, the batch
     size, the device or the step path, and turning subsets on leaves every random
-    draw, so every trajectory and the ordinary footprint, unchanged. A release's
-    particles are independent and identically distributed (same start point;
-    release time, and height for ``kind: samples``, drawn independently per
-    particle; turbulence and convection noise drawn per particle), so a partition
-    fixed before the run gives independent subsets.
+    draw, so every trajectory and the ordinary footprint, unchanged.
+
+    Independence of the subsets. Each particle's release time (and height for
+    ``kind: samples``) and its turbulence and convection noise are drawn per
+    particle, and no draw is paired or stratified by index, so the subsets would
+    be independent but for one pre-existing coupling (review S1 of A7): on a
+    seeded CPU run the first release's generator is seeded with the run seed,
+    as is torch's default CPU generator, so both produce the same uniforms. The
+    first normal draws from the default generator (Hanna's random start, once
+    per batch; argued: the placeholder's first step noise) then reuse the
+    release-time uniforms, and torch's CPU ``randn`` pairs element j with j + 8
+    in blocks of 16 (Box-Muller): the release times and starting velocities of
+    particles j and j + 8 of the first release depend on the same two uniforms.
+    With K = 2, 4 or 8 each such pair is in one subset and the subsets stay
+    independent; with any other K the pair is split and the subsets are weakly
+    correlated (not detected at 30 runs, K = 3 and 10; argued small, as the
+    starting velocity is forgotten within T_L). Other releases (seeded seed +
+    index) and CUDA runs (noise from the device generator) are not affected
+    (argued).
     """
 
     if n_subsets < 1:

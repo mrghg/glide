@@ -68,8 +68,10 @@ FOOTPRINT_SUBSET_DIMS: tuple[str, ...] = (
 # How `footprint_subset` is normalised, recorded on the variable.
 FOOTPRINT_SUBSET_NORMALISATION = (
     "footprint_subset[r, k] is the contribution of subset k's particles with their "
-    "ordinary weights (1/n_r), so the subsets sum to footprint[r] up to float32 "
-    "rounding; subset k alone estimates footprint[r] as "
+    "ordinary weights (1/n_r), so the subsets sum to footprint[r] up to the rounding "
+    "of each stored value: float32 (2^-24 relative), or, when the store is "
+    "bit-rounded to b mantissa bits (footprint_keep_mantissa_bits), 2^-(b+1) "
+    "relative, each subset rounded on its own; subset k alone estimates footprint[r] as "
     "(n_r / subset_n_particles[r, k]) * footprint_subset[r, k]. Particle j of a release "
     "(generation order) is in subset j mod K (task A7; lpdm.subset_noise)."
 )
