@@ -3,6 +3,7 @@
     python scripts/validation/substep/nights_table.py RECORD_DIR [A5_RECORD_DIR]
 
 Reads the ``run_nights.py`` records (``realmet_L40_dt060_n<count>_..._night<YYYYMMDD>.json``)
+(and ``..._night<YYYYMMDD>hk.json``, the half-kick diagnostic, listed as its own night)
 and prints, per night and site, the 0-40 m footprint and the concentration-like number at
 128 sub-steps and the relative differences at 32 and 64, with A5's estimator
 (``grading.paired_ratio``: matched members, SE of mean(a − R·b)/mean(b); 16 members, the
@@ -56,7 +57,7 @@ def per_site(rec: dict) -> dict[str, dict[str, np.ndarray]]:
 def main() -> int:
     rec_dir = Path(sys.argv[1])
     runs: dict[str, dict[int, dict]] = defaultdict(dict)
-    pat = re.compile(r"_n(\d+)_.*_night(\d{8})\.json$")
+    pat = re.compile(r"_n(\d+)_.*_night(\d{8}(?:hk)?)\.json$")  # hk: the half-kick diagnostic
     for f in sorted(rec_dir.glob("realmet_*_night*.json")):
         m = pat.search(f.name)
         if m:
