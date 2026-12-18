@@ -121,15 +121,65 @@
     `column.py`, a diagnostic of the harness's engine subclass: the particle is displaced with
     w' − ½Δ·D, the exact displacement of a constant acceleration over the sub-step; w' keeps
     the whole kick).** 32 − 128, paired:
-    - stable closed column (00 UTC TAC; `item2d/wm06_halfkick`): 0-40 m −0.0010 ± 0.0010
-      (production +0.0219 ± 0.0008); every layer within ±0.002;
-    - convective closed column (h 1000 m, u* 0.3, H +100 W m-2; `item2e/wmconv_*`, 2 x 25k,
-      seed 7): 0-40 m production **−0.0100 ± 0.0008** (derived −0.012), half kick
-      **+0.0010 ± 0.0008**; 0-10 m −0.0167 ± 0.0018 against +0.0042 ± 0.0018;
-    - the moving-h night case (`item2d/sw_halfkick` against `item2/sw_production`, seed 3): 0-40 m
-      residence 32 vs 128 **−0.04% ± 0.09%** (2 x 25k so far); half kick against production at
-      128: −0.67% ± 0.05% (4 x 25k), i.e. production's 128 sits about 0.5-0.7% high, as the
-      order fit's extrapolation says (below).
+    - stable closed column (00 UTC TAC; `item2d/wm06_halfkick.md`, 2 x 25k, seed 5): 0-40 m
+      32 − 128 **−0.0003 ± 0.0007**, 16 − 128 +0.0003 ± 0.0008 (production +0.0219 ± 0.0008 and
+      +0.0518 ± 0.0008); every layer within ±0.001; 0-40 m at 128: 1.0017 ± 0.0029 of well mixed.
+      With no kick in the displacement (`move_kick` 0; `item2d/wm06_nokick.md`) the sign flips:
+      32 − 128 −0.0220 ± 0.0008, 16 − 128 −0.0498 ± 0.0008. The error is linear in the share of
+      the kick, as derived;
+    - convective closed column (h 1000 m, u* 0.3, H +100 W m-2; `item2e/wmconv_*.md`, 2 x 25k,
+      seed 7): 0-40 m 32 − 128 production **−0.0100 ± 0.0008** (derived −0.012), half kick
+      **+0.0010 ± 0.0008**; 16 − 128 −0.0227 and +0.0013 ± 0.0008. A small residual remains in
+      0-10 m with the half kick (+0.0042 ± 0.0018 at 32, +0.0066 ± 0.0019 at 16);
+    - neutral closed column (h 800 m, u* 0.4, H 0; `item2e/wmneut_*.md`): 0-40 m 32 − 128
+      production +0.0030 ± 0.0011 (derived +0.003), half kick −0.0009 ± 0.0011;
+    - the moving-h night case (`item2d/sw_halfkick` against `item2/sw_production`, seed 3,
+      4 x 25k): 0-40 m residence 32 vs 128 **−0.01% ± 0.06%** (production +1.87% ± 0.06%). Half
+      kick against production at 128: −0.67% ± 0.05%.
+  - **Item 2, the switches on the moving-h night case (measured; `item2/switches.md`,
+    `item2/switch_effect_on_error.txt`; seed 3, 4 x 25k per count, coupled; each switch is a
+    private subclass, paired with production by particle).** 0-40 m residence, 32 vs 128:
+    production **+1.87% ± 0.06%**; interface rule off (crossing ignored) +1.70% ± 0.05%; lid at h
+    (reflect both ways) +1.81% ± 0.06%; decision 0030 off +1.87%; density drift off +1.91%;
+    zero basal gradient +1.94%; z_ubl 10 m +1.97%; 4σ clip off +1.91%; half kick **−0.01%**. The
+    change each switch makes to the 32-vs-128 error, per particle: interface off −0.16% ± 0.07%,
+    lid −0.05% ± 0.05%, decision 0030 off +0.00% ± 0.06%, density drift off +0.05% ± 0.08%, clip
+    off +0.04% ± 0.04%, basal +0.08% ± 0.06%, z_ubl 10 m +0.10% ± 0.07%. The interface carries
+    at most about a tenth of it; the half kick removes it. (Interface off and density drift off
+    change the 128 value itself by −2.7% and −2.0%: they matter for the answer, not for its
+    sub-step dependence.)
+    - receptor height (20 m rows; same count pairing): 50 m +1.74% ± 0.04%, 100 m +1.91%,
+      150 m +1.91%, 185 m +1.87%, 250 m +1.92%, 400 m +1.66% ± 0.12%. No peak near h (h falls
+      from 430 to 153 m over the night); a receptor inside the boundary layer all night (50 m)
+      has nearly the same error.
+    - steady column, receptor inside the boundary layer (00 UTC column held, h 377 m;
+      `steady00`): +2.41% ± 0.04%. Moving h is not needed either.
+    - outer step at a fixed sub-step length of 1.875 vs 0.469 s: Δt 30 s (16 vs 64) +1.90% ±
+      0.06%, 60 s +1.87%, 120 s (64 vs 256) +1.83% ± 0.06%. The error is set by the sub-step
+      length, not the outer step.
+    - particles (`item1/diagnose_night_b_32_256.md`): the excess grows from +1.5% of the band at
+      1-2 h back to +2.3-2.7% at 3-8 h, a bias of the near-stationary state; the split by first
+      boundary-layer age or boundary-layer fraction shows groups of opposite sign, but the half
+      kick run has a similar split with a zero total (`item2d/diagnose_sw_halfkick_32_128.md`),
+      so the split is not evidence for a mechanism at the interface (argued).
+  - **Item 3 (measured unless marked).** The term: the drift kick Δ·D entering the displacement
+    of its own sub-step in full (the stationary mean velocity (Δ/2)·∂σ_w²/∂z it leaves, derived;
+    removed by the half kick in every case run, measured). Order on the moving-h night case:
+    **p = 1.06 (Δχ² = 1: 1.02-1.10; bootstrap sd 0.04), χ² 0.6 on 2 dof** (16-256, 4 x 25k,
+    coupled, against 256). Is 128 converged? 128 vs 256 is +0.25% ± 0.06%; the fit's limit puts
+    128 at +0.52% above Δ → 0 (derived: c·Δ_256^p = 0.27% added); the half-kick run, itself flat
+    from 32 to 128, puts production's 128 at +0.67% ± 0.05% above it (assuming one limit; the
+    two estimates differ by 0.15%). Against the forward reference (forward from 0-40 m to the
+    receptor row, 256 sub-steps, 2-6 x 25k per release time, independent seeds; snapshots at 3,
+    6, 9, 12 h back, inverse-variance pooled; the backward snapshots' correlation between times is
+    not included): backward 128 **−0.08% ± 0.86%**, backward 256 −0.29% ± 0.85%, backward 32
+    +1.86% ± 0.87%, backward 16 +4.08% ± 0.89% (`item1/night_b_tables.md`). The forward run
+    confirms the sign and size of the 32 error at about 2σ and agrees with 128 within its ±0.9%;
+    it cannot see 0.5%. Its own convergence: forward 128 against forward 256 differs by
+    +0.07% ± 1.4% (derived from the pooled rows; unpaired); being the same scheme, it carries its
+    own sub-step error, about 0.25% at 256 (argued). For the real-meteorology night, first order
+    through A5's +3.41% at 32 vs 128 would put 128 about 1.1% above the limit (derived, assumes
+    p = 1).
 - verified:
 - docs:
 - handoff:
