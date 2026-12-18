@@ -40,9 +40,10 @@ through the production step in forward mode).
   (h = 200 m, u* 0.2 m/s, H = −20 W m⁻²), where the small-scale horizontal
   turbulence is weakest and the meander matters most.
 
-The study script is ``scripts/validation/meander_start/run_synthetic.py``; results
-are in docs/VALIDATION.md §3. The default-suite tests here only check the
-machinery (seconds).
+The study script is ``scripts/validation/meander_start/run_synthetic.py``; the
+measured tables are in ``dev/agent/progress/MEANDER.md`` and summarised in
+docs/turbulence.md §7. The default-suite tests here only check the machinery
+(seconds).
 """
 
 from __future__ import annotations

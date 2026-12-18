@@ -201,7 +201,8 @@ def table(dirs: list[Path]) -> str:
                 f"| {r['bs'] * 1e9:.4f} ± {r['bs_se'] * 1e9:.4f} "
                 f"| {_rel(r['bz'], r['bz_se'], r['f'], r['f_se'])} "
                 f"| {_rel(r['bs'], r['bs_se'], r['f'], r['f_se'])} "
-                f"| {p:+.2%} ± {pse:.2%} | {r['n_reaching']:,} | {r['tail']:.4f} |"
+                f"| {'—' if not np.isfinite(p) else f'{p:+.2%} ± {pse:.2%}'} "
+                f"| {r['n_reaching']:,} | {r['tail']:.4f} |"
             )
         lines.append("")
     return "\n".join(lines)

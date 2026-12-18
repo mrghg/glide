@@ -2,7 +2,7 @@
 
     PYTHONPATH=src python scripts/validation/meander_start/run_real_pairs.py OUT_DIR \
         --seed S --start zero|stationary [--date 2024-01-15] [--hours 24] \
-        [--n-particles N] [--device cuda|cpu] [--keep-store]
+        [--n-particles N] [--members K] [--device cuda|cpu] [--keep-store]
     PYTHONPATH=src python scripts/validation/meander_start/run_real_pairs.py --table DIR [DIR ...]
 
 One run is the smoke configuration (``configs/smoke_mhd_single_release.yaml``:
@@ -26,9 +26,12 @@ time-ago bin.
 
 ``--table`` prints, per release, the paired change (stationary − zero)/zero of
 each ring's footprint summed over all time-ago bins, and of the first hourly
-bins, with standard errors over seeds: R = ΣS/ΣZ over seeds, s.e.
-sqrt(var(S_s − R·Z_s)/n)/mean(Z). The column "zero, s.e. over seeds" is the
-relative standard error of the zero-start value itself, for scale.
+bins, with standard errors over the pairs: R = ΣS/ΣZ, s.e.
+sqrt(var(S_i − R·Z_i)/n)/mean(Z). A pair is one release sample run with both
+starts from one seed; ``--members K`` puts K independent samples of every
+release in one run (release seeds seed + index, their own particles and noise),
+which costs little more on a GPU than one. The last column is the relative
+standard error of the zero-start value itself, for scale.
 """
 
 from __future__ import annotations
@@ -67,11 +70,13 @@ def build_config(args: argparse.Namespace, out: Path):
     samples = []
     for label, hour in sorted(RELEASE_HOURS.items(), key=lambda kv: kv[1]):
         for site, (lon, lat, alt) in SITES.items():
-            samples.append({
-                "name": f"{site}_{label}", "lon": lon, "lat": lat,
-                "start_time": (day + timedelta(hours=hour)).isoformat(),
-                "duration_seconds": 3600, "alt_min_agl_m": alt, "alt_max_agl_m": alt,
-            })  # fmt: skip
+            for m in range(args.members):
+                samples.append({
+                    "name": f"{site}_{label}" + (f"_m{m}" if args.members > 1 else ""),
+                    "lon": lon, "lat": lat,
+                    "start_time": (day + timedelta(hours=hour)).isoformat(),
+                    "duration_seconds": 3600, "alt_min_agl_m": alt, "alt_max_agl_m": alt,
+                })  # fmt: skip
     first = day + timedelta(hours=min(RELEASE_HOURS.values()))
     earliest_met = first - timedelta(hours=args.hours)
     if earliest_met < datetime(2024, 1, 1, 1, tzinfo=UTC):
@@ -142,7 +147,8 @@ def run(args: argparse.Namespace) -> int:
     )
     out = args.dirs[0]
     out.mkdir(parents=True, exist_ok=True)
-    name = f"{args.date}_s{args.seed}_{args.start}"
+    members = f"x{args.members}" if args.members > 1 else ""
+    name = f"{args.date}_s{args.seed}{members}_{args.start}"
     run_dir = out / f"run_{name}"
     cfg = build_config(args, run_dir)
     assert not HannaScheme._meander_stationary_start
@@ -182,7 +188,7 @@ def run(args: argparse.Namespace) -> int:
 
 
 def paired_ratio(s: np.ndarray, z: np.ndarray) -> tuple[float, float]:
-    """R − 1 and its standard error for R = Σs/Σz over paired seeds."""
+    """R − 1 and its standard error for R = Σs/Σz over pairs."""
 
     if not z.sum() > 0:
         return float("nan"), float("nan")
@@ -192,34 +198,49 @@ def paired_ratio(s: np.ndarray, z: np.ndarray) -> tuple[float, float]:
 
 
 def load_pairs(dirs: list[Path]) -> dict[str, dict]:
-    """{date: {release: {ring: (zero [seed, bin], stationary [seed, bin])}, 'seeds': [...]}}."""
+    """{date: {release: {ring: (zero [pair, bin], stationary [pair, bin])}, 'pairs': [...]}}.
+
+    A pair is one release sample run with both starts from the same seed: a run of
+    seed S with K members holds K independent samples of every release (release
+    seeds S + index, their own particles and noise), named ``<release>_m<k>``."""
 
     recs: dict[tuple, dict] = {}
     for d in dirs:
         for p in sorted(d.glob("*_s*_*.json")):
             r = json.loads(p.read_text())
             a = r["args"]
-            recs[(a["date"], int(a["seed"]), a["start"])] = r
+            recs[(a["date"], int(a["seed"]), int(a.get("members", 1)), a["start"])] = r
     shapes = {(r["args"]["n_particles"], r["args"]["hours"]) for r in recs.values()}
     if len(shapes) > 1:
         raise ValueError(f"runs with different particle counts or lengths mixed: {shapes}")
     out: dict[str, dict] = {}
     for date in sorted({k[0] for k in recs}):
-        seeds = sorted(
-            s for (d, s, st) in recs if d == date and st == "zero" and (d, s, "stationary") in recs
-        )
-        releases = [k for k in recs[(date, seeds[0], "zero")]["releases"] if not k.startswith("_")]
+        runs = sorted(
+            (s, m) for (d, s, m, st) in recs
+            if d == date and st == "zero" and (d, s, m, "stationary") in recs
+        )  # fmt: skip
+        stacks: dict[str, dict[str, tuple[list, list]]] = {}
+        labels = []
+        for s, m in runs:
+            z, st = (recs[(date, s, m, x)]["releases"] for x in STARTS)
+            for name in z:
+                if name.startswith("_"):
+                    continue
+                base = name.rsplit("_m", 1)[0] if m > 1 else name
+                if base.count("_") != 1:
+                    raise ValueError(f"unexpected release name {name!r}")
+                per_ring = stacks.setdefault(base, {ring: ([], []) for ring in RINGS})
+                for ring in RINGS:
+                    per_ring[ring][0].append(z[name]["rings"][ring])
+                    per_ring[ring][1].append(st[name]["rings"][ring])
+            labels.append(f"seed {s}" + (f" × {m} members" if m > 1 else ""))
         out[date] = {
-            "seeds": seeds,
-            "n_particles": recs[(date, seeds[0], "zero")]["args"]["n_particles"],
+            "pairs": labels,
+            "n_particles": recs[(date, *runs[0], "zero")]["args"]["n_particles"],
         }
-        for rel in releases:
-            out[date][rel] = {
-                ring: tuple(
-                    np.array([recs[(date, s, st)]["releases"][rel]["rings"][ring] for s in seeds])
-                    for st in STARTS
-                )
-                for ring in RINGS
+        for base, per_ring in stacks.items():
+            out[date][base] = {
+                ring: (np.array(zs), np.array(ss)) for ring, (zs, ss) in per_ring.items()
             }
     return out
 
@@ -227,14 +248,14 @@ def load_pairs(dirs: list[Path]) -> dict[str, dict]:
 def table(dirs: list[Path], n_bins: int = 6) -> str:
     lines = []
     for date, by_rel in load_pairs(dirs).items():
-        seeds = by_rel["seeds"]
+        first = next(v for k, v in by_rel.items() if k not in ("pairs", "n_particles"))
         lines += [
-            f"## {date}: {len(seeds)} seeds ({', '.join(map(str, seeds))}), "
-            f"{by_rel['n_particles']:,} particles per release",
+            f"## {date}: {first['total'][0].shape[0]} pairs ({'; '.join(by_rel['pairs'])}), "
+            f"{by_rel['n_particles']:,} particles per release sample",
             "",
         ]
         for rel, rings in by_rel.items():
-            if rel in ("seeds", "n_particles"):
+            if rel in ("pairs", "n_particles"):
                 continue
             total_z = rings["total"][0].sum(axis=1)
             lines += [
@@ -243,7 +264,7 @@ def table(dirs: list[Path], n_bins: int = 6) -> str:
                 "0–40 m footprint summed over all time-ago bins:",
                 "",
                 "| region | share of the total (zero start) | (stationary − zero)/zero, paired "
-                "| zero, s.e. over seeds |",
+                "| zero start, relative s.e. of its mean over the pairs |",
                 "|---|---|---|---|",
             ]
             for ring, (z, s) in rings.items():
@@ -287,6 +308,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--date", default="2024-01-15")
     ap.add_argument("--hours", type=int, default=24)
     ap.add_argument("--n-particles", type=int, default=20_000)
+    ap.add_argument(
+        "--members",
+        type=int,
+        default=1,
+        help="independent samples of every release in one run (release seeds seed + index)",
+    )
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--keep-store", action="store_true")
     ap.add_argument(
