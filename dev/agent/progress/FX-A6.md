@@ -1,8 +1,8 @@
 # FX-A6 — the slow moving-h surface case after RERUN: production start, updated xfail
 
-- status: PR OPEN #95 (draft)
-- queue: A (coordinator follow-up, 1 Dec 2026)   model: claude-opus-5-5   branch: agent/A6-xfail-32
-- started: 2026-12-01   updated: 2026-12-01
+- status: PR OPEN #95
+- queue: A (coordinator follow-up, 1 Dec 2026)   model: claude-opus-5-5; claude-fable-5-2 (18 Dec, entrained marker removed)   branch: agent/A6-xfail-32
+- started: 2026-12-01   updated: 2026-12-18
 - plan: the slow test marks the moving-h surface receptor at the default 32 sub-steps as an
   expected failure, with a reason written when 4 of 9 runs failed at 32 (PR #88). RERUN found
   0 of 9 at 32, but with `run_moving_h.py --production-start`, while the slow test used the
@@ -48,10 +48,21 @@
   - Verified after the review fixes (measured): slow production cases 2 passed (`pytest_review.log`,
     824 s at 4 threads, same values as before); default suite of the file 4 passed, 4 skipped; ruff
     clean.
-- handoff: release reporting must list either receptor's xfail explicitly.
-- proposed follow-ups: a multi-seed slow test (e.g. pass if ≥ 2 of 3 seeds pass) would give a
+- final (18 Dec 2026, Matt's decision after the merge review): the entrained receptor's xfail and
+  bound are removed again. It has no measured error, so marking it only absorbed chance and would
+  have reported a fall from 0.91 to 0.80-0.90 agreement as an expected failure. It is held to the
+  plan's criteria; it passes seed 0 by one cell, so a failure may be chance (10-14% per seeded case)
+  and a person must look. The surface marker and bound are unchanged (`SURFACE_REGRESSION_BOUND`).
+  Verified (measured, 18 Dec, CPU 8 threads, c13f822, before this removal; the removal changes no
+  run): slow tier 4 passed in 27.5 min, surface 0.943 / 1.007, entrained 0.912 / 1.002, no carry
+  0.424 agree, met reversed 0.094 agree and sum 0.865.
+- handoff: release reporting must list the surface receptor's xfail explicitly; an entrained
+  failure is a failure to investigate.
+- proposed follow-ups: (before release sign-off) a multi-seed slow test (e.g. pass if ≥ 2 of 3 seeds pass) would give a
   false-fail rate of a few % for a correct model instead of 10–14% per seed, at 3x the cost.
 - reference issues: none
+- handled:
+  - in-session: 2026-12-18 Matt: drop the entrained marker, mark ready, merge.
 - incidents: own: the first version of this PR left the entrained case one cell from a hard
   failure with no guard; caught by the independent review, fixed in the same PR.
   The slow test and the RERUN study used different backward starts (same law, different

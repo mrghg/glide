@@ -583,10 +583,12 @@ FAULT_CASE = "moving_h_entrained"
 # velocities would be scaled only by Langevin relaxation over T_L, a fault added to
 # the one planted, which could make the fault easier to detect than it is.
 #
-# Both receptors are expected failures at the default sub-step count, each behind a
-# regression bound (REGRESSION_BOUNDS). A correct model fails one seeded case
-# 10-14% of the time under the plan's criteria, so a seeded pass near the line is
-# not a reliable pass; the bound, not the verdict, is what a change must not break.
+# The surface receptor is an expected failure at the default sub-step count, behind
+# a regression bound (SURFACE_REGRESSION_BOUND): it has a measured excess, so a
+# seeded pass near the line is not a reliable pass. The entrained receptor has no
+# measured error and is held to the plan's criteria with no marker (Matt, 18 Dec
+# 2026): a correct model fails one seeded case 10-14% of the time, so a failure
+# there may be chance, and a person must look at it.
 #
 # Surface receptor. Measured (RERUN, outputs/agents/RERUN/a6/maps,
 # production start, seeds 0-2; docs/VALIDATION.md §3): at 32 it passes all 3 seeds
@@ -608,23 +610,16 @@ FAULT_CASE = "moving_h_entrained"
 # 0 (this test's case) with 31 of 34 cells agreeing (0.912; one more outside gives
 # 0.882, a fail), and PR #88's seed 0 at 32 failed on its sum (0.967, traced to that
 # seed's shared forward runs). Measured over every run at 16, 32 and 64 (v2, v3_same,
-# v3_n32, RERUN): agreement 0.882-1.000, sums 0.967-1.013. Its band (0.95-1.05) is
-# wider than the surface's because it has no one-sided excess. The bound still catches
-# both planted faults as measured at 16 and 32: without the carry 0.38-0.40 of the
-# cells agree, with the met reversed 0.12 (sums 0.87-0.89).
+# v3_n32, RERUN): agreement 0.882-1.000, sums 0.967-1.013. It is not marked: a
+# failure of this case is reported as a failure, to be read against these numbers
+# (a multi-seed rule, e.g. 2 of 3, is the proposed way to remove the chance failures).
 EXPECTED_FAIL_AT_DEFAULT = {
     "moving_h_surface": "surface sum excess +0.7% +- 0.4% at 32 sub-steps (+1.5% at 16), also "
     "in the steady control: the near-surface well-mixed error; passes 3 of 3 seeds at 32 but "
     "is not a reliable pass (docs/VALIDATION.md §3, decision 0027)",
-    "moving_h_entrained": "no systematic error measured (sums 0.967-1.013 at 16-64), but seed 0 "
-    "passes at 32 by one cell (31 of 34): a seeded case fails 10-14% of the time for a "
-    "correct model (docs/VALIDATION.md §3)",
 }
 # (minimum fraction of cells agreeing, (lowest, highest) sum ratio)
-REGRESSION_BOUNDS = {
-    "moving_h_surface": (0.8, (0.99, 1.05)),
-    "moving_h_entrained": (0.8, (0.95, 1.05)),
-}
+SURFACE_REGRESSION_BOUND = (0.8, (0.99, 1.05))
 
 
 @slow
@@ -635,26 +630,28 @@ def test_moving_h_backward_footprint_equals_forward_concentration(name: str) -> 
     production starts them (decision 0037): at least 90% of the tested cells
     agree within their 95% noise range, and so does the sum.
 
-    Both receptors pass at this seed (measured, RERUN) but are expected
-    failures (EXPECTED_FAIL_AT_DEFAULT): a correct model fails one seeded case
-    10–14% of the time. The surface receptor's sum is also high (+0.7% ± 0.4%
-    pooled over 3 seeds at 32, +1.5% at 16), as in the same procedure with the
-    met held steady (the near-surface well-mixed error, module docstring); the
-    entrained receptor passes by one cell. Each is marked xfail
-    imperatively (``pytest.xfail``, non-strict: a pass is a pass, so a lucky
-    seed cannot flake as XPASS) only after a regression bound in the style of
-    ``test_reciprocity.QUICK_CASE`` has been asserted (REGRESSION_BOUNDS: at
-    least 0.8 of the cells agree and the sum ratio lies in the case's band). A
-    marker-style ``xfail`` would also swallow a failure of that bound.
-    Insufficient coverage (MIN_TESTED_CELLS, MAX_EXCLUDED_SENSITIVITY) fails,
-    never xfails. Release reporting must list any expected failure explicitly
-    (docs/VALIDATION.md §3, release checklist)."""
+    Both receptors pass at this seed (measured, RERUN). The surface receptor
+    is an expected failure (EXPECTED_FAIL_AT_DEFAULT): its sum is high (+0.7% ±
+    0.4% pooled over 3 seeds at 32, +1.5% at 16), as in the same procedure with
+    the met held steady (the near-surface well-mixed error, module docstring).
+    It is marked xfail imperatively (``pytest.xfail``, non-strict: a pass is a
+    pass, so a lucky seed cannot flake as XPASS) only after a regression bound
+    in the style of ``test_reciprocity.QUICK_CASE`` has been asserted
+    (SURFACE_REGRESSION_BOUND: at least 0.8 of the cells agree and the sum
+    ratio lies in its band). A marker-style ``xfail`` would also swallow a
+    failure of that bound. The entrained receptor has no marker: it must pass
+    the plan's criteria, and it passes this seed by one cell (31 of 34), so a
+    failure can be chance (10–14% of seeded cases for a correct model) and
+    needs a person to look. Insufficient coverage (MIN_TESTED_CELLS,
+    MAX_EXCLUDED_SENSITIVITY) fails, never xfails. Release reporting must list
+    the surface receptor's expected failure explicitly (docs/VALIDATION.md §3,
+    release checklist)."""
 
     res = moving_reciprocity(MOVING_CASES[name], production_start=True)
     print(name, res.summary())
     assert res.verdict != "insufficient", f"insufficient coverage: {res.summary()}"
     if name in EXPECTED_FAIL_AT_DEFAULT:
-        min_agree, (sum_lo, sum_hi) = REGRESSION_BOUNDS[name]
+        min_agree, (sum_lo, sum_hi) = SURFACE_REGRESSION_BOUND
         assert res.frac_agree >= min_agree, res.summary()
         assert sum_lo <= res.sum_ratio <= sum_hi, res.summary()
         if res.verdict == "fail":
