@@ -263,25 +263,54 @@ the order the release generator makes them) in subset j mod K, and adds to
 `footprints.zarr` the variable `footprint_subset` (`release`, `subset`,
 `time_ago`, `z_bin`, `latitude`, `longitude`; float32), each subset's
 contribution with the ordinary particle weights 1/n, so that the K subsets sum to
-`footprint` (to float32 rounding: per cell within 2^-24 of the sum of the
-subsets plus 2^-24 of the footprint). Subset k alone estimates the footprint as
+`footprint` up to the rounding of each stored value: per cell within 2^-24 of the
+sum of the subsets plus 2^-24 of the footprint, or, with
+`footprint_keep_mantissa_bits: b`, within 2^-(b+1) of those (each subset is
+bit-rounded on its own). Subset k alone estimates the footprint as
 `(n / subset_n_particles[k]) * footprint_subset[k]`; the coordinates `subset`
 and `subset_n_particles` (`release`, `subset`) come with it, and
 `run_metadata.json` gains a `footprint_subsets` entry. The assignment draws no
 random numbers, so `footprint` and every other output are bit-identical to a run
 without subsets, and it does not depend on which releases share a batch, the
-batch size, the device or the step path. Every release needs at least K
+batch size, the device or the step path. `endpoint_particles.parquet` has no
+subset column: a release's rows are contiguous and in generation order, so the
+subset of a row is its position among the rows with the same `release_idx`
+(counting from 0, in file order) mod K. Every release needs at least K
 particles; when n is not a multiple of K the sizes differ by one, and the
 helpers allow for it. `lpdm.comparison.linear_functional_noise` turns the
 subsets into the estimate, standard error and Student-t interval (K - 1 degrees
 of freedom) of anything linear in the footprint (a regional sum, the footprint
 times an emission map), and `lpdm.comparison.jackknife_standard_error` gives a
 delete-one-subset jackknife for a smooth non-linear quantity (statistical basis
-in `lpdm.subset_noise`). Cost: K more accumulator grids of one batch in memory
-(counted in the gridder's size cap), one extra scatter per deposit, and K times
-the footprint's storage (dense; sparse: K values per non-zero entry). K = 10
-leaves the standard error itself uncertain by about 24% (one standard deviation,
+and assumptions in `lpdm.subset_noise`). Cost: K more accumulator grids of one
+batch in memory plus their float32 copy for the write (both counted in the
+gridder's size cap), one extra scatter per deposit, and K times the footprint's
+storage (dense; sparse: K values per non-zero entry). K = 10 leaves the
+standard error itself uncertain by about 24% (one standard deviation,
 sqrt(1 / (2 (K - 1)))); K = 20, about 16%.
+
+Limits of the standard error. (1) It assumes independent particles. On a seeded
+CPU run the first release's particles j and j + 8 share random numbers: the
+release generator and torch's default generator get the same seed, and the
+starting turbulent velocities reuse the uniforms that set the release times
+(pre-existing; review S1 of A7). With K = 2, 4 or 8 each such pair is in one
+subset and the subsets stay independent; with other K the subsets are weakly
+correlated, which would bias the standard error low. The effect was not detected
+in 30 runs at K = 3 or 10 (Hanna scheme) and is argued small, as the starting
+velocity is forgotten within the Lagrangian time scale; CUDA runs and the other
+releases are argued not to be affected. Choose K = 8 on CPU until this is fixed.
+(2) The t interval assumes close-to-normal subset estimates; it undercovers for
+quantities that few particles per subset reach or that are dominated by a few
+large contributions (a single cell, a short time bin), and a cell no particle
+reaches has a standard error of 0 and a zero-width interval. Use it for
+quantities that many particles contribute to (regional sums, emission-weighted
+totals). (3) The tests (a variance-ratio test over 30 seeded runs each, K = 8
+with the placeholder scheme and K = 10 with Hanna;
+`tests/test_footprint_subsets.py`) catch an error in the standard error of more
+than about 50%, not a small bias such as (1) might cause. The new config field
+appears as `output_grid.footprint_subsets: null` in the config echo of every
+run, with the option off too, so `resolved_config_sha256` differs from that of
+runs made before A7 (the golden harness prints a NOTE; outputs are unchanged).
 
 ---
 
