@@ -501,7 +501,7 @@ Model: Opus 5.5, high effort. Run strictly in order unless a task is BLOCKED.
   noise band, and the converged fraction marked.
 - **Runtime.** Sweeps: budget 6 GPU-hours; stop and report if exceeded.
 
-### A5a — Where the stable-night sub-step error comes from
+### A5a — Where the stable-night sub-step error and the vertical-grid sensitivity come from
 
 _Added 18 Dec 2026 from task A5 (PR #98) and its independent review. Proposed
 by the coordinating session (Claude Fable 5.2) and agreed by Matt in session;
@@ -543,17 +543,43 @@ the reasoning marked "argued" below has not been tested._
   4. On real meteorology (January 2024 EUROPE store only): the 32 / 64 / 128
      trio on four or five other stable nights and at a surface inlet, to say
      how common the regime is.
-- **Out of scope.** No change to a default, to decision 0027 or to the
-  production step. A fix, if one is identified, is a separate task with its
-  own decision record.
+  5. **The vertical grid's sensitivity** (added 18 Dec 2026; separate from
+     items 1–4 and can run first). A5 found the 0–40 m footprint at Mace Head
+     10 m, 13 UTC, +0.64% ± 0.04% at the 40-level default against 160 levels
+     and +1.04% ± 0.05% against 240, with the step between successive grids
+     growing (+0.01, +0.10, +0.21, +0.32, +0.40%), although from 80 levels
+     the grid is finer than ERA5's own levels below 5 km. Argued by A5, not
+     measured: the free-troposphere gradient-Richardson closure is evaluated
+     on differences between grid levels, so its diffusivity depends on their
+     spacing. FLEXPART has no such closure (constant diffusivities above the
+     boundary layer) and takes its height grid from the model levels at one
+     reference column. Test it: rerun the Mace Head and Tacolneston grid
+     comparison (40, 80, 160, 240 levels; A5's records, seeds and scripts)
+     with the free-troposphere turbulence held the same on every grid,
+     through a private test-only switch with the default path bit-identical.
+     Two variants: the closure's fields computed once on a fixed grid (the
+     40-level one, or ERA5's levels at each column) and interpolated to the
+     run's grid; and the closure replaced by a constant diffusivity. If the
+     growth with refinement disappears in the first, the cause is the
+     closure's stencil. Then report, as a comparison only, the same receptors
+     on a grid built FLEXPART's way (the model-level heights at a
+     low-terrain reference column).
+- **Out of scope.** No change to a default, to decision 0027, to the
+  vertical grid or to the production step. A fix, if one is identified, is a
+  separate task with its own decision record.
 - **Acceptance.** A table of the error against sub-step length for each
   switch, with standard errors and the comparison type stated; the
   attribution stated as measured, derived or argued; the frequency table;
+  for item 5, the grid table for each variant beside A5's, and a statement
+  of whether the closure explains the sensitivity;
   `docs/VALIDATION.md` and `docs/physics.md` §8 updated; an independent
   review before the result is relayed.
 - **Runtime.** Synthetic part on CPU. Real-meteorology part: about 35
   GPU-minutes per night (A5's measured 301 / 573 / 1109 s at 32 / 64 / 128,
-  eager); budget 4 GPU-hours.
+  eager); budget 4 GPU-hours. Item 5: A5's 48-hour grid runs took host memory
+  of 6 GiB at 40 levels, 21 GiB at 160 and 30 GiB at 240; budget 2 further
+  GPU-hours, and reuse A5's meteorology cache on scratch if it is still
+  there.
 
 ### A5b — Turbulence integrator prototypes in a column
 
