@@ -562,8 +562,10 @@ step), same seed and same other random draws as the zero start:
 So the zero start costs little on cells of tens of kilometres on ordinary days,
 and one to several per cent per cell where the cells or the plume are not much
 wider than $\sigma_m\tau_m$: on kilometre-scale grids, and on the shipped grid
-when $\sigma_m$ is large and the plume narrow. Production starts the meander at
-zero. The tables are in
+when $\sigma_m$ is large and the plume narrow. (The standard errors of the
+real-meteorology numbers come from the members of one run per date and may be
+somewhat too small; the changes quoted here are many standard errors.)
+Production starts the meander at zero. The tables are in
 [VALIDATION.md §3](VALIDATION.md#how-the-meander-velocities-start--test_reciprocity_meanderpy);
 the options are in `dev/agent/progress/MEANDER.md`.
 

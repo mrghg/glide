@@ -1348,7 +1348,7 @@ sample run with both starts from one seed; a run with five members holds five
 independent samples of every release. The 0–40 m footprint is summed over the
 receptor's cell and over rings of cells around it (Chebyshev distance), and
 (stationary − zero)/zero is the ratio of the sums over the pairs, with the
-standard error of that ratio. The three dates differ in how much the meander
+standard error of that ratio. The two dates differ in how much the meander
 could matter:
 
 | date | release | wind at the lowest model level in the 4 h before (m s⁻¹) | boundary-layer height (m) | σ_m at the inlet height, the two nearest samples (m s⁻¹) |
@@ -1361,10 +1361,6 @@ could matter:
 | | Tacolneston, night | 4.7–5.2 | 580–610 | 0.08–0.10 |
 | | Mace Head, day | 2.6–3.9 | 690–810 | 0.13–0.18 |
 | | Tacolneston, day | 5.5–7.2 | 950–1,120 | 0.13–0.18 |
-| 22 Jan | Mace Head, night | 15–17 | 1,750–1,840 | 0.28–0.30 |
-| | Tacolneston, night | 11–13 | 1,600–1,670 | 0.08–0.12 |
-| | Mace Head, day | 14–17 | 1,830–2,030 | 0.27–0.31 |
-| | Tacolneston, day | 6.9–8.4 | 1,490–1,770 | 0.05–0.07 |
 
 On the output grid of the shipped configurations (cells of 0.352° × 0.234°,
 about 23 × 26 km at the sites):
@@ -1450,8 +1446,8 @@ reads the stores kept from the paired runs and compares single output cells
 (0–40 m, all ages summed), for the cells that each hold at least 0.5% of the
 release's footprint: the root mean square of the paired change
 $d$ = (stationary − zero)/zero over those cells, the root mean square of its
-standard errors, and the part of the first beyond the second. `jan05` and
-`jan22` are the shipped grid; the `fine` directories are the 2.8 km grid, also
+standard errors, and the part of the first beyond the second. `jan05` is the
+shipped grid; the `fine` directories are the 2.8 km grid, also
 summed in blocks of 3 × 3 (8 km) and 9 × 9 cells (25 km, about the shipped
 grid's cell; shares are then of the footprint inside the fine grid's domain).
 
@@ -1530,9 +1526,23 @@ made wider:
   under the noise of these runs for cells of 25 km on ordinary days, one to
   several per cent per cell on kilometre-scale grids, and on the shipped grid
   when $\sigma_m$ is large and the plume narrow.
-- Standard errors here come from 5 or 6 pairs, so a 95% interval is about ±2.6
-  standard errors, not ±2; the counts beyond 2 and 3 standard errors are given
-  with what chance alone would produce.
+- **How far to trust the standard errors.** They come from 5 or 6 pairs, so a
+  95% interval is about ±2.6 standard errors, not ±2; the counts beyond 2 and 3
+  standard errors are given with what chance alone would produce. All five
+  pairs of a date but one come from the members of one run, and one check of
+  whether such members scatter like separate runs did not pass cleanly: on
+  15 January the zero-start ring sums of two separate runs (seeds 1 and 2) agree
+  with the five members of seed 11 in 38 of 40 comparisons, but in ring 1 of
+  Mace Head by night the members agree to 0.055% while the two separate runs
+  lie +0.48% and −0.52% from them. For the paired changes the one separate
+  pair (seed 1) against the five members gives a root mean square of 1.63
+  member standard deviations over 64 cells where 1.41 is expected, and 6 cells
+  beyond the 95% level where 3 are expected. So the standard errors of the
+  real-meteorology tables may be too small by a modest factor, which this
+  study did not pin down. The changes of 10 to 20 standard errors (the cells
+  of Tacolneston's night of 5 January, the 2.8 km cells of 15 January) do not
+  depend on it; a change of 2 to 4 standard errors should not be read as
+  resolved.
 - Production starts the meander at zero. Whether to start it from
   $N(0, \sigma_m^2)$ is a decision for the physics freeze; the options are in
   `dev/agent/progress/MEANDER.md`.

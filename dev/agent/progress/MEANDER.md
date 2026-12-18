@@ -1,6 +1,6 @@
 # MEANDER — does the zero start of the meander velocities matter?
 
-- status: CLAIMED
+- status: PR OPEN #97
 - queue: A (ad hoc, assigned in-session by the operator through the coordinating session,
   18 Dec 2026; a measurement study before the `v0-physics` tag)   model: claude-fable-5-2
   branch: agent/MEANDER-start (from origin/main c6a7634)
@@ -62,83 +62,206 @@
      and with the stationary meander start (same seeds) against the forward whose meander
      starts stationary. Patches: HXREC's wide ones (56 km across the wind) and narrow rows on
      and beside the plume axis, because a wide patch integrates the cross-wind meander out
-     (*argued*). CPU, 32 sub-steps.
+     (*argued*). CPU, 32 sub-steps. (As run: on the GPU under the
+     shared lock, with a CPU cross-check of one case.)
   4. Real meteorology, January 2024 EUROPE store only
      (`scripts/validation/meander_start/run_real_pairs.py`): Mace Head 10 m and Tacolneston
      185 m (a night and a day release), hourly time-ago bins, ≥ 5 seeds, zero against
      stationary with the same seed; 0–40 m footprint by Chebyshev ring and time-ago bin.
+     (As run: five members of one run per date stand in for separate seeds, and single
+     cells were added to the rings; see done and verified.)
      Eager (no compile), GPU under the shared lock or CPU; estimate before each run.
   5. Tables with standard errors, conclusion, options if an effect above about 0.5% is resolved.
   Outputs: `outputs/agents/MEANDER/` in the main checkout.
-- done (interim, 18 Dec 2026 11:50 UTC; the runs are still going, the tables below are the
-  first ones and will be replaced by the pooled ones):
-  - `HannaScheme._meander_stationary_start` (private, default False, no configuration key;
-    `src/lpdm/turbulence/hanna.py`), as planned in 1. Production path unchanged (verified below).
-  - `tests/test_meander_start.py` (9 tests) and `tests/test_reciprocity_meander.py` (5 tests,
-    the harness: prescribed uniform σ_m, the checked start, sources split into rows across
-    the wind, the forward tracer with a stationary meander).
-  - `scripts/validation/meander_start/sigma_m_stats.py`, `run_synthetic.py`, `run_real_pairs.py`.
-  - σ_m in the January 2024 EUROPE store (*measured*, 248 hourly windows, 25° W–20° E,
-    40–65° N; σ_m = sqrt((σ_m,u² + σ_m,v²)/2), m/s; `outputs/agents/MEANDER/logs/sigma_jan2024.log`):
-
-    | height (m) | mean | p50 | p90 | p99 | p99.9 | max |
-    |---|---|---|---|---|---|---|
-    | 10 | 0.086 | 0.062 | 0.177 | 0.366 | 0.590 | 1.246 |
-    | 185 | 0.110 | 0.085 | 0.206 | 0.446 | 0.791 | 1.613 |
-    | 700 | 0.117 | 0.091 | 0.219 | 0.464 | 0.793 | 1.743 |
-
-    At the sites over the month: Mace Head 10 m mean 0.187 (p90 0.259, max 0.404);
-    Tacolneston 185 m mean 0.094 (p90 0.132, max 0.683). The synthetic runs therefore use
-    σ_m = 0.1 m/s (representative) and 0.45 m/s (high: the 99th percentile at 185–700 m).
-  - What the zero start removes (*derived*, uniform σ_m; docs/turbulence.md §7's two forms):
-    Var X from rest is the stationary Var X less (σ_m τ_m)²(1 − e^{−t/τ_m})². The missing
-    displacement variance therefore never exceeds (σ_m τ_m)², reached after a few τ_m: with
-    τ_m = 1800 s a length of 0.18 km at σ_m = 0.1 m/s and 0.81 km at 0.45 m/s, in each
-    horizontal direction. The plume is too narrow by that much in quadrature, at every later
-    age; it matters where the sources or the output cells are not much wider than that.
-  - First synthetic tables (*measured*; σ_m = 0.45 m/s only, one seed, GPU, 32 sub-steps,
-    backward 2,000,000 particles per start in 8 members, forward 2,000,000 per band; ppb for
-    1e-6 mol m⁻² s⁻¹; ± is one standard error). Bands as in HXREC: "upwind" is 10.8–18.7 km
-    from the receptor (36–62 min of travel at 5 m/s), "downwind" 1.0–4.9 km (3–16 min). Rows
-    across the wind: `axis` ±1.38 km, `flank` 1.38–4.15 km either side, `wide` ±29 km.
-
-    | case | source | (B_zero − F)/F | (B_stationary − F)/F | (B_s − B_z)/B_z, paired |
-    |---|---|---|---|---|
-    | stable_low (5–15 m inlet, h 200 m) | upwind/wide | −0.02% ± 0.21% | −0.12% ± 0.21% | −0.10% ± 0.01% |
-    | | upwind/axis | +10.57% ± 0.26% | −0.11% ± 0.24% | −9.65% ± 0.05% |
-    | | upwind/flank | −47.19% ± 0.34% | −0.21% ± 0.55% | +88.94% ± 0.65% |
-    | | downwind/wide | −2.35% ± 0.13% | −0.86% ± 0.14% | +1.52% ± 0.01% |
-    | | downwind/axis | −2.34% ± 0.13% | −0.86% ± 0.14% | +1.51% ± 0.01% |
-    | low (5–15 m inlet, HXREC near met) | upwind/wide | +1.82% ± 0.54% | +1.68% ± 0.54% | −0.13% ± 0.06% |
-    | | upwind/axis | +11.24% ± 0.71% | +1.99% ± 0.64% | −8.32% ± 0.09% |
-    | | upwind/flank | −21.02% ± 0.78% | +1.00% ± 1.04% | +27.88% ± 0.24% |
-    | | downwind/wide | +0.51% ± 0.32% | +0.40% ± 0.32% | −0.11% ± 0.01% |
-    | | downwind/axis | +0.94% ± 0.32% | +0.40% ± 0.32% | −0.53% ± 0.01% |
-    | near (650–750 m inlet) | upwind/wide | −1.98% ± 0.23% | −2.16% ± 0.24% | −0.18% ± 0.09% |
-    | | upwind/axis | +7.70% ± 0.34% | −1.42% ± 0.31% | −8.47% ± 0.14% |
-    | | upwind/flank | −24.83% ± 0.40% | −3.91% ± 0.47% | +27.84% ± 0.32% |
-    | | downwind/wide | −3.34% ± 0.60% | −1.89% ± 0.59% | +1.50% ± 0.06% |
-    | | downwind/axis | −2.03% ± 0.61% | −1.89% ± 0.60% | +0.15% ± 0.04% |
-
-    So at the high σ_m the zero start is resolved: rows 2.8 km wide 11–19 km upwind are 8–11%
-    too high on the axis and 21–47% too low beside it, and the stationary start removes that
-    (its residual against the forward is the HXREC residual of the case, with or without the
-    meander start). A source 58 km wide across the wind changes by 0.1–0.2% upwind and by up
-    to 1.5% in the first 5 km. σ_m = 0.1 m/s and the other seeds are running.
-  - First real-meteorology pair (*measured*, one seed, so no standard error yet; 15 Jan 2024,
-    100,000 particles per release, GPU, EUROPE output grid whose cells are about 23 × 26 km):
-    (stationary − zero)/zero of the 0–40 m footprint summed over all time-ago bins is between
-    −0.24% and +0.40% in every ring of every release (receptor cell: −0.01%, +0.05%, +0.04%,
-    +0.02% for MHD night, TAC night, MHD day, TAC day). Replicates are running.
-- verified (so far):
-  - the two new test modules: 14 passed (CPU, 40 s), at 09e4fb2.
-  - CPU smoke golden comparison with the flag off: bit-identical footprint and endpoint
-    particles (`outputs/agents/MEANDER/golden/smoke_cpu_compare.json`, RESULT: PASS).
-  - full CPU suite: the first run reached 508 passed, 4 skipped before its report was lost to
-    the quota outage; the second was killed with the session at 65%; the third is running.
-- docs:
+- done:
+  - `HannaScheme._meander_stationary_start` (`src/lpdm/turbulence/hanna.py`): private class
+    attribute, default False, no configuration key, as planned in 1. With it off no new draw
+    and no new operation runs (verified below). **Production is unchanged.**
+  - `tests/test_meander_start.py` (9 tests: N(0, σ_m²) at the first step on both paths with a
+    σ_m that varies in space; a particle released late starts when it first moves; the
+    stationary OU displacement variance; the default state and random stream untouched; only
+    the meander differs in a full step) and `tests/test_reciprocity_meander.py` (5 tests of the
+    forward/backward harness: prescribed uniform σ_m, the start checked at every particle's
+    first step, sources split into rows across the wind, the forward tracer with a stationary
+    meander).
+  - `scripts/validation/meander_start/`: `sigma_m_stats.py` (σ_m in a met store),
+    `run_synthetic.py` (forward against backward, both starts, pooled table),
+    `run_real_pairs.py` (real-meteorology pairs; `--members`, `--grid fine`, `--keep-store`;
+    `--table`, `--summary` for rings, `--cells` for single cells), `cell_profile.py`
+    (per-column profile of a synthetic backward footprint).
+  - **Results.** `docs/VALIDATION.md` §3, "How the meander velocities start", holds every
+    table. In short (*measured* unless marked; ± is one standard error; "stationary" is the
+    test-only start, "zero" is production):
+    - σ_m, January 2024 EUROPE store (248 three-hourly windows): median 0.06–0.09 m/s, 99th
+      percentile 0.37–0.46, maximum 1.2–1.7 (10–700 m). Mace Head 10 m: mean 0.19, maximum
+      0.40. Tacolneston 185 m: mean 0.09, maximum 0.68 (the night of 5 Jan).
+    - *Derived*: from rest the displacement variance is the stationary one less
+      (σ_m τ_m)²(1 − e^{−t/τ_m})². The plume is too narrow along and across the wind by at most
+      the length σ_m τ_m: 0.18 km at 0.1 m/s, 0.81 km at 0.45 m/s (τ_m = 1,800 s), from the
+      first hour on and for the rest of the run.
+    - Synthetic forward/backward (steady 5 m/s, prescribed uniform σ_m, rows of cells 2.8 km
+      wide 11–19 km upwind; backward 8 members of 250,000 particles per seed and start, forward 2,000,000 per band;
+      two seeds at 0.45 m/s and, at 0.1 m/s, for the stable and low cases; one seed for
+      `near` at 0.1 m/s and for σ_m = 0). Against a forward run with a stationary meander, at
+      σ_m = 0.45 m/s the zero start is 7–11% too high in the row under the axis and 21–47% too
+      low in the rows either side; the stationary start is within −3% to +2% of the forward
+      there, as close as the same cases are with no meander at all. At 0.1 m/s the zero start
+      is 0.5–0.7% too high on the axis and 5.3–5.5% too low on the flanks in the two unstable
+      cases, and shows nothing in the stable case, whose plume is narrower than the row. The
+      cross-wind fractions match the derived variance (stable case, axis row's share: 0.903
+      measured against 0.907 derived from rest; 0.817 against 0.819 stationary; forward
+      0.817). A source 58 km wide does not see the start there (within 0.2%). With σ_m = 0
+      the two starts give identical footprints.
+    - Real meteorology, pairs of the same seed (Mace Head 10 m, Tacolneston 185 m, 02:00 and
+      13:00 UTC; 100,000 particles per release sample; 0–40 m footprint, all ages summed;
+      (stationary − zero)/zero):
+      - Sums over Chebyshev rings of cells, shipped output grid (cells about 23 × 26 km):
+        15 Jan (6 pairs) every ring within 0.2%; 5 Jan (5 pairs) the largest change is
+        +0.49% ± 0.04% in Tacolneston's own cell at night, and −0.30% ± 0.03% in ring 1 at
+        Mace Head at night;
+      - **Single cells, shipped grid** (cells with at least 0.5% of the footprint): 5 Jan,
+        Tacolneston night (σ_m 0.45–0.68 m/s, wind 2–5 m/s, boundary layer 160–540 m): 12
+        cells holding 40% of the footprint change by 2.0% rms (rms standard error 0.32%; 7 of
+        12 beyond 3 standard errors), about −1% along the plume and up to +6.18% ± 0.29%
+        beside it. The other three releases of 5 Jan: at most 0.14% rms beyond noise.
+      - **Single cells, 2.8 km grid**, 15 Jan (an ordinary day; σ_m 0.08–0.19 m/s): 1.47%,
+        0.28%, 1.20%, 1.01% rms beyond noise (Mace Head night, Tacolneston night, Mace Head
+        day, Tacolneston day), largest single cells +4.6% ± 0.5% and +5.0% ± 0.1%; in 8 km
+        blocks 0.26%, 0, 0.17%, 0.36%; in 25 km blocks 0, 0, 0.12%, 0.35%.
+        On 5 Jan the 2.8 km rings give +2.1% ± 0.1% in ring 1 and −1.0% ± 0.05% in rings
+        2–3 at Tacolneston by night; there is no per-cell table for that date on the fine
+        grid, because its stores were not kept.
+      - The ring sums hide the change because cells under the plume's axis and cells beside
+        it change in opposite senses. My first tables used rings only (as planned in 4) and
+        would have under-stated the effect; the per-cell comparison was added on finding
+        opposite signs in neighbouring rings.
+    - **Conclusion.** The zero start is a resolved under-dispersion, of the size the derivation
+      gives. On cells of about 25 km it is under the noise of these runs on ordinary days and
+      about 2% rms per cell (to 6%) on a night in the top per cent of σ_m; on cells of 2.8 km
+      it is 1–1.5% rms per cell (to 5%) on an ordinary day. That is above the 0.5% at which
+      the brief asks for options (handoff).
+  - Side findings, not about the meander start (*measured*):
+    - In `stable_low` with no meander the backward footprint aliases against the particles'
+      own spacing: the receptor's column of cells holds 3.8% more, and the next column 5.1%
+      less, than when a stationary 0.45 m/s meander spreads the particles
+      (`cell_profile.py`, 400,000 particles per run). The mechanism is the documented one
+      (docs/physics.md, known limitations: single crossings with deterministic along-wind
+      motion): particles leave a point at step boundaries into a steady uniform wind, so they
+      stand near multiples of UΔt = 300 m, and the trapezoid deposit counts half a step at each
+      end. It accounts for up to about 1.5 points of that case's −2.5% downwind residual, and
+      it is why the zero and stationary starts differ by 1.5% on the wide source there at
+      0.45 m/s while the forward does not change with σ_m (0.0% ± 0.2%).
+    - Baseline residuals of the new cases with no meander, 32 sub-steps, (B − F)/F, one seed:
+      `low` upwind +2.6% ± 0.6% (wide), downwind −0.2% ± 0.3%; `stable_low` upwind
+      −0.5% ± 0.2%, downwind −2.5% ± 0.1%; `near` upwind −2.0% ± 0.3%, downwind −2.3% ± 0.6%
+      (HXREC's own −1.9% and −2.7%), and −6.4% ± 0.8% in `near`'s flank rows.
+- verified:
+  - CPU suite at 0685a3e (the `src/` and `tests/` of the head, but for one docstring): 950
+    passed, 35 skipped, 0 failed, twice (42 min, 8 threads;
+    `outputs/agents/MEANDER/logs/cpu_suite_rs.log`). Main has 971 tests (STATUS.md: 939
+    passed, 32 skipped); this branch adds 14, all passing. The 35 skips are 17 slow-tier tests
+    and 18 that need data or archives not present in this session (reasons in the log); none
+    is in a file this task touches. Why three more skip here than STATUS.md records for main
+    was not established. No tolerance loosened, no test deleted or weakened.
+  - Golden, CPU smoke, flag off, at the committed head (src clean): bit-identical footprint
+    and endpoint particles (`golden/smoke_cpu_head_compare.json`).
+  - Golden, CUDA smoke, compiled static path, flag off, at cf48f2f (src clean; the `src/` of
+    the head): bit-identical footprint and endpoint particles against the committed fixture
+    (`golden/smoke_cuda_c_compare.json`, RESULT: PASS).
+  - Graph capture, flag off: that run logs `compiles=2` and no "WON'T CONVERT" line
+    (`golden/smoke_cuda_c.log`); the CPU capture guard tests pass in the suite.
+    **Not verified**: the stationary start under `torch.compile` (every paired run was eager).
+  - Static/dynamic parity: the suite's parity tests pass; the new tests check the stationary
+    start on both paths; and the synthetic study gives the same paired change on CPU (dynamic)
+    and GPU (static): `stable_low`, 0.45 m/s, downwind/wide +1.48% ± 0.08% and +1.52% ± 0.01%.
+  - Well-mixed gates: in the suite, passing (the default path is unchanged).
+  - The start was checked at every particle's first active step in every synthetic backward
+    run (`first_step_checked` equals the particle count in all 14 records).
+  - Records written near the disk-quota episodes were validated (incidents).
+  - **Not established: that the members of one run scatter like separate runs.** The standard
+    errors of the real-meteorology tables come from the five members of one run per date (plus
+    one separate pair on 15 Jan). Checks made (*measured*): on 15 Jan the zero-start ring sums
+    of two separate GPU runs (seeds 1 and 2) agree with the five members of seed 11 in 38 of
+    40 comparisons (rms 0.96 member standard deviations), but in ring 1 of Mace Head by night
+    the members agree to 0.055% while the separate runs lie +0.48% and −0.52% away (and
+    −0.29% in the receptor cell, 2.9 standard deviations). Three CPU runs of that release
+    (4 members × 25,000 particles each, `outputs/agents/MEANDER/runlevel/`) give a
+    member-to-member scatter of 1.0% in that ring, which is 0.5% at 100,000 particles: what
+    the separate GPU runs show, and nine times what the GPU members show. The CPU and GPU
+    means agree (ring 1: 1.004 ± 0.003). For the paired changes, the one separate pair
+    against the five members: rms 1.63 member standard deviations over 64 cells (1.41
+    expected), 6 beyond the 95% level (3.2 expected). So members of one GPU run can be more
+    alike than separate runs, in at least one release, and the standard errors may be too
+    small by a factor this study did not measure. Results of 10 standard errors or more do not
+    hang on it; results of 2–4 standard errors should not be read as resolved. The test that
+    would have measured it was queued and not run (not done, below).
+- docs: `docs/VALIDATION.md` §3 (new subsection with every table; two rows in the test
+  inventory); `docs/turbulence.md` §7 (what the zero start costs); `docs/physics.md`
+  approximations table (one row). STATUS.md is not touched: its test count is a measurement
+  on `main` at a named commit, and this session skips three more data-dependent tests than
+  that measurement. No decision record: nothing was decided.
 - handoff:
+  - **The decision for the operator: keep the zero start for `v0-physics`, or start the
+    meander from N(0, σ_m²).** Nothing here changes production.
+    - **A. Keep the zero start, documented** (what this PR leaves). Cost: the measured
+      under-dispersion above stays in every footprint of the frozen physics, and the
+      approximations table says so.
+    - **B. Adopt the stationary start before the freeze.** It is what decision 0037 did for
+      the turbulent velocities and what the reciprocity argument assumes; with it the
+      synthetic forward/backward comparison closes in every row. Work: a decision record;
+      promote the private option (and decide the generator: the private option draws from a
+      CPU generator of its own so that pairs share every other draw; production could draw
+      from the default one); verify graph capture with the start on, parity, the well-mixed
+      gates; regenerate the golden fixtures (every meander-on footprint changes) and the
+      numbers in the docs that depend on them. Where σ_m varies in space, N(0, σ_m(x)²) at the
+      particle is the local-equilibrium approximation, as decision 0037's σ at the particle is.
+    - **C. Tag with the zero start and adopt the stationary start in the first physics
+      revision after the freeze.** The same work as B, later; the frozen tag carries the
+      documented approximation.
+    My reading (*argued*): the effect is small on the shipped 25 km grid on most days but is
+    systematic, not noise, and its sign is known; B is the consistent physics and a small
+    change in code, and its cost is the fixture regeneration and one more round of
+    verification before the tag.
+  - Outputs are in `outputs/agents/MEANDER/` of the main checkout (not committed):
+    `synthetic/main/*.json`, `real/<dir>/*.json`, `profile/*.json`, `sigma/jan2024/`,
+    `golden/`, `logs/`, `mq_queue.log` (every GPU job with its times). Kept stores (both
+    starts): `real/jan15/run_2024-01-15_s1_*`, `real/jan05/run_2024-01-05_s1x5_*`,
+    `real/jan15_fine/run_2024-01-15_s11x5_*`.
+  - Reproduce the tables: `run_synthetic.py --table outputs/agents/MEANDER/synthetic/main`;
+    `run_real_pairs.py --summary|--table|--cells outputs/agents/MEANDER/real/<dir>`;
+    `cell_profile.py --compare A.json B.json`.
+  - Suggested update to PROGRESS.md "Current state": MEANDER measured (PR #97); the decision
+    on the meander start is open.
 - proposed follow-ups:
+  - If B or C: the work listed under B.
+  - `low` case, upwind band, no meander: backward 2.6% ± 0.6% above forward at 32 sub-steps
+    (one seed). Not seen in HXREC, whose inlet is at 650–750 m. A second seed and a
+    64-sub-step run would say whether it is real.
+  - `near` case, flank rows, no meander: backward 6.4% ± 0.8% below forward (one seed). HXREC
+    used only wide sources, so the cross-wind shape of that case had not been compared.
+  - The reciprocity harness's near-receptor sources alias against the 300 m particle spacing
+    in weak horizontal turbulence (above). A receptor box, or a release spread over one step
+    of wind in the backward run, would remove it from such tests.
+  - **Why are the members of one GPU run so alike in Mace Head's ring 1 on 15 Jan?** (verified,
+    above.) Every random draw in `src/lpdm` is per particle (read, not tested), so no cause
+    was found. The queued test: 8 global seeds × both starts, that release only, 5 members ×
+    100,000 particles, 4 h (`run_real_pairs.py OUT --date 2024-01-15 --seed S --members 5
+    --n-particles 100000 --hours 4 --only MHD_night --start zero|stationary --device cuda`,
+    about 1 min each): within-run against between-run variance of the ring sums and of the
+    paired changes. It bears on every statement of noise made from several releases in one
+    batch, not only on this study.
+- not done (stopped at 16:06 UTC on the coordinator's instruction to wrap up; nothing below
+  was started on the GPU):
+  - the run-level test just described;
+  - a same-seed repeat of the 5 Jan fine-grid pair with its stores kept (would have given the
+    per-cell table on 2.8 km cells for the high-σ_m night, a check that a repeat of one seed
+    reproduces a record, and the fine footprint summed onto the shipped grid's cells);
+  - a third date (22 Jan, strong wind; expected to show nothing);
+  - `near` at σ_m = 0.1 m/s, second seed; a third synthetic seed for every case;
+  - the stationary partner of 15 Jan seed 2 (its zero-start run exists and is used only in
+    the member check above, not in any table); separate seeds 3–5 on 15 Jan;
+  - FLEXPART's own start of its mesoscale velocities was not looked up
+    (`GLIDE_FLEXPART_SRC` is not set in this session).
 - reference issues: none
 - incidents:
   - **/home quota outage, 18 Dec 2026, about 09:22–09:28 UTC** (process; reported by the
@@ -162,7 +285,65 @@
     - no commit was made in the window (commits at 09:11 and 09:31); `git fsck` clean, branch
       head equals origin's.
     - no record written in the window is pooled without the check above.
+  - **Further quota failures at 09:57 and 10:01 UTC, and the session killed at 10:06:04 UTC**
+    (process; reported by the coordinator). The work resumed at 11:33 UTC on a new node
+    (nid010606, job 9565815). Checked on resuming, before anything was pooled:
+    - Records written in 09:20–09:30 or 09:50–10:10 UTC: two. `real/jan15/2024-01-15_s1_stationary.json`
+      (09:21:51) is covered above. `synthetic/main/near_sm0.45_n32_s1.json` (10:03:13) loads,
+      has every expected field, its log holds the three result lines of a finished run, and
+      every value is finite. Neither was rerun.
+    - `real/jan15/run_2024-01-15_s2_zero` was being written when the session died: the partial
+      directory was removed and nothing from it was pooled. The run was **rerun** from the
+      start (finished 13:52:56 UTC). Its killed log is kept as
+      `logs/real_jan15_s2_zero_killed_1006.log`.
+    - The second full CPU suite run died with the session at 65%
+      (`logs/cpu_suite_killed_1006.log`); **rerun** from the start, twice (verified, above).
+    - No commit fell in either window; `git fsck` clean; the branch head equalled origin's.
+    - The GPU queue was restarted on the new node as `mq_bundle_worker.sh`: it packs jobs into
+      lock holds of at most about 22 minutes (hard limit 24.5), and stops if a job leaves no
+      output.
+  - **A GPU golden comparison run in the wrong environment (mine, 18 Dec 2026, about 13:30 UTC).**
+    I queued `compare_golden.py … smoke_mhd_single_release/cuda` through my queue worker, which
+    unsets `GLIDE_COMPILE`. The fixture was made with `GLIDE_COMPILE=1`, so the comparison ran
+    eager against a compiled fixture and printed RESULT: FAIL (largest release-total difference
+    8.3e-4, 982 cells differing). That is a mismatch of environments, not a result about this
+    branch, and I did not report it as one. A second attempt with the compiled environment
+    failed at once, because the worktree's `scripts/gpu_env.sh` looks for a `.venv` in the
+    worktree. Both are set aside under names that say what they are
+    (`golden/smoke_cuda_eager_vs_compiled_fixture.rc`, `golden/smoke_cuda_compiled_env_failed.rc`
+    and their logs). The valid run sourced the main checkout's `scripts/gpu_env.sh` and ran
+    this worktree's code (`golden/smoke_cuda_c_compare.json`; verified, above). Lesson: run
+    `compare_golden.py` in the environment its fixture records, which the script prints.
+    Whether an eager CUDA run is expected to match a compiled fixture is not something I
+    established.
+  - **The first CPU golden comparison ran on uncommitted source (mine, 08:57 UTC).** It was
+    made before the change was committed (e2ecac7, 09:11), so its record says "src dirty".
+    Rerun at the committed head with a clean tree (`golden/smoke_cpu_head_compare.json`):
+    bit-identical again.
+  - **A queued job stopped by me (14:34 UTC).** The compiled golden run took 20 minutes of a
+    lock hold (cold compile cache on the new node; my estimate was 10), so the fine-grid run
+    behind it could not finish inside the hold. I stopped that run (my own process) after 14 s
+    to release the lock early, removed its partial directory, and restarted the queue; the
+    run was made in full in the next hold.
+  - **A wrong statement in the interim version of this file**: "248 hourly windows" for the
+    σ_m statistics. They are 248 three-hourly windows (the script samples every third hour of
+    the month's 744). Corrected here and in the docs.
+  - **A wrong first reading, corrected before it was written anywhere but my notes**: I first
+    ruled out lattice aliasing in the stable synthetic case from a by-eye look at the
+    footprint per lattice node. The column-by-column comparison between runs
+    (`cell_profile.py`) showed it clearly. The docs carry only the second reading.
+  - **Shared scratchpad**: the session scratchpad directory is shared with the other running
+    task. My draft `pr_body.md` there was overwritten by that task's file of the same name
+    (12:01 UTC). PR #97's body had already been set from mine and was checked afterwards; I
+    use prefixed file names since.
 - question:
 - handled:
   - in-session: 2026-12-18 coordinator (operator's instruction "go ahead with the meander
     check"): task MEANDER as specified in the session prompt.
+  - in-session: 2026-12-18 coordinator, /home quota outage of 09:22–09:28 UTC: worker
+    restarted, records of the window validated, noted under incidents.
+  - in-session: 2026-12-18 coordinator, resume after the session was killed at 10:06 UTC:
+    state checked, the partial run removed and rerun, records of 09:50–10:10 validated,
+    noted under incidents.
+  - in-session: 2026-12-18 coordinator, 16:05 UTC, wrap up and report by 16:45: GPU queue
+    stopped at 16:06 before its next lock hold; what was not run is under "not done".
