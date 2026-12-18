@@ -178,3 +178,31 @@ Provenance note: `run_realmet.py` writes `provenance` (source SHA, `src_tree`) w
 Commit f9777f1 (the convection switch, default off) landed while the `const` 40-level run was
 in flight, so that record names f9777f1's tree although its process imported 625e5e4's code;
 the two differ only by the default-off switch.
+
+## Variant (b): constant free-troposphere K on every grid — the sensitivity stays
+
+*Measured.* Records `outputs/agents/A5A-GRID/records/realmet_L{40,240}_dt060_n032_p20000x16_h48_cuda_s42_ftconst.json`
+(K = 0.1 m² s⁻¹, T_L = 100 s, σ_w = σ_uv = 0.0316 m s⁻¹ above the boundary layer, identical on
+every grid; everything else production; A5's seeds, counts, members). 40 levels against 240,
+paired by member (16 members), beside A5's production pair; "difference" is variant minus
+production of the two ratios, standard error by jackknife over members (*derived*):
+
+| receptor / observable | production (A5) 40 vs 240 | (b) constant K 40 vs 240 | difference |
+|---|---|---|---|
+| MHD / 0–40 m | +1.04% ± 0.05% | +1.13% ± 0.07% | +0.09% ± 0.05% |
+| MHD / 1–5 km | −1.90% ± 0.10% | −2.03% ± 0.08% | −0.13% ± 0.11% |
+| TACd / 0–40 m | +0.67% ± 0.05% | +0.71% ± 0.05% | +0.04% ± 0.06% |
+| TACn / 0–40 m | +0.23% ± 0.12% | +0.38% ± 0.09% | +0.15% ± 0.13% |
+| TACn / concentration | −0.24% ± 0.10% | +0.05% ± 0.08% | +0.29% ± 0.09% |
+
+The variant against production at the same grid (paired): MHD 0–40 m +0.11% ± 0.04% at 40
+levels, +0.02% ± 0.03% at 240; TACn 0–40 m −0.52% ± 0.10% and −0.67% ± 0.10%.
+
+Reading: with the free-troposphere turbulence made identical on every grid, the 40-vs-240
+difference at Mace Head and Tacolneston by day is unchanged within its standard error (Student's
+t, 15 degrees of freedom: no difference exceeds 2.13 standard errors except TACn concentration).
+The closure's whole effect on the Mace Head 0–40 m footprint is ~0.1%, a tenth of the grid
+sensitivity. **The free-troposphere closure does not explain the vertical-grid sensitivity at
+Mace Head or Tacolneston by day** (measured at the 40/240 endpoints; 80 and 160 not run for
+this variant yet). At the stable night (TACn) the closure matters more (−0.5% to −0.7% on
+0–40 m) and its grid dependence carries part of the concentration difference (+0.29% ± 0.09%).
