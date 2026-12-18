@@ -117,6 +117,19 @@
     u* 0.3, H +100 W m-2) −0.012 in 0-40 m (32 − 128), and −1.6% at 32 against well mixed for the
     convective one, beside physics.md §8's measured −1.7% for its convective column (another
     column; derived, compared loosely). Item 2e measures both columns.
+  - **The test of the mechanism: move with half the kick (measured; `move_kick` 0.5 in
+    `column.py`, a diagnostic of the harness's engine subclass: the particle is displaced with
+    w' − ½Δ·D, the exact displacement of a constant acceleration over the sub-step; w' keeps
+    the whole kick).** 32 − 128, paired:
+    - stable closed column (00 UTC TAC; `item2d/wm06_halfkick`): 0-40 m −0.0010 ± 0.0010
+      (production +0.0219 ± 0.0008); every layer within ±0.002;
+    - convective closed column (h 1000 m, u* 0.3, H +100 W m-2; `item2e/wmconv_*`, 2 x 25k,
+      seed 7): 0-40 m production **−0.0100 ± 0.0008** (derived −0.012), half kick
+      **+0.0010 ± 0.0008**; 0-10 m −0.0167 ± 0.0018 against +0.0042 ± 0.0018;
+    - the moving-h night case (`item2d/sw_halfkick` against `item2/sw_production`, seed 3): 0-40 m
+      residence 32 vs 128 **−0.04% ± 0.09%** (2 x 25k so far); half kick against production at
+      128: −0.67% ± 0.05% (4 x 25k), i.e. production's 128 sits about 0.5-0.7% high, as the
+      order fit's extrapolation says (below).
 - verified:
 - docs:
 - handoff:
