@@ -240,8 +240,15 @@ def coupled_engine_class():
     from lpdm.gpu_engine import GPUEngine
 
     class CoupledEngine(GPUEngine):
-        def __init__(self, *, seed: int, n_fine: int, n_sub: int, n: int, **kw):
+        def __init__(self, *, seed: int, n_fine: int, n_sub: int, n: int, move_kick: float = 1.0,
+                     **kw):  # fmt: skip
             super().__init__(**kw)
+            # Diagnostic (item 2): the fraction of the current sub-step's drift kick Δ·D that
+            # its own displacement carries. Production moves with the updated velocity, so
+            # 1.0; 0.5 moves with w' − ½Δ·D (the exact drift displacement DΔ²/2 to this
+            # order); 0.0 with w' − Δ·D. The kick stays in w' for later sub-steps.
+            self.move_kick = float(move_kick)
+            self._drift_dt = None
             if n_fine % n_sub:
                 raise ValueError("n_fine must be a multiple of n_sub")
             self.seed, self.n_fine, self.n_sub, self.n = seed, n_fine, n_sub, n
@@ -263,8 +270,16 @@ def coupled_engine_class():
                 i, c = divmod(self._calls, 3)
                 noise = self._agg[i, c]
                 self._calls += 1
+            if isinstance(drift, torch.Tensor):  # the w' update of the sub-step
+                self._drift_dt = drift * torch.as_tensor(dt_seconds, dtype=drift.dtype)
             return super().update_langevin_velocity(w_prime, t_lagrangian, sigma_w2, dt_seconds,
                                                     noise=noise, drift=drift)  # fmt: skip
+
+        def apply_vertical_turbulence(self, particles, w_prime, dt_seconds, *, backward=True):
+            if self.move_kick != 1.0 and self._drift_dt is not None:
+                w_prime = w_prime - (1.0 - self.move_kick) * self._drift_dt
+            return super().apply_vertical_turbulence(particles, w_prime, dt_seconds,
+                                                     backward=backward)  # fmt: skip
 
     return CoupledEngine
 
@@ -394,6 +409,7 @@ class RunSpec:
     threads: int = 1
     n_fine: int = 0  # > 0: couple the noise to a run at n_fine sub-steps (CoupledEngine)
     chunk: int = 0  # particle chunk: the same spec with another chunk is independent
+    move_kick: float = 1.0  # diagnostic: share of a sub-step's drift kick in its own displacement
 
 
 def column_of(spec: RunSpec) -> Column:
@@ -428,7 +444,8 @@ def run(spec: RunSpec) -> dict:
     seed = 1000 * spec.seed + spec.chunk
     if spec.n_fine:
         engine = coupled_engine_class()(seed=seed, n_fine=spec.n_fine, n_sub=spec.n_substeps,
-                                        n=n, device="cpu", dtype=torch.float32)  # fmt: skip
+                                        n=n, move_kick=spec.move_kick, device="cpu",
+                                        dtype=torch.float32)  # fmt: skip
     else:
         engine = GPUEngine(device="cpu", dtype=torch.float32)
     from test_reciprocity import eulerian_sigmas
