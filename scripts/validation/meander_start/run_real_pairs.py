@@ -5,6 +5,8 @@
         [--n-particles N] [--members K] [--grid europe|fine] [--device cuda|cpu] [--keep-store]
     PYTHONPATH=src python scripts/validation/meander_start/run_real_pairs.py \
         --table|--summary DIR [DIR ...]
+    PYTHONPATH=src python scripts/validation/meander_start/run_real_pairs.py \
+        --cells DIR [DIR ...] [--block 1 3 9] [--min-share 0.005] [--list N]
 
 One run is the smoke configuration (``configs/smoke_mhd_single_release.yaml``:
 Hanna with the meander, Emanuel convection, the EUROPE output grid) with
@@ -37,6 +39,16 @@ which costs little more on a GPU than one. The last column is the relative
 standard error of the zero-start value itself, for scale. ``--summary`` prints
 one table per date instead (regions by releases, all time-ago bins summed) and
 counts how many hourly cells lie beyond 2 and 3 standard errors.
+
+Rings sum around the receptor, so they hide a change across the wind (cells
+under the plume's axis against cells beside it). ``--cells`` reads the stores
+that ``--keep-store`` left in each DIR and prints, per release, the paired
+change of single output cells (0–40 m, all time-ago bins summed) that hold at
+least ``--min-share`` of the release's footprint: its root mean square, the
+root mean square of its standard errors, the part beyond that noise, and how
+many cells lie beyond 2 and 3 standard errors. ``--block N`` sums N × N cells
+first (9 on the fine grid is about the shipped grid's cell); ``--list N`` adds
+the N cells with the largest share, with their place relative to the receptor.
 """
 
 from __future__ import annotations
@@ -372,11 +384,118 @@ def summary(dirs: list[Path], n_bins: int = 6) -> str:
     return "\n".join(lines)
 
 
+def _surface_all_ages(store: Path) -> tuple[list[str], np.ndarray, np.ndarray, np.ndarray]:
+    """Sample names, the 0–40 m footprint summed over time-ago bins [sample, lat, lon], and the
+    cell centres (longitude, latitude)."""
+
+    import xarray as xr
+
+    ds = xr.open_zarr(store)
+    k0 = int(np.flatnonzero(ds["z_bottom_m"].values == 0.0)[0])
+    assert float(ds["z_top_m"].values[k0]) == 40.0
+    layer = ds["footprint"].isel(z_bin=k0).transpose("release", "time_ago", "latitude", "longitude")
+    values = layer.values.astype(np.float64).sum(axis=1)
+    return [str(n) for n in ds["site"].values], values, ds.longitude.values, ds.latitude.values
+
+
+def cells(dirs: list[Path], blocks: list[int], min_share: float, n_list: int = 0) -> str:
+    """Paired change of single output cells, from the stores kept by ``--keep-store``.
+
+    ``n_list`` > 0 also lists, per release and for the first block size, that many cells in
+    order of their share, with the cell centre's offset from the receptor.
+    """
+
+    lines = []
+    for d in dirs:
+        zero = sorted(d.glob("run_*_zero/footprints.zarr"))
+        pairs = [(z, Path(str(z.parent)[: -len("zero")] + "stationary") / z.name) for z in zero]
+        pairs = [(z, s) for z, s in pairs if s.exists()]
+        if not pairs:
+            raise SystemExit(f"no kept zero/stationary stores in {d} (run with --keep-store)")
+        by_rel: dict[str, list[tuple[np.ndarray, np.ndarray]]] = {}
+        for z, s in pairs:
+            names, zv, lon_c, lat_c = _surface_all_ages(z)
+            names_s, sv, _, _ = _surface_all_ages(s)
+            assert names == names_s and zv.shape == sv.shape, (z, s)
+            for r, name in enumerate(names):  # "TAC_night" or "TAC_night_m3"
+                by_rel.setdefault(name.rsplit("_m", 1)[0], []).append((zv[r], sv[r]))
+        n_pairs = {len(v) for v in by_rel.values()}
+        assert len(n_pairs) == 1, n_pairs
+        n = n_pairs.pop()
+        if n < 3:
+            raise SystemExit(f"{d}: {n} pair(s) with kept stores; at least 3 for a standard error")
+        p2, p3 = (2 * student_t.sf(k, n - 1) for k in (2, 3))
+        lines += [
+            f"{d.name}: {n} pairs with kept stores. Cells holding at least {min_share:.1%} of "
+            "the release's 0–40 m footprint (zero start, all ages); d = (stationary − zero)/zero "
+            f"of one cell. With no effect, {p2:.0%} of cells would lie beyond 2 standard errors "
+            f"and {p3:.0%} beyond 3 (Student's t, {n - 1} degrees of freedom).",
+            "",
+            "| release | cells summed | cells | their share | rms d | rms s.e. | rms d beyond "
+            "noise | beyond 2 s.e. | beyond 3 s.e. | largest d ± s.e. (share) |",
+            "|---|---|---|---|---|---|---|---|---|---|",
+        ]
+        listing = []
+        for rel, members in by_rel.items():
+            z_all = np.stack([m[0] for m in members])
+            s_all = np.stack([m[1] for m in members])
+            for b in blocks:
+                ny, nx = (z_all.shape[1] // b) * b, (z_all.shape[2] // b) * b
+                z, s = (
+                    a[:, :ny, :nx].reshape(n, ny // b, b, nx // b, b).sum(axis=(2, 4))
+                    for a in (z_all, s_all)
+                )
+                share = z.sum(axis=0) / z.sum()
+                keep = share >= min_share
+                if not keep.any():
+                    lines.append(f"| {rel} | {b} × {b} | 0 | — | — | — | — | — | — | — |")
+                    continue
+                zc, sc = z[:, keep], s[:, keep]
+                ratio = sc.sum(axis=0) / zc.sum(axis=0)
+                se = np.sqrt(np.var(sc - ratio * zc, axis=0, ddof=1) / n) / zc.mean(axis=0)
+                dev = ratio - 1.0
+                tval = np.abs(dev) / se
+                beyond = np.sqrt(max(np.mean(dev**2) - np.mean(se**2), 0.0))
+                k = int(np.argmax(np.abs(dev)))
+                lines.append(
+                    f"| {rel} | {b} × {b} | {keep.sum()} | {share[keep].sum():.0%} | "
+                    f"{np.sqrt(np.mean(dev**2)):.2%} | {np.sqrt(np.mean(se**2)):.2%} | "
+                    f"{beyond:.2%} | {int((tval > 2).sum())} | {int((tval > 3).sum())} | "
+                    f"{dev[k]:+.2%} ± {se[k]:.2%} ({share[keep][k]:.1%}) |"
+                )
+                if n_list and b == blocks[0]:
+                    lon0, lat0, _ = SITES[rel.split("_")[0]]
+                    east = (lon_c[:nx].reshape(-1, b).mean(axis=1) - lon0) * 111.2
+                    east = east * np.cos(np.radians(lat0))
+                    north = (lat_c[:ny].reshape(-1, b).mean(axis=1) - lat0) * 111.2
+                    jj, ii = np.nonzero(keep)
+                    listing += [
+                        "",
+                        f"{rel}, {b} × {b}: the {min(n_list, keep.sum())} cells with the largest "
+                        "share; centre from the receptor (km east, km north)",
+                        "",
+                        "| east | north | share | d ± s.e. |",
+                        "|---|---|---|---|",
+                    ]
+                    for k in np.argsort(-share[keep])[:n_list]:
+                        listing.append(
+                            f"| {east[ii[k]]:+.0f} | {north[jj[k]]:+.0f} | {share[keep][k]:.1%} | "
+                            f"{dev[k]:+.2%} ± {se[k]:.2%} |"
+                        )
+        lines += listing
+        lines.append("")
+    return "\n".join(lines)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("dirs", type=Path, nargs="+")
     ap.add_argument("--table", action="store_true")
     ap.add_argument("--summary", action="store_true", help="one compact table per date")
+    ap.add_argument("--cells", action="store_true", help="single cells, from kept stores")
+    ap.add_argument("--block", type=int, nargs="+", default=[1], help="with --cells: N × N cells")
+    ap.add_argument("--min-share", type=float, default=0.005, help="with --cells")
+    ap.add_argument("--list", type=int, default=0, help="with --cells: list the N largest cells")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--start", choices=STARTS, default="zero")
     ap.add_argument("--date", default="2024-01-15")
@@ -397,6 +516,9 @@ def main(argv: list[str] | None = None) -> int:
         help="do not run if OUT_DIR/run_<name>/footprints.zarr exists; write its JSON again",
     )
     args = ap.parse_args(argv)
+    if args.cells:
+        print(cells(args.dirs, args.block, args.min_share, args.list))
+        return 0
     if args.table or args.summary:
         print(summary(args.dirs) if args.summary else table(args.dirs))
         return 0

@@ -46,7 +46,7 @@ share no state and run order is irrelevant. Stochastic tests are seeded.
 
 ## 2. What the tests cover
 
-Counts are the tests collected on `main` at ee2e7a1 (18 Dec 2026), slow tier included: 971 in 49 files.
+Counts are the tests collected on `main` at ee2e7a1 (18 Dec 2026), slow tier included: 971 in 49 files, and the 14 tests in two files that task MEANDER adds (985 in 51 files).
 
 | File | Scope | Tests |
 | --- | --- | --- |
@@ -87,6 +87,8 @@ Counts are the tests collected on `main` at ee2e7a1 (18 Dec 2026), slow tier inc
 | `test_model_level_pressure_ab.py` | The hydrostatic model-level pressure against ECMWF's L137 a/b definition (task A01) | 3 |
 | `test_reciprocity_pulse.py` | A written footprint times an emission pulse against a forward tracer, through the production run path (task PULSE); planted unit and age-bin faults; the release check is slow, at the default sub-step count | 6 |
 | `test_reciprocity_hx.py` | Reciprocity across a horizontal change in boundary-layer depth, for an elevated inlet (task HXREC); the cases are slow | 6 |
+| `test_meander_start.py` | The test-only stationary start of the meander velocities: $N(0, \sigma_m^2)$ at a particle's first step on both paths, late releases, the stationary displacement variance, and the default state and random stream untouched with the option off (task MEANDER) | 9 |
+| `test_reciprocity_meander.py` | The forward/backward harness with a prescribed uniform $\sigma_m$: the checked start, sources split into rows across the wind, the forward tracer with a stationary meander (task MEANDER; the study itself is a script) | 5 |
 | `test_reciprocity_tools.py` | The reciprocity study tools: forward-record summaries, and the checks before run records are pooled | 6 |
 | `test_pulse_coverage.py` | The pulse coverage script on the trapezoid runtime: a known hit, a genuine zero, and a hook that was never called | 1 |
 | `test_sample_release.py` | The `samples` release kind (task B12): one backward release per measured sample | 14 |
