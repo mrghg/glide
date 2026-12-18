@@ -51,6 +51,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import numpy as np
+from scipy.stats import t as student_t
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "scripts" / "validation" / "reciprocity"))
@@ -357,12 +358,15 @@ def summary(dirs: list[Path], n_bins: int = 6) -> str:
                     if abs(d) > abs(worst[0]):
                         worst = (d, f"{rel}, {ring}, bin {k}: {d:+.2%} ± {se:.2%}")
         t = np.abs(np.array(t_all))
+        # With n pairs the ratio's t statistic has about n − 1 degrees of freedom.
+        by_chance = [2 * student_t.sf(x, n_pairs - 1) * t.size for x in (2, 3)]
         lines += [
             "",
             f"Hourly cells (receptor cell, ring 1, rings 2–3 and the total, time-ago bins 0–"
             f"{n_bins - 1}, cells with at least 0.2% of the footprint): {t.size} cells, "
-            f"{int((t > 2).sum())} beyond 2 standard errors and {int((t > 3).sum())} beyond 3; "
-            f"largest change {worst[1]}.",
+            f"{int((t > 2).sum())} beyond 2 standard errors and {int((t > 3).sum())} beyond 3 "
+            f"(about {by_chance[0]:.0f} and {by_chance[1]:.0f} expected with no effect, from "
+            f"Student's t with {n_pairs - 1} degrees of freedom); largest change {worst[1]}.",
             "",
         ]
     return "\n".join(lines)
