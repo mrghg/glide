@@ -70,8 +70,72 @@
      Eager (no compile), GPU under the shared lock or CPU; estimate before each run.
   5. Tables with standard errors, conclusion, options if an effect above about 0.5% is resolved.
   Outputs: `outputs/agents/MEANDER/` in the main checkout.
-- done:
-- verified:
+- done (interim, 18 Dec 2026 11:50 UTC; the runs are still going, the tables below are the
+  first ones and will be replaced by the pooled ones):
+  - `HannaScheme._meander_stationary_start` (private, default False, no configuration key;
+    `src/lpdm/turbulence/hanna.py`), as planned in 1. Production path unchanged (verified below).
+  - `tests/test_meander_start.py` (9 tests) and `tests/test_reciprocity_meander.py` (5 tests,
+    the harness: prescribed uniform σ_m, the checked start, sources split into rows across
+    the wind, the forward tracer with a stationary meander).
+  - `scripts/validation/meander_start/sigma_m_stats.py`, `run_synthetic.py`, `run_real_pairs.py`.
+  - σ_m in the January 2024 EUROPE store (*measured*, 248 hourly windows, 25° W–20° E,
+    40–65° N; σ_m = sqrt((σ_m,u² + σ_m,v²)/2), m/s; `outputs/agents/MEANDER/logs/sigma_jan2024.log`):
+
+    | height (m) | mean | p50 | p90 | p99 | p99.9 | max |
+    |---|---|---|---|---|---|---|
+    | 10 | 0.086 | 0.062 | 0.177 | 0.366 | 0.590 | 1.246 |
+    | 185 | 0.110 | 0.085 | 0.206 | 0.446 | 0.791 | 1.613 |
+    | 700 | 0.117 | 0.091 | 0.219 | 0.464 | 0.793 | 1.743 |
+
+    At the sites over the month: Mace Head 10 m mean 0.187 (p90 0.259, max 0.404);
+    Tacolneston 185 m mean 0.094 (p90 0.132, max 0.683). The synthetic runs therefore use
+    σ_m = 0.1 m/s (representative) and 0.45 m/s (high: the 99th percentile at 185–700 m).
+  - What the zero start removes (*derived*, uniform σ_m; docs/turbulence.md §7's two forms):
+    Var X from rest is the stationary Var X less (σ_m τ_m)²(1 − e^{−t/τ_m})². The missing
+    displacement variance therefore never exceeds (σ_m τ_m)², reached after a few τ_m: with
+    τ_m = 1800 s a length of 0.18 km at σ_m = 0.1 m/s and 0.81 km at 0.45 m/s, in each
+    horizontal direction. The plume is too narrow by that much in quadrature, at every later
+    age; it matters where the sources or the output cells are not much wider than that.
+  - First synthetic tables (*measured*; σ_m = 0.45 m/s only, one seed, GPU, 32 sub-steps,
+    backward 2,000,000 particles per start in 8 members, forward 2,000,000 per band; ppb for
+    1e-6 mol m⁻² s⁻¹; ± is one standard error). Bands as in HXREC: "upwind" is 10.8–18.7 km
+    from the receptor (36–62 min of travel at 5 m/s), "downwind" 1.0–4.9 km (3–16 min). Rows
+    across the wind: `axis` ±1.38 km, `flank` 1.38–4.15 km either side, `wide` ±29 km.
+
+    | case | source | (B_zero − F)/F | (B_stationary − F)/F | (B_s − B_z)/B_z, paired |
+    |---|---|---|---|---|
+    | stable_low (5–15 m inlet, h 200 m) | upwind/wide | −0.02% ± 0.21% | −0.12% ± 0.21% | −0.10% ± 0.01% |
+    | | upwind/axis | +10.57% ± 0.26% | −0.11% ± 0.24% | −9.65% ± 0.05% |
+    | | upwind/flank | −47.19% ± 0.34% | −0.21% ± 0.55% | +88.94% ± 0.65% |
+    | | downwind/wide | −2.35% ± 0.13% | −0.86% ± 0.14% | +1.52% ± 0.01% |
+    | | downwind/axis | −2.34% ± 0.13% | −0.86% ± 0.14% | +1.51% ± 0.01% |
+    | low (5–15 m inlet, HXREC near met) | upwind/wide | +1.82% ± 0.54% | +1.68% ± 0.54% | −0.13% ± 0.06% |
+    | | upwind/axis | +11.24% ± 0.71% | +1.99% ± 0.64% | −8.32% ± 0.09% |
+    | | upwind/flank | −21.02% ± 0.78% | +1.00% ± 1.04% | +27.88% ± 0.24% |
+    | | downwind/wide | +0.51% ± 0.32% | +0.40% ± 0.32% | −0.11% ± 0.01% |
+    | | downwind/axis | +0.94% ± 0.32% | +0.40% ± 0.32% | −0.53% ± 0.01% |
+    | near (650–750 m inlet) | upwind/wide | −1.98% ± 0.23% | −2.16% ± 0.24% | −0.18% ± 0.09% |
+    | | upwind/axis | +7.70% ± 0.34% | −1.42% ± 0.31% | −8.47% ± 0.14% |
+    | | upwind/flank | −24.83% ± 0.40% | −3.91% ± 0.47% | +27.84% ± 0.32% |
+    | | downwind/wide | −3.34% ± 0.60% | −1.89% ± 0.59% | +1.50% ± 0.06% |
+    | | downwind/axis | −2.03% ± 0.61% | −1.89% ± 0.60% | +0.15% ± 0.04% |
+
+    So at the high σ_m the zero start is resolved: rows 2.8 km wide 11–19 km upwind are 8–11%
+    too high on the axis and 21–47% too low beside it, and the stationary start removes that
+    (its residual against the forward is the HXREC residual of the case, with or without the
+    meander start). A source 58 km wide across the wind changes by 0.1–0.2% upwind and by up
+    to 1.5% in the first 5 km. σ_m = 0.1 m/s and the other seeds are running.
+  - First real-meteorology pair (*measured*, one seed, so no standard error yet; 15 Jan 2024,
+    100,000 particles per release, GPU, EUROPE output grid whose cells are about 23 × 26 km):
+    (stationary − zero)/zero of the 0–40 m footprint summed over all time-ago bins is between
+    −0.24% and +0.40% in every ring of every release (receptor cell: −0.01%, +0.05%, +0.04%,
+    +0.02% for MHD night, TAC night, MHD day, TAC day). Replicates are running.
+- verified (so far):
+  - the two new test modules: 14 passed (CPU, 40 s), at 09e4fb2.
+  - CPU smoke golden comparison with the flag off: bit-identical footprint and endpoint
+    particles (`outputs/agents/MEANDER/golden/smoke_cpu_compare.json`, RESULT: PASS).
+  - full CPU suite: the first run reached 508 passed, 4 skipped before its report was lost to
+    the quota outage; the second was killed with the session at 65%; the third is running.
 - docs:
 - handoff:
 - proposed follow-ups:
