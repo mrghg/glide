@@ -171,8 +171,11 @@ scope and release gate, and the sequence. The tasks themselves are in
    fixes (decisions 0027, 0028); the residence-counting rule (A2: `trapezoid`
    with a float64 accumulator, the default since 30 Nov 2026, decision 0029);
    local coordinates and half-precision meteorology (A4). Next: sorting particles for memory locality
-   (A4b); convergence studies that set the defaults (A5); the reciprocity test
-   (A6); in-batch parameter ensembles (A7). Per-particle time steps (A3) are on
+   (A4b); the reciprocity test
+   (A6); in-batch parameter ensembles (A7). In review: the convergence studies
+   (A5, PR #98, [docs/validation/convergence.md](docs/validation/convergence.md),
+   [decision 0038](dev/decisions/0038-v1-numerical-defaults.md): no default
+   changed; the vertical grid is not shown to be converged). Per-particle time steps (A3) are on
    hold: a step length that depends on a particle's position biases the
    well-mixed state (decision 0027), so the spec needs revising first, and the
    step is only ~7–17% of wall time.

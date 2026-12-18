@@ -5,13 +5,13 @@
   "caption": "Error against the time step on log axes, with the slope the scheme's order predicts (dashed) and each series' particle-noise band (shaded: below 2 standard errors); open markers are negative errors. (a) The analytic plume against its exact solution (homogeneous turbulence: second order). (b) The emission pulse and (c) the horizontal change in h: the backward prediction against the same case at \u0394t = 15 s, with the sub-step length held at 1.875 s (solid) and with the count held at 32 (dotted). (d) The backward prediction against the forward tracer at the same setting, with a straight-line fit (linear axes). The legends give the fitted rate and the grade of validation-plan \u00a73.",
   "image": "convergence_time_step.png",
   "physics_tag": "pre-freeze-c6a76349",
-  "config_hash": "f027305058",
-  "git_rev": "509141b68ed2c76ce3b91966b4682afa6fdaf61b",
-  "created": "2026-12-18T13:01:35Z",
+  "config_hash": "d4b8b515e7",
+  "git_rev": "ecd448543bb7f90d07f83f87c12ef7e1b1c5c838",
+  "created": "2026-12-18T13:40:04Z",
   "config": {
     "figure": "convergence_time_step",
     "src_tree": "b8835ced5dbdd1c0978405fbea0044633ea885d7",
-    "records": 227
+    "records": 233
   },
   "metrics": {
     "plume_total_rate": 1.67497,

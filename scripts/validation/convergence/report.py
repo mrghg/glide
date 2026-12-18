@@ -330,6 +330,20 @@ def render(summary: dict) -> str:
                 "matches the release draws only.", ""]  # fmt: skip
         out += realmet_paired_tables(b, "Δt =", rm["site_labels"], fmt=lambda k: f"{k} s")
         out += [rate_line(k, g) for k, g in b["rates"].items()] + [""]
+    if rm.get("substep_at_fixed_dt"):
+        rows = rm["substep_at_fixed_dt"]
+        keys = list(rows[0]["change"])
+        out += ["### Real meteorology, the sub-step length at each Δt", "",
+                "The run with 32 sub-steps against the run with the sub-step held at 1.875 s, at "
+                "the same outer step (paired by member; from the two sweeps above). This is the "
+                "sub-step's own effect on real meteorology, which decision 0027 measured on the "
+                "emission pulse only.", "",
+                "| Δt (s) | sub-step at 32 (s) | against count | " + " | ".join(keys) + " |",
+                "|---|---|---|" + "---|" * len(keys)]  # fmt: skip
+        for r in rows:
+            out.append(f"| {r['dt']} | {r['substep_s']:.4g} | {r['against_n']} | "
+                       + " | ".join(pm(r["change"][k]) for k in keys) + " |")  # fmt: skip
+        out.append("")
     # ------------------------------------------------------------------ levels
     if rm.get("levels"):
         b = rm["levels"]

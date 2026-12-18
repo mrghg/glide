@@ -200,6 +200,138 @@ The steady enhancement at an elevated receptor downwind of a deepening boundary 
 | 90 | 2.812 | 48 | **-0.84% ± 0.21%** | -0.06 |
 | 180 | 5.625 | 96 | **-2.26% ± 0.22%** | +0.40 |
 
+### Real meteorology, sub-step length held at 1.875 s
+
+Sub-steps per outer step: 300 s: 160, 60 s: 32. The reference is the finest step of the sweep. The steps do not share a noise stream, so the pairing by member matches the release draws only.
+
+**Mace Head 10 m, 13 UTC.** Relative difference from Δt = 60 s, paired by member; the last column is the standard error of one release of 20,000 particles at the default. A ring or an age band holding under 1% of the site's 0–40 m footprint is not compared (—).
+
+| observable | 300 s | r (default) | one release |
+|---|---|---|---|
+| 0–40 m | **+0.31% ± 0.14%** | — | 0.36% |
+| 40–1,000 m | -0.06% ± 0.04% | — | 0.11% |
+| 1–5 km | +0.28% ± 0.20% | — | 0.62% |
+| concentration | **+0.31% ± 0.14%** | — | 0.36% |
+| ring 0–50 km | **+1.45% ± 0.25%** | — | 0.64% |
+| ring 50–200 km | -0.10% ± 0.24% | — | 0.70% |
+| ring 200–800 km | -0.18% ± 0.12% | — | 0.44% |
+| ring 800–∞ km | — | — | — |
+| age 0–3 h | **+1.91% ± 0.20%** | — | 0.57% |
+| age 3–12 h | -0.28% ± 0.23% | — | 0.68% |
+| age 12–24 h | +0.03% ± 0.15% | — | 0.45% |
+| age 24–∞ h | -0.85% ± 0.86% | — | 2.06% |
+
+**Tacolneston 185 m, 13 UTC.** Relative difference from Δt = 60 s, paired by member; the last column is the standard error of one release of 20,000 particles at the default. A ring or an age band holding under 1% of the site's 0–40 m footprint is not compared (—).
+
+| observable | 300 s | r (default) | one release |
+|---|---|---|---|
+| 0–40 m | **-0.33% ± 0.11%** | — | 0.37% |
+| 40–1,000 m | -0.02% ± 0.04% | — | 0.12% |
+| 1–5 km | +0.31% ± 0.34% | — | 0.87% |
+| concentration | **-0.37% ± 0.11%** | — | 0.37% |
+| ring 0–50 km | **-1.05% ± 0.25%** | — | 0.74% |
+| ring 50–200 km | -0.12% ± 0.19% | — | 0.53% |
+| ring 200–800 km | -0.27% ± 0.16% | — | 0.53% |
+| ring 800–∞ km | — | — | — |
+| age 0–3 h | **-0.94% ± 0.23%** | — | 0.64% |
+| age 3–12 h | **-0.30% ± 0.15%** | — | 0.54% |
+| age 12–24 h | -0.06% ± 0.21% | — | 0.65% |
+| age 24–∞ h | -1.32% ± 0.75% | — | 2.07% |
+
+**Tacolneston 185 m, 06 UTC (stable).** Relative difference from Δt = 60 s, paired by member; the last column is the standard error of one release of 20,000 particles at the default. A ring or an age band holding under 1% of the site's 0–40 m footprint is not compared (—).
+
+| observable | 300 s | r (default) | one release |
+|---|---|---|---|
+| 0–40 m | **-1.72% ± 0.22%** | — | 0.60% |
+| 40–1,000 m | **+0.15% ± 0.03%** | — | 0.08% |
+| 1–5 km | +0.28% ± 0.22% | — | 0.74% |
+| concentration | **-2.03% ± 0.25%** | — | 0.69% |
+| ring 0–50 km | **-11.41% ± 1.06%** | — | 2.98% |
+| ring 50–200 km | **-1.75% ± 0.22%** | — | 0.68% |
+| ring 200–800 km | **-1.35% ± 0.27%** | — | 0.83% |
+| ring 800–∞ km | — | — | — |
+| age 0–3 h | **-5.90% ± 0.92%** | — | 2.44% |
+| age 3–12 h | **-1.73% ± 0.22%** | — | 0.63% |
+| age 12–24 h | **-1.52% ± 0.25%** | — | 0.84% |
+| age 24–∞ h | — | — | — |
+
+- MHD / 0–40 m: predicted rate 1; **cannot be evaluated** (1 point(s) above the particle noise; a rate needs 3).
+- MHD / concentration: predicted rate 1; **cannot be evaluated** (1 point(s) above the particle noise; a rate needs 3).
+- TACd / 0–40 m: predicted rate 1; **cannot be evaluated** (1 point(s) above the particle noise; a rate needs 3).
+- TACd / concentration: predicted rate 1; **cannot be evaluated** (1 point(s) above the particle noise; a rate needs 3).
+- TACn / 0–40 m: predicted rate 1; **cannot be evaluated** (1 point(s) above the particle noise; a rate needs 3).
+- TACn / concentration: predicted rate 1; **cannot be evaluated** (1 point(s) above the particle noise; a rate needs 3).
+
+### Real meteorology, sub-step count held at 32
+
+Sub-steps per outer step: 300 s: 32, 120 s: 32, 60 s: 32. The reference is the finest step of the sweep. The steps do not share a noise stream, so the pairing by member matches the release draws only.
+
+**Mace Head 10 m, 13 UTC.** Relative difference from Δt = 60 s, paired by member; the last column is the standard error of one release of 20,000 particles at the default. A ring or an age band holding under 1% of the site's 0–40 m footprint is not compared (—).
+
+| observable | 300 s | 120 s | r (default) | one release |
+|---|---|---|---|---|
+| 0–40 m | **-3.33% ± 0.11%** | **-0.72% ± 0.10%** | — | 0.36% |
+| 40–1,000 m | **+0.33% ± 0.04%** | **+0.07% ± 0.03%** | — | 0.11% |
+| 1–5 km | **-0.73% ± 0.22%** | -0.17% ± 0.19% | — | 0.62% |
+| concentration | **-3.33% ± 0.11%** | **-0.72% ± 0.10%** | — | 0.36% |
+| ring 0–50 km | **-0.91% ± 0.23%** | -0.38% ± 0.22% | — | 0.64% |
+| ring 50–200 km | **-1.24% ± 0.27%** | -0.35% ± 0.18% | — | 0.70% |
+| ring 200–800 km | **-6.35% ± 0.16%** | **-1.20% ± 0.09%** | — | 0.44% |
+| ring 800–∞ km | — | — | — | — |
+| age 0–3 h | **-1.12% ± 0.19%** | **-0.65% ± 0.22%** | — | 0.57% |
+| age 3–12 h | **-2.16% ± 0.20%** | **-0.40% ± 0.17%** | — | 0.68% |
+| age 12–24 h | **-6.14% ± 0.16%** | **-1.16% ± 0.11%** | — | 0.45% |
+| age 24–∞ h | **-6.71% ± 0.57%** | **-1.44% ± 0.57%** | — | 2.06% |
+
+**Tacolneston 185 m, 13 UTC.** Relative difference from Δt = 60 s, paired by member; the last column is the standard error of one release of 20,000 particles at the default. A ring or an age band holding under 1% of the site's 0–40 m footprint is not compared (—).
+
+| observable | 300 s | 120 s | r (default) | one release |
+|---|---|---|---|---|
+| 0–40 m | **-3.54% ± 0.14%** | **-0.93% ± 0.08%** | — | 0.37% |
+| 40–1,000 m | **+0.22% ± 0.04%** | +0.06% ± 0.04% | — | 0.12% |
+| 1–5 km | -0.37% ± 0.33% | -0.12% ± 0.28% | — | 0.87% |
+| concentration | **-3.50% ± 0.13%** | **-0.95% ± 0.07%** | — | 0.37% |
+| ring 0–50 km | **-1.13% ± 0.22%** | **-0.95% ± 0.18%** | — | 0.74% |
+| ring 50–200 km | **-4.64% ± 0.14%** | **-0.99% ± 0.16%** | — | 0.53% |
+| ring 200–800 km | **-3.46% ± 0.24%** | **-0.88% ± 0.14%** | — | 0.53% |
+| ring 800–∞ km | — | — | — | — |
+| age 0–3 h | **-1.49% ± 0.21%** | **-0.93% ± 0.16%** | — | 0.64% |
+| age 3–12 h | **-4.93% ± 0.14%** | **-1.03% ± 0.15%** | — | 0.54% |
+| age 12–24 h | **-2.92% ± 0.28%** | **-0.84% ± 0.16%** | — | 0.65% |
+| age 24–∞ h | **-4.42% ± 0.66%** | -0.91% ± 0.52% | — | 2.07% |
+
+**Tacolneston 185 m, 06 UTC (stable).** Relative difference from Δt = 60 s, paired by member; the last column is the standard error of one release of 20,000 particles at the default. A ring or an age band holding under 1% of the site's 0–40 m footprint is not compared (—).
+
+| observable | 300 s | 120 s | r (default) | one release |
+|---|---|---|---|---|
+| 0–40 m | **+14.63% ± 0.25%** | **+3.58% ± 0.27%** | — | 0.60% |
+| 40–1,000 m | **-0.83% ± 0.03%** | **-0.18% ± 0.02%** | — | 0.08% |
+| 1–5 km | **-6.49% ± 0.31%** | **-1.87% ± 0.18%** | — | 0.74% |
+| concentration | **+18.66% ± 0.30%** | **+4.42% ± 0.31%** | — | 0.69% |
+| ring 0–50 km | -1.22% ± 1.23% | -1.52% ± 1.29% | — | 2.98% |
+| ring 50–200 km | **+16.90% ± 0.33%** | **+4.07% ± 0.31%** | — | 0.68% |
+| ring 200–800 km | **+12.75% ± 0.29%** | **+3.24% ± 0.34%** | — | 0.83% |
+| ring 800–∞ km | — | — | — | — |
+| age 0–3 h | **+2.69% ± 0.96%** | -0.12% ± 1.12% | — | 2.44% |
+| age 3–12 h | **+16.48% ± 0.33%** | **+4.18% ± 0.30%** | — | 0.63% |
+| age 12–24 h | **+12.95% ± 0.27%** | **+3.01% ± 0.30%** | — | 0.84% |
+| age 24–∞ h | — | — | — | — |
+
+- MHD / 0–40 m: predicted rate 1; **cannot be evaluated** (2 point(s) above the particle noise; a rate needs 3).
+- MHD / concentration: predicted rate 1; **cannot be evaluated** (2 point(s) above the particle noise; a rate needs 3).
+- TACd / 0–40 m: predicted rate 1; **cannot be evaluated** (2 point(s) above the particle noise; a rate needs 3).
+- TACd / concentration: predicted rate 1; **cannot be evaluated** (2 point(s) above the particle noise; a rate needs 3).
+- TACn / 0–40 m: predicted rate 1; **cannot be evaluated** (2 point(s) above the particle noise; a rate needs 3).
+- TACn / concentration: predicted rate 1; **cannot be evaluated** (2 point(s) above the particle noise; a rate needs 3).
+
+### Real meteorology, the sub-step length at each Δt
+
+The run with 32 sub-steps against the run with the sub-step held at 1.875 s, at the same outer step (paired by member; from the two sweeps above). This is the sub-step's own effect on real meteorology, which decision 0027 measured on the emission pulse only.
+
+| Δt (s) | sub-step at 32 (s) | against count | MHD / 0–40 m | MHD / concentration | TACd / 0–40 m | TACd / concentration | TACn / 0–40 m | TACn / concentration |
+|---|---|---|---|---|---|---|---|---|
+| 300 | 9.375 | 160 | **-3.63% ± 0.16%** | **-3.63% ± 0.16%** | **-3.22% ± 0.13%** | **-3.14% ± 0.12%** | **+16.63% ± 0.33%** | **+21.12% ± 0.38%** |
+
 ## 2. The vertical grid
 
 Real meteorology (ERA5 model levels, January 2024), the grid the meteorology is interpolated onto. Levels in each grid (to 15 km): ladder23: 23, 40: 40, 60: 60, 80: 80, 120: 120, 160: 160. `ladder23` is the hand-made ladder that was the default before task A01; the others are stretched grids with a 10 m first layer (40 is the default). Members and noise streams are shared across grids.
@@ -323,6 +455,24 @@ Each member of a run is one independent backward release of N particles. Referen
 - Against the backward reference, every N: predicted rate -0.5 (allowed -0.625 to -0.375); fitted **-0.53 ± 0.02** over 5 points (2000, 8000, 20000, 32000, 128000): **pass**.
 - Against the backward reference, N with RMS error ≥ twice the floor (0.16%): predicted rate -0.5 (allowed -0.625 to -0.375); fitted **-0.53 ± 0.02** over 5 points (2000, 8000, 20000, 32000, 128000): **pass**.
 
+### Real meteorology
+
+Members of 1,250, 5,000 particles against the mean of the members of the 20,000-particle run.
+
+- Mace Head 10 m, 13 UTC, 0–40 m: RMS error 1,250: 1.62%, 5,000: 0.96% (reference: 320,000 particles, ± 0.09%).
+- Mace Head 10 m, 13 UTC, concentration: RMS error 1,250: 1.62%, 5,000: 0.96% (reference: 320,000 particles, ± 0.09%).
+- Tacolneston 185 m, 13 UTC, 0–40 m: RMS error 1,250: 1.89%, 5,000: 0.73% (reference: 320,000 particles, ± 0.09%).
+- Tacolneston 185 m, 13 UTC, concentration: RMS error 1,250: 1.92%, 5,000: 0.73% (reference: 320,000 particles, ± 0.09%).
+- Tacolneston 185 m, 06 UTC (stable), 0–40 m: RMS error 1,250: 2.80%, 5,000: 1.43% (reference: 320,000 particles, ± 0.15%).
+- Tacolneston 185 m, 06 UTC (stable), concentration: RMS error 1,250: 4.03%, 5,000: 1.81% (reference: 320,000 particles, ± 0.17%).
+
+- MHD / 0–40 m: predicted rate -0.5; **cannot be evaluated** (2 point(s) above the particle noise; a rate needs 3).
+- MHD / concentration: predicted rate -0.5; **cannot be evaluated** (2 point(s) above the particle noise; a rate needs 3).
+- TACd / 0–40 m: predicted rate -0.5; **cannot be evaluated** (2 point(s) above the particle noise; a rate needs 3).
+- TACd / concentration: predicted rate -0.5; **cannot be evaluated** (2 point(s) above the particle noise; a rate needs 3).
+- TACn / 0–40 m: predicted rate -0.5; **cannot be evaluated** (2 point(s) above the particle noise; a rate needs 3).
+- TACn / concentration: predicted rate -0.5; **cannot be evaluated** (2 point(s) above the particle noise; a rate needs 3).
+
 ## 4. The sub-step count (decided in decision 0027; cited)
 
 Not rerun here. The emission-pulse study of task RERUN (Δt = 60 s; 6 seeds matched across counts), regenerated from its records with its own tool.
@@ -372,6 +522,12 @@ Grade (no rate is graded for this setting):
 | real met, 48 h (0.96 M particles) | 60 | 32 | 80 | 0 | 0.062 | 0 | 0.129 |
 | real met, 48 h (0.96 M particles) | 60 | 32 | 120 | 0 | 0.062 | 0 | 0.133 |
 | real met, 48 h (0.96 M particles) | 60 | 32 | 160 | 0 | 0.062 | 0 | 0.135 |
+| real met, 24 h (0.96 M particles) | 300 | 32 | 40 | 0 | 0.312 | 0.0088 | 0.642 |
+| real met, 24 h (0.96 M particles) | 300 | 160 | 40 | 0 | 0.062 | 0 | 0.127 |
+| real met, 24 h (0.96 M particles) | 120 | 32 | 40 | 0 | 0.125 | 0 | 0.254 |
+| real met, 24 h (0.06 M particles) | 60 | 32 | 40 | 0 | 0.062 | 0 | 0.125 |
+| real met, 24 h (0.24 M particles) | 60 | 32 | 40 | 0 | 0.062 | 0 | 0.128 |
+| real met, 24 h (0.96 M particles) | 60 | 32 | 40 | 0 | 0.062 | 0 | 0.128 |
 
 ## Cost of the real-meteorology runs
 
@@ -385,10 +541,16 @@ Eager GPU runs (no `torch.compile`) on one GH200, the met windows read from this
 | 80 (80) | 48 | 60 | 32 | 0.96 M | 3360 | 1106 | 11.6 | 2.5 |
 | 120 (120) | 48 | 60 | 32 | 0.96 M | 3360 | 1065 | 15.4 | 3.2 |
 | 160 (160) | 48 | 60 | 32 | 0.96 M | 3360 | 1098 | 21.1 | 4.4 |
+| 40 (40) | 24 | 300 | 32 | 0.96 M | 384 | 102 | 6.4 | 1.3 |
+| 40 (40) | 24 | 300 | 160 | 0.96 M | 384 | 407 | 6.1 | 1.3 |
+| 40 (40) | 24 | 120 | 32 | 0.96 M | 960 | 233 | 6.5 | 1.3 |
+| 40 (40) | 24 | 60 | 32 | 0.06 M | 1920 | 436 | 6.4 | 1.0 |
+| 40 (40) | 24 | 60 | 32 | 0.24 M | 1920 | 438 | 6.1 | 1.0 |
+| 40 (40) | 24 | 60 | 32 | 0.96 M | 1920 | 481 | 6.3 | 1.3 |
 
 ## Provenance
 
-- 227 run records; model source tree `src/lpdm` b8835ced5dbdd1c0978405fbea0044633ea885d7 (commits 509141b68e, 515a151aa6, c2a6f4bf47, dfdc2e1adf, e32e522efc, f3569d9b1a; the branch does not change `src/`). Each record holds its configuration hash, seeds, device and settings.
+- 233 run records; model source tree `src/lpdm` b8835ced5dbdd1c0978405fbea0044633ea885d7 (commits 509141b68e, 515a151aa6, c2a6f4bf47, dfdc2e1adf, e32e522efc, ecd448543b, f3569d9b1a; the branch does not change `src/`). Each record holds its configuration hash, seeds, device and settings.
 - Regenerate: `PYTHONPATH=src python scripts/validation/convergence/analyse.py outputs/agents/A5/records --rerun-pulse outputs/agents/RERUN/pulse`, then `scripts/validation/convergence/plots.py`.
 
 <!-- figures:start -->

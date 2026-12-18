@@ -413,6 +413,7 @@ def realmet_block(records: list[dict]) -> dict:
              and r["settings"]["hours"] == SHORT_HOURS]  # fmt: skip
     dts = sorted({int(r["settings"]["dt_seconds"]) for r in short
                   if r["settings"]["n_particles"] == PRODUCTION_PARTICLES})  # fmt: skip
+    families: dict[str, dict[int, dict]] = {}
     for fam in ("S", "N"):
         pts = {}
         for dt in dts:
@@ -421,8 +422,23 @@ def realmet_block(records: list[dict]) -> dict:
                      n_particles=PRODUCTION_PARTICLES)  # fmt: skip
             if r is not None:
                 pts[dt] = r
+        families[fam] = pts
         if len(pts) >= 2:
             out[f"dt_{fam}"] = realmet_dt_block(pts)
+    # --- the sub-step length at each step: the count-32 run against the 1.875 s run
+    sub_rows = []
+    for dt in sorted(set(families["S"]) & set(families["N"])):
+        a, b = families["N"][dt], families["S"][dt]
+        if a is b:
+            continue
+        oa, ob = realmet_observables(a), realmet_observables(b)
+        sub_rows.append({
+            "dt": dt, "n": a["settings"]["n_substeps"], "against_n": b["settings"]["n_substeps"],
+            "substep_s": dt / a["settings"]["n_substeps"],
+            "change": {f"{site} / {name}": grading.paired_ratio(oa[site][name], ob[site][name])
+                       for site in SITES for name in PRIMARY}})  # fmt: skip
+    if sub_rows:
+        out["substep_at_fixed_dt"] = sub_rows
     # --- particle count
     cnt = {int(r["settings"]["n_particles"]): r for r in short
            if r["settings"]["dt_seconds"] == common.DEFAULT_DT_S

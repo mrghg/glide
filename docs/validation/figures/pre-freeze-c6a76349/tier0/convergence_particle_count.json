@@ -5,19 +5,22 @@
   "caption": "RMS error of independent N-particle estimates against the reference, on log axes, with the predicted slope \u2212\u00bd (dashed); bands are \u00b12 standard errors of the RMS. (a) Analytic plume against the exact solution, \u0394t = 5 s. (b) Emission pulse: one backward release of N particles against the forward tracer and against the pooled backward prediction. (c) Real meteorology: one release of N particles against the mean of the largest-count members.",
   "image": "convergence_particle_count.png",
   "physics_tag": "pre-freeze-c6a76349",
-  "config_hash": "28e4f5a8d1",
-  "git_rev": "509141b68ed2c76ce3b91966b4682afa6fdaf61b",
-  "created": "2026-12-18T13:01:37Z",
+  "config_hash": "2faac4d420",
+  "git_rev": "ecd448543bb7f90d07f83f87c12ef7e1b1c5c838",
+  "created": "2026-12-18T13:40:06Z",
   "config": {
     "figure": "convergence_particle_count",
     "src_tree": "b8835ced5dbdd1c0978405fbea0044633ea885d7",
-    "records": 227
+    "records": 233
   },
   "metrics": {
     "plume_rms_total_rate": -0.520508,
     "plume_rms_cell_rate": -0.490822,
     "pulse_vs_forward_rate": -0.519746,
-    "pulse_vs_backward_rate": -0.526111
+    "pulse_vs_backward_rate": -0.526111,
+    "realmet_MHD_rate": null,
+    "realmet_TACd_rate": null,
+    "realmet_TACn_rate": null
   },
   "source": "scripts/validation/convergence (task A5)",
   "command": "plots.py"
