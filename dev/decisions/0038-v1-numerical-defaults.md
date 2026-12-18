@@ -46,16 +46,18 @@ to 15 km ([0017](0017-model-levels-default.md)).
      15 s is −0.54% ± 0.09%, and 180 s is −2.3%. The backward prediction
      against the forward tracer at the same setting (the reciprocity gap) is a
      straight line in the step: −1.12% ± 0.05% per 60 s, reaching
-     −0.86% ± 0.08% at a zero step, which is the sub-step's share (with the
+     −0.86% ± 0.07% at a zero step, which is the sub-step's share (with the
      count held at 32 instead, the line reaches −0.10% ± 0.09% at zero). On the
-     downwind patch the step has no effect above the noise.
+     downwind patch the step has no effect of any size: one of four steps is
+     just above the noise (+0.23% ± 0.11% at 90 s) and the gap does not change
+     with the step (+0.03% ± 0.09% per 60 s).
    - *The stated order of the scheme was 1; the plan's grade fails.* The pulse
-     measures 1.95 ± 0.10 (allowed 0.75 to 1.25), with a first-order
-     coefficient of −0.007% ± 0.019% per 60 s: second order. The statement was
+     measures 1.92 ± 0.11 (allowed 0.75 to 1.25), with a first-order
+     coefficient of −0.011% ± 0.018% per 60 s: second order. The statement was
      wrong for that case, not the scheme: the first-order terms it listed need
      turbulence that changes along the wind, and the pulse's meteorology is
      horizontally uniform (*argued*). The horizontal-h case, which has such a
-     change, measures 1.32 ± 0.14 against the finest step and 1.19 ± 0.17 when
+     change, measures 1.30 ± 0.12 against the finest step and 1.17 ± 0.14 when
      the finite reference is allowed for: first order within its uncertainty,
      but a fail as the rule is written. On real meteorology no rate can be
      evaluated (fewer than three steps above the noise).
