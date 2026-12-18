@@ -1,0 +1,164 @@
+"""The particle-subset noise helpers, `lpdm.subset_noise` (task A7).
+
+Synthetic, independent "particles" stand in for a run: each draws a value, the
+particles are split into K subsets by the run's rule (j mod K), and the helpers
+must reproduce the textbook results. The statistical checks use fixed seeds, so
+they are deterministic; each states the probability that a correct
+implementation would fail it for a random choice of seed.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+import pytest
+import xarray as xr
+
+from lpdm.release_generator import subset_indices, subset_particle_counts
+from lpdm.subset_noise import (
+    jackknife_standard_error,
+    linear_functional_noise,
+    subset_standard_error,
+)
+
+
+def _split(values: np.ndarray, n_subsets: int) -> tuple[np.ndarray, np.ndarray]:
+    """Subset sums with the ordinary weights 1/n, and the subset sizes, along the
+    last axis (values: (..., n))."""
+
+    n = values.shape[-1]
+    idx = subset_indices(n, n_subsets).numpy()
+    sums = np.stack([values[..., idx == k].sum(axis=-1) / n for k in range(n_subsets)], axis=-1)
+    return sums, subset_particle_counts(n, n_subsets)
+
+
+def test_equal_subsets_give_the_standard_error_of_the_mean() -> None:
+    rng = np.random.default_rng(1)
+    values = rng.exponential(size=120)
+    sums, counts = _split(values, 8)
+    total, se = subset_standard_error(sums, counts)
+    estimates = 8 * sums  # each subset's estimate of the mean
+    assert total == pytest.approx(values.mean(), rel=1e-12)
+    assert se == pytest.approx(estimates.std(ddof=1) / np.sqrt(8), rel=1e-12)
+
+
+def test_unequal_subsets_are_unbiased_for_the_variance() -> None:
+    """n = 103 particles, K = 10 (sizes 11 and 10): the mean of SE^2 over 20,000
+    independent runs equals the true variance of the run's value, sigma^2 / n.
+
+    The weighted form is exactly unbiased for any sizes (module docstring). The
+    check is a z test on the Monte Carlo mean at 4.5 standard errors: a correct
+    implementation fails it with probability about 7e-6 per seed."""
+
+    rng = np.random.default_rng(2)
+    n, k, reps = 103, 10, 20_000
+    values = rng.exponential(size=(reps, n))  # sigma^2 = 1
+    sums, counts = _split(values, k)
+    _, se = subset_standard_error(sums, counts)
+    se2 = se**2
+    z = (se2.mean() - 1.0 / n) / (se2.std(ddof=1) / np.sqrt(reps))
+    assert abs(z) < 4.5, z
+
+
+def test_t_interval_covers_at_its_nominal_rate() -> None:
+    """95% intervals from K = 6 subsets of normal particles cover the true mean in
+    95% of 20,000 runs (binomial check at 4.5 standard deviations: false-failure
+    probability about 7e-6). With the normal quantile instead of t(5) the
+    coverage would be about 89%, which the check rejects."""
+
+    rng = np.random.default_rng(3)
+    n, k, reps = 60, 6, 20_000
+    values = rng.normal(loc=2.0, size=(reps, n))
+    sums, counts = _split(values, k)
+    fs = xr.DataArray(
+        sums,
+        dims=("release", "subset"),
+        coords={"subset_n_particles": (("release", "subset"), np.broadcast_to(counts, sums.shape))},
+    )
+    out = linear_functional_noise(fs)
+    covered = ((out["ci_lower"] <= 2.0) & (out["ci_upper"] >= 2.0)).values
+    p = 0.95
+    sd = np.sqrt(p * (1 - p) / reps)
+    assert abs(covered.mean() - p) < 4.5 * sd, covered.mean()
+    assert out.attrs["degrees_of_freedom"] == k - 1
+
+
+def test_linear_functional_matches_the_footprint_and_numpy() -> None:
+    """With an emission map: the estimate is the same functional of the summed
+    footprint, per release, and the standard error is `subset_standard_error` of
+    the per-subset functionals."""
+
+    rng = np.random.default_rng(4)
+    r, k, t, z, y, x = 2, 5, 3, 2, 4, 6
+    sub = rng.exponential(size=(r, k, t, z, y, x)).astype(np.float32)
+    counts = np.array([[21, 21, 20, 20, 20], [4, 4, 4, 4, 4]])
+    dims = ("release", "subset", "time_ago", "z_bin", "latitude", "longitude")
+    fs = xr.DataArray(
+        sub,
+        dims=dims,
+        coords={"subset_n_particles": (("release", "subset"), counts)},
+    )
+    emissions = xr.DataArray(rng.uniform(size=(y, x)), dims=("latitude", "longitude"))
+    out = linear_functional_noise(fs, emissions)
+    footprint = fs.astype(np.float64).sum("subset")
+    expected = (footprint * emissions).sum(["time_ago", "z_bin", "latitude", "longitude"])
+    np.testing.assert_allclose(out["estimate"].values, expected.values, rtol=1e-12)
+    per_subset = (sub.astype(np.float64) * emissions.values).sum(axis=(2, 3, 4, 5))
+    _, se = subset_standard_error(per_subset, counts)
+    np.testing.assert_allclose(out["standard_error"].values, se, rtol=1e-12)
+    assert out["estimate"].dims == ("release",)
+    # Keeping a dimension: one value per time-ago bin.
+    by_age = linear_functional_noise(fs, emissions, sum_dims=["z_bin", "latitude", "longitude"])
+    assert by_age["estimate"].dims == ("release", "time_ago")
+    np.testing.assert_allclose(by_age["estimate"].sum("time_ago").values, expected.values)
+
+
+def test_jackknife_equals_the_subset_error_for_a_linear_quantity() -> None:
+    rng = np.random.default_rng(5)
+    sub = rng.exponential(size=(8, 3, 4))  # (K, y, x)
+    counts = np.full(8, 25)
+    weights = rng.uniform(size=(3, 4))
+
+    def linear(f):
+        return float((f * weights).sum())
+
+    theta, se_jack = jackknife_standard_error(linear, sub, counts, axis=0)
+    total, se = subset_standard_error((sub * weights).sum(axis=(1, 2)), counts)
+    assert theta == pytest.approx(total, rel=1e-12)
+    assert se_jack == pytest.approx(se, rel=1e-10)
+
+
+def test_jackknife_of_a_ratio_is_close_to_the_delta_method() -> None:
+    """A smooth non-linear functional, the share of the total in one cell: the
+    jackknife standard error agrees with the delta-method standard error (from
+    the subsets' covariance) to within 10% on 1,000 subsets of correlated
+    synthetic data (a loose, deterministic check of the replicate formula)."""
+
+    rng = np.random.default_rng(6)
+    k = 1000
+    a = rng.exponential(size=k)
+    b = a + rng.exponential(size=k)  # correlated with a
+    sub = np.stack([a, b], axis=1) / k  # (K, 2), ordinary weights
+    counts = np.full(k, 7)
+
+    def share(f):
+        return f[0] / (f[0] + f[1])
+
+    theta, se_jack = jackknife_standard_error(share, sub, counts, axis=0)
+    est = k * sub  # subset estimates of (A, B)
+    mean = est.mean(axis=0)
+    cov = np.cov(est.T) / k
+    s = mean.sum()
+    grad = np.array([mean[1] / s**2, -mean[0] / s**2])
+    se_delta = float(np.sqrt(grad @ cov @ grad))
+    assert theta == pytest.approx(share(sub.sum(axis=0)))
+    assert se_jack == pytest.approx(se_delta, rel=0.1)
+
+
+def test_empty_or_single_subset_is_refused() -> None:
+    sums = np.array([1.0, 0.0, 0.0])
+    with pytest.raises(ValueError, match="at least one particle"):
+        subset_standard_error(sums, np.array([30, 0, 0]))
+    with pytest.raises(ValueError, match="at least 2 subsets"):
+        subset_standard_error(np.array([1.0]), np.array([30]))
+    with pytest.raises(ValueError, match="at least one particle"):
+        jackknife_standard_error(lambda f: f.sum(), np.ones((3, 2)), np.array([5, 5, 0]))
