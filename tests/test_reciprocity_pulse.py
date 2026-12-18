@@ -84,6 +84,7 @@ from lpdm.gpu_engine import GPUEngine
 from lpdm.main import _advect_active_particles, _run, _scheme_kwargs, _step_window_time
 from lpdm.met_reader import BoundingBoxRequest, HourlyMetTensors, MetReader
 from lpdm.turbulence import get_scheme
+from lpdm.turbulence.hanna import N_SUBSTEPS_DEFAULT
 
 M_AIR = 0.02897  # kg mol-1, molar mass of dry air (docs/physics.md §7)
 
@@ -731,7 +732,15 @@ def test_pulse_prediction_matches_forward_and_planted_faults_fail_quick(tmp_path
 # whose relative noise exceeds MAX_DIFF_SE_REL, or that fewer than MIN_REACHING
 # forward particles reach, is insufficient: it fails the production check and the
 # planted-fault check alike (as A6's coverage verdict).
-SLOW_COUNTS = {"n_back": 25_000, "members": 8, "n_fwd": 200_000, "n_substeps": 16, "seed": 0}
+# At the default sub-step count, as the release checklist asks (docs/VALIDATION.md
+# §6); it was fixed at 16 until Dec 2026, after the default had moved to 32.
+SLOW_COUNTS = {
+    "n_back": 25_000,
+    "members": 8,
+    "n_fwd": 200_000,
+    "n_substeps": N_SUBSTEPS_DEFAULT,
+    "seed": 0,
+}
 MAX_DIFF_SE_REL = 0.015
 MIN_REACHING = 10_000
 
@@ -749,8 +758,8 @@ def _verdict(c: PulseComparison) -> str:
 def test_pulse_enhancement_from_the_written_footprint_equals_the_forward_tracer(
     tmp_path: Path,
 ) -> None:
-    """Release check (GLIDE_SLOW_TESTS=1, a few minutes on 8 threads), at 16
-    sub-steps (the default before decision 0027 moved it to 32): the enhancement
+    """Release check (GLIDE_SLOW_TESTS=1, several minutes on 8 threads), at the
+    default sub-step count (32, decision 0027): the enhancement
     predicted from footprints.zarr with the documented units agrees with the
     forward tracer (trapezoid sampling, decision 0036) within its 95% noise
     range; the planted faults (one age bin too old; the density applied
