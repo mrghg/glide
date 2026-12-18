@@ -197,6 +197,9 @@
     exchange test, `fixcheck/pytest_halfkick_verify.log`). Both sub-step paths (static and
     dynamic) call the patched engine methods, so the static/dynamic bit-identity test still
     holds.
+    The three slow variants (`test_uniform_column_stays_uniform_across_the_boundary_layer_top_full`,
+    GLIDE_SLOW_TESTS=1) also pass with the patch: 3 passed in 22.5 min
+    (`fixcheck/pytest_halfkick_slow.log`).
 - docs:
 - handoff:
 - proposed follow-ups:
