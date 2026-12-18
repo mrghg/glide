@@ -200,6 +200,19 @@ def main() -> int:
                     out.setdefault("forward", []).append(
                         {"hours_back": h, "n_back": n_b, "back": [mb, sb], "n_fwd": n_f,
                          "fwd": [mf, sf], "N_fwd": int(xf.size), "rel": rel, "rel_se": rse})  # fmt: skip
+        # Pooled over snapshot times, inverse-variance weights. The forward runs are
+        # independent; the backward snapshots come from the same particles, whose
+        # correlation between times is not included (the SE is a lower bound).
+        pairs = sorted({(r["n_back"], r["n_fwd"]) for r in out.get("forward", [])})
+        for nb, nf in pairs:
+            rs = [r for r in out["forward"] if r["n_back"] == nb and r["n_fwd"] == nf]
+            w = np.array([1 / r["rel_se"] ** 2 for r in rs])
+            m = float(np.sum(w * np.array([r["rel"] for r in rs])) / w.sum())
+            print(f"pooled over {len(rs)} snapshot times: backward {nb} against forward {nf}: "
+                  f"{100 * m:+.2f}% ± {100 / math.sqrt(w.sum()):.2f}%")  # fmt: skip
+            out.setdefault("forward_pooled", []).append(
+                {"n_back": nb, "n_fwd": nf, "rel": m, "rel_se": 1 / math.sqrt(w.sum())}
+            )
     if a.json:
         a.json.write_text(json.dumps(out, indent=1, default=float))
     return 0
