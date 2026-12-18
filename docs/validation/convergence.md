@@ -101,7 +101,7 @@ The predicted receptor enhancement from the written footprint times an emission 
 
 - Backward prediction against the finest Δt: predicted rate 1 (allowed 0.75 to 1.25); fitted **+1.33 ± 0.05** over 4 points (300, 180, 90, 60): **fail**.
   Not graded: fitting c·(Δt^p − 15^p) over the same points, which allows for the finite reference, gives p = +1.27 ± 0.06; fitting a first- and a second-order term together over all 5 points gives -1.164% ± 0.106% per 60 s (first order) and -0.118% ± 0.023% per (60 s)² (second order), χ² 0.8 on 3 degrees of freedom.
-- Forward tracer against the finest Δt (not the model's product; reported): predicted rate 1 (allowed 0.75 to 1.25); fitted **+1.28 ± 0.03** over 5 points (300, 180, 90, 60, 30): **fail**.
+- Forward tracer against the finest Δt (not the model's product; reported): predicted rate 1 (allowed 0.75 to 1.25); fitted **+1.28 ± 0.03** over 5 points (300, 180, 90, 60, 30): **fail** (the slope's uncertainty spans the bound).
 - Reciprocity gap (B − F)/F against Δt, not graded: a straight line gives +0.01% ± 0.08% at Δt → 0 and +0.20% ± 0.03% per 60 s (χ² 2.1 on 4 d.o.f.; a line in Δt² instead: χ² 4.3).
 
 **The sub-step count at each Δt** (count 32 against the count that gives 1.875 s, paired; from the two sweeps above).
@@ -128,7 +128,7 @@ The steady enhancement at an elevated receptor downwind of a deepening boundary 
 | 30 | 16 | 1.875 | 8 M | 33.4995 ± 0.0272 | 33.9865 ± 0.0347 | **-1.43% ± 0.13%** | -0.11% ± 0.13% | -0.32 | +0.12% ± 0.14% |
 | 15 | 8 | 1.875 | 8 M | 33.5359 ± 0.0247 | 33.9441 ± 0.0342 | **-1.20% ± 0.12%** | reference | — | reference |
 
-- Backward prediction against the finest Δt: predicted rate 1 (allowed 0.75 to 1.25); fitted **+1.36 ± 0.21** over 3 points (180, 90, 60): **fail**.
+- Backward prediction against the finest Δt: predicted rate 1 (allowed 0.75 to 1.25); fitted **+1.36 ± 0.21** over 3 points (180, 90, 60): **fail** (the slope's uncertainty spans the bound).
   Not graded: fitting c·(Δt^p − 15^p) over the same points, which allows for the finite reference, gives p = +1.25 ± 0.25; fitting a first- and a second-order term together over all 4 points gives -0.526% ± 0.209% per 60 s (first order) and -0.081% ± 0.066% per (60 s)² (second order), χ² 0.2 on 2 degrees of freedom.
 - Forward tracer against the finest Δt (not the model's product; reported): predicted rate 1; **cannot be evaluated** (2 point(s) above the particle noise; a rate needs 3).
 - Reciprocity gap (B − F)/F against Δt, not graded: a straight line gives -0.89% ± 0.10% at Δt → 0 and -1.10% ± 0.07% per 60 s (χ² 0.4 on 3 d.o.f.; a line in Δt² instead: χ² 12.7).
@@ -137,20 +137,22 @@ The steady enhancement at an elevated receptor downwind of a deepening boundary 
 
 | Δt (s) | sub-steps | sub-step (s) | backward particles | backward (ppb) | forward (ppb) | (B − F)/F | backward against finest Δt, paired | r | forward against finest Δt |
 |---|---|---|---|---|---|---|---|---|---|
-| 180 | 32 | 5.625 | 8 M | 32.4387 ± 0.0268 | 34.4339 ± 0.0542 | **-5.79% ± 0.17%** | **-3.39% ± 0.08%** | +0.37 | **+1.48% ± 0.19%** |
-| 90 | 32 | 2.812 | 8 M | 33.1045 ± 0.0275 | 34.1535 ± 0.0395 | **-3.07% ± 0.14%** | **-1.40% ± 0.12%** | -0.25 | **+0.66% ± 0.16%** |
-| 60 | 32 | 1.875 | 8 M | 33.3852 ± 0.0435 | 34.0307 ± 0.0367 | **-1.90% ± 0.17%** | **-0.57% ± 0.16%** | -0.24 | +0.30% ± 0.15% |
-| 30 | 32 | 0.9375 | 8 M | 33.5761 ± 0.0234 | 33.9305 ± 0.0347 | **-1.04% ± 0.12%** | reference | — | reference |
+| 180 | 32 | 5.625 | 8 M | 32.4387 ± 0.0268 | 34.4339 ± 0.0542 | **-5.79% ± 0.17%** | **-3.57% ± 0.13%** | -0.52 | **+1.75% ± 0.19%** |
+| 90 | 32 | 2.812 | 8 M | 33.1045 ± 0.0275 | 34.1535 ± 0.0395 | **-3.07% ± 0.14%** | **-1.59% ± 0.11%** | -0.12 | **+0.92% ± 0.15%** |
+| 60 | 32 | 1.875 | 8 M | 33.3852 ± 0.0435 | 34.0307 ± 0.0367 | **-1.90% ± 0.17%** | **-0.76% ± 0.12%** | +0.39 | **+0.56% ± 0.15%** |
+| 30 | 32 | 0.9375 | 8 M | 33.5761 ± 0.0234 | 33.9305 ± 0.0347 | **-1.04% ± 0.12%** | -0.19% ± 0.12% | -0.50 | +0.26% ± 0.14% |
+| 15 | 32 | 0.4688 | 8 M | 33.6407 ± 0.0235 | 33.8428 ± 0.0341 | **-0.60% ± 0.12%** | reference | — | reference |
 
-- Backward prediction against the finest Δt: predicted rate 1 (allowed 0.75 to 1.25); fitted **+1.34 ± 0.14** over 3 points (180, 90, 60): **fail**.
-  Not graded: fitting c·(Δt^p − 30^p) over the same points, which allows for the finite reference, gives p = +1.00 ± 0.16; fitting a first- and a second-order term together over all 3 points gives -1.371% ± 0.253% per 60 s (first order) and +0.004% ± 0.074% per (60 s)² (second order), χ² 0.6 on 1 degrees of freedom.
-- Forward tracer against the finest Δt (not the model's product; reported): predicted rate 1; **cannot be evaluated** (2 point(s) above the particle noise; a rate needs 3).
-- Reciprocity gap (B − F)/F against Δt, not graded: a straight line gives -0.09% ± 0.13% at Δt → 0 and -1.91% ± 0.08% per 60 s (χ² 1.1 on 2 d.o.f.; a line in Δt² instead: χ² 30.3).
+- Backward prediction against the finest Δt: predicted rate 1 (allowed 0.75 to 1.25); fitted **+1.253 ± 0.130** over 3 points (180, 90, 60): **fail** (the slope's uncertainty spans the bound).
+  Not graded: fitting c·(Δt^p − 15^p) over the same points, which allows for the finite reference, gives p = +1.14 ± 0.11; fitting a first- and a second-order term together over all 4 points gives -1.064% ± 0.158% per 60 s (first order) and -0.074% ± 0.054% per (60 s)² (second order), χ² 2.2 on 2 degrees of freedom.
+- Forward tracer against the finest Δt (not the model's product; reported): predicted rate 1 (allowed 0.75 to 1.25); fitted **+0.99 ± 0.21** over 3 points (180, 90, 60): **pass**.
+- Reciprocity gap (B − F)/F against Δt, not graded: a straight line gives -0.11% ± 0.10% at Δt → 0 and -1.91% ± 0.07% per 60 s (χ² 1.1 on 3 d.o.f.; a line in Δt² instead: χ² 53.8).
 
 **The sub-step count at each Δt** (count 32 against the count that gives 1.875 s, paired; from the two sweeps above).
 
 | Δt (s) | sub-step at 32 (s) | against count (sub-step 1.875 s) | change | r |
 |---|---|---|---|---|
+| 15 | 0.4688 | 8 | **+0.31% ± 0.10%** | -0.04 |
 | 30 | 0.9375 | 16 | **+0.23% ± 0.07%** | +0.58 |
 | 90 | 2.812 | 48 | **-0.42% ± 0.07%** | +0.68 |
 | 180 | 5.625 | 96 | **-1.12% ± 0.14%** | -0.47 |
@@ -178,86 +180,92 @@ The steady enhancement at an elevated receptor downwind of a deepening boundary 
 
 | Δt (s) | sub-steps | sub-step (s) | backward particles | backward (ppb) | forward (ppb) | (B − F)/F | backward against finest Δt, paired | r | forward against finest Δt |
 |---|---|---|---|---|---|---|---|---|---|
-| 180 | 32 | 5.625 | 8 M | 5.1153 ± 0.0082 | 5.3986 ± 0.0154 | **-5.25% ± 0.31%** | **-2.56% ± 0.21%** | -0.19 | **+1.23% ± 0.35%** |
-| 90 | 32 | 2.812 | 8 M | 5.2001 ± 0.0076 | 5.3691 ± 0.0114 | **-3.15% ± 0.25%** | **-0.94% ± 0.14%** | +0.46 | **+0.67% ± 0.28%** |
-| 60 | 32 | 1.875 | 8 M | 5.2351 ± 0.0066 | 5.3440 ± 0.0105 | **-2.04% ± 0.23%** | -0.27% ± 0.19% | -0.29 | +0.20% ± 0.27% |
-| 30 | 32 | 0.9375 | 8 M | 5.2494 ± 0.0060 | 5.3331 ± 0.0099 | **-1.57% ± 0.22%** | reference | — | reference |
+| 180 | 32 | 5.625 | 8 M | 5.1153 ± 0.0082 | 5.3986 ± 0.0154 | **-5.25% ± 0.31%** | **-3.33% ± 0.19%** | +0.37 | **+1.52% ± 0.34%** |
+| 90 | 32 | 2.812 | 8 M | 5.2001 ± 0.0076 | 5.3691 ± 0.0114 | **-3.15% ± 0.25%** | **-1.73% ± 0.29%** | -0.54 | **+0.97% ± 0.28%** |
+| 60 | 32 | 1.875 | 8 M | 5.2351 ± 0.0066 | 5.3440 ± 0.0105 | **-2.04% ± 0.23%** | **-1.07% ± 0.22%** | +0.08 | +0.49% ± 0.27% |
+| 30 | 32 | 0.9375 | 8 M | 5.2494 ± 0.0060 | 5.3331 ± 0.0099 | **-1.57% ± 0.22%** | **-0.80% ± 0.25%** | -0.34 | +0.29% ± 0.26% |
+| 15 | 32 | 0.4688 | 8 M | 5.2917 ± 0.0100 | 5.3178 ± 0.0097 | -0.49% ± 0.26% | reference | — | reference |
 
-- Backward prediction against the finest Δt: predicted rate 1; **cannot be evaluated** (2 point(s) above the particle noise; a rate needs 3).
-  Not graded: fitting a first- and a second-order term together over all 3 points gives -0.707% ± 0.307% per 60 s (first order) and -0.092% ± 0.098% per (60 s)² (second order), χ² 0.7 on 1 degrees of freedom.
+- Backward prediction against the finest Δt: predicted rate 1 (allowed 0.75 to 1.25); fitted **+0.91 ± 0.12** over 4 points (180, 90, 60, 30): **pass**.
+  Not graded: fitting c·(Δt^p − 15^p) over the same points, which allows for the finite reference, gives p = +0.67 ± 0.19; fitting a first- and a second-order term together over all 4 points gives -1.717% ± 0.337% per 60 s (first order) and +0.156% ± 0.109% per (60 s)² (second order), χ² 2.7 on 2 degrees of freedom.
 - Forward tracer against the finest Δt (not the model's product; reported): predicted rate 1; **cannot be evaluated** (2 point(s) above the particle noise; a rate needs 3).
-- Reciprocity gap (B − F)/F against Δt, not graded: a straight line gives -0.73% ± 0.22% at Δt → 0 and -1.51% ± 0.15% per 60 s (χ² 1.3 on 2 d.o.f.; a line in Δt² instead: χ² 5.9).
+- Reciprocity gap (B − F)/F against Δt, not graded: a straight line gives -0.48% ± 0.18% at Δt → 0 and -1.64% ± 0.13% per 60 s (χ² 4.9 on 3 d.o.f.; a line in Δt² instead: χ² 22.5).
 
 **The sub-step count at each Δt** (count 32 against the count that gives 1.875 s, paired; from the two sweeps above).
 
 | Δt (s) | sub-step at 32 (s) | against count (sub-step 1.875 s) | change | r |
 |---|---|---|---|---|
+| 15 | 0.4688 | 8 | **+1.12% ± 0.22%** | -0.06 |
 | 30 | 0.9375 | 16 | +0.20% ± 0.15% | +0.62 |
 | 90 | 2.812 | 48 | **-0.84% ± 0.21%** | -0.06 |
 | 180 | 5.625 | 96 | **-2.26% ± 0.22%** | +0.40 |
 
 ## 2. The vertical grid
 
-Real meteorology (ERA5 model levels, January 2024), the grid the meteorology is interpolated onto. Levels in each grid (to 15 km): 40: 40, 60: 60, 80: 80, 120: 120, 160: 160. `ladder23` is the hand-made ladder that was the default before task A01; the others are stretched grids with a 10 m first layer (40 is the default). Members and noise streams are shared across grids.
+Real meteorology (ERA5 model levels, January 2024), the grid the meteorology is interpolated onto. Levels in each grid (to 15 km): ladder23: 23, 40: 40, 60: 60, 80: 80, 120: 120, 160: 160. `ladder23` is the hand-made ladder that was the default before task A01; the others are stretched grids with a 10 m first layer (40 is the default). Members and noise streams are shared across grids.
 
 | grid | levels | below 200 m | below 1 km | spacing at 100 m (m) | at 500 m | at 1.5 km | at 5 km |
 |---|---|---|---|---|---|---|---|
+| ladder23 | 23 | 6 | 10 | 40 | 250 | 500 | 1000 |
 | 40 | 40 | 10 | 20 | 23 | 80 | 212 | 739 |
 | 60 | 60 | 13 | 28 | 18 | 52 | 129 | 410 |
 | 80 | 80 | 14 | 34 | 16 | 39 | 97 | 301 |
 | 120 | 120 | 16 | 45 | 13 | 26 | 60 | 173 |
 | 160 | 160 | 17 | 53 | 12 | 21 | 44 | 122 |
+| *ERA5 model levels* | 75 (of 137) | 8 | 20 | 27 | 63 | 135 | 278 |
+
+The last row is the meteorology itself (heights of ERA5's model levels above the surface at the grid point nearest Mace Head, from the store's geopotential). The 40-level grid is finer than ERA5 below about 300 m and coarser above; from 80 levels the grid is as fine as ERA5, or finer, everywhere below 5 km.
 
 **Mace Head 10 m, 13 UTC.** Relative difference from 160 levels, paired by member; the last column is the standard error of one release of 20,000 particles at the default. A ring or an age band holding under 1% of the site's 0–40 m footprint is not compared (—).
 
-| observable | 40 levels | 60 levels | 80 levels | 120 levels | r (default) | one release |
-|---|---|---|---|---|---|---|
-| 0–40 m | **+0.64% ± 0.04%** | **+0.63% ± 0.05%** | **+0.53% ± 0.05%** | **+0.32% ± 0.06%** | +0.82 | 0.28% |
-| 40–1,000 m | **+0.33% ± 0.04%** | **+0.38% ± 0.04%** | **+0.39% ± 0.04%** | **+0.22% ± 0.03%** | +0.49 | 0.17% |
-| 1–5 km | **-0.85% ± 0.12%** | **-1.02% ± 0.12%** | **-1.07% ± 0.10%** | **-0.62% ± 0.09%** | +0.50 | 0.46% |
-| concentration | **+0.64% ± 0.04%** | **+0.63% ± 0.05%** | **+0.53% ± 0.05%** | **+0.32% ± 0.06%** | +0.82 | 0.28% |
-| ring 0–50 km | **+0.42% ± 0.09%** | **+0.29% ± 0.06%** | **+0.17% ± 0.08%** | **+0.26% ± 0.07%** | +0.83 | 0.64% |
-| ring 50–200 km | **+0.49% ± 0.13%** | **+0.61% ± 0.15%** | +0.36% ± 0.19% | +0.30% ± 0.16% | +0.71 | 0.70% |
-| ring 200–800 km | **+1.01% ± 0.07%** | **+0.91% ± 0.07%** | **+0.74% ± 0.07%** | **+0.34% ± 0.05%** | +0.79 | 0.43% |
-| ring 800–∞ km | **+0.53% ± 0.06%** | **+0.60% ± 0.07%** | **+0.66% ± 0.08%** | **+0.36% ± 0.05%** | +0.79 | 0.38% |
-| age 0–3 h | **+0.29% ± 0.04%** | **+0.20% ± 0.03%** | **+0.12% ± 0.04%** | **+0.14% ± 0.04%** | +0.96 | 0.57% |
-| age 3–12 h | **+0.54% ± 0.11%** | **+0.55% ± 0.12%** | **+0.36% ± 0.14%** | **+0.32% ± 0.14%** | +0.80 | 0.67% |
-| age 12–24 h | **+1.09% ± 0.07%** | **+1.05% ± 0.07%** | **+0.80% ± 0.07%** | **+0.35% ± 0.06%** | +0.81 | 0.46% |
-| age 24–∞ h | **+0.58% ± 0.06%** | **+0.61% ± 0.07%** | **+0.67% ± 0.08%** | **+0.38% ± 0.06%** | +0.80 | 0.36% |
+| observable | ladder23 | 40 levels | 60 levels | 80 levels | 120 levels | r (default) | one release |
+|---|---|---|---|---|---|---|---|
+| 0–40 m | **+0.50% ± 0.05%** | **+0.64% ± 0.04%** | **+0.63% ± 0.05%** | **+0.53% ± 0.05%** | **+0.32% ± 0.06%** | +0.82 | 0.28% |
+| 40–1,000 m | **-0.26% ± 0.03%** | **+0.33% ± 0.04%** | **+0.38% ± 0.04%** | **+0.39% ± 0.04%** | **+0.22% ± 0.03%** | +0.49 | 0.17% |
+| 1–5 km | **+0.86% ± 0.09%** | **-0.85% ± 0.12%** | **-1.02% ± 0.12%** | **-1.07% ± 0.10%** | **-0.62% ± 0.09%** | +0.50 | 0.46% |
+| concentration | **+0.50% ± 0.05%** | **+0.64% ± 0.04%** | **+0.63% ± 0.05%** | **+0.53% ± 0.05%** | **+0.32% ± 0.06%** | +0.82 | 0.28% |
+| ring 0–50 km | **+0.71% ± 0.08%** | **+0.42% ± 0.09%** | **+0.29% ± 0.06%** | **+0.17% ± 0.08%** | **+0.26% ± 0.07%** | +0.83 | 0.64% |
+| ring 50–200 km | **+0.90% ± 0.14%** | **+0.49% ± 0.13%** | **+0.61% ± 0.15%** | +0.36% ± 0.19% | +0.30% ± 0.16% | +0.71 | 0.70% |
+| ring 200–800 km | **+0.60% ± 0.07%** | **+1.01% ± 0.07%** | **+0.91% ± 0.07%** | **+0.74% ± 0.07%** | **+0.34% ± 0.05%** | +0.79 | 0.43% |
+| ring 800–∞ km | +0.05% ± 0.07% | **+0.53% ± 0.06%** | **+0.60% ± 0.07%** | **+0.66% ± 0.08%** | **+0.36% ± 0.05%** | +0.79 | 0.38% |
+| age 0–3 h | +0.06% ± 0.06% | **+0.29% ± 0.04%** | **+0.20% ± 0.03%** | **+0.12% ± 0.04%** | **+0.14% ± 0.04%** | +0.96 | 0.57% |
+| age 3–12 h | **+1.13% ± 0.12%** | **+0.54% ± 0.11%** | **+0.55% ± 0.12%** | **+0.36% ± 0.14%** | **+0.32% ± 0.14%** | +0.80 | 0.67% |
+| age 12–24 h | **+0.66% ± 0.08%** | **+1.09% ± 0.07%** | **+1.05% ± 0.07%** | **+0.80% ± 0.07%** | **+0.35% ± 0.06%** | +0.81 | 0.46% |
+| age 24–∞ h | +0.07% ± 0.06% | **+0.58% ± 0.06%** | **+0.61% ± 0.07%** | **+0.67% ± 0.08%** | **+0.38% ± 0.06%** | +0.80 | 0.36% |
 
 **Tacolneston 185 m, 13 UTC.** Relative difference from 160 levels, paired by member; the last column is the standard error of one release of 20,000 particles at the default. A ring or an age band holding under 1% of the site's 0–40 m footprint is not compared (—).
 
-| observable | 40 levels | 60 levels | 80 levels | 120 levels | r (default) | one release |
-|---|---|---|---|---|---|---|
-| 0–40 m | **+0.50% ± 0.05%** | **+0.30% ± 0.05%** | **+0.18% ± 0.06%** | **+0.12% ± 0.04%** | +0.87 | 0.41% |
-| 40–1,000 m | **+0.07% ± 0.03%** | **+0.08% ± 0.03%** | +0.04% ± 0.03% | **+0.06% ± 0.03%** | +0.61 | 0.16% |
-| 1–5 km | **-0.30% ± 0.11%** | **-0.31% ± 0.09%** | -0.18% ± 0.11% | **-0.21% ± 0.09%** | +0.64 | 0.54% |
-| concentration | **+0.45% ± 0.05%** | **+0.27% ± 0.05%** | **+0.15% ± 0.06%** | **+0.12% ± 0.04%** | +0.88 | 0.40% |
-| ring 0–50 km | -0.09% ± 0.06% | **-0.15% ± 0.05%** | **-0.19% ± 0.06%** | +0.03% ± 0.04% | +0.95 | 0.74% |
-| ring 50–200 km | **+0.30% ± 0.04%** | **+0.18% ± 0.05%** | **+0.14% ± 0.06%** | +0.05% ± 0.05% | +0.95 | 0.53% |
-| ring 200–800 km | **+0.46% ± 0.14%** | +0.21% ± 0.15% | +0.01% ± 0.18% | +0.11% ± 0.15% | +0.70 | 0.76% |
-| ring 800–∞ km | **+0.77% ± 0.06%** | **+0.56% ± 0.05%** | **+0.44% ± 0.05%** | **+0.20% ± 0.06%** | +0.85 | 0.40% |
-| age 0–3 h | -0.11% ± 0.06% | **-0.12% ± 0.06%** | **-0.17% ± 0.06%** | +0.03% ± 0.04% | +0.94 | 0.64% |
-| age 3–12 h | **+0.33% ± 0.04%** | **+0.22% ± 0.04%** | **+0.21% ± 0.04%** | **+0.09% ± 0.04%** | +0.96 | 0.54% |
-| age 12–24 h | **+0.33% ± 0.12%** | +0.20% ± 0.13% | +0.06% ± 0.16% | +0.16% ± 0.11% | +0.70 | 0.64% |
-| age 24–∞ h | **+0.84% ± 0.07%** | **+0.52% ± 0.06%** | **+0.31% ± 0.08%** | **+0.15% ± 0.06%** | +0.84 | 0.55% |
+| observable | ladder23 | 40 levels | 60 levels | 80 levels | 120 levels | r (default) | one release |
+|---|---|---|---|---|---|---|---|
+| 0–40 m | **+1.50% ± 0.05%** | **+0.50% ± 0.05%** | **+0.30% ± 0.05%** | **+0.18% ± 0.06%** | **+0.12% ± 0.04%** | +0.87 | 0.41% |
+| 40–1,000 m | **+0.62% ± 0.04%** | **+0.07% ± 0.03%** | **+0.08% ± 0.03%** | +0.04% ± 0.03% | **+0.06% ± 0.03%** | +0.61 | 0.16% |
+| 1–5 km | **-2.03% ± 0.13%** | **-0.30% ± 0.11%** | **-0.31% ± 0.09%** | -0.18% ± 0.11% | **-0.21% ± 0.09%** | +0.64 | 0.54% |
+| concentration | **+1.32% ± 0.05%** | **+0.45% ± 0.05%** | **+0.27% ± 0.05%** | **+0.15% ± 0.06%** | **+0.12% ± 0.04%** | +0.88 | 0.40% |
+| ring 0–50 km | +0.00% ± 0.06% | -0.09% ± 0.06% | **-0.15% ± 0.05%** | **-0.19% ± 0.06%** | +0.03% ± 0.04% | +0.95 | 0.74% |
+| ring 50–200 km | **+0.16% ± 0.06%** | **+0.30% ± 0.04%** | **+0.18% ± 0.05%** | **+0.14% ± 0.06%** | +0.05% ± 0.05% | +0.95 | 0.53% |
+| ring 200–800 km | **+2.61% ± 0.12%** | **+0.46% ± 0.14%** | +0.21% ± 0.15% | +0.01% ± 0.18% | +0.11% ± 0.15% | +0.70 | 0.76% |
+| ring 800–∞ km | **+1.57% ± 0.04%** | **+0.77% ± 0.06%** | **+0.56% ± 0.05%** | **+0.44% ± 0.05%** | **+0.20% ± 0.06%** | +0.85 | 0.40% |
+| age 0–3 h | **-0.34% ± 0.05%** | -0.11% ± 0.06% | **-0.12% ± 0.06%** | **-0.17% ± 0.06%** | +0.03% ± 0.04% | +0.94 | 0.64% |
+| age 3–12 h | **-0.13% ± 0.04%** | **+0.33% ± 0.04%** | **+0.22% ± 0.04%** | **+0.21% ± 0.04%** | **+0.09% ± 0.04%** | +0.96 | 0.54% |
+| age 12–24 h | **+0.69% ± 0.11%** | **+0.33% ± 0.12%** | +0.20% ± 0.13% | +0.06% ± 0.16% | +0.16% ± 0.11% | +0.70 | 0.64% |
+| age 24–∞ h | **+3.42% ± 0.08%** | **+0.84% ± 0.07%** | **+0.52% ± 0.06%** | **+0.31% ± 0.08%** | **+0.15% ± 0.06%** | +0.84 | 0.55% |
 
 **Tacolneston 185 m, 06 UTC (stable).** Relative difference from 160 levels, paired by member; the last column is the standard error of one release of 20,000 particles at the default. A ring or an age band holding under 1% of the site's 0–40 m footprint is not compared (—).
 
-| observable | 40 levels | 60 levels | 80 levels | 120 levels | r (default) | one release |
-|---|---|---|---|---|---|---|
-| 0–40 m | **+0.24% ± 0.10%** | **+0.46% ± 0.09%** | **+0.34% ± 0.10%** | **+0.15% ± 0.05%** | +0.77 | 0.55% |
-| 40–1,000 m | **+0.77% ± 0.06%** | **+0.84% ± 0.06%** | **+0.75% ± 0.06%** | **+0.22% ± 0.06%** | +0.43 | 0.16% |
-| 1–5 km | **-1.70% ± 0.13%** | **-1.88% ± 0.13%** | **-1.67% ± 0.14%** | **-0.49% ± 0.13%** | +0.34 | 0.36% |
-| concentration | -0.12% ± 0.09% | **+0.18% ± 0.07%** | +0.09% ± 0.07% | +0.05% ± 0.06% | +0.88 | 0.65% |
-| ring 0–50 km | +0.26% ± 0.26% | +0.48% ± 0.26% | +0.08% ± 0.25% | -0.11% ± 0.14% | +0.95 | 2.99% |
-| ring 50–200 km | -0.06% ± 0.11% | **+0.18% ± 0.07%** | +0.09% ± 0.07% | +0.05% ± 0.05% | +0.82 | 0.68% |
-| ring 200–800 km | **+0.45% ± 0.13%** | **+0.65% ± 0.14%** | **+0.52% ± 0.14%** | **+0.23% ± 0.08%** | +0.76 | 0.73% |
-| ring 800–∞ km | — | — | — | — | — | — |
-| age 0–3 h | -0.20% ± 0.21% | +0.19% ± 0.22% | -0.13% ± 0.26% | -0.19% ± 0.12% | +0.94 | 2.45% |
-| age 3–12 h | -0.19% ± 0.11% | +0.15% ± 0.09% | +0.03% ± 0.07% | +0.01% ± 0.06% | +0.77 | 0.63% |
-| age 12–24 h | +0.09% ± 0.14% | +0.17% ± 0.10% | +0.07% ± 0.08% | -0.03% ± 0.07% | +0.85 | 0.84% |
-| age 24–∞ h | **+1.56% ± 0.26%** | **+1.71% ± 0.37%** | **+1.59% ± 0.37%** | **+0.82% ± 0.32%** | +0.58 | 1.22% |
+| observable | ladder23 | 40 levels | 60 levels | 80 levels | 120 levels | r (default) | one release |
+|---|---|---|---|---|---|---|---|
+| 0–40 m | **+1.69% ± 0.12%** | **+0.24% ± 0.10%** | **+0.46% ± 0.09%** | **+0.34% ± 0.10%** | **+0.15% ± 0.05%** | +0.77 | 0.55% |
+| 40–1,000 m | **+1.07% ± 0.06%** | **+0.77% ± 0.06%** | **+0.84% ± 0.06%** | **+0.75% ± 0.06%** | **+0.22% ± 0.06%** | +0.43 | 0.16% |
+| 1–5 km | **-2.65% ± 0.13%** | **-1.70% ± 0.13%** | **-1.88% ± 0.13%** | **-1.67% ± 0.14%** | **-0.49% ± 0.13%** | +0.34 | 0.36% |
+| concentration | **+1.21% ± 0.10%** | -0.12% ± 0.09% | **+0.18% ± 0.07%** | +0.09% ± 0.07% | +0.05% ± 0.06% | +0.88 | 0.65% |
+| ring 0–50 km | **+7.14% ± 0.34%** | +0.26% ± 0.26% | +0.48% ± 0.26% | +0.08% ± 0.25% | -0.11% ± 0.14% | +0.95 | 2.99% |
+| ring 50–200 km | **+2.29% ± 0.08%** | -0.06% ± 0.11% | **+0.18% ± 0.07%** | +0.09% ± 0.07% | +0.05% ± 0.05% | +0.82 | 0.68% |
+| ring 200–800 km | **+1.14% ± 0.19%** | **+0.45% ± 0.13%** | **+0.65% ± 0.14%** | **+0.52% ± 0.14%** | **+0.23% ± 0.08%** | +0.76 | 0.73% |
+| ring 800–∞ km | — | — | — | — | — | — | — |
+| age 0–3 h | **+5.14% ± 0.26%** | -0.20% ± 0.21% | +0.19% ± 0.22% | -0.13% ± 0.26% | -0.19% ± 0.12% | +0.94 | 2.45% |
+| age 3–12 h | **+1.91% ± 0.10%** | -0.19% ± 0.11% | +0.15% ± 0.09% | +0.03% ± 0.07% | +0.01% ± 0.06% | +0.77 | 0.63% |
+| age 12–24 h | **+0.92% ± 0.15%** | +0.09% ± 0.14% | +0.17% ± 0.10% | +0.07% ± 0.08% | -0.03% ± 0.07% | +0.85 | 0.84% |
+| age 24–∞ h | **+2.25% ± 0.33%** | **+1.56% ± 0.26%** | **+1.71% ± 0.37%** | **+1.59% ± 0.37%** | **+0.82% ± 0.32%** | +0.58 | 1.22% |
 
 **Each stretched grid against the next finer one** (paired by member): where these are above the noise, refining the grid is still changing the answer.
 
@@ -357,6 +365,8 @@ Grade (no rate is graded for this setting):
 | horizontal-h | 180 | 32 | — | 0 | 0.188 | 0 | 0.112 |
 | horizontal-h | 90 | 32 | — | 0 | 0.094 | 0 | 0.056 |
 | horizontal-h | 30 | 32 | — | 0 | 0.031 | 0 | 0.019 |
+| horizontal-h | 15 | 32 | — | 0 | 0.016 | 0 | 0.009 |
+| real met, 48 h (0.96 M particles) | 60 | 32 | ladder23 | 0 | 0.062 | 0 | 0.125 |
 | real met, 48 h (0.96 M particles) | 60 | 32 | 40 | 0 | 0.062 | 0 | 0.128 |
 | real met, 48 h (0.96 M particles) | 60 | 32 | 60 | 0 | 0.062 | 0 | 0.131 |
 | real met, 48 h (0.96 M particles) | 60 | 32 | 80 | 0 | 0.062 | 0 | 0.129 |
@@ -369,6 +379,7 @@ Eager GPU runs (no `torch.compile`) on one GH200, the met windows read from this
 
 | levels | hours back | Δt (s) | sub-steps | particles | steps | wall (s) | host peak (GiB) | device peak (GiB) |
 |---|---|---|---|---|---|---|---|---|
+| ladder23 (23) | 48 | 60 | 32 | 0.96 M | 3360 | 1076 | 4.4 | 1.6 |
 | 40 (40) | 48 | 60 | 32 | 0.96 M | 3360 | 1100 | 6.1 | 1.8 |
 | 60 (60) | 48 | 60 | 32 | 0.96 M | 3360 | 1092 | 8.7 | 2.1 |
 | 80 (80) | 48 | 60 | 32 | 0.96 M | 3360 | 1106 | 11.6 | 2.5 |
@@ -377,7 +388,7 @@ Eager GPU runs (no `torch.compile`) on one GH200, the met windows read from this
 
 ## Provenance
 
-- 225 run records; model source tree `src/lpdm` b8835ced5dbdd1c0978405fbea0044633ea885d7 (commits 515a151aa6, c2a6f4bf47, dfdc2e1adf, e32e522efc, f3569d9b1a; the branch does not change `src/`). Each record holds its configuration hash, seeds, device and settings.
+- 227 run records; model source tree `src/lpdm` b8835ced5dbdd1c0978405fbea0044633ea885d7 (commits 509141b68e, 515a151aa6, c2a6f4bf47, dfdc2e1adf, e32e522efc, f3569d9b1a; the branch does not change `src/`). Each record holds its configuration hash, seeds, device and settings.
 - Regenerate: `PYTHONPATH=src python scripts/validation/convergence/analyse.py outputs/agents/A5/records --rerun-pulse outputs/agents/RERUN/pulse`, then `scripts/validation/convergence/plots.py`.
 
 <!-- figures:start -->

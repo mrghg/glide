@@ -37,6 +37,17 @@ Reading the tables:
 """
 
 
+# ERA5's own model levels in the store the sweeps read, from its geopotential at the grid
+# point nearest Mace Head, 16 January 2024 12 UTC (Tacolneston: the same to within 2 m of
+# spacing below 5 km). Read once by hand on 18 Dec 2026; not a run record.
+ERA5_LEVELS_ROW = "| *ERA5 model levels* | 75 (of 137) | 8 | 20 | 27 | 63 | 135 | 278 |"
+ERA5_LEVELS_NOTE = (
+    "The last row is the meteorology itself (heights of ERA5's model levels above the "
+    "surface at the grid point nearest Mace Head, from the store's geopotential). The "
+    "40-level grid is finer than ERA5 below about 300 m and coarser above; from 80 levels "
+    "the grid is as fine as ERA5, or finer, everywhere below 5 km."
+)
+
 PLUME_CENTRED = (
     "**With the step nodes centred in the cells** (added after the sweep above was seen; "
     "not the design fixed beforehand). This plume has one release instant and no along-wind "
@@ -73,9 +84,17 @@ def rate_line(label: str, g: dict) -> str:
     if g["verdict"] == "cannot be evaluated":
         return (f"- {label}: predicted rate {g['predicted']:g}; **cannot be evaluated** "
                 f"({g['reason']}).")  # fmt: skip
+    # A slope that rounds onto a bound is printed with a third decimal, so that the verdict
+    # can be read off the line; the rule compares the slope itself, not its uncertainty.
+    near = min(abs(g["slope"] - lo), abs(g["slope"] - hi)) < 0.01
+    slope = f"{g['slope']:+.3f} ± {g['slope_se']:.3f}" if near else (
+        f"{g['slope']:+.2f} ± {g['slope_se']:.2f}")  # fmt: skip
+    inside = (" (the slope's uncertainty spans the bound)"
+              if (g["slope"] - lo) * (g["slope"] - hi) > 0
+              and min(abs(g["slope"] - lo), abs(g["slope"] - hi)) < g["slope_se"] else "")  # fmt: skip
     return (f"- {label}: predicted rate {g['predicted']:g} (allowed {lo:g} to {hi:g}); fitted "
-            f"**{g['slope']:+.2f} ± {g['slope_se']:.2f}** over {g['n_points']} points "
-            f"({', '.join(f'{x:g}' for x in g['x_used'])}): **{g['verdict']}**."
+            f"**{slope}** over {g['n_points']} points "
+            f"({', '.join(f'{x:g}' for x in g['x_used'])}): **{g['verdict']}**{inside}."
             + (" The errors fitted do not all have one sign, so no single power law describes "
                "them and the slope means little." if g.get("mixed_signs") else ""))  # fmt: skip
 
@@ -329,7 +348,7 @@ def render(summary: dict) -> str:
                 out.append(f"| {k} | {g['n']} | {g['below_200_m']} | {g['below_1_km']} "
                            f"| {sp['100']:.0f} | {sp['500']:.0f} | {sp['1500']:.0f} "
                            f"| {sp['5000']:.0f} |")  # fmt: skip
-            out.append("")
+            out += [ERA5_LEVELS_ROW, "", ERA5_LEVELS_NOTE, ""]
         out += realmet_paired_tables(b, "", rm["site_labels"],
                                      fmt=lambda k: f"{k} levels" if k != "ladder23" else k)  # fmt: skip
         if b.get("successive"):
@@ -337,11 +356,20 @@ def render(summary: dict) -> str:
                     "where these are above the noise, refining the grid is still changing "
                     "the answer.", ""]  # fmt: skip
             first = next(iter(b["successive"].values()))
-            out += ["| observable | " + " | ".join(f"{d['coarse']} → {d['fine']}" for d in first)
-                    + " |", "|---|" + "---|" * len(first)]  # fmt: skip
+            out += ["| observable | " + " | ".join(
+                        f"{d['coarse']} → {d['fine']}" + (" (added)" if d.get("added") else "")
+                        for d in first) + " |", "|---|" + "---|" * len(first)]  # fmt: skip
             for key, steps in b["successive"].items():
                 out.append(f"| {key} | " + " | ".join(pm(d) for d in steps) + " |")
             out.append("")
+            if b.get("extra"):
+                x = b["extra"][-1]
+                cells = "; ".join(f"{k}: {pm(d)}" for k, d in b["default_vs_extra"].items())
+                out += [f"The {' and '.join(b['extra'])}-level grid was added after the designed "
+                        f"sweep (to {b['reference']} levels) had been seen, because the steps "
+                        "above were not shrinking; the tables and grades of this section keep "
+                        f"the designed sweep. The 40-level default against {x} levels, paired: "
+                        f"{cells}.", ""]  # fmt: skip
         out += ["Grades (no rate is graded for this setting):", ""]
         out += refinement_lines(b["grades"]) + [""]
     # ------------------------------------------------------------------ particle count

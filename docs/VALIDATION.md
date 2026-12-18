@@ -23,6 +23,7 @@ comparison against another model yourself.
 8. [Golden fixtures](#8-golden-fixtures)
 9. [Adding a physics test](#9-adding-a-physics-test)
 10. [Validation figures and the gallery](#10-validation-figures-and-the-gallery)
+11. [Convergence studies](#11-convergence-studies)
 
 ---
 
@@ -1808,3 +1809,42 @@ Figures go to `<root>/figures/<physics tag>/tier<N>/`; the default root is
 `pre-freeze-<revision>`. A validation task that adds figures adds a builder
 to its tier's module and an entry to its `FIGURES` list, so the gallery shows
 the gap until the figure exists.
+
+---
+
+## 11. Convergence studies
+
+Task A5 (18 Dec 2026) measured how GLIDE's answers change as each numerical
+setting is refined: the outer time step, the vertical grid the meteorology is
+interpolated onto, and the particle count. The sub-step count was decided
+earlier (decision 0027) and is cited, not rerun. The tables, the grades of
+[validation-plan.md §3](validation-plan.md) and four figures are in
+**[validation/convergence.md](validation/convergence.md)**, generated from run
+records; what they mean for the v1 defaults is in
+[decision 0038](../dev/decisions/0038-v1-numerical-defaults.md) (proposed; no
+default was changed). The order of the stepping scheme was written down from
+the code before any time-step sweep was run
+([dev/agent/progress/A5.md](../dev/agent/progress/A5.md)).
+
+The scripts are in `scripts/validation/convergence/`:
+
+| script | what it does |
+| --- | --- |
+| `run_plume.py` | The analytic plume of `test_plume_footprint.py` over time steps and particle counts, against the exact solution (CPU). |
+| `run_synthetic.py` | The emission-pulse and horizontal-h reciprocity cases of §3 with only the time step and sub-step count replaced: the backward prediction and the forward tracer at each setting (GPU). |
+| `run_realmet.py` | Three receptor-hours on ERA5 (Mace Head 10 m; Tacolneston 185 m by day and on a stable night; 17 January 2024, development data), shipped physics with convection, over vertical grids, time steps and particle counts (GPU). The met windows of each grid are read once and kept on disk. |
+| `validate_records.py` | Checks every run record before it is pooled: complete, well formed, consistent with its own samples, with provenance, and equal to what its run printed in the logs. |
+| `analyse.py`, `grading.py`, `report.py` | The paired differences, the fitted rates and the grades; write `convergence-summary.json` and `convergence.md`. Refuse records that fail validation or that come from two model sources. |
+| `plots.py` | The figures, drawn from the summary with the figure library of §10. |
+
+Regenerate the page and the figures from the records (seconds, CPU):
+
+```bash
+PYTHONPATH=src .venv/bin/python scripts/validation/convergence/analyse.py outputs/agents/A5/records \
+    --logs outputs/agents/A5/logs --rerun-pulse outputs/agents/RERUN/pulse
+PYTHONPATH=src .venv/bin/python scripts/validation/convergence/plots.py
+```
+
+The sweeps themselves need the GPU node and the ERA5 store, and are not run by
+`pytest`; the grading and the analysis are tested on fabricated records
+(`test_convergence_grading.py`, `test_convergence_analysis.py`).

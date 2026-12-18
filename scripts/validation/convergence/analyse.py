@@ -42,6 +42,10 @@ SITE_LABELS = {
     "TACn": "Tacolneston 185 m, 06 UTC (stable)",
 }
 LEVEL_ORDER = ("ladder23", "40", "60", "80", "120", "160")
+# Grids finer than the designed sweep, added after it was seen (the differences between
+# successive grids were not shrinking). They extend the grid-to-grid table and are named as
+# additions; the tables and grades keep the designed sweep and its reference.
+EXTRA_LEVELS = ("240",)
 # Hours back of the real-meteorology runs: the vertical-grid sweep, and the shorter runs of
 # the time-step and particle-count sweeps (an eager GPU run costs about 0.24 s a step).
 LEVELS_HOURS = 48
@@ -400,9 +404,9 @@ def realmet_block(records: list[dict]) -> dict:
 
     out: dict = {"site_labels": SITE_LABELS}
     # --- vertical levels
-    lev = {lv: pick(levels=lv, hours=LEVELS_HOURS, **base) for lv in LEVEL_ORDER}
+    lev = {lv: pick(levels=lv, hours=LEVELS_HOURS, **base) for lv in LEVEL_ORDER + EXTRA_LEVELS}
     lev = {k: v for k, v in lev.items() if v is not None}
-    if len(lev) >= 2:
+    if len([k for k in lev if k in LEVEL_ORDER]) >= 2:
         out["levels"] = levels_block(lev)
     # --- time step (two ways), against the finest step of each sweep
     short = [r for r in records if str(r["settings"]["levels"]) == "40"
@@ -436,7 +440,8 @@ def realmet_block(records: list[dict]) -> dict:
          "peak_device_gib": (r["runtime"]["peak_device_allocated_bytes"] or 0) / 2**30,
          "met_cache": r.get("met_cache"), "exceedance": exceedance_row([r])}
         for r in sorted(records, key=lambda r: (
-            -r["settings"]["hours"], LEVEL_ORDER.index(str(r["settings"]["levels"])),
+            -r["settings"]["hours"],
+            (LEVEL_ORDER + EXTRA_LEVELS).index(str(r["settings"]["levels"])),
             -r["settings"]["dt_seconds"], r["settings"]["n_substeps"],
             r["settings"]["n_particles"]))
     ]  # fmt: skip
@@ -473,6 +478,8 @@ def _paired_table(recs: dict, ref_key) -> dict:
 
 
 def levels_block(lev: dict) -> dict:
+    """The vertical-grid sweep. ``lev`` may also hold grids of ``EXTRA_LEVELS``."""
+
     order = [k for k in LEVEL_ORDER if k in lev]
     finest = order[-1]
     table = _paired_table({k: lev[k] for k in order}, finest)
@@ -499,16 +506,22 @@ def levels_block(lev: dict) -> dict:
                 production_noise=rows["40"]["member_cv"],
             )
     # Each grid against the next finer one: whether refining is still changing the answer.
-    successive = {}
+    extra = [k for k in EXTRA_LEVELS if k in lev]
+    successive, default_vs_extra = {}, {}
     for site in SITES:
         for name in PRIMARY:
             successive[f"{site} / {name}"] = [
                 grading.paired_ratio(obs[a][site][name], obs[b][site][name])
-                | {"coarse": a, "fine": b}
-                for a, b in itertools.pairwise(stretched)
+                | {"coarse": a, "fine": b, "added": b in extra}
+                for a, b in itertools.pairwise(stretched + extra)
             ]
+            if extra and "40" in obs:
+                default_vs_extra[f"{site} / {name}"] = grading.paired_ratio(
+                    obs["40"][site][name], obs[extra[-1]][site][name]
+                ) | {"against": extra[-1]}
     return {"order": order, "reference": finest, "table": table, "grades": grades,
-            "successive": successive, "grids": {k: grid_description(k) for k in order},
+            "successive": successive, "extra": extra, "default_vs_extra": default_vs_extra,
+            "grids": {k: grid_description(k) for k in order + extra},
             "n_levels": {k: lev[k]["settings"]["n_levels"] for k in order}}  # fmt: skip
 
 
