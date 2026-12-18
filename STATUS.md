@@ -313,8 +313,10 @@ relevant docs page with its consequence.
   the boundary-layer source rows the cell test drops: pooled 1.13 at 16
   sub-steps, 0.96–0.98 at 64, 3.0–3.8 with the pre-0030 drift gradient.
   Still outstanding against the
-  plan's criteria at the shipped 16 sub-steps: the near-surface well-mixed
-  error (surface sums 1–3% high, steady and moving), a first-order sub-step
+  plan's criteria at the default 32 sub-steps (the items below other than the
+  surface sums were measured at 16, the default until 30 Nov 2026): the
+  near-surface well-mixed error (surface sums +0.7% ± 0.4% high at 32 pooled
+  over moving and steady, 1–3% at 16), a first-order sub-step
   asymmetry of 1.3 for boundary-layer rows 40–160 m below a stable h, the
   tight 90% criterion (null calibration 92–97%), and a rerun of the five
   steady cases at current main (last run on a scratch merge with #75). A
@@ -324,7 +326,9 @@ relevant docs page with its consequence.
   fails both the production cases and the planted-fault checks. **Before
   sign-off** the steady and moving cases and both planted faults are rerun
   together on the final physics (these numbers predate decision 0035), and the
-  surface receptor's expected failure at 16 sub-steps is reported explicitly.
+  surface receptor's expected failure at the default sub-step count (32) is
+  reported explicitly (it passes at 32 on the RERUN code, production start, but
+  stays marked: +0.7% ± 0.4% surface excess).
   Slow cases are a release check (`GLIDE_SLOW_TESTS=1`;
   [docs/VALIDATION.md](docs/VALIDATION.md) §3).
 - **The source of u\*.** From the surface stresses for v1; ERA5's `zust` is
