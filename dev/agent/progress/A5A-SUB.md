@@ -176,7 +176,7 @@
     +1.86% ± 0.87%, backward 16 +4.08% ± 0.89% (`item1/night_b_tables.md`). The forward run
     confirms the sign and size of the 32 error at about 2σ and agrees with 128 within its ±0.9%;
     it cannot see 0.5%. Its own convergence: forward 128 against forward 256 differs by
-    +0.07% ± 1.4% (derived from the pooled rows; unpaired); being the same scheme, it carries its
+    +0.09% ± 1.22% (per release time, inverse-variance pooled; unpaired); being the same scheme, it carries its
     own sub-step error, about 0.25% at 256 (argued). For the real-meteorology night, first order
     through A5's +3.41% at 32 vs 128 would put 128 about 1.1% above the limit (derived, assumes
     p = 1).

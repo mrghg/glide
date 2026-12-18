@@ -1852,8 +1852,14 @@ comparison is paired on):
   32 against 128 sub-steps is +3.4% ± 0.4% in the 0–40 m footprint of a stable
   night-time receptor whose inlet is 17 to 32 m above ERA5's boundary-layer
   height in the release hour, and −0.5% to −0.6% at two daytime receptors.
-  One night, one site; not diagnosed. The independent review of PR #98
-  replicated it at another seed (+2.9% ± 0.3%; its own runs).
+  One night, one site. The independent review of PR #98
+  replicated it at another seed (+2.9% ± 0.3%; its own runs). Task A5a
+  diagnosed it on a synthetic copy of that night (+1.9% at 32 against 128,
+  order 1.06 ± 0.04): it is the first-order well-mixed error of the sub-step
+  in the stable boundary layer's interior, carried by the drift kick moving
+  the particle within its own sub-step, not by the boundary-layer-top
+  interface ([physics.md §8](physics.md#8-known-approximations);
+  [dev/agent/progress/A5A-SUB.md](../dev/agent/progress/A5A-SUB.md)).
 - *Vertical grid.* Not shown to be converged: the 40-level default is +0.2% to
   +1.0% from 240 levels (a grid added afterwards), and at Mace Head the steps
   between grids grow as the grid is refined. Under the plan's rule the default
