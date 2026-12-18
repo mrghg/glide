@@ -45,16 +45,17 @@ def main() -> int:
     print("|---|---|---|---|---|---|---|---|")
     for t, fam in fams.items():
         counts = sorted(fam)
-        if len(counts) < 2:
-            continue
-        coarse, fine = counts[0], counts[-1]
+        coarse, fine = counts[0], counts[-1]  # one count so far: vs production only
         chunks = sorted(set(fam[coarse]) & set(fam[fine]))
         spec = fam[fine][chunks[0]]["summary"]["spec"]
         dt = spec["dt"]
         xc, xf = stack(fam, coarse, resid, chunks), stack(fam, fine, resid, chunks)
         d = xc - xf
-        rel, se = d.mean() / xf.mean(), d.std(ddof=1) / math.sqrt(d.size) / xf.mean()
-        r = float(np.corrcoef(xc, xf)[0, 1])
+        if coarse == fine:
+            rel = se = r = float("nan")
+        else:
+            rel, se = d.mean() / xf.mean(), d.std(ddof=1) / math.sqrt(d.size) / xf.mean()
+            r = float(np.corrcoef(xc, xf)[0, 1])
         vs = ["—", "—"]
         out = {"case": t, "coarse": coarse, "fine": fine, "dt": dt, "N": int(d.size),
                "fine_mean": float(xf.mean()), "fine_se": float(xf.std(ddof=1) / math.sqrt(xf.size)),
