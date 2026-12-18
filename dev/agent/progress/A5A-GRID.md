@@ -35,7 +35,7 @@
 - proposed follow-ups:
 - reference issues: none so far
 - incidents:
-  - (GLIDE, convection) `EmanuelReducedConvection._redistribute_particles` places a mover uniformly in [z(dest−1), z(dest)], the interval below its destination level, while the layer masses and the host-layer assignment are centred on the levels (FLEXPART `redist` places it between the half levels). Effect: a well-mixed ensemble is not kept well mixed; one hourly event raises the 0–40 m share in a firing column by +3.9% to +4.8% depending on the grid (measured offline, `offline/conv_grids.json`); `docs/convection.md` says "within the destination layer". The tests check stationarity of the layer masses under the matrix, not of particle positions after placement, so nothing caught it. Caught by reading the code while looking for grid-level dependence (this task). Not fixed here.
+  - (GLIDE, convection) `EmanuelReducedConvection._redistribute_particles` places a mover uniformly in [z(dest−1), z(dest)], the interval below its destination level, while the layer masses and the host-layer assignment are centred on the levels (FLEXPART `redist` places it between the half levels). Effect: a well-mixed ensemble is not kept well mixed; one hourly event raises the 0–40 m share in a firing column by +3.9% to +4.8% depending on the grid (measured offline, `offline/conv_grids.json`); `docs/convection.md` says "within the destination layer". The tests check stationarity of the layer masses under the matrix, not of particle positions after placement, so nothing caught it. Caught by reading the code while looking for grid-level dependence (this task). Not fixed here. Measured size in the particle runs (switch `_place_in_mass_cell`, paired, 16 members): the production placement raises the Mace Head 0–40 m footprint by 4.8% on the 40-level default grid (Tacolneston 185 m: 3.0% by day, 1.6% at night) and the Mace Head 1–5 km footprint is 13.6% lower; every production footprint with `convection.scheme: emanuel_reduced` is affected. Needs its own task and decision record; the CPU golden fixtures would change.
 - question:
 - handled:
   - in-session: 2026-12-18 the operator (via the coordinating session) assigned A5a item 5
@@ -291,3 +291,37 @@ model levels, 15 km; 74 levels, lowest 10.3, 32.0, 55.8, 81.7 m; spacing 62 m at
 It sits between the 40- and 80-level stretched grids at Mace Head, near 80 at Tacolneston, and
 +0.8% / +0.5% above 240 levels: it is not closer to the fine-grid answer. Cost: wall 787 s
 (40 levels: 792 s), peak host RSS 10.4 GiB (40: 6.4; 240: 28.5–29.5), device 2.4 GiB.
+
+## Step 4: convection movers placed in their layer-mass cell — the placement is most of it, and a defect
+
+*Measured.* Records `outputs/agents/A5A-GRID/records/realmet_L{40,240}_dt060_n032_p20000x16_h48_cuda_s42_cellconv.json`
+(`EmanuelReducedConvection._place_in_mass_cell = True`: a mover is placed uniformly between the
+half levels around its destination level, as FLEXPART's `redist` does; same uniform numbers;
+everything else production). 40 against 240 levels, paired (16 members):
+
+| receptor / observable | production (A5) | no convection | movers in their mass cell |
+|---|---|---|---|
+| MHD / 0–40 m | +1.04% ± 0.05% | −0.02% ± 0.04% | −1.27% ± 0.08% |
+| MHD / 1–5 km | −1.90% ± 0.10% | +0.19% ± 0.08% | +4.24% ± 0.11% |
+| TACd / 0–40 m | +0.67% ± 0.05% | +0.24% ± 0.04% | −0.88% ± 0.05% |
+| TACd / concentration | +0.63% ± 0.05% | +0.21% ± 0.04% | −0.86% ± 0.04% |
+| TACn / 0–40 m | +0.23% ± 0.12% | +0.38% ± 0.08% | −0.42% ± 0.10% |
+| TACn / concentration | −0.24% ± 0.10% | +0.18% ± 0.08% | −0.44% ± 0.10% |
+
+The placement against production at the same grid (paired): MHD 0–40 m −4.81% ± 0.04% at 40
+levels and −2.58% ± 0.06% at 240; TACd −3.05% ± 0.07% and −1.53% ± 0.04%; TACn −1.61% ± 0.03% and
+−0.97% ± 0.05%; MHD 1–5 km +13.6% ± 0.1% and +6.9% ± 0.1%.
+
+Reading (*derived* from the measured pairs):
+- The production placement raises the Mace Head 0–40 m footprint by ~5% on the default grid
+  (~2.6% on 240 levels). It is the part of the convection scheme that depends most on the grid,
+  and it alone would make the 40-level grid read ~2.3 points high against 240.
+- With the placement corrected, the rest of the convection scheme still depends on the grid, in
+  the *opposite* direction: −1.27% ± 0.08% at Mace Head (40 against 240). The production
+  sensitivity (+1.04%) is the sum of the two, partly cancelling. The remainder is consistent with
+  the cloud top (LNB) and the index-linear detrainment moving with the grid (offline, above), but
+  this study did not isolate those two (*argued*).
+- So the answer to the task's question is no: the free-troposphere closure does not explain the
+  grid sensitivity; the convection scheme does, through how it uses grid levels: the placement
+  of movers (a defect against its own layer masses and FLEXPART's `redist`) and, with that fixed,
+  the cloud-top/detrainment construction.
