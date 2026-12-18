@@ -1,6 +1,6 @@
 # A5A-GRID — A5a item 5: does the free-troposphere closure explain the vertical-grid sensitivity?
 
-- status: CLAIMED
+- status: PR OPEN #102 (draft; runs in progress)
 - queue: A   model: claude-opus-5-5   branch: agent/A5A-grid (stacked on agent/A5-convergence, draft PR #98)
 - started: 2026-12-18   updated: 2026-12-18
 - scope: A5a item 5 only (items 1–4, the sub-step error, are another agent's). No default,
