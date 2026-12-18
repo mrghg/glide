@@ -45,7 +45,7 @@
     carry it, not isolated).
 - verified:
   - Default path unchanged: CPU smoke golden (`tests/golden/smoke_mhd_single_release/cpu`)
-    bit-identical; `tests/test_ft_fields_override.py` (8 tests: both switches off by default,
+    bit-identical at 20:02 (before the convection switch) and again at b545c84 (with it; S3 rerun below); `tests/test_ft_fields_override.py` (8 tests: both switches off by default,
     hook returning the closure's own stack bit-identical on the dynamic and static paths,
     the overrides reach the particles, interpolation, placement map); A5's 40-level GPU record
     reproduced exactly.
@@ -81,7 +81,9 @@
     at 0–40 m and 160 levels are converged.
 - reference issues: none
 - incidents:
-  - (GLIDE, convection) `EmanuelReducedConvection._redistribute_particles` places a mover uniformly in [z(dest−1), z(dest)], the interval below its destination level, while the layer masses and the host-layer assignment are centred on the levels (FLEXPART `redist` places it between the half levels). Effect: a well-mixed ensemble is not kept well mixed; one hourly event raises the 0–40 m share in a firing column by +3.9% to +4.8% depending on the grid (measured offline, `offline/conv_grids.json`); `docs/convection.md` says "within the destination layer". The tests check stationarity of the layer masses under the matrix, not of particle positions after placement, so nothing caught it. Caught by reading the code while looking for grid-level dependence (this task). Not fixed here. Measured size in the particle runs (switch `_place_in_mass_cell`, paired, 16 members): the production placement raises the Mace Head 0–40 m footprint by 4.8% on the 40-level default grid (Tacolneston 185 m: 3.0% by day, 1.6% at night) and the Mace Head 1–5 km footprint is 13.6% lower; every production footprint with `convection.scheme: emanuel_reduced` is affected. Needs its own task and decision record; the CPU golden fixtures would change.
+  - (GLIDE, convection) `EmanuelReducedConvection._redistribute_particles` places a mover uniformly in [z(dest−1), z(dest)], the interval below its destination level, while the layer masses and the host-layer assignment are centred on the levels (FLEXPART `redist` places it between the half levels). Effect: a well-mixed ensemble is not kept well mixed; one hourly event raises the 0–40 m share in a firing column by +3.9% to +4.8% depending on the grid (measured offline, `offline/conv_grids.json`); `docs/convection.md` says "within the destination layer". The tests check stationarity of the layer masses under the matrix, not of particle positions after placement, so nothing caught it. Caught by reading the code while looking for grid-level dependence (this task). Not fixed here. Measured size in the particle runs (switch `_place_in_mass_cell`, paired, 16 members): the production placement raises the Mace Head 0–40 m footprint by 4.8% on the 40-level default grid (Tacolneston 185 m: 3.0% by day, 1.6% at night) and the Mace Head 1–5 km footprint is 13.6% lower; every production footprint with `convection.scheme: emanuel_reduced` is affected qualitatively (derived from the code); the magnitude is measured for this case only (17 Jan 2024, winter, shallow convection). The offline sizes first quoted (+3.9% to +4.8%) used a flawed well-mixed reference and are superseded by +2.6% to +3.4% against the true air mass (review S1). Needs its own task and decision record; the CPU golden fixtures would change.
+  - (GLIDE, convection; found by the independent review, B1, reproduced here) the layer masses of the two lowest levels are wrong: the per-column pressure on the AGL grid is constant-extrapolated below ERA5's lowest model level (`vertical_grid.py`), so p₀ − p₁ is 0.05 hPa (median) instead of about 1.2 hPa and the bottom layer is nearly massless. With the production placement the 0–10 m share is conserved only because the two errors cancel; correcting the placement alone drains 0–10 m by about 3.5% per event (offline, `offline/conv_wellmixed_true.json`). Not caught because no test checks well-mixedness below 10 m, and my own probe built its reference from the same flawed pressure. Not fixed.
+  - (this task) the first version's claims "the closure's fields converge", "cloud-base flux unchanged" and the offline placement sizes were overstated or wrong; corrected after the review (section "Response to the independent review").
 - question:
 - handled:
   - in-session: 2026-12-18 the operator (via the coordinating session) assigned A5a item 5
@@ -401,3 +403,107 @@ Paired by member (16), movers in their mass cell: MHD 0–40 m 40 vs 160 −1.47
 and −0.20% ± 0.07%. With the placement corrected the remaining grid dependence is mostly between
 40 and 160 levels and the 160→240 step halves at Mace Head (+0.40% → +0.20%), but it is still
 above its noise at Mace Head and at night.
+
+## Response to the independent review (`outputs/agents/A5A-GRID/review/REVIEW.md`, 18 Dec 23:21 UTC)
+
+I checked every finding myself before acting. Documentation, records and offline checks
+only: no production behaviour changed, the defect is not fixed, no GPU was used. The one
+`src/` change is the docstring of `_layer_masses_per_area`, which does not change behaviour
+(derived).
+
+- **B1, bottom-layer mass: agreed and reproduced.** `vertical_grid.py` clamps the lower
+  bracket to the first above-ground level and `frac` to [0, 1], so the pressure is
+  constant-extrapolated below ERA5's lowest model level (read from the code).
+  - New probe: `scripts/validation/grid_sensitivity/conv_wellmixed_true.py`, a Monte Carlo
+    through the production `_redistribute_particles`. It uses an importance-weighted
+    mixture so that 0–10 m is well sampled, and is independent of the review's
+    deterministic script. Record: `offline/conv_wellmixed_true.json`, 9 windows, up to 200
+    firing columns, 4×10⁶ particles per window and grid.
+  - p₀ − p₁ (measured): median 0.050 hPa, maximum 0.21 hPa, exactly 0 in 23% of columns.
+    Extrapolating ln p gives 1.23 hPa.
+  - 0–10 m change per event, mean ± SE over windows (measured):
+    - production matrix, mass-cell placement: −3.65% ± 0.22% (40 levels) to −3.54% ±
+      0.22% (240);
+    - production as it stands: +0.22% to −0.28%;
+    - corrected matrix, production placement: +5.55% to +4.74%;
+    - both corrected: −0.03% ± 0.14% to −0.24% ± 0.08%.
+  - The review found −3.1% to −3.4% with production matrix and mass-cell placement, on
+    one hour, deterministically.
+  - The small −0.24% at 240 levels with both corrections, against the review's ≤0.01%, is
+    argued to come from my sampling linearly in p between levels against an ln p
+    reference. It is not investigated further.
+  - Changes: the page (§3 item 2, summary, options 2 and 3), `docs/convection.md`, the
+    physics.md row and VALIDATION.md now say that a fix needs both corrections and that no
+    particle run with both exists.
+  - Destination-0 movers at exactly z = 0: confirmed in the code (degenerate interval) and
+    counted, 6–73 of 4×10⁶ per event. Documented.
+  - Docstring of `_layer_masses_per_area`: corrected, with a known-issues note. This is a
+    docstring-only edit, so it cannot change any output (derived).
+- **S1, probe reference: agreed.**
+  - Against the true air mass, production raises the 0–40 m share per event by +3.39% ±
+    0.19%, +2.96%, +2.64% and +2.57% ± 0.13% at 40, 80, 160 and 240 levels (measured). The
+    review found +3.24% and +2.57% on one hour.
+  - The old reference had 96.8% too little air in 0–10 m (measured; the review found
+    96.5–96.7%).
+  - The old numbers stay on the page, marked superseded. They are 1.4–1.5 times the new
+    ones (derived), so "about 30% too large" in the review is to be read as the new values
+    being about 30% smaller.
+  - `conv_offline.py` is kept unchanged so its record can be regenerated.
+- **S2, closure convergence: agreed.** Recomputed from `offline/ft_closure_grids.json`
+  (derived):
+  - ∫K dz above h increments: +230 ± 47, +333 ± 56 and +129 ± 16 m³ s⁻¹;
+  - +49.6% ± 8.0% from 40 to 240 levels.
+  - The page now says the closure is argued to converge, is not converged in the column
+    integral at 160–240 levels, and rests the conclusion on runs (a) and (b).
+- **S3, golden comparison: agreed.** I reran the CPU smoke golden comparison at the head.
+  Result below ("S3 rerun").
+- **S4, scope: agreed.**
+  - Added a scope paragraph and "(this case)" to the headline. The Tacolneston residual
+    with convection off (+0.24% by day, +0.38% at night) is now in the summary and in
+    VALIDATION.md.
+  - Cloud-base flux corrected: +2.5% ± 0.1% on 40 levels against 240, paired by window,
+    9 windows. LNB +15.5% ± 3.2%, LCL +6.7% ± 1.8%, firing share −0.3% ± 0.1% (measured).
+    Record: `offline/conv_columns.json`; `conv_columns.py` now writes it.
+  - The night receptor's 160→240 step, which grows with mass-cell placement (−0.01% →
+    −0.20% ± 0.07%), is now stated beside the Mace Head one.
+  - The incidents line now says the magnitude is measured for this case only.
+- **S5, attribution of the reversal: agreed.**
+  - I reran the review's `bl_retention.py` for 17 Jan 12 UTC, plain and with a fixed
+    cloud. Outputs `offline/bl_retention_rerun_*.out` are identical to the review's
+    (measured).
+  - The page now gives the offline cloud-diagnosis explanation (LCL, LNB, cloud-base
+    flux), labelled offline-measured, with the particle-run attribution still argued.
+  - I did not rerun 16 Jan 12 UTC (time).
+- **S6, options: agreed.**
+  - Option 2 is now "placement alone, not recommended on its own". It leaves B1 and
+    increases the 40-vs-240 magnitude at all three receptor-times (1.04 → 1.27, 0.67 →
+    0.88, 0.23 → 0.42%).
+  - New option 3: "fix placement and bottom-layer masses together, then re-measure".
+  - The FLEXPART-style grid is stated to test the transport grid only, not FLEXPART's
+    convection on native levels.
+- **Minor items.**
+  - m1 is covered under B1.
+  - m2: the ratio direction is stated, and production relative to no convection is given
+    as −1.53% and −2.56% (the review's numbers; consistent to rounding with 1/(1+x) − 1,
+    derived).
+  - m3: a multiple-comparison caveat is added.
+  - m4: a note that the Mace Head concentration number is not independent of its 0–40 m
+    footprint.
+  - m5: the 15–18% figure is now attributed to the 1 Jan Mace Head CPU smoke log.
+  - m6 and m7: no action beyond the docstring.
+- **Disagreements:** none of substance. One wording point: S1's "inflates by about 30%"
+  (see above).
+
+### S3 rerun: CPU smoke golden comparison at the PR head
+
+*Measured.* Command:
+
+`CUDA_VISIBLE_DEVICES= GLIDE_AGENT_OUTPUTS=outputs/agents/A5A-GRID PYTHONPATH=src OMP_NUM_THREADS=8 python scripts/agent/compare_golden.py tests/golden/smoke_mhd_single_release/cpu`
+
+- Run: started 23:22:49 UTC on a clean tree at b545c84, which includes the convection switch, off.
+- Log: `outputs/agents/A5A-GRID/golden-compare/smoke_mhd_single_release-cpu-2026-12-18T232249Z.log`; compare log `logs/golden_cpu_b545c84.log`.
+- Result: **PASS (bit-identical)**. 0 footprint cells differ. Endpoint particles are identical, with max |d| 0 in lon, lat, alt and weight.
+- Cost: wall 10:27, peak RSS 8.4 GB.
+- The smoke run exercises Emanuel convection: the log shows it firing in about 71,500 of 150,974 columns each hour. So the comparison covers `_redistribute_particles` with the switch off.
+- Stores: the smoke config's own `EUROPE_*_ERA5-ARCO.zarr` glob. In this worktree it matches only the Dec 2023 and Jan 2024 EUROPE stores (listed before the run). No 2019 store was opened.
+- The later docstring-only edit to `emanuel.py` was made after this process had imported the module. It cannot change outputs (derived).

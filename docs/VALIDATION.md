@@ -1828,11 +1828,16 @@ the code before any time-step sweep was run
 
 Task A5A-GRID (A5a item 5) followed up the vertical-grid sensitivity:
 **[validation/grid-sensitivity.md](validation/grid-sensitivity.md)**. The
+In the one case measured (17 January 2024, three receptor-times), the
 free-troposphere closure does not explain it (measured with the closure held
-fixed and replaced by a constant); the convection scheme does (with convection
-off the Mace Head sensitivity is −0.02% ± 0.04%), mostly through where it
-places moved particles, which is inconsistent with its own layer masses and
-raises the default Mace Head 0–40 m footprint by about 5% (flagged, not fixed).
+fixed and replaced by a constant). The convection scheme carries it at Mace
+Head (with convection off the sensitivity is −0.02% ± 0.04%) and most of it at
+Tacolneston (residual +0.24% by day, +0.38% at night). It does so mostly
+through where it places moved particles, which is inconsistent with its own
+layer masses and raises the default Mace Head 0–40 m footprint by about 5%.
+Under that sits a second error, a near-zero bottom-layer mass. A fix needs
+both corrections, and no particle run with both exists yet (flagged, not
+fixed).
 
 What it found, in short (all measured; the page has the tables and what each
 comparison is paired on):
