@@ -163,7 +163,21 @@ sensitivity is the partly cancelling sum (derived). The remainder is
 consistent with the cloud top and the index-linear detrainment moving with the
 grid, which this study did not separate (argued).
 
-RUNS_160_PENDING
+At 160 levels (records `realmet_L160_…_{noconv,cellconv}.json`), each grid
+against 240 levels of the same variant, paired:
+
+| receptor / observable | production 40 / 160 | no convection 40 / 160 | movers in their cell 40 / 160 |
+|---|---|---|---|
+| MHD / 0–40 m | **+1.04%** / **+0.40%** | −0.02% / −0.01% ± 0.02% | **−1.27%** / **+0.20% ± 0.07%** |
+| TACd / 0–40 m | **+0.67%** / **+0.17%** | **+0.24%** / −0.03% ± 0.02% | **−0.88%** / +0.10% ± 0.05% |
+| TACn / 0–40 m | +0.23% / −0.01% | **+0.38%** / +0.00% ± 0.10% | **−0.42%** / **−0.20% ± 0.07%** |
+
+Without convection, 160 and 240 levels agree within 0.05% at every receptor
+(measured): the rest of the model is converged at 160 levels, and its 40-level
+error is +0.24% (Tacolneston by day) and +0.38% (night) at 0–40 m. With the
+placement corrected, the 160→240 step at Mace Head halves (+0.40% → +0.20%)
+but does not vanish: the rest of the convection scheme is not converged at
+240 levels either.
 
 ## 4. A FLEXPART-style grid (comparison only)
 
