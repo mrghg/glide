@@ -150,3 +150,31 @@ event raises a well-mixed ensemble's 0–40 m share by ~4–5% in a firing colum
 finer grids (*measured*, offline). This is a defect candidate (incidents), flagged, not fixed.
 Whether it, or the index-linear detrainment, carries the footprint's grid dependence is for the
 particle runs (`noconv` variant: production with `convection.scheme: none`).
+
+## Harness check: A5's 40-level record reproduced
+
+*Measured.* `run_grid.py --variant closure --levels 40` (this build: the hook present and off;
+January 2024 store only, `data/era5-arco/EUROPE_20240101-20240131_ERA5-ARCO.zarr`, where A5's
+script globbed both EUROPE stores; A5's met cache read only, 57 of 57 windows from it) gives
+`outputs/agents/A5A-GRID/records/realmet_L40_dt060_n032_p20000x16_h48_cuda_s42.json`. Against
+A5's record of the same name: every per-member observable (layers, rings, age bands,
+concentration; 3 receptors × 16 members) is identical, largest relative difference 0.0
+(tolerance stated before the run: 1e-6 relative per member, CUDA scatter order). Wall 792 s
+(A5: 1,100 s), peak host RSS 6.4 GiB, device 1.8 GiB. So the variants below differ from
+production only by their switch, and A5's records at 80, 120, 160 and 240 levels serve as
+production at those grids.
+
+## GPU holds (one run per hold, `flock` on the shared lock, `timeout -k 30 1500` inside)
+
+Log: `outputs/agents/A5A-GRID/logs/holds.log`. Estimates before each run: 13–19 min, host RSS
+6 / 12 / 21 / 30 GiB at 40 / 80 / 160 / 240 levels (A5's peaks; variant (a) adds < 1 GiB), 11 GiB
+for the 74-level FLEXPART-style grid; a watchdog stops a run above 34 GiB. Order after the first
+run was changed (in-session decision, recorded here): the endpoints (40 and 240) of variants (b)
+and (a) first, then the convection runs of step 4 (`noconv`, after the offline convection probe
+above), then 160, then the FLEXPART-style grid and the placement switch (`cellconv`) at 40 and
+240. The 80-level points of the variants come last and may not fit the 2.5 GPU-hour budget.
+
+Provenance note: `run_realmet.py` writes `provenance` (source SHA, `src_tree`) when a run ends.
+Commit f9777f1 (the convection switch, default off) landed while the `const` 40-level run was
+in flight, so that record names f9777f1's tree although its process imported 625e5e4's code;
+the two differ only by the default-off switch.

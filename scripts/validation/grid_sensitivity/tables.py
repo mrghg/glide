@@ -30,6 +30,8 @@ import grading  # noqa: E402
 SITES = ("MHD", "TACd", "TACn")
 OBS = ("0–40 m", "40–1,000 m", "1–5 km", "concentration")
 GRIDS = ("40", "80", "160", "240")
+# Bold: |difference| above the two-sided 95% point of Student's t with 15 degrees of freedom.
+T15_975 = 2.131
 BASE = "realmet_L{g}_dt060_n032_p20000x16_h48_cuda_s42{tag}.json"
 VARIANTS = {
     "A5 baseline": ("a5", ""),
@@ -56,7 +58,7 @@ def load_variant(own: Path, a5: Path, where: str, tag: str) -> dict[str, dict]:
 
 def fmt(r: dict) -> str:
     s = f"{100 * r['rel']:+.2f}% ± {100 * r['se']:.2f}%"
-    return f"**{s}**" if abs(r["rel"]) > 2 * r["se"] else s
+    return f"**{s}**" if abs(r["rel"]) > T15_975 * r["se"] else s
 
 
 def variant_block(recs: dict[str, dict]) -> dict:
