@@ -206,3 +206,26 @@ sensitivity. **The free-troposphere closure does not explain the vertical-grid s
 Mace Head or Tacolneston by day** (measured at the 40/240 endpoints; 80 and 160 not run for
 this variant yet). At the stable night (TACn) the closure matters more (−0.5% to −0.7% on
 0–40 m) and its grid dependence carries part of the concentration difference (+0.29% ± 0.09%).
+
+## Variant (a): the closure's fields from the 40-level grid on every grid — the sensitivity stays
+
+*Measured.* Record `outputs/agents/A5A-GRID/records/realmet_L240_dt060_n032_p20000x16_h48_cuda_s42_ftref40.json`
+(the closure's stack built by the production method on the saved 40-level window of the same
+hour, 56 distinct reference windows used, interpolated linearly in height to the 240 levels;
+at 40 levels the variant is production by construction, so its 40-level point is the
+reproduction run). Wall 710 s, peak RSS 28.5 GiB. 40 against 240 levels, paired by member (16):
+
+| receptor / observable | production (A5) | (a) closure on 40 levels | (b) constant K |
+|---|---|---|---|
+| MHD / 0–40 m | +1.04% ± 0.05% | +1.04% ± 0.05% | +1.13% ± 0.07% |
+| MHD / 1–5 km | −1.90% ± 0.10% | −1.88% ± 0.09% | −2.03% ± 0.08% |
+| TACd / 0–40 m | +0.67% ± 0.05% | +0.72% ± 0.05% | +0.71% ± 0.05% |
+| TACd / concentration | +0.63% ± 0.05% | +0.68% ± 0.05% | +0.68% ± 0.05% |
+| TACn / 0–40 m | +0.23% ± 0.12% | +0.31% ± 0.12% | +0.38% ± 0.09% |
+| TACn / concentration | −0.24% ± 0.10% | −0.02% ± 0.10% | +0.05% ± 0.08% |
+| TACn / 1–5 km | −2.30% ± 0.14% | −1.84% ± 0.16% | −2.12% ± 0.16% |
+
+Both variants agree: at Mace Head and Tacolneston by day the grid sensitivity of the 0–40 m
+footprint and the concentration is unchanged when the free-troposphere turbulence is the same
+on every grid (*measured*). At the stable night the closure's grid dependence accounts for the
+(small) concentration difference, −0.24% → ~0 in both variants, and part of the 1–5 km layer.
