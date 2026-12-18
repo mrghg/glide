@@ -10,6 +10,7 @@ item2f: the steady case with the half kick, backward (first launch; its forward 
         without the half kick and were set aside); item2f_forward: the forward lines as rerun,
         with ``n_fine = n_substeps``.
 more_forward / more_steady: extra independent chunks of item 1's forward references.
+rz010: the receptor-height sweep extended to a surface inlet (0-20 m row), as item 2's rz*.
 """
 
 import json
@@ -91,7 +92,15 @@ def more_steady():
             yield _steady("forward", n, c)
 
 
-SETS = {"item2d": item2d, "item2e": item2e, "item2f": item2f,
+def rz010():
+    for chunk in range(4):
+        for n in (32, 128):
+            yield dict(name=f"rz010_n{n:03d}_c{chunk}", column="night:12", direction="backward",
+                       hours=12.0, n_particles=25_000, seed=3, z_lo=0.0, z_hi=20.0,
+                       target_lo=0.0, target_hi=40.0, n_substeps=n, chunk=chunk, n_fine=128)  # fmt: skip
+
+
+SETS = {"rz010": rz010, "item2d": item2d, "item2e": item2e, "item2f": item2f,
         "item2f_forward": lambda: item2f(forward_fixed=True), "more_forward": more_forward,
         "more_steady": more_steady}  # fmt: skip
 
