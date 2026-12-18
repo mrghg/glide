@@ -43,8 +43,9 @@ ENTRY_CHUNK = 1 << 18  # entries per Zarr chunk along ``entry`` (1 MB of float32
 def write_sparse_footprints(dense_path: str | Path, sparse_path: str | Path) -> dict[str, int]:
     """Convert a dense footprint store to the sparse layout; return size counts.
 
-    Memory stays at about one release's dense footprint plus one entry chunk,
-    whatever the number of releases: a first pass counts each release's non-zero
+    Memory stays at about one release's dense footprint (with particle subsets,
+    plus that release's K subset footprints) plus one entry chunk, whatever the
+    number of releases: a first pass counts each release's non-zero
     cells to fix ``release_offset``, the store is created at its final size, and
     a second pass buffers entries release by release and writes them out a whole
     number of chunks at a time (no read-modify-write of partial chunks).

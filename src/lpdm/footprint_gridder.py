@@ -99,9 +99,13 @@ class FootprintGridder:
         # misconfigured run fails with a clear message instead of OOM.
         bytes_per_element = torch.empty((), dtype=self.dtype).element_size()
         n_elements = int(n_releases) * int(n_time_bins) * n_z_bins * int(n_y) * int(n_x)
-        # The subset accumulator (task A7) is K more grids of the same size.
-        n_elements *= 1 + (int(n_subsets) if n_subsets is not None else 0)
         requested_bytes = n_elements * bytes_per_element
+        if n_subsets is not None:
+            # The subset accumulator (task A7) is K more grids of the same size, and
+            # the runtime makes a float32 copy of it on the device for the write
+            # (review M4). The footprint's own float32 copy is not counted, as
+            # before, so the cap is unchanged without subsets.
+            requested_bytes += int(n_subsets) * n_elements * (bytes_per_element + 4)
         env_cap = os.environ.get("LPDM_FOOTPRINT_MAX_GIB")
         cap_gib = float(env_cap) if env_cap else self.MAX_FOOTPRINT_GIB
         cap_bytes = int(cap_gib * (1024**3))
@@ -112,7 +116,7 @@ class FootprintGridder:
                 f"(shape (n_releases={n_releases}, n_time_bins={n_time_bins}, "
                 f"n_z={n_z_bins}, n_y={n_y}, n_x={n_x}), {self.dtype}"
                 + (
-                    f", plus {n_subsets} subset grids of that shape"
+                    f", plus {n_subsets} subset grids of that shape and their float32 copy"
                     if n_subsets is not None
                     else ""
                 )

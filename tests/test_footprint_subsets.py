@@ -40,7 +40,7 @@ import lpdm.release_generator as release_generator
 from lpdm.config import ConcreteRelease, ReleaseBatch, RunConfig
 from lpdm.footprint_gridder import FootprintGridder
 from lpdm.local_frame import DEGREES
-from lpdm.main import PreflightValidationError, _run
+from lpdm.main import PreflightValidationError, _run, _scheme_kwargs
 from lpdm.output_writer import OutputWriter
 from lpdm.release_generator import (
     generate_batch_particles,
@@ -53,6 +53,7 @@ from lpdm.sparse_footprint import (
     write_sparse_footprints,
 )
 from lpdm.subset_noise import linear_functional_noise
+from lpdm.turbulence import get_scheme
 from lpdm.turbulence.placeholder import PlaceholderConstantOU
 
 U32 = 2.0**-24  # unit roundoff of float32 (round to nearest)
@@ -229,11 +230,15 @@ def test_gridder_subsets_sum_to_the_unchanged_footprint() -> None:
 
 
 def test_gridder_size_cap_counts_the_subsets(monkeypatch) -> None:
-    # One grid is 2 x 3 x 2 x 5 x 6 float64 = 2880 B; with 9 subsets, 28,800 B.
+    # One grid is 2 x 3 x 2 x 5 x 6 = 360 cells, 2880 B in float64. With K = 2 the
+    # accumulators are 3 x 2880 = 8640 B, and the float32 copy the runtime makes
+    # of the subsets for the write adds 2 x 1440 = 2880 B (review M4): 11,520 B.
     monkeypatch.setenv("LPDM_FOOTPRINT_MAX_GIB", str(10_000 / 1024**3))
     _gridder()
     with pytest.raises(MemoryError, match="subset grids"):
-        _gridder(n_subsets=9, subset_idx=torch.zeros(4, dtype=torch.int64))
+        _gridder(n_subsets=2, subset_idx=torch.zeros(4, dtype=torch.int64))
+    monkeypatch.setenv("LPDM_FOOTPRINT_MAX_GIB", str(11_600 / 1024**3))
+    _gridder(n_subsets=2, subset_idx=torch.zeros(4, dtype=torch.int64))  # just above it
 
 
 # ---------------------------------------------------------------------------
@@ -320,6 +325,30 @@ def test_option_on_keeps_the_run_and_subsets_sum_to_it(
     _assert_subsets_sum_to_footprint(b)
     per_subset = b["footprint_subset"].sum(FP_DIMS).values
     assert np.all(per_subset > 0)
+
+
+def test_bit_rounded_store_keeps_the_footprint_and_bounds_the_subset_sum(tmp_path: Path) -> None:
+    """Review M1: with `footprint_keep_mantissa_bits = b` each stored value, in
+    `footprint` and in every subset, is rounded on its own to b mantissa bits
+    (relative error at most 2^-(b+1)), so the subsets sum to the footprint only
+    within 2^-(b+1) of the values, not 2^-24. What holds: the footprint is
+    bit-identical to the same bit-rounded run without subsets, and per cell
+    |sum_k S_k - F| <= 2^-(b+1) (sum_k S_k + F), plus the float64 order term."""
+
+    b = 9
+    off = _periodic(tmp_path / "off", footprint_keep_mantissa_bits=b, footprint_zstd_level=3)
+    on = _periodic(
+        tmp_path / "on", footprint_keep_mantissa_bits=b, footprint_zstd_level=3, footprint_subsets=4
+    )
+    _run(off, reader=_reader(off))
+    _run(on, reader=_reader(on))
+    a, d = _store(tmp_path / "off"), _store(tmp_path / "on")
+    np.testing.assert_array_equal(a["footprint"].values, d["footprint"].values)
+    sub = d["footprint_subset"].values.astype(np.float64)
+    fp = d["footprint"].values.astype(np.float64)
+    bound = 2.0 ** -(b + 1) * (sub.sum(axis=1) + fp) * (1 + 1e-6) + 1e-10 * fp
+    assert np.all(np.abs(sub.sum(axis=1) - fp) <= bound)
+    assert "2^-(b+1)" in d["footprint_subset"].attrs["subset_normalisation"]
 
 
 def test_samples_kind_with_a_height_range(tmp_path: Path) -> None:
@@ -565,3 +594,58 @@ def test_subset_standard_error_matches_the_scatter_of_independent_runs(
     lumped = [_stat_run(tmp_path / "lumped", 3000 + i) for i in range(8)]
     r2, lo2, _ = _variance_ratio(*_estimates(lumped))
     assert r2 < lo2, f"all-in-one-subset not detected: ratio {r2:.3f}"
+
+
+HANNA_CHANNELS = ("u", "v", "w", "blh", "sp", "t", "q", "ustar", "shf")
+
+
+def _hanna_run(tmp_path: Path, seed: int, k: int) -> xr.Dataset:
+    out = tmp_path / f"h{seed}"
+    cfg = _make_run_config(
+        output_uri=str(out),
+        n_particles=503,  # not a multiple of K: sizes 51 and 50
+        release_seed=seed,
+        n_time_bins=1,
+        simulation_length_seconds=3600,
+        release_duration_seconds=1800,
+    )
+    data = cfg.model_dump(mode="json")
+    data["output_grid"]["footprint_subsets"] = k
+    data["turbulence"]["scheme"] = "hanna_1982"
+    cfg = RunConfig.model_validate(data)
+    reader = AnalyticMetReader(
+        coverage_start=cfg.simulation.start_time - timedelta(seconds=3600 + 7200),
+        coverage_end=cfg.simulation.start_time + timedelta(seconds=1800 + 3600),
+        wind_fn=lambda _: (5.0, 1.0, 0.0),
+        channel_names=HANNA_CHANNELS,
+        q_kg_kg=0.004,
+    )
+    _run(cfg, reader=reader, scheme=get_scheme("hanna_1982", **_scheme_kwargs(cfg)))
+    return _store(out)
+
+
+def test_subset_standard_error_with_hanna_and_k_not_dividing_8(tmp_path: Path, monkeypatch) -> None:
+    """The same variance-ratio test with the production turbulence scheme (Hanna,
+    random start, horizontal turbulence) and K = 10, which does not divide 8.
+
+    On seeded CPU runs the first release shares its random stream with torch's
+    default generator, so the release times of particles j and j + 8 and their
+    starting velocities come from the same uniforms (review S1, pre-existing;
+    README "Particle-subset footprints"). With K = 10 such pairs fall in
+    different subsets. The coupling is argued to be small (the starting velocity
+    is forgotten within T_L), and this test is not expected to detect it: it
+    catches an error of the subset standard error above about 50%, at a
+    false-failure probability of 0.001 per choice of seeds. The seeds (4000 to
+    4029) were fixed before the test was first run and have not been changed."""
+
+    monkeypatch.setenv("GLIDE_STATIC_SUBSTEPS", "0")
+    k = 10
+    runs = [_hanna_run(tmp_path, 4000 + i, k) for i in range(30)]
+    np.testing.assert_array_equal(runs[0]["subset_n_particles"].values, [[51] * 3 + [50] * 7])
+    est, se = _estimates(runs)
+    m = est.size
+    with np.errstate(divide="ignore"):
+        r = float(np.var(est, ddof=1) / np.mean(se**2))
+    lo, hi = stats.f.ppf([ALPHA / 2, 1 - ALPHA / 2], m - 1, m * (k - 1))
+    print(f"Hanna K=10: variance ratio {r:.4g}, bounds [{lo:.3f}, {hi:.3f}]")
+    assert lo < r < hi, f"variance ratio {r:.3f} outside [{lo:.3f}, {hi:.3f}]"
