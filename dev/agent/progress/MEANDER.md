@@ -77,6 +77,27 @@
 - proposed follow-ups:
 - reference issues: none
 - incidents:
+  - **/home quota outage, 18 Dec 2026, about 09:22–09:28 UTC** (process; reported by the
+    coordinator and seen here as `Disk quota exceeded`). Another agent's met cache
+    (`outputs/agents/A5/metcache`, 71 GB) took the user's /home to its 101 GB limit, so every
+    write under /home failed, including this task's outputs, worktree and logs. I did not touch
+    that cache; its owner cleared it. Effect on this task, each checked afterwards:
+    - the GPU queue (`outputs/agents/MEANDER/mq_worker.sh`) lost its log writes and ended after
+      one job without running the rest. No partial output was left (`synthetic/main` did not
+      exist). The worker now stops at the first job that leaves no output; queue restarted 09:31.
+    - `real/jan15/2024-01-15_s1_stationary.json` was written at 09:21:51, one second after its
+      run's last log line and just before the outage. Validated rather than rerun: the run's
+      log ends normally, `run_metadata.json` says completed (2,160 steps, seed 1), the record
+      parses with 4 releases × 6 regions × 25 bins, and the ring sums recomputed from the kept
+      store (`real/jan15/run_2024-01-15_s1_stationary/footprints.zarr`) equal the record's exactly.
+    - the first full CPU suite run lost its report (`logs/cpu_suite_interrupted_by_quota.log`:
+      pytest INTERNALERROR on a failed flush, after 508 passed and 4 skipped); rerun from the
+      start (`logs/cpu_suite.log`).
+    - one edit of `run_real_pairs.py` failed with the quota error and left the file as it was
+      (checked: compiles, diff as intended); redone.
+    - no commit was made in the window (commits at 09:11 and 09:31); `git fsck` clean, branch
+      head equals origin's.
+    - no record written in the window is pooled without the check above.
 - question:
 - handled:
   - in-session: 2026-12-18 coordinator (operator's instruction "go ahead with the meander
