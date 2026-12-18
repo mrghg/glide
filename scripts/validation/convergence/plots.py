@@ -274,6 +274,7 @@ def vertical_levels(summary: dict, root: Path, tag: str) -> Path | None:
     order = [k for k in block["order"] if k != block["reference"]]
     n_lev = [block["n_levels"][k] for k in order]
     for ax, name in zip(axes[0], ("0–40 m", "concentration"), strict=True):
+        top = 0.0
         for site, (slot, mk) in SITE_STYLE.items():
             rows = {r["setting"]: r for r in block["table"][site][name]}
             e = np.array([rows[k]["vs_ref"]["rel"] for k in order])
@@ -288,12 +289,16 @@ def vertical_levels(summary: dict, root: Path, tag: str) -> Path | None:
                         if e[~stretched][0] < 0 else col, mew=1.6, ms=9)  # fmt: skip
             cv = rows["40"]["member_cv"]
             ax.plot([x.min(), x.max()], [SIG * cv] * 2, color=col, ls=(0, (1, 2)), lw=1)
+            top = max(top, float(np.abs(e).max()), SIG * cv)
             metrics[f"{site}_{name}_40_vs_finest"] = rows["40"]["vs_ref"]["rel"]
         ax.plot([], [], color=style.MUTED, ls=(0, (1, 2)), lw=1,
                 label="2 s.e. of one release of 20,000 particles (site's colour)")  # fmt: skip
         ax.fill_between([], [], [], color=style.MUTED, alpha=style.BAND_ALPHA, lw=0,
                         label="shaded: below 2 s.e. of this study's paired difference")  # fmt: skip
         ax.axvline(40, color=style.MUTED, lw=1, ls=":")
+        # the ladder's markers and the one-release lines are not drawn by `signed`, so the
+        # frame's limits would not count them
+        ax.__dict__.setdefault("_a5_values", []).append(top)
         ticks(ax, sorted(set(n_lev)))
         ax.set_xlabel(f"vertical levels to 15 km; reference {block['n_levels'][block['reference']]}"
                       "; default 40")  # fmt: skip
@@ -368,6 +373,7 @@ def particle_count(summary: dict, root: Path, tag: str) -> Path:
             a3.loglog(x, y, mk + "-", color=col, label=f"{labels[site]}: {_verdict(g)}")
             metrics[f"realmet_{site}_rate"] = g.get("slope")
         slope_line(a3, x, 1.7 * y[0], -0.5, "predicted: slope −½")
+        ticks(a3, [float(v) for v in x])
     a3.set_title("Real meteorology, 0–40 m")
     for ax in (a1, a2, a3):
         ax.set_xlabel("particles N")

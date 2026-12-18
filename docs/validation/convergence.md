@@ -77,16 +77,16 @@ The predicted receptor enhancement from the written footprint times an emission 
 | 900 | 480 | 1.875 | 16 M | 26.2870 ± 0.0282 | 26.4056 ± 0.0274 | **-0.45% ± 0.15%** | **-4.44% ± 0.12%** | +0.03 | **-3.80% ± 0.11%** |
 | 450 | 240 | 1.875 | 8 M | 27.2000 ± 0.0311 | 27.2769 ± 0.0299 | -0.28% ± 0.16% | **-1.03% ± 0.12%** | +0.34 | **-0.62% ± 0.12%** |
 | 300 | 160 | 1.875 | 16 M | 27.3568 ± 0.0183 | 27.3772 ± 0.0188 | -0.07% ± 0.10% | **-0.55% ± 0.08%** | +0.23 | **-0.26% ± 0.09%** |
-| 180 | 96 | 1.875 | 8 M | 27.4048 ± 0.0233 | 27.4435 ± 0.0243 | -0.14% ± 0.12% | **-0.28% ± 0.13%** | -0.03 | -0.02% ± 0.11% |
+| 180 | 96 | 1.875 | 16 M | 27.4288 ± 0.0199 | 27.4432 ± 0.0172 | -0.05% ± 0.10% | **-0.29% ± 0.09%** | +0.12 | -0.02% ± 0.09% |
 | 90 | 48 | 1.875 | 8 M | 27.4769 ± 0.0190 | 27.4274 ± 0.0230 | +0.18% ± 0.11% | -0.02% ± 0.09% | +0.38 | -0.07% ± 0.10% |
 | 60 | 32 | 1.875 | 16 M | 27.4957 ± 0.0199 | 27.4235 ± 0.0160 | **+0.26% ± 0.09%** | -0.04% ± 0.08% | +0.38 | -0.09% ± 0.08% |
 | 30 | 16 | 1.875 | 8 M | 27.5568 ± 0.0298 | 27.4530 ± 0.0225 | **+0.38% ± 0.14%** | +0.27% ± 0.14% | +0.02 | +0.02% ± 0.10% |
 | 15 | 8 | 1.875 | 16 M | 27.5076 ± 0.0172 | 27.4478 ± 0.0158 | **+0.22% ± 0.09%** | reference | — | reference |
 
-- Backward prediction against the finest Δt: predicted rate 1 (allowed 0.75 to 1.25); fitted **+1.95 ± 0.10** over 4 points (900, 450, 300, 180): **fail**.
-  Not graded: fitting c·(Δt^p − 15^p) over the same points, which allows for the finite reference, gives p = +1.97 ± 0.11; fitting a first- and a second-order term together over all 7 points gives -0.007% ± 0.019% per 60 s (first order) and -0.019% ± 0.001% per (60 s)² (second order), χ² 5.4 on 5 degrees of freedom.
+- Backward prediction against the finest Δt: predicted rate 1 (allowed 0.75 to 1.25); fitted **+1.92 ± 0.11** over 4 points (900, 450, 300, 180): **fail**.
+  Not graded: fitting c·(Δt^p − 15^p) over the same points, which allows for the finite reference, gives p = +1.95 ± 0.10; fitting a first- and a second-order term together over all 7 points gives -0.011% ± 0.018% per 60 s (first order) and -0.019% ± 0.001% per (60 s)² (second order), χ² 6.0 on 5 degrees of freedom.
 - Forward tracer against the finest Δt (not the model's product; reported): predicted rate 1 (allowed 0.75 to 1.25); fitted **+2.54 ± 0.21** over 3 points (900, 450, 300): **fail**.
-- Reciprocity gap (B − F)/F against Δt, not graded: a straight line gives +0.24% ± 0.05% at Δt → 0 and -0.05% ± 0.01% per 60 s (χ² 6.8 on 6 d.o.f.; a line in Δt² instead: χ² 15.2).
+- Reciprocity gap (B − F)/F against Δt, not graded: a straight line gives +0.24% ± 0.05% at Δt → 0 and -0.05% ± 0.01% per 60 s (χ² 5.5 on 6 d.o.f.; a line in Δt² instead: χ² 13.9).
 
 **Sub-step count held at 32 (the sub-step length follows Δt).**
 
@@ -123,15 +123,15 @@ The steady enhancement at an elevated receptor downwind of a deepening boundary 
 | Δt (s) | sub-steps | sub-step (s) | backward particles | backward (ppb) | forward (ppb) | (B − F)/F | backward against finest Δt, paired | r | forward against finest Δt |
 |---|---|---|---|---|---|---|---|---|---|
 | 180 | 96 | 1.875 | 16 M | 32.7961 ± 0.0188 | 34.2431 ± 0.0382 | **-4.23% ± 0.12%** | **-2.25% ± 0.07%** | +0.49 | **+0.84% ± 0.13%** |
-| 90 | 48 | 1.875 | 8 M | 33.2441 ± 0.0322 | 34.1129 ± 0.0395 | **-2.55% ± 0.15%** | **-0.87% ± 0.16%** | -0.72 | **+0.45% ± 0.14%** |
+| 90 | 48 | 1.875 | 16 M | 33.2419 ± 0.0234 | 34.1116 ± 0.0279 | **-2.55% ± 0.11%** | **-0.92% ± 0.10%** | +0.01 | **+0.45% ± 0.11%** |
 | 60 | 32 | 1.875 | 16 M | 33.3707 ± 0.0272 | 34.0375 ± 0.0260 | **-1.96% ± 0.11%** | **-0.54% ± 0.09%** | +0.31 | **+0.23% ± 0.10%** |
 | 30 | 16 | 1.875 | 16 M | 33.4851 ± 0.0204 | 33.9529 ± 0.0245 | **-1.38% ± 0.09%** | -0.19% ± 0.10% | -0.12 | -0.02% ± 0.10% |
 | 15 | 8 | 1.875 | 16 M | 33.5503 ± 0.0260 | 33.9590 ± 0.0242 | **-1.20% ± 0.10%** | reference | — | reference |
 
-- Backward prediction against the finest Δt: predicted rate 1 (allowed 0.75 to 1.25); fitted **+1.32 ± 0.14** over 3 points (180, 90, 60): **fail** (the slope's uncertainty spans the bound).
-  Not graded: fitting c·(Δt^p − 15^p) over the same points, which allows for the finite reference, gives p = +1.19 ± 0.17; fitting a first- and a second-order term together over all 4 points gives -0.628% ± 0.156% per 60 s (first order) and -0.058% ± 0.050% per (60 s)² (second order), χ² 0.1 on 2 degrees of freedom.
-- Forward tracer against the finest Δt (not the model's product; reported): predicted rate 1 (allowed 0.75 to 1.25); fitted **+1.05 ± 0.35** over 3 points (180, 90, 60): **pass**.
-- Reciprocity gap (B − F)/F against Δt, not graded: a straight line gives -0.86% ± 0.08% at Δt → 0 and -1.12% ± 0.05% per 60 s (χ² 0.6 on 3 d.o.f.; a line in Δt² instead: χ² 18.8).
+- Backward prediction against the finest Δt: predicted rate 1 (allowed 0.75 to 1.25); fitted **+1.30 ± 0.12** over 3 points (180, 90, 60): **fail** (the slope's uncertainty spans the bound).
+  Not graded: fitting c·(Δt^p − 15^p) over the same points, which allows for the finite reference, gives p = +1.17 ± 0.14; fitting a first- and a second-order term together over all 4 points gives -0.651% ± 0.132% per 60 s (first order) and -0.051% ± 0.043% per (60 s)² (second order), χ² 0.0 on 2 degrees of freedom.
+- Forward tracer against the finest Δt (not the model's product; reported): predicted rate 1 (allowed 0.75 to 1.25); fitted **+1.03 ± 0.33** over 3 points (180, 90, 60): **pass**.
+- Reciprocity gap (B − F)/F against Δt, not graded: a straight line gives -0.86% ± 0.07% at Δt → 0 and -1.12% ± 0.05% per 60 s (χ² 0.6 on 3 d.o.f.; a line in Δt² instead: χ² 25.9).
 
 **Sub-step count held at 32 (the sub-step length follows Δt).**
 
@@ -166,15 +166,15 @@ The steady enhancement at an elevated receptor downwind of a deepening boundary 
 | Δt (s) | sub-steps | sub-step (s) | backward particles | backward (ppb) | forward (ppb) | (B − F)/F | backward against finest Δt, paired | r | forward against finest Δt |
 |---|---|---|---|---|---|---|---|---|---|
 | 180 | 96 | 1.875 | 16 M | 5.2420 ± 0.0067 | 5.3562 ± 0.0109 | **-2.13% ± 0.23%** | +0.25% ± 0.14% | +0.12 | +0.16% ± 0.24% |
-| 90 | 48 | 1.875 | 8 M | 5.2444 ± 0.0075 | 5.3428 ± 0.0113 | **-1.84% ± 0.25%** | +0.21% ± 0.20% | -0.43 | -0.09% ± 0.25% |
+| 90 | 48 | 1.875 | 16 M | 5.2410 ± 0.0045 | 5.3444 ± 0.0080 | **-1.93% ± 0.17%** | **+0.23% ± 0.11%** | +0.12 | -0.06% ± 0.20% |
 | 60 | 32 | 1.875 | 16 M | 5.2326 ± 0.0064 | 5.3459 ± 0.0074 | **-2.12% ± 0.18%** | +0.07% ± 0.11% | +0.43 | -0.03% ± 0.19% |
 | 30 | 16 | 1.875 | 16 M | 5.2306 ± 0.0070 | 5.3358 ± 0.0070 | **-1.97% ± 0.18%** | +0.03% ± 0.12% | +0.44 | -0.22% ± 0.18% |
 | 15 | 8 | 1.875 | 16 M | 5.2291 ± 0.0039 | 5.3475 ± 0.0069 | **-2.21% ± 0.15%** | reference | — | reference |
 
-- Backward prediction against the finest Δt: predicted rate 1; **cannot be evaluated** (0 point(s) above the particle noise; a rate needs 3).
-  Not graded: fitting a first- and a second-order term together over all 4 points gives +0.142% ± 0.194% per 60 s (first order) and -0.016% ± 0.065% per (60 s)² (second order), χ² 0.2 on 2 degrees of freedom.
+- Backward prediction against the finest Δt: predicted rate 1; **cannot be evaluated** (1 point(s) above the particle noise; a rate needs 3).
+  Not graded: fitting a first- and a second-order term together over all 4 points gives +0.206% ± 0.151% per 60 s (first order) and -0.035% ± 0.054% per (60 s)² (second order), χ² 0.5 on 2 degrees of freedom.
 - Forward tracer against the finest Δt (not the model's product; reported): predicted rate 1; **cannot be evaluated** (0 point(s) above the particle noise; a rate needs 3).
-- Reciprocity gap (B − F)/F against Δt, not graded: a straight line gives -2.12% ± 0.12% at Δt → 0 and +0.03% ± 0.10% per 60 s (χ² 2.1 on 3 d.o.f.; a line in Δt² instead: χ² 2.1).
+- Reciprocity gap (B − F)/F against Δt, not graded: a straight line gives -2.11% ± 0.12% at Δt → 0 and +0.03% ± 0.09% per 60 s (χ² 1.9 on 3 d.o.f.; a line in Δt² instead: χ² 2.0).
 
 **Sub-step count held at 32 (the sub-step length follows Δt).**
 
@@ -346,6 +346,7 @@ Real meteorology (ERA5 model levels, January 2024), the grid the meteorology is 
 | 80 | 80 | 14 | 34 | 16 | 39 | 97 | 301 |
 | 120 | 120 | 16 | 45 | 13 | 26 | 60 | 173 |
 | 160 | 160 | 17 | 53 | 12 | 21 | 44 | 122 |
+| 240 | 240 | 18 | 66 | 11 | 16 | 29 | 72 |
 | *ERA5 model levels* | 75 (of 137) | 8 | 20 | 27 | 63 | 135 | 278 |
 
 The last row is the meteorology itself (heights of ERA5's model levels above the surface at the grid point nearest Mace Head, from the store's geopotential). The 40-level grid is finer than ERA5 below about 300 m and coarser above; from 80 levels the grid is as fine as ERA5, or finer, everywhere below 5 km.
@@ -403,14 +404,16 @@ The last row is the meteorology itself (heights of ERA5's model levels above the
 
 **Each stretched grid against the next finer one** (paired by member): where these are above the noise, refining the grid is still changing the answer.
 
-| observable | 40 → 60 | 60 → 80 | 80 → 120 | 120 → 160 |
-|---|---|---|---|---|
-| MHD / 0–40 m | +0.01% ± 0.05% | **+0.10% ± 0.04%** | **+0.21% ± 0.05%** | **+0.32% ± 0.06%** |
-| MHD / concentration | +0.01% ± 0.05% | **+0.10% ± 0.04%** | **+0.21% ± 0.05%** | **+0.32% ± 0.06%** |
-| TACd / 0–40 m | **+0.19% ± 0.06%** | **+0.13% ± 0.05%** | +0.05% ± 0.05% | **+0.12% ± 0.04%** |
-| TACd / concentration | **+0.18% ± 0.05%** | **+0.12% ± 0.04%** | +0.04% ± 0.05% | **+0.12% ± 0.04%** |
-| TACn / 0–40 m | -0.22% ± 0.13% | +0.12% ± 0.11% | **+0.19% ± 0.09%** | **+0.15% ± 0.05%** |
-| TACn / concentration | **-0.30% ± 0.11%** | +0.09% ± 0.10% | +0.04% ± 0.08% | +0.05% ± 0.06% |
+| observable | 40 → 60 | 60 → 80 | 80 → 120 | 120 → 160 | 160 → 240 (added) |
+|---|---|---|---|---|---|
+| MHD / 0–40 m | +0.01% ± 0.05% | **+0.10% ± 0.04%** | **+0.21% ± 0.05%** | **+0.32% ± 0.06%** | **+0.40% ± 0.05%** |
+| MHD / concentration | +0.01% ± 0.05% | **+0.10% ± 0.04%** | **+0.21% ± 0.05%** | **+0.32% ± 0.06%** | **+0.40% ± 0.05%** |
+| TACd / 0–40 m | **+0.19% ± 0.06%** | **+0.13% ± 0.05%** | +0.05% ± 0.05% | **+0.12% ± 0.04%** | **+0.17% ± 0.03%** |
+| TACd / concentration | **+0.18% ± 0.05%** | **+0.12% ± 0.04%** | +0.04% ± 0.05% | **+0.12% ± 0.04%** | **+0.17% ± 0.03%** |
+| TACn / 0–40 m | -0.22% ± 0.13% | +0.12% ± 0.11% | **+0.19% ± 0.09%** | **+0.15% ± 0.05%** | -0.01% ± 0.08% |
+| TACn / concentration | **-0.30% ± 0.11%** | +0.09% ± 0.10% | +0.04% ± 0.08% | +0.05% ± 0.06% | **-0.13% ± 0.06%** |
+
+The 240-level grid was added after the designed sweep (to 160 levels) had been seen, because the steps above were not shrinking; the tables and grades of this section keep the designed sweep. The 40-level default against 240 levels, paired: MHD / 0–40 m: **+1.04% ± 0.05%**; MHD / concentration: **+1.04% ± 0.05%**; TACd / 0–40 m: **+0.67% ± 0.05%**; TACd / concentration: **+0.63% ± 0.05%**; TACn / 0–40 m: +0.23% ± 0.12%; TACn / concentration: **-0.24% ± 0.10%**.
 
 Grades (no rate is graded for this setting):
 
@@ -459,21 +462,21 @@ Each member of a run is one independent backward release of N particles. Referen
 
 ### Real meteorology
 
-Members of 1,250, 5,000 particles against the mean of the members of the 20,000-particle run.
+Members of 1,250, 5,000, 20,000 particles against the mean of the members of the 80,000-particle run.
 
-- Mace Head 10 m, 13 UTC, 0–40 m: RMS error 1,250: 1.62%, 5,000: 0.96% (reference: 320,000 particles, ± 0.09%).
-- Mace Head 10 m, 13 UTC, concentration: RMS error 1,250: 1.62%, 5,000: 0.96% (reference: 320,000 particles, ± 0.09%).
-- Tacolneston 185 m, 13 UTC, 0–40 m: RMS error 1,250: 1.89%, 5,000: 0.73% (reference: 320,000 particles, ± 0.09%).
-- Tacolneston 185 m, 13 UTC, concentration: RMS error 1,250: 1.92%, 5,000: 0.73% (reference: 320,000 particles, ± 0.09%).
-- Tacolneston 185 m, 06 UTC (stable), 0–40 m: RMS error 1,250: 2.80%, 5,000: 1.43% (reference: 320,000 particles, ± 0.15%).
-- Tacolneston 185 m, 06 UTC (stable), concentration: RMS error 1,250: 4.03%, 5,000: 1.81% (reference: 320,000 particles, ± 0.17%).
+- Mace Head 10 m, 13 UTC, 0–40 m: RMS error 1,250: 1.55%, 5,000: 0.93%, 20,000: 0.37% (reference: 1,280,000 particles, ± 0.04%).
+- Mace Head 10 m, 13 UTC, concentration: RMS error 1,250: 1.55%, 5,000: 0.93%, 20,000: 0.37% (reference: 1,280,000 particles, ± 0.04%).
+- Tacolneston 185 m, 13 UTC, 0–40 m: RMS error 1,250: 1.89%, 5,000: 0.73%, 20,000: 0.36% (reference: 1,280,000 particles, ± 0.04%).
+- Tacolneston 185 m, 13 UTC, concentration: RMS error 1,250: 1.92%, 5,000: 0.73%, 20,000: 0.36% (reference: 1,280,000 particles, ± 0.05%).
+- Tacolneston 185 m, 06 UTC (stable), 0–40 m: RMS error 1,250: 2.86%, 5,000: 1.53%, 20,000: 0.66% (reference: 1,280,000 particles, ± 0.10%).
+- Tacolneston 185 m, 06 UTC (stable), concentration: RMS error 1,250: 4.05%, 5,000: 1.92%, 20,000: 0.71% (reference: 1,280,000 particles, ± 0.11%).
 
-- MHD / 0–40 m: predicted rate -0.5; **cannot be evaluated** (2 point(s) above the particle noise; a rate needs 3).
-- MHD / concentration: predicted rate -0.5; **cannot be evaluated** (2 point(s) above the particle noise; a rate needs 3).
-- TACd / 0–40 m: predicted rate -0.5; **cannot be evaluated** (2 point(s) above the particle noise; a rate needs 3).
-- TACd / concentration: predicted rate -0.5; **cannot be evaluated** (2 point(s) above the particle noise; a rate needs 3).
-- TACn / 0–40 m: predicted rate -0.5; **cannot be evaluated** (2 point(s) above the particle noise; a rate needs 3).
-- TACn / concentration: predicted rate -0.5; **cannot be evaluated** (2 point(s) above the particle noise; a rate needs 3).
+- MHD / 0–40 m: predicted rate -0.5 (allowed -0.625 to -0.375); fitted **-0.52 ± 0.09** over 3 points (1250, 5000, 20000): **pass**.
+- MHD / concentration: predicted rate -0.5 (allowed -0.625 to -0.375); fitted **-0.52 ± 0.09** over 3 points (1250, 5000, 20000): **pass**.
+- TACd / 0–40 m: predicted rate -0.5 (allowed -0.625 to -0.375); fitted **-0.60 ± 0.09** over 3 points (1250, 5000, 20000): **pass**.
+- TACd / concentration: predicted rate -0.5 (allowed -0.625 to -0.375); fitted **-0.60 ± 0.09** over 3 points (1250, 5000, 20000): **pass**.
+- TACn / 0–40 m: predicted rate -0.5 (allowed -0.625 to -0.375); fitted **-0.53 ± 0.09** over 3 points (1250, 5000, 20000): **pass**.
+- TACn / concentration: predicted rate -0.5 (allowed -0.625 to -0.375); fitted **-0.628 ± 0.090** over 3 points (1250, 5000, 20000): **fail** (the slope's uncertainty spans the bound).
 
 ## 4. The sub-step count (decided in decision 0027; cited)
 
@@ -524,6 +527,7 @@ Grade (no rate is graded for this setting):
 | real met, 48 h (0.96 M particles) | 60 | 32 | 80 | 0 | 0.062 | 0 | 0.129 |
 | real met, 48 h (0.96 M particles) | 60 | 32 | 120 | 0 | 0.062 | 0 | 0.133 |
 | real met, 48 h (0.96 M particles) | 60 | 32 | 160 | 0 | 0.062 | 0 | 0.135 |
+| real met, 48 h (0.96 M particles) | 60 | 32 | 240 | 0 | 0.062 | 0 | 0.136 |
 | real met, 24 h (0.96 M particles) | 300 | 32 | 40 | 0 | 0.312 | 0.0088 | 0.642 |
 | real met, 24 h (0.96 M particles) | 300 | 160 | 40 | 0 | 0.062 | 0 | 0.127 |
 | real met, 24 h (0.96 M particles) | 120 | 32 | 40 | 0 | 0.125 | 0 | 0.254 |
@@ -531,6 +535,7 @@ Grade (no rate is graded for this setting):
 | real met, 24 h (0.06 M particles) | 60 | 32 | 40 | 0 | 0.062 | 0 | 0.125 |
 | real met, 24 h (0.24 M particles) | 60 | 32 | 40 | 0 | 0.062 | 0 | 0.128 |
 | real met, 24 h (0.96 M particles) | 60 | 32 | 40 | 0 | 0.062 | 0 | 0.128 |
+| real met, 24 h (3.84 M particles) | 60 | 32 | 40 | 0 | 0.062 | 0 | 0.128 |
 | real met, 24 h (0.96 M particles) | 30 | 16 | 40 | 0 | 0.062 | 0 | 0.127 |
 | real met, 24 h (0.96 M particles) | 30 | 32 | 40 | 0 | 0.031 | 0 | 0.064 |
 
@@ -546,6 +551,7 @@ Eager GPU runs (no `torch.compile`) on one GH200, the met windows read from this
 | 80 (80) | 48 | 60 | 32 | 0.96 M | 3360 | 1106 | 11.6 | 2.5 |
 | 120 (120) | 48 | 60 | 32 | 0.96 M | 3360 | 1065 | 15.4 | 3.2 |
 | 160 (160) | 48 | 60 | 32 | 0.96 M | 3360 | 1098 | 21.1 | 4.4 |
+| 240 (240) | 48 | 60 | 32 | 0.96 M | 3360 | 1103 | 29.5 | 5.3 |
 | 40 (40) | 24 | 300 | 32 | 0.96 M | 384 | 102 | 6.4 | 1.3 |
 | 40 (40) | 24 | 300 | 160 | 0.96 M | 384 | 407 | 6.1 | 1.3 |
 | 40 (40) | 24 | 120 | 32 | 0.96 M | 960 | 233 | 6.5 | 1.3 |
@@ -553,12 +559,13 @@ Eager GPU runs (no `torch.compile`) on one GH200, the met windows read from this
 | 40 (40) | 24 | 60 | 32 | 0.06 M | 1920 | 436 | 6.4 | 1.0 |
 | 40 (40) | 24 | 60 | 32 | 0.24 M | 1920 | 438 | 6.1 | 1.0 |
 | 40 (40) | 24 | 60 | 32 | 0.96 M | 1920 | 481 | 6.3 | 1.3 |
+| 40 (40) | 24 | 60 | 32 | 3.84 M | 1920 | 890 | 6.2 | 3.1 |
 | 40 (40) | 24 | 30 | 16 | 0.96 M | 3840 | 636 | 6.2 | 1.4 |
 | 40 (40) | 24 | 30 | 32 | 0.96 M | 3840 | 1214 | 6.3 | 1.4 |
 
 ## Provenance
 
-- 244 run records; model source tree `src/lpdm` b8835ced5dbdd1c0978405fbea0044633ea885d7 (commits 509141b68e, 515a151aa6, 5362a6af91, 65daa759d8, c2a6f4bf47, dfdc2e1adf, e32e522efc, ecd448543b, f3569d9b1a; the branch does not change `src/`). Each record holds its configuration hash, seeds, device and settings.
+- 248 run records; model source tree `src/lpdm` b8835ced5dbdd1c0978405fbea0044633ea885d7 (commits 3f33ddc403, 509141b68e, 515a151aa6, 5362a6af91, 65daa759d8, c2a6f4bf47, dfdc2e1adf, e32e522efc, ecd448543b, f3569d9b1a; the branch does not change `src/`). Each record holds its configuration hash, seeds, device and settings.
 - Regenerate: `PYTHONPATH=src python scripts/validation/convergence/analyse.py outputs/agents/A5/records --rerun-pulse outputs/agents/RERUN/pulse`, then `scripts/validation/convergence/plots.py`.
 
 <!-- figures:start -->
