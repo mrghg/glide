@@ -5,7 +5,8 @@ error against each numerical setting as it is refined, and says the results set
 the v1 defaults. Task A5 (18 Dec 2026, PR #98) measured it for the outer time
 step, the vertical grid and the particle count, on the model source of `main`
 at c6a7634; the sub-step count was decided in
-[0027](0027-fixed-substep-count.md) and is cited. Every number below is in
+[0027](0027-fixed-substep-count.md) and was to be cited only. Every number
+below is in
 [docs/validation/convergence.md](../../docs/validation/convergence.md), which is
 generated from the run records; the order of the stepping scheme was written
 down from the code before any time-step sweep
@@ -15,63 +16,92 @@ the code has no default for either), 32 sub-steps (0027), 40 stretched levels
 to 15 km ([0017](0017-model-levels-default.md)).
 
 **Decision (proposed, for Matt's review; this task changes no default).**
-Keep all four for v1. The study gives no reason to change the time step, the
-sub-step count or the particle count. It does not show the vertical grid to be
-converged, and says so below; it also gives no finer grid that is.
+
+- Keep the 60 s outer step and 20,000 particles per release. The study gives no
+  reason to change either.
+- Keep 40 levels for v1, on the record that the vertical grid is **not shown
+  to be converged**: the study found no finer grid that is.
+- **Reopen the sub-step count before the physics freeze.** It was decided on
+  the emission pulse (32 against 128 sub-steps: −1.0%). On real meteorology the
+  same halving of the sub-step changes the surface footprint of a stable
+  night-time receptor by more than that and in the other direction (item 2).
+  This study was not asked to settle the count and does not; it shows that the
+  evidence 0027 rests on does not cover that regime.
 
 **Rationale, setting by setting.** *Measured* unless a line says otherwise;
-± is one standard error.
+± is one standard error; "above the noise" means more than 2 standard errors.
 
-1. **Outer time step: 60 s.**
-   - With the sub-step length held at 1.875 s, the emission pulse's predicted
-     enhancement at 60 s is +0.10% ± 0.11% from its value at 15 s, and stays
-     within 0.5% up to 300 s (−0.44% ± 0.14%); at 900 s it is −4.3%. The
-     horizontal-h case (an elevated receptor downwind of a deepening boundary
-     layer, the hardest reciprocity case) is −0.45% ± 0.17% at 60 s against
-     15 s, upwind patch, and −2.2% at 180 s.
-   - The backward prediction against the forward tracer at the same setting
-     (the reciprocity gap) on the horizontal-h upwind patch is linear in the
-     step: −1.10% ± 0.07% per 60 s with the sub-step length held, and −1.91% ±
-     0.08% per 60 s with the count held at 32, where it extrapolates to
-     −0.09% ± 0.13% at a zero step. So of the −1.9% gap at the shipped 60 s
-     and 32 sub-steps, about half comes from the outer step and half from the
-     sub-step, and both vanish under refinement.
-   - The stated order of the scheme was 1. The pulse at a fixed sub-step length
-     measures 1.98 ± 0.14: a fail of the plan's grade (0.75 to 1.25), because
-     the statement was wrong for that case, not because the error is large.
-     *Argued, not checked numerically:* advection followed by turbulence is the
-     symmetric (second-order) splitting shifted by half a step of advection at
-     the two ends of a path, so the first-order term is an offset of U·Δt/2
-     between the wind and the turbulence columns. It matters where the
-     turbulence changes along the wind (the horizontal-h case, where the gap is
-     linear in the step) and cancels where it does not (the pulse).
-   - With the count held at 32 (what a user gets who changes `dt_seconds`
-     alone) the pulse is −0.91% ± 0.14% at 60 s against 15 s and −8.5% at
-     300 s: the sub-step, not the outer step, is what limits a longer step.
-     A longer outer step is therefore usable only with the sub-step length kept
-     (n = Δt / 1.875 s), which costs the same number of sub-steps.
-   - Real meteorology: see the results page (24-hour runs, 30 to 300 s).
-2. **Sub-step count: 32** (decision 0027, cited; not rerun). Task RERUN's
-   emission-pulse study: 32 against 128 sub-steps is −1.00% ± 0.15%, and 32
-   against 64 is −0.64% ± 0.23%. This study's own sweep reproduces it from
-   another direction: at 32 sub-steps, a 15 s step (sub-step 0.47 s, that of
-   128 sub-steps at 60 s) against 60 s differs by −0.91% ± 0.14%. Under the
-   plan's rule the default fails against this study's noise and passes against
-   the noise of one production release (± 2.0% for 20,000 particles); the
-   exceedance counters are zero in the boundary layer at every sweep point.
+1. **Outer time step: 60 s.** With the sub-step length held at 1.875 s
+   (n = Δt / 1.875 s), so that only the outer step changes:
+   - *Real meteorology* (24 h back, 3 receptors × 16 releases of 20,000
+     particles): the 0–40 m footprint at 60 s against 30 s differs by
+     −0.04% ± 0.13% (Mace Head, 10 m), −0.13% ± 0.11% (Tacolneston 185 m, day)
+     and −0.11% ± 0.24% (Tacolneston, a stable night): nothing above the noise.
+     At 300 s it is +0.27%, −0.46% and −1.8%.
+   - *Emission pulse*: 60 s against 15 s is −0.04% ± 0.08%; 300 s is
+     −0.55% ± 0.08%; 900 s is −4.4%.
+   - *Horizontal change in h* (an elevated receptor downwind of a deepening
+     boundary layer, the hardest reciprocity case), upwind patch: 60 s against
+     15 s is −0.54% ± 0.09%, and 180 s is −2.3%. The backward prediction
+     against the forward tracer at the same setting (the reciprocity gap) is a
+     straight line in the step: −1.12% ± 0.05% per 60 s, reaching
+     −0.86% ± 0.08% at a zero step, which is the sub-step's share (with the
+     count held at 32 instead, the line reaches −0.10% ± 0.09% at zero). On the
+     downwind patch the step has no effect above the noise.
+   - *The stated order of the scheme was 1; the plan's grade fails.* The pulse
+     measures 1.95 ± 0.10 (allowed 0.75 to 1.25), with a first-order
+     coefficient of −0.007% ± 0.019% per 60 s: second order. The statement was
+     wrong for that case, not the scheme: the first-order terms it listed need
+     turbulence that changes along the wind, and the pulse's meteorology is
+     horizontally uniform (*argued*). The horizontal-h case, which has such a
+     change, measures 1.32 ± 0.14 against the finest step and 1.19 ± 0.17 when
+     the finite reference is allowed for: first order within its uncertainty,
+     but a fail as the rule is written. On real meteorology no rate can be
+     evaluated (fewer than three steps above the noise).
+2. **Sub-step count: 32 (decision 0027), which this study puts in question.**
+   - What 0027 rests on (cited; not rerun): on the emission pulse, 32 against
+     128 sub-steps is −1.00% ± 0.15%. This study's sweep with the count held at
+     32 reproduces it from another direction: a 60 s step against a 15 s one
+     (sub-step 1.875 s against 0.47 s) is −0.91% ± 0.14%.
+   - What is new: *on real meteorology the sub-step length is the largest
+     numerical error found, and at the stable night-time receptor it has the
+     other sign.* At a 30 s outer step, 32 sub-steps (0.94 s) against 16
+     (1.875 s, the default length) changes the 0–40 m footprint by
+     +0.22% ± 0.11% and +0.15% ± 0.11% at the two daytime receptors and by
+     **−1.73% ± 0.19%** at Tacolneston 185 m at 06 UTC (boundary layer 130 to
+     170 m deep, below the inlet); the same receptor's concentration from a
+     fixed emission map changes by −2.4% ± 0.3%. The dependence there is close
+     to linear in the sub-step: against 1.875 s, a 3.75 s sub-step is
+     +4.1% ± 0.3% and a 9.4 s one +16.6% ± 0.3%, that is about 2% of surface
+     footprint per 1.875 s. One production release has a standard error of
+     0.6% in that footprint, so the change from halving the default sub-step is
+     above the noise of a single release.
+   - SUBSTEP12
+   - `runtime.substep_exceedance` does not see it: at the default the fraction
+     of sub-steps longer than 0.5 T_Lw is zero in the boundary layer and in the
+     free troposphere at every receptor (largest ratio 0.13). The counter
+     guards the ratio of the sub-step to the Lagrangian time scale, and this
+     error is not of that kind. *Not diagnosed.* The receptor sits just above a
+     shallow stable boundary layer, so the treatment of the boundary-layer top
+     within a sub-step is the first place to look (*argued*).
+   - Under the plan's rule the pulse result fails against this study's noise
+     and passes against the noise of one production release (± 2.0% on the
+     pulse at 20,000 particles).
 3. **Vertical grid: 40 levels, not shown to be converged.** On real
-   meteorology (48 h back, 3 receptors × 16 releases of 20,000 particles,
-   members and noise shared across grids) the 0–40 m footprint at 40 levels is
-   above its value at 160 levels by +0.64% ± 0.04% (Mace Head, 10 m inlet),
-   +0.50% ± 0.05% (Tacolneston, 185 m, day) and +0.24% ± 0.10% (Tacolneston, a
-   stable night). At Mace Head the change from each grid to the next finer one
-   grows instead of shrinking: +0.01%, +0.10%, +0.21% and +0.32% (± 0.05%) for
-   40 → 60 → 80 → 120 → 160. The finest grid is therefore not a converged
-   reference, and the default's error is not bounded by this sweep.
+   meteorology (48 h back, members and noise shared across grids) the 0–40 m
+   footprint at 40 levels is above its value at 160 levels by +0.64% ± 0.04%
+   (Mace Head), +0.50% ± 0.05% (Tacolneston, day) and +0.24% ± 0.10%
+   (Tacolneston, stable night). At Mace Head the change from each grid to the
+   next finer one grows instead of shrinking: +0.01%, +0.10%, +0.21% and
+   +0.32% (± 0.05%) for 40 → 60 → 80 → 120 → 160. The finest grid is therefore
+   not a converged reference, and the default's error is not bounded by this
+   sweep. LEVELS240
    - Under the plan's rule the default fails against this study's noise at all
      three receptors, and against the noise of one production release (2
      standard errors: 0.56%) at Mace Head; it passes that reading at
      Tacolneston.
+   - The 23-level ladder that was the default before task A01 differs more:
+     +1.5% and +1.7% at Tacolneston against 160 levels (+0.50% at Mace Head).
    - *Argued, not measured:* the grids differ little near the ground (10 m
      first layer in all; 23 m against 12 m spacing at 100 m) and most aloft
      (212 m against 44 m at 1.5 km). ERA5's own model levels are 135 m apart
@@ -82,7 +112,7 @@ converged, and says so below; it also gives no finer grid that is.
      what the model computes from differences between grid levels, of which the
      gradient-Richardson closure of the free troposphere is the obvious
      candidate (a finer grid finds thinner layers below the critical Richardson
-     number). The footprint moves accordingly: with 120 and 160 levels, 0.2% to
+     number). The footprint moves accordingly: from 40 to 160 levels, 0.3% to
      1.7% more residence lies between 1 and 5 km and less below 1 km.
    - A finer default is not proposed: the run's host memory grows with the
      level count (6 GiB at 40 levels, 21 GiB at 160, in this configuration),
@@ -90,29 +120,36 @@ converged, and says so below; it also gives no finer grid that is.
 4. **Particles per release: 20,000.** The RMS error of an N-particle estimate
    falls at the predicted rate: −0.52 ± 0.03 for the analytic plume (2,000 to
    2 M particles) and −0.52 ± 0.02 for the emission pulse (2,000 to 128,000);
-   both pass. At 20,000 particles one release of the pulse has an RMS error of
-   1.9%, and one release on real meteorology a standard error of 0.3% to 0.6%
-   in the 0–40 m footprint summed over the domain. The count sets the noise
-   and nothing else, so it is a cost choice, not an accuracy threshold.
+   both pass. COUNTREALMET At 20,000 particles one release of the pulse has an
+   RMS error of 1.9%, and one release on real meteorology a standard error of
+   0.3% to 0.6% in the 0–40 m footprint summed over the domain. The count sets
+   the noise and nothing else found here, so it is a cost choice, not an
+   accuracy threshold.
 
 **What this means for the tolerances of the ladder.** At the shipped defaults
-the measured numerical errors of a footprint's surface sensitivity are of the
-order of 1%: the sub-step (about −1%), the outer step where the boundary layer
-changes along the wind (about −1%), the vertical grid (+0.2% to +0.6% against
-160 levels, not converged). They are systematic, not noise, and of the same
-sign in the reciprocity cases (the backward prediction is low). A comparison
-against another model at the 1% level would see them.
+the measured numerical errors of a footprint's surface sensitivity are
+systematic, not noise, and of the order of 1% to 2%: the sub-step (about −1%
+on the synthetic cases; of either sign on real meteorology, and at least 1.7%
+at the stable night-time receptor), the outer step where the boundary layer
+changes along the wind (about −0.5% on the synthetic case; not seen on real
+meteorology), and the vertical grid (+0.2% to +0.6% against 160 levels, not
+converged). A comparison against another model at the 1% level would see them.
 
 **Rejected alternatives.**
 - *A longer outer step with more sub-steps* (for example 300 s with 160
-  sub-steps): −0.4% on the pulse for the same number of sub-steps, so it saves
-  only the per-step overheads, and the horizontal-h gap grows with the step
-  (−2.2% at 180 s). Not proposed before the comparisons of Tier 2.
-- *A shorter outer step* (30 s): halves the horizontal-h gap's step part at
-  twice the cost; the sub-step part stays.
+  sub-steps): −0.5% on the pulse and up to −1.8% on real meteorology for the
+  same number of sub-steps, so it saves only the per-step overheads. Not
+  proposed before the comparisons of Tier 2.
+- *A shorter outer step* (30 s): no measurable gain on real meteorology at
+  1.3 times the cost of the eager runs here; it halves the horizontal-h gap's
+  step part and leaves the sub-step part.
 - *More vertical levels now*: see item 3.
+- *Changing the sub-step count in this task*: out of its scope, and the
+  evidence here is one stable night at one site.
 
-**Status.** Proposed, 18 Dec 2026 (task A5). Open: whether the grid dependence
-of item 3 comes from the free-troposphere closure (one run with that closure's
-diffusivity held fixed across grids would tell), and whether it should be
-settled before the physics freeze.
+**Status.** Proposed, 18 Dec 2026 (task A5). Open, in the order they bear on
+the freeze: (1) the sub-step count on stable nights: what error the default
+has at a receptor above a shallow boundary layer, where it comes from, and
+whether 0027 stands; (2) whether the grid dependence of item 3 comes from the
+free-troposphere closure (one run with that closure's diffusivity held fixed
+across grids would tell).
