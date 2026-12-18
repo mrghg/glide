@@ -1283,16 +1283,37 @@ between the two starts, member by member:
 | | | | downwind/axis | 324.542 ± 0.310 | −2.46% ± 0.10% | −0.98% ± 0.10% | +1.51% ± 0.00% |
 | | | | downwind/flank | 0.031 ± 0.003 | — | −2.61% ± 11.50% | — |
 
+The stationary start beside each row's residual with no meander (upwind band;
+(B − F)/F; the stable case has no footprint in its flank rows without a
+meander):
+
+| case | σ_m (m/s) | row | (B_stationary − F)/F | the same row with no meander |
+|---|---|---|---|---|
+| stable_low | 0.1 | axis | −0.24% ± 0.16% | −0.53% ± 0.21% |
+| stable_low | 0.45 | axis | −0.11% ± 0.17% | −0.53% ± 0.21% |
+| stable_low | 0.45 | flank | −0.26% ± 0.40% | — |
+| low | 0.1 | axis | +2.89% ± 0.41% | +2.96% ± 0.58% |
+| low | 0.1 | flank | −1.22% ± 1.28% | −1.54% ± 1.93% |
+| low | 0.45 | axis | +1.95% ± 0.46% | +2.96% ± 0.58% |
+| low | 0.45 | flank | +1.69% ± 0.76% | −1.54% ± 1.93% |
+| near | 0.1 | axis | −1.47% ± 0.28% | −1.57% ± 0.26% |
+| near | 0.1 | flank | −6.41% ± 0.76% | −6.43% ± 0.82% |
+| near | 0.45 | axis | −1.64% ± 0.24% | −1.57% ± 0.26% |
+| near | 0.45 | flank | −2.97% ± 0.43% | −6.43% ± 0.82% |
+
 - **Without the meander the two starts are the same run** (σ_m = 0: identical
   footprints), so the test-only start changes nothing else. Those rows are also
   each case's residual with no meander at all: −2% for `near` (HXREC's own
   residual at 32 sub-steps; −6.4% ± 0.8% in its flank rows), up to +3% for
   `low` upwind, and −2.5% for `stable_low` downwind (see the last point).
 - **Across the wind the zero start is resolved, and the stationary start
-  removes it.** At 0.45 m s⁻¹ the zero start puts 7–11% too much in the axis row
-  11–19 km upwind and 21–47% too little in the rows either side, against the
-  forward; the stationary start is within −3 to +2% of the forward, no further
-  than the same cases are with no meander. At 0.1 m s⁻¹ the stationary start
+  brings each row back to the residual the case has with no meander.** At
+  0.45 m s⁻¹ the zero start puts 7–11% too much in the axis row 11–19 km upwind
+  and 21–47% too little in the rows either side, against the forward; the
+  stationary start is within −3 to +2% of the forward. That is as far as this
+  harness can test it: with no meander at all the same rows differ from the
+  forward by up to 6% (the table above), and those residuals are not
+  explained (one seed each). At 0.1 m s⁻¹ the stationary start
   lowers the axis row by 0.5–0.7% and raises the flank rows by 6% in the two
   unstable cases; in the stable case the plume is narrower than the row at this
   $\sigma_m$ and nothing changes.
@@ -1501,52 +1522,69 @@ made wider:
 
 **Reading.**
 
-- The zero start under-disperses the meander by a known amount: a displacement
-  variance $(\sigma_m\tau_m)^2(1 - e^{-t/\tau_m})^2$ is missing in each
-  horizontal direction, from the first hour on and for the rest of the run.
-  With the stationary start the backward run reproduces a forward run whose
-  meander is stationary, in every row tested.
+- The zero start under-disperses the meander by a known amount (derived, for
+  a uniform $\sigma_m$): a displacement variance
+  $(\sigma_m\tau_m)^2(1 - e^{-t/\tau_m})^2$ is missing in each horizontal
+  direction, reached within a few $\tau_m$ and constant after. That it stays
+  for the rest of a run on real meteorology, where $\sigma_m$ varies along the
+  path, is argued from that derivation, not measured. In the synthetic rows the
+  stationary start removes the zero start's error down to the residual each
+  case has with no meander (up to 6%); it is not tested more closely than that.
 - Sums over rings of cells hide most of it. On the shipped grid they change by
-  less than 0.2% on an ordinary day (15 January); the largest ring
-  change is +0.49% ± 0.04%, in Tacolneston's own cell on the night of
-  5 January.
+  less than 0.2% on 15 January; the largest ring change is +0.49% ± 0.04%, in
+  Tacolneston's own cell on the night of 5 January.
 - Single cells show it. On the shipped grid, on the night of 5 January at
-  Tacolneston (the month's largest $\sigma_m$ there, 2–5 m s⁻¹ of wind, a
+  Tacolneston (the month's largest $\sigma_m$ there, 1.8–4.9 m s⁻¹ of wind, a
   boundary layer of 160–540 m), the twelve cells that hold 40% of the footprint
   change by 2.0% root mean square (standard errors 0.3%): about −1% along the
   plume and up to +6.2% ± 0.3% beside it. The other three releases of that day
   show at most 0.14% beyond their noise. On 15 January, in blocks of
   25 km, at most 0.35% beyond the noise.
-- On cells of 2.8 km an ordinary day is enough: on 15 January the cells with at
-  least 0.5% of the footprint change by 1.0–1.5% root mean square at Mace Head
-  (night and day) and at Tacolneston by day, 0.3% at Tacolneston by night, and
-  single cells by up to 5%. In blocks of 8 km that falls to 0.2–0.4%.
-- So the cost is set by $\sigma_m\tau_m$ (0.1–0.2 km usually, about 1 km in the
-  top per cent of $\sigma_m$) against the width of the plume and of the cells:
-  under the noise of these runs for cells of 25 km on ordinary days, one to
-  several per cent per cell on kilometre-scale grids, and on the shipped grid
+- On cells of 2.8 km a day of ordinary $\sigma_m$ (15 January, 0.08–0.19 m s⁻¹)
+  shows it: the cells with at least 0.5% of the footprint change by 1.0–1.5%
+  root mean square at Mace Head (night and day) and at Tacolneston by day,
+  0.3% at Tacolneston by night, and single cells by up to 5%. In blocks of
+  8 km that falls to between 0 and 0.4% beyond the noise.
+- So the cost is set by $\sigma_m\tau_m$ (0.1–0.2 km usually, 0.7–0.8 km at the
+  99th percentile of $\sigma_m$) against the width of the plume and of the
+  cells: under the noise of these runs for cells of 25 km on 15 January, one to
+  several per cent per cell on a kilometre-scale grid, and on the shipped grid
   when $\sigma_m$ is large and the plume narrow.
-- **How far to trust the standard errors.** They come from 5 or 6 pairs, so a
-  95% interval is about ±2.6 standard errors, not ±2; the counts beyond 2 and 3
-  standard errors are given with what chance alone would produce. All five
-  pairs of a date but one come from the members of one run, and one check of
-  whether such members scatter like separate runs did not pass cleanly: on
-  15 January the zero-start ring sums of two separate runs (seeds 1 and 2) agree
-  with the five members of seed 11 in 38 of 40 comparisons, but in ring 1 of
-  Mace Head by night the members agree to 0.055% while the two separate runs
-  lie +0.48% and −0.52% from them. On the CPU (dynamic path) six runs of that
-  release, eight members of 25,000 particles each, show members scattering as
-  separate runs do, by 1.09% in that ring, which is 0.54% at 100,000 particles:
-  what the separate GPU runs show, and ten times what the GPU members show.
-  For the paired changes the one separate
-  pair (seed 1) against the five members gives a root mean square of 1.63
-  member standard deviations over 64 cells where 1.41 is expected, and 6 cells
-  beyond the 95% level where 3 are expected. So the standard errors of the
-  real-meteorology tables may be too small by a modest factor, which this
-  study did not pin down. The changes of 10 to 20 standard errors (the cells
-  of Tacolneston's night of 5 January, the 2.8 km cells of 15 January) do not
-  depend on it; a change of 2 to 4 standard errors should not be read as
-  resolved.
+- **What the real-meteorology numbers rest on.** Two dates, four releases
+  each, and one seed per date and grid: the five pairs of a table are the five
+  members of one run (15 January on the shipped grid has one more pair, from a
+  separate run). "A day of ordinary $\sigma_m$" is one day. The largest cell of
+  a table is the most extreme of 7 to 62, so its own standard error overstates
+  how sure it is; for the cells quoted here (21 and 38 standard errors) that
+  does not matter.
+- **The standard errors.** With five pairs a standard error has 4 degrees of
+  freedom, so intervals take Student's t: 95% is ±2.8 standard errors (±2.6
+  with six pairs), and the counts beyond 2 and 3 standard errors are given with
+  what chance alone would produce. The members of one GPU run are independent
+  samples. The independent review of this study measured it: six further GPU
+  runs of one release (Mace Head, night of 15 January, static path, seeds 1–6,
+  five members of 100,000 particles; the reviewer's records,
+  `outputs/agents/MEANDER/review/gpu_static/`) give a ratio of between-run to
+  within-run variance of 1.17, 0.96, 0.63, 0.65 and 0.71 for the receptor
+  cell, ring 1, rings 2–3, rings 4–10 and the total (5 and 24 degrees of
+  freedom; 1 is independence), and a member scatter of 0.42% in ring 1. One
+  group in this study's own runs looked otherwise and is a rare low draw: in
+  ring 1 of that release the five members of seed 11 agree to 0.055%, while
+  the separate runs of seeds 1 and 2 lie +0.48% and −0.52% from them, which is
+  what a scatter of 0.42% gives. A five-member spread that small has a
+  probability of about 6 × 10⁻⁴ and was found among 40 comparisons; the review
+  found the same spread in the separately executed fine-grid run of seed 11,
+  so it belongs to that seed's draws. For the paired changes, the one separate
+  pair against the five members gives a root mean square of 1.78 member
+  standard deviations over 64 cells (20 ring sums and 44 hourly bins), where
+  1.55 is expected with the error of the members' mean included; the review,
+  with the summary's 57 hourly cells, gets 1.85. The cells are correlated, so
+  this is weak evidence, of at most a factor of about 1.2 in the standard
+  errors.
+- **Limits of the tests of the test-only start.** It is not tested under
+  `torch.compile` (every paired run here was eager). The unit tests have no
+  wind, so they cannot tell whether $\sigma_m$ is read at the particle before
+  or after the step's advection.
 - Production starts the meander at zero. Whether to start it from
   $N(0, \sigma_m^2)$ is a decision for the physics freeze; the options are in
   `dev/agent/progress/MEANDER.md`.

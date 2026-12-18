@@ -97,15 +97,21 @@
       0.40. Tacolneston 185 m: mean 0.09, maximum 0.68 (the night of 5 Jan).
     - *Derived*: from rest the displacement variance is the stationary one less
       (σ_m τ_m)²(1 − e^{−t/τ_m})². The plume is too narrow along and across the wind by at most
-      the length σ_m τ_m: 0.18 km at 0.1 m/s, 0.81 km at 0.45 m/s (τ_m = 1,800 s), from the
-      first hour on and for the rest of the run.
+      the length σ_m τ_m: 0.18 km at 0.1 m/s, 0.81 km at 0.45 m/s (τ_m = 1,800 s). This is
+      for a uniform σ_m: the deficit is reached within a few τ_m and constant after. That it
+      stays for the rest of a run on real meteorology, where σ_m varies along the path, is
+      *argued*, not measured.
     - Synthetic forward/backward (steady 5 m/s, prescribed uniform σ_m, rows of cells 2.8 km
       wide 11–19 km upwind; backward 8 members of 250,000 particles per seed and start, forward 2,000,000 per band;
       two seeds at 0.45 m/s and, at 0.1 m/s, for the stable and low cases; one seed for
       `near` at 0.1 m/s and for σ_m = 0). Against a forward run with a stationary meander, at
       σ_m = 0.45 m/s the zero start is 7–11% too high in the row under the axis and 21–47% too
       low in the rows either side; the stationary start is within −3% to +2% of the forward
-      there, as close as the same cases are with no meander at all. At 0.1 m/s the zero start
+      there. With no meander at all the same rows differ from the forward by up to 6% (one
+      seed; not explained), so the test verifies the stationary start only down to that
+      residual, row by row (table in VALIDATION.md §3: e.g. `near` flank −2.97% ± 0.43% with
+      the stationary start at 0.45 m/s against −6.43% ± 0.82% with no meander; `low` axis
+      +1.95% ± 0.46% against +2.96% ± 0.58%). At 0.1 m/s the zero start
       is 0.5–0.7% too high on the axis and 5.3–5.5% too low on the flanks in the two unstable
       cases, and shows nothing in the stable case, whose plume is narrower than the row. The
       cross-wind fractions match the derived variance (stable case, axis row's share: 0.903
@@ -120,11 +126,11 @@
         +0.49% ± 0.04% in Tacolneston's own cell at night, and −0.30% ± 0.03% in ring 1 at
         Mace Head at night;
       - **Single cells, shipped grid** (cells with at least 0.5% of the footprint): 5 Jan,
-        Tacolneston night (σ_m 0.45–0.68 m/s, wind 2–5 m/s, boundary layer 160–540 m): 12
+        Tacolneston night (σ_m 0.45–0.68 m/s, wind 1.8–4.9 m/s, boundary layer 160–540 m): 12
         cells holding 40% of the footprint change by 2.0% rms (rms standard error 0.32%; 7 of
         12 beyond 3 standard errors), about −1% along the plume and up to +6.18% ± 0.29%
         beside it. The other three releases of 5 Jan: at most 0.14% rms beyond noise.
-      - **Single cells, 2.8 km grid**, 15 Jan (an ordinary day; σ_m 0.08–0.19 m/s): 1.47%,
+      - **Single cells, 2.8 km grid**, 15 Jan (one day, of ordinary σ_m: 0.08–0.19 m/s): 1.47%,
         0.28%, 1.20%, 1.01% rms beyond noise (Mace Head night, Tacolneston night, Mace Head
         day, Tacolneston day), largest single cells +4.6% ± 0.5% and +5.0% ± 0.1%; in 8 km
         blocks 0.26%, 0, 0.17%, 0.36%; in 25 km blocks 0, 0, 0.12%, 0.35%.
@@ -136,10 +142,14 @@
         would have under-stated the effect; the per-cell comparison was added on finding
         opposite signs in neighbouring rings.
     - **Conclusion.** The zero start is a resolved under-dispersion, of the size the derivation
-      gives. On cells of about 25 km it is under the noise of these runs on ordinary days and
-      about 2% rms per cell (to 6%) on a night in the top per cent of σ_m; on cells of 2.8 km
-      it is 1–1.5% rms per cell (to 5%) on an ordinary day. That is above the 0.5% at which
-      the brief asks for options (handoff).
+      gives. On cells of about 25 km it is under the noise of these runs on the one day of ordinary
+      σ_m that was run, and about 2% rms per cell (to 6%) on a night in the top per cent of
+      σ_m; on cells of 2.8 km it is 1–1.5% rms per cell (to 5%) on that ordinary day. That is
+      above the 0.5% at which the brief asks for options (handoff). **What it rests on**: two
+      dates, four releases each, one seed per date and grid (five members of one run; one
+      more separate pair on 15 Jan, shipped grid). The "largest" cell of a table is the most
+      extreme of 7–62 cells, so its own standard error overstates its significance; the cells
+      quoted are 21 and 38 standard errors, where that does not matter.
   - Side findings, not about the meander start (*measured*):
     - In `stable_low` with no meander the backward footprint aliases against the particles'
       own spacing: the receptor's column of cells holds 3.8% more, and the next column 5.1%
@@ -178,29 +188,49 @@
   - The start was checked at every particle's first active step in every synthetic backward
     run (`first_step_checked` equals the particle count in all 14 records).
   - Records written near the disk-quota episodes were validated (incidents).
-  - **Not established: that the members of one run scatter like separate runs.** The standard
-    errors of the real-meteorology tables come from the five members of one run per date (plus
-    one separate pair on 15 Jan). Checks made (*measured*): on 15 Jan the zero-start ring sums
-    of two separate GPU runs (seeds 1 and 2) agree with the five members of seed 11 in 38 of
-    40 comparisons (rms 0.96 member standard deviations), but in ring 1 of Mace Head by night
-    the members agree to 0.055% while the separate runs lie +0.48% and −0.52% away (and
-    −0.29% in the receptor cell, 2.9 standard deviations). Three CPU runs of that release
-    (4 members × 25,000 particles each, `outputs/agents/MEANDER/runlevel/`) give a
-    member-to-member scatter of 1.0% in that ring, which is 0.5% at 100,000 particles: what
-    the separate GPU runs show, and nine times what the GPU members show. The CPU and GPU
-    means agree (ring 1: 1.004 ± 0.003). For the paired changes, the one separate pair
-    against the five members: rms 1.63 member standard deviations over 64 cells (1.41
-    expected), 6 beyond the 95% level (3.2 expected). So members of one GPU run can be more
-    alike than separate runs, in at least one release, and the standard errors may be too
-    small by a factor this study did not measure. Results of 10 standard errors or more do not
-    hang on it; results of 2–4 standard errors should not be read as resolved. The test that
-    would have measured it on the GPU was queued and not run (not done, below). A CPU test did
-    finish (dynamic path; 6 runs with different global seeds × 8 members × 25,000 particles,
-    that release only, 4 h; `outputs/agents/MEANDER/real/runlevel_mhd_night_cpu/`): the
-    members scatter by 0.47% (receptor cell), 1.09% (ring 1), 1.05% (rings 2–3), and the run
-    means scatter as independent members predict (variance ratios 1.1, 0.2, 0.5). So on the
-    CPU path members are independent samples, and ring 1's scatter is 0.54% at 100,000
-    particles; the five GPU members' 0.055% is ten times smaller than that.
+  - **Members of one GPU run are independent samples** (established by the independent
+    review, not by me; see "review" below). The standard errors of the real-meteorology tables
+    come from the five members of one run per date (one more separate pair on 15 Jan), so
+    they carry 4 degrees of freedom (5 on 15 Jan, shipped grid) and intervals take Student's
+    t: 95% is ±2.8 standard errors with five pairs.
+    - The reviewer's measurement (its records, `outputs/agents/MEANDER/review/gpu_static/`;
+      I recomputed the ratios from them and get the same): six further GPU static-path runs
+      of Mace Head, night of 15 Jan, seeds 1–6, 5 members × 100,000 particles, 4 h. Ratio of
+      between-run to within-run variance of the member ring sums: 1.17, 0.96, 0.63, 0.65, 0.71
+      (receptor cell, ring 1, rings 2–3, rings 4–10, total; 5 and 24 degrees of freedom; 1 is
+      independence). Pooled member scatter in ring 1: 0.42%.
+    - What I had seen (*measured*): on 15 Jan the zero-start ring sums of two separate GPU
+      runs (seeds 1, 2) agree with the five members of seed 11 in 38 of 40 comparisons; in
+      ring 1 of Mace Head by night the five members agree to 0.055% while the separate runs
+      lie +0.48% and −0.52% away. Against a scatter of 0.42% a five-member spread of 0.055%
+      has probability about 6 × 10⁻⁴ (χ² with 4 degrees of freedom; *derived*), and it was
+      found among 40 comparisons: a rare low draw of seed 11, which the reviewer also finds
+      in the separately executed fine-grid run of that seed (0.086%), so it is in that seed's
+      draws and not a fault of one execution. The separate runs' ±0.5% is what 0.42% gives.
+    - My CPU test (dynamic path, 6 global seeds × 8 members × 25,000 particles, that release,
+      4 h; `outputs/agents/MEANDER/real/runlevel_mhd_night_cpu/`), restated: member scatter
+      0.47%, 1.09%, 1.05%, 0.99%, 0.45% (receptor cell, ring 1, rings 2–3, rings 4–10, total);
+      variance ratios 1.11, 0.17, 0.45, 2.70, 1.09 (5 and 42 degrees of freedom). Ring 1's
+      0.17 is low (probability 0.03 of a ratio that small) and rings 4–10's 2.70 is high
+      (0.03 the other way), so "run means scatter as independent members predict" was too
+      strong; nothing in it points to members being alike. Ring 1's 1.09% is 0.54% at
+      100,000 particles, which agrees with the GPU's 0.42% within noise (the reviewer:
+      variance ratio 0.6, P about 0.06).
+    - Paired changes, the one separate pair (seed 1) against the five members, restated: 64
+      cells (20 all-age ring sums and 44 hourly bins holding at least 2% of their ring), root
+      mean square 1.78 member standard deviations, where 1.55 is expected for 4 degrees of
+      freedom once the error of the members' mean is included. My earlier "1.63 where 1.41 is
+      expected" is the same result divided by √1.2 on both sides but was labelled as member
+      standard deviations, which was wrong. The reviewer, with the 57 hourly cells of
+      `--summary`, gets 1.85 where 1.55 is expected. Both selections are right for what they
+      count; the cells are correlated; this is weak evidence, of at most a factor of about
+      1.2 in the standard errors.
+  - **Known limits of the tests of the private start** (the reviewer's list, which I accept):
+    the unit tests have no wind, so they cannot tell whether σ_m is read at the particle
+    before or after the step's advection (the code reads it after advection, before the
+    sub-step loop); and the start is untested under `torch.compile` / graph capture. The
+    reviewer's two mutations of a scratch copy (no σ_m scaling; σ_m,v used for u) are both
+    caught by `tests/test_meander_start.py`.
 - docs: `docs/VALIDATION.md` §3 (new subsection with every table; two rows in the test
   inventory); `docs/turbulence.md` §7 (what the zero start costs); `docs/physics.md`
   approximations table (one row). STATUS.md is not touched: its test count is a measurement
@@ -213,8 +243,9 @@
       under-dispersion above stays in every footprint of the frozen physics, and the
       approximations table says so.
     - **B. Adopt the stationary start before the freeze.** It is what decision 0037 did for
-      the turbulent velocities and what the reciprocity argument assumes; with it the
-      synthetic forward/backward comparison closes in every row. Work: a decision record;
+      the turbulent velocities and what the reciprocity argument assumes; with it every
+      synthetic row returns to the residual the case has with no meander (up to 6%, itself
+      unexplained; the test cannot show more than that). Work: a decision record;
       promote the private option (and decide the generator: the private option draws from a
       CPU generator of its own so that pairs share every other draw; production could draw
       from the default one); verify graph capture with the start on, parity, the well-mixed
@@ -224,7 +255,8 @@
     - **C. Tag with the zero start and adopt the stationary start in the first physics
       revision after the freeze.** The same work as B, later; the frozen tag carries the
       documented approximation.
-    My reading (*argued*): the effect is small on the shipped 25 km grid on most days but is
+    My reading (*argued*; the real-meteorology evidence is two dates and one seed per date and
+    grid): the effect is small on the shipped 25 km grid at ordinary σ_m but is
     systematic, not noise, and its sign is known; B is the consistent physics and a small
     change in code, and its cost is the fixture regeneration and one more round of
     verification before the tag.
@@ -248,17 +280,14 @@
   - The reciprocity harness's near-receptor sources alias against the 300 m particle spacing
     in weak horizontal turbulence (above). A receptor box, or a release spread over one step
     of wind in the backward run, would remove it from such tests.
-  - **Why are the members of one GPU run so alike in Mace Head's ring 1 on 15 Jan?** (verified,
-    above.) Every random draw in `src/lpdm` is per particle (read, not tested), so no cause
-    was found. The queued test: 8 global seeds × both starts, that release only, 5 members ×
-    100,000 particles, 4 h (`run_real_pairs.py OUT --date 2024-01-15 --seed S --members 5
-    --n-particles 100000 --hours 4 --only MHD_night --start zero|stationary --device cuda`,
-    about 1 min each): within-run against between-run variance of the ring sums and of the
-    paired changes. It bears on every statement of noise made from several releases in one
-    batch, not only on this study.
+  - More dates and seeds for the real-meteorology part (it rests on two dates and one seed
+    per date and grid), if the decision needs the frequency of nights like 5 Jan.
+  - A unit test of the private start with a wind and a σ_m that varies along it, and a run
+    under `torch.compile`, before the start is promoted (option B or C).
 - not done (stopped at 16:06 UTC on the coordinator's instruction to wrap up; nothing below
   was started on the GPU):
-  - the run-level test just described;
+  - the GPU member-scatter test I had queued (the independent review then ran its
+    equivalent; verified, above);
   - a same-seed repeat of the 5 Jan fine-grid pair with its stores kept (would have given the
     per-cell table on 2.8 km cells for the high-σ_m night, a check that a repeat of one seed
     reproduces a record, and the fine footprint summed onto the shipped grid's cells);
@@ -342,6 +371,34 @@
     task. My draft `pr_body.md` there was overwritten by that task's file of the same name
     (12:01 UTC). PR #97's body had already been set from mine and was checked afterwards; I
     use prefixed file names since.
+  - **A wrong reading of mine, corrected after the independent review (18 Dec, 17:10 UTC).**
+    From one group of five members with an unusually small spread I wrote that members of
+    one GPU run "can be more alike than separate runs" and "ten times too alike", and that
+    the standard errors might be too small by an unmeasured factor; this went into
+    VALIDATION.md, turbulence.md, this file, the PR body and my first final report. The
+    review's six-run test shows members are independent. What went wrong: I compared one
+    4-degree-of-freedom sample standard deviation, picked out of 40 comparisons, with pooled
+    estimates, and did not compute how often chance gives it; I also misread my own CPU
+    variance ratios. All five places are corrected (commit after b29eeef).
+- review (independent, `outputs/agents/MEANDER/review/REVIEW.md`, 18 Dec 2026; what changed):
+  - F1 (members of one GPU run): accepted in full; see verified and the incident above. I
+    recomputed the reviewer's variance ratios from its records and my own CPU ratios, the
+    probability 6 × 10⁻⁴, and my paired check (64 cells, 1.78 against 1.55 expected).
+  - F2 (A5's member-based noise): the reviewer's finding, not mine to change; noted for A5.
+  - F3 (the private start is correct; two test gaps): gaps listed under verified and
+    follow-ups, and in VALIDATION.md §3.
+  - F4 (synthetic test verifies the stationary start only to the no-meander residual):
+    accepted; VALIDATION.md §3 gains a table of each row beside its no-meander residual, and
+    "reproduces a forward run in every row" and option B's "closes in every row" are reworded.
+  - F5 (one seed per date and grid, two dates; "an ordinary day" is one day; the largest
+    cell is selected): accepted; said in VALIDATION.md, turbulence.md, physics.md and here.
+  - F6: 0.8 km at the 99th percentile is 0.66 km at 10 m and 0.80–0.84 km at 185–700 m, now
+    "0.7–0.8 km"; wind "2–5" now 1.8–4.9 m/s; the 8 km blocks are 0–0.36% beyond noise, not
+    "0.2–0.4%"; "for the rest of the run" on real meteorology is now labelled argued.
+  - I disagree with nothing in the review. One clarification, not a disagreement: the "64
+    cells" of my paired check and the reviewer's 57 are different selections (mine: all-age
+    ring sums of five rings plus hourly bins with at least 2% of their ring; the reviewer's:
+    the hourly cells of `--summary`), and they give the same ratio to expectation (1.15, 1.19).
 - question:
 - handled:
   - in-session: 2026-12-18 coordinator (operator's instruction "go ahead with the meander
@@ -353,3 +410,5 @@
     noted under incidents.
   - in-session: 2026-12-18 coordinator, 16:05 UTC, wrap up and report by 16:45: GPU queue
     stopped at 16:06 before its next lock hold; what was not run is under "not done".
+  - in-session: 2026-12-18 coordinator, about 17:05 UTC, apply the independent review's
+    findings to the documents by 18:20, no new runs: done, see "review".
