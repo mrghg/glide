@@ -1142,6 +1142,11 @@ class EmanuelReducedConvection(ConvectionScheme):
     """
 
     name: ClassVar[str] = "emanuel_reduced"
+    # PRIVATE, for A/B tests only (no configuration sets it; task A5A-GRID): True
+    # places a mover uniformly between the half levels around its destination
+    # level (the cell its layer mass describes, as FLEXPART ``redist`` does);
+    # False (production) places it between levels ``dest - 1`` and ``dest``.
+    _place_in_mass_cell: ClassVar[bool] = False
 
     def __init__(
         self,
@@ -1710,6 +1715,11 @@ class EmanuelReducedConvection(ConvectionScheme):
         if n_moved > 0:
             z_lo_d = heights.gather(1, (dest - 1).clamp(min=0).unsqueeze(1)).squeeze(1)
             z_hi_d = heights.gather(1, dest.unsqueeze(1)).squeeze(1)
+            if EmanuelReducedConvection._place_in_mass_cell:  # A/B tests only (A5A-GRID)
+                z_d = z_hi_d
+                z_up = heights.gather(1, (dest + 1).clamp(max=n_lev - 1).unsqueeze(1)).squeeze(1)
+                z_lo_d = torch.where(dest > 0, 0.5 * (z_lo_d + z_d), z_d)
+                z_hi_d = torch.where(dest < n_lev - 1, 0.5 * (z_d + z_up), z_d)
             u_within = (
                 torch.rand(n, generator=generator, device=device, dtype=dtype)
                 if generator is not None

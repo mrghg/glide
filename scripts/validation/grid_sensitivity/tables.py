@@ -37,6 +37,7 @@ VARIANTS = {
     "(a) closure on 40-level grid": ("own", "_ftref40"),
     "(b) constant FT K": ("own", "_ftconst"),
     "no convection": ("own", "_noconv"),
+    "convection movers in their mass cell": ("own", "_cellconv"),
 }
 
 
@@ -140,7 +141,47 @@ def main(argv: list[str] | None = None) -> int:
             res["variants"][v] = variant_block(recs) | {
                 "files": {g: r["name"] for g, r in recs.items()}
             }
+    # Each variant against production (A5's records) at the same grid, paired by member.
+    prod = load_variant(args.records, args.a5_records, "a5", "")
+    res["vs_production"] = {}
+    for v, (where, tag) in VARIANTS.items():
+        if where == "a5" or not tag:
+            continue
+        recs = load_variant(args.records, args.a5_records, where, tag)
+        blk = {}
+        for g, r in recs.items():
+            if g not in prod or (tag == "_ftref40" and g == "40"):
+                continue
+            oa, ob = analyse.realmet_observables(r), analyse.realmet_observables(prod[g])
+            blk[g] = {f"{site} / {name}": grading.paired_ratio(oa[site][name], ob[site][name])
+                      for site in SITES for name in OBS}  # fmt: skip
+        if blk:
+            res["vs_production"][v] = blk
+    # The FLEXPART-style grid (production physics) against each stretched grid.
+    fx = args.records / BASE.format(g="flexpart", tag="")
+    if fx.exists():
+        rf = json.loads(fx.read_text())
+        of = analyse.realmet_observables(rf)
+        res["flexpart"] = {"n_levels": rf["settings"]["n_levels"], "wall_seconds": rf["wall_seconds"],
+                           "peak_rss_gib": (rf["runtime"]["peak_rss_bytes"] or 0) / 2**30,
+                           "vs": {g: {f"{site} / {name}": grading.paired_ratio(
+                               of[site][name], analyse.realmet_observables(prod[g])[site][name])
+                               for site in SITES for name in OBS} for g in prod}}  # fmt: skip
     md = markdown(res)
+    for v, blk in res["vs_production"].items():
+        md += f"\n**{v} against production at the same grid** (paired)\n\n"
+        md += "| observable | " + " | ".join(blk) + " |\n|---|" + "---|" * len(blk) + "\n"
+        for key in next(iter(blk.values())):
+            if key.split(" / ")[1] in ("0–40 m", "1–5 km"):
+                md += f"| {key} | " + " | ".join(fmt(blk[g][key]) for g in blk) + " |\n"
+    if "flexpart" in res:
+        f = res["flexpart"]
+        md += (f"\n**FLEXPART-style grid** ({f['n_levels']} levels; production physics) against "
+               "each stretched grid (paired)\n\n| observable | " + " | ".join(f["vs"]) + " |\n|---|"
+               + "---|" * len(f["vs"]) + "\n")  # fmt: skip
+        for key in next(iter(f["vs"].values())):
+            if key.split(" / ")[1] in ("0–40 m", "concentration", "1–5 km"):
+                md += f"| {key} | " + " | ".join(fmt(f["vs"][g][key]) for g in f["vs"]) + " |\n"
     if args.out_json:
         args.out_json.write_text(json.dumps(res, indent=1))
     if args.out_md:

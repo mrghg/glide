@@ -3,12 +3,14 @@
 free-troposphere variant and the January 2024 store only.
 
     PYTHONPATH=src python scripts/validation/grid_sensitivity/run_grid.py OUT_DIR \
-        --variant closure|ref40|const|noconv [--levels N | --levels-file F --grid-name G] [run_realmet options]
+        --variant closure|ref40|const|noconv|cellconv [--levels N | --levels-file F --grid-name G] [run_realmet options]
 
 - ``closure``: production (the hook is not installed);
 - ``ref40``: the closure's fields from the 40-level grid, interpolated to the run's grid;
 - ``const``: K = 0.1 m2 s-1, T_L = 100 s above the boundary layer;
-- ``noconv``: production with ``convection.scheme: none`` (step 4).
+- ``noconv``: production with ``convection.scheme: none`` (step 4);
+- ``cellconv``: convection movers placed between the half levels around their
+  destination level (``EmanuelReducedConvection._place_in_mass_cell``; step 4).
 
 The met windows come from A5's cache (read only); a window not there is read from
 the store and saved under ``--own-cache`` (never into A5's directory). The
@@ -72,7 +74,8 @@ def install_two_level_cache(a5: Path, own: Path) -> dict:
     return stats
 
 
-TAGS = {"closure": "", "ref40": "ftref40", "const": "ftconst", "noconv": "noconv"}
+TAGS = {"closure": "", "ref40": "ftref40", "const": "ftconst", "noconv": "noconv",
+        "cellconv": "cellconv"}  # fmt: skip
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -112,6 +115,10 @@ def main(argv: list[str] | None = None) -> int:
 
         run_realmet.build_config = build_config
         rest = [*rest, "--levels", args.grid_name or "custom"]
+    if args.variant == "cellconv":  # convection movers placed in their layer-mass cell
+        from lpdm.convection.emanuel import EmanuelReducedConvection
+
+        EmanuelReducedConvection._place_in_mass_cell = True
     if args.variant == "noconv":  # production otherwise; the configuration's own switch
         prev_build = run_realmet.build_config
 
