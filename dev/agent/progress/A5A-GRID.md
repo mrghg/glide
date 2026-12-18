@@ -264,3 +264,30 @@ receptor box 1,606 → 1,404 m and mean cloud depth 1,271 → 1,116 m from 40 to
 firing share and the cloud-base flux unchanged; `scripts/validation/grid_sensitivity/conv_columns.py`,
 measured), which is a second candidate that this study does not separate unless the placement
 switch leaves a residual.
+
+## Step 5 (comparison only): a FLEXPART-style grid
+
+Built by `scripts/validation/grid_sensitivity/flexpart_grid.py` as FLEXPART's
+`verttransform_init` does (the first point, scanning rows from the south and points from the
+west, of the met box with surface pressure above 1000 hPa — here lon −60.0, lat 30.0, 1024.2 hPa,
+terrain 0.2 m — and the heights of ERA5's model levels above the surface there, at 2024-01-17 13
+UTC), from the store's geopotential rather than FLEXPART's hypsometric integration: 0 m, 72
+model levels, 15 km; 74 levels, lowest 10.3, 32.0, 55.8, 81.7 m; spacing 62 m at 500 m, 136 m at
+1.5 km, 295 m at 5 km, 303 m at 10 km (`outputs/agents/A5A-GRID/grids/flexpart.json`). Record
+`outputs/agents/A5A-GRID/records/realmet_Lflexpart_dt060_n032_p20000x16_h48_cuda_s42.json`
+(production physics; its met windows read from the store once into
+`/scratch/u6za/chxmr.u6za/glide-A5A-GRID-cache`, 281 s on the CPU for 57 windows).
+
+*Measured*, the FLEXPART-style grid against each stretched grid (production), paired (16):
+
+| receptor / observable | vs 40 | vs 80 | vs 160 | vs 240 |
+|---|---|---|---|---|
+| MHD / 0–40 m | −0.24% ± 0.04% | −0.13% ± 0.04% | +0.40% ± 0.05% | +0.80% ± 0.05% |
+| TACd / 0–40 m | −0.16% ± 0.06% | +0.16% ± 0.04% | +0.34% ± 0.05% | +0.51% ± 0.05% |
+| TACd / concentration | −0.16% ± 0.05% | +0.14% ± 0.04% | +0.30% ± 0.04% | +0.47% ± 0.05% |
+| TACn / 0–40 m | +0.16% ± 0.07% | +0.06% ± 0.11% | +0.39% ± 0.09% | +0.39% ± 0.12% |
+| TACn / concentration | +0.22% ± 0.07% | +0.01% ± 0.11% | +0.10% ± 0.10% | −0.03% ± 0.10% |
+
+It sits between the 40- and 80-level stretched grids at Mace Head, near 80 at Tacolneston, and
++0.8% / +0.5% above 240 levels: it is not closer to the fine-grid answer. Cost: wall 787 s
+(40 levels: 792 s), peak host RSS 10.4 GiB (40: 6.4; 240: 28.5–29.5), device 2.4 GiB.
