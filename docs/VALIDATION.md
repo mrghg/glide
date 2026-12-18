@@ -1826,6 +1826,14 @@ default was changed). The order of the stepping scheme was written down from
 the code before any time-step sweep was run
 ([dev/agent/progress/A5.md](../dev/agent/progress/A5.md)).
 
+Task A5A-GRID (A5a item 5) followed up the vertical-grid sensitivity:
+**[validation/grid-sensitivity.md](validation/grid-sensitivity.md)**. The
+free-troposphere closure does not explain it (measured with the closure held
+fixed and replaced by a constant); the convection scheme does (with convection
+off the Mace Head sensitivity is −0.02% ± 0.04%), mostly through where it
+places moved particles, which is inconsistent with its own layer masses and
+raises the default Mace Head 0–40 m footprint by about 5% (flagged, not fixed).
+
 What it found, in short (all measured; the page has the tables and what each
 comparison is paired on):
 

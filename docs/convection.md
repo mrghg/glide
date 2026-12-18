@@ -435,7 +435,12 @@ boundary-layer air it came from.
 
 Each particle uses $P$ of its own column (§1). Sampling is a uniform draw and a
 cumulative-sum search over the row of $P$; a particle whose sampled destination is its own layer keeps its position, and a
-mover is placed at a uniformly random height within the destination layer. Only
+mover is placed at a uniformly random height within the destination layer. (Known issue, task A5A-GRID: the code places it between
+levels `dest − 1` and `dest`, the interval below the destination level, while the
+layer mass and the host layer are centred on the level; FLEXPART's `redist`
+places it between the half levels. A well-mixed ensemble is then not kept well
+mixed near the ground; see [validation/grid-sensitivity.md](validation/grid-sensitivity.md).
+Not fixed.) Only
 altitude changes — longitude, latitude and weight are untouched, so the particle
 count and total mass are exactly conserved.
 
