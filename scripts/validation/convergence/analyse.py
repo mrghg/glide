@@ -50,6 +50,9 @@ EXTRA_LEVELS = ("240",)
 # the time-step and particle-count sweeps (an eager GPU run costs about 0.24 s a step).
 LEVELS_HOURS = 48
 SHORT_HOURS = 24
+# A sub-step count sweep on real meteorology, added after the time-step sweeps had shown
+# the sub-step length to matter at the stable night-time receptor; it is not in the design.
+SUBSTEP_HOURS = 12
 
 
 def load(dirpath: Path, pattern: str) -> list[dict]:
@@ -439,13 +442,29 @@ def realmet_block(records: list[dict]) -> dict:
                        for site in SITES for name in PRIMARY}})  # fmt: skip
     if sub_rows:
         out["substep_at_fixed_dt"] = sub_rows
+    # --- the sub-step count at the default step (post hoc; 12 hours back)
+    subs = {int(r["settings"]["n_substeps"]): r for r in records
+            if str(r["settings"]["levels"]) == "40" and r["settings"]["hours"] == SUBSTEP_HOURS
+            and int(r["settings"]["dt_seconds"]) == common.DEFAULT_DT_S
+            and r["settings"]["n_particles"] == PRODUCTION_PARTICLES}  # fmt: skip
+    if len(subs) >= 2 and common.DEFAULT_N_SUBSTEPS in subs:
+        order = sorted(subs)
+        out["substeps"] = {
+            "order": order, "reference": order[-1], "default": common.DEFAULT_N_SUBSTEPS,
+            "hours": SUBSTEP_HOURS, "post_hoc": True,
+            "table": _paired_table({k: subs[k] for k in order}, order[-1]),
+            "substep_s": {k: common.DEFAULT_DT_S / k for k in order}}  # fmt: skip
     # --- particle count
     cnt = {int(r["settings"]["n_particles"]): r for r in short
            if r["settings"]["dt_seconds"] == common.DEFAULT_DT_S
            and r["settings"]["n_substeps"] == common.DEFAULT_N_SUBSTEPS}  # fmt: skip
     if len(cnt) >= 3:
         out["count"] = realmet_count_block(cnt)
-    out["hours"] = {"levels": LEVELS_HOURS, "time_step_and_count": SHORT_HOURS}
+    out["hours"] = {
+        "levels": LEVELS_HOURS,
+        "time_step_and_count": SHORT_HOURS,
+        "substeps": SUBSTEP_HOURS,
+    }
     out["runs"] = [
         {"name": r["name"], "levels": r["settings"]["levels"], "n_levels": r["settings"]["n_levels"],
          "dt": r["settings"]["dt_seconds"], "n": r["settings"]["n_substeps"],

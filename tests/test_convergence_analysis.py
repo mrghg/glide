@@ -54,7 +54,9 @@ def _pulse(root: Path, dt: int, n: int, value: float, rng, *, tree: str = TREE) 
     _write(root / "synthetic" / f"{rec['name']}.json", rec, tree)
 
 
-def _realmet(root: Path, levels: str, shift: float, rng) -> None:
+def _realmet(root: Path, levels: str, shift: float, rng, *, hours: int | None = None,
+             n_substeps: int = 32) -> None:  # fmt: skip
+    hours = analyse.LEVELS_HOURS if hours is None else hours
     names = [f"{site}_{k:02d}" for site in analyse.SITES for k in range(4)]
     base = np.random.default_rng(7).uniform(0.9, 1.1, len(names))  # shared by every grid: paired
     val = base * (1.0 + shift) * (1.0 + 1e-4 * rng.standard_normal(len(names)))
@@ -67,10 +69,10 @@ def _realmet(root: Path, levels: str, shift: float, rng) -> None:
         "conc_mol_mol": (1e-9 * val).tolist(),
     }
     rec = {
-        "name": f"realmet_L{levels}",
+        "name": f"realmet_L{levels}_n{n_substeps}_h{hours}",
         "settings": {"case": "realmet", "levels": levels, "n_levels": int(levels),
-                     "dt_seconds": 60, "n_substeps": 32, "n_particles": 20_000, "members": 4,
-                     "hours": analyse.LEVELS_HOURS, "family": "levels"},
+                     "dt_seconds": 60, "n_substeps": n_substeps, "n_particles": 20_000,
+                     "members": 4, "hours": hours, "family": "levels"},
         "observables": obs,
         "wall_seconds": 1.0,
         "substep_exceedance": EXCEEDANCE,
@@ -113,6 +115,22 @@ def test_summary_grades_the_vertical_grid_under_both_readings_of_the_noise(recor
     assert grade["falls"] and grade["default_vs_finest"]["rel"] == pytest.approx(0.02, abs=1e-3)
     assert grade["verdict_study_noise"] == "fail"
     assert grade["verdict_production_noise"] == "pass"
+
+
+def test_summary_compares_sub_step_counts_on_real_meteorology(records: Path) -> None:
+    rng = np.random.default_rng(5)
+    for n, shift in ((32, 0.03), (64, 0.015), (128, 0.0)):  # first order in the sub-step
+        _realmet(records, "40", shift, rng, hours=analyse.SUBSTEP_HOURS, n_substeps=n)
+    summary = analyse.build(records, None)
+    block = summary["realmet"]["substeps"]
+    assert block["order"] == [32, 64, 128] and block["reference"] == 128
+    rows = {r["setting"]: r for r in block["table"]["TACn"]["0–40 m"]}
+    assert rows[32]["vs_ref"]["rel"] == pytest.approx(0.03, abs=1e-3)
+    assert rows[64]["vs_ref"]["rel"] == pytest.approx(0.015, abs=1e-3)
+    # the 12-hour runs stay out of the vertical-grid sweep, which is read at its own length
+    assert summary["realmet"]["levels"]["order"] == ["40", "80", "160"]
+    text = report.render(summary)
+    assert "not in the design" in text and "128 sub-steps" in text
 
 
 def test_records_of_two_model_sources_are_refused(records: Path) -> None:

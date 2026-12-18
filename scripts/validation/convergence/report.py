@@ -235,7 +235,7 @@ def realmet_paired_tables(block: dict, setting_name: str, labels: dict, fmt=str)
         for name, rows in table[site].items():
             by = {r["setting"]: r for r in rows}
             cells = [pm(by[k].get("vs_ref")) for k in order if k != ref]
-            dflt = by.get("40") or by.get(60) or rows[0]
+            dflt = by.get(block.get("default")) or by.get("40") or by.get(60) or rows[0]
             corr = dflt.get("vs_ref", {}).get("corr")
             cv = None if dflt.get("negligible") else dflt.get("member_cv")
             out.append(f"| {name} | " + " | ".join(cells)
@@ -452,6 +452,18 @@ def render(summary: dict) -> str:
                           else "reference | — |"))  # fmt: skip
         out += ["", "Grade (no rate is graded for this setting):", ""]
         out += refinement_lines({"emission pulse, predicted enhancement": sub["grade"]}) + [""]
+    if rm.get("substeps"):
+        b = rm["substeps"]
+        lens = ", ".join(f"{n}: {v:.4g} s" for n, v in b["substep_s"].items())
+        out += [f"### Real meteorology, Δt = 60 s, {b['hours']} hours back "
+                "(added after the time-step sweeps; not in the design)", "",
+                "The real-meteorology time-step sweeps of section 1 showed the sub-step length "
+                "to matter most at the stable night-time receptor, so the count was varied "
+                "there directly: the receptors and releases of section 1, followed back "
+                f"{b['hours']} hours instead of 24 to fit one GPU hold. Sub-step length by "
+                f"count: {lens}. The reference is the largest count, a finite refinement. "
+                "The counts do not share a noise stream.", ""]  # fmt: skip
+        out += realmet_paired_tables(b, "", rm["site_labels"], fmt=lambda k: f"{k} sub-steps")
     out += exceedance_section(summary)
     # ------------------------------------------------------------------ cost
     if rm.get("runs"):

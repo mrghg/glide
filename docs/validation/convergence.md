@@ -74,19 +74,19 @@ The predicted receptor enhancement from the written footprint times an emission 
 
 | Δt (s) | sub-steps | sub-step (s) | backward particles | backward (ppb) | forward (ppb) | (B − F)/F | backward against finest Δt, paired | r | forward against finest Δt |
 |---|---|---|---|---|---|---|---|---|---|
-| 900 | 480 | 1.875 | 8 M | 26.3099 ± 0.0360 | 26.3533 ± 0.0387 | -0.16% ± 0.20% | **-4.27% ± 0.16%** | -0.02 | **-3.99% ± 0.16%** |
-| 450 | 240 | 1.875 | 8 M | 27.2000 ± 0.0311 | 27.2769 ± 0.0299 | -0.28% ± 0.16% | **-1.03% ± 0.12%** | +0.34 | **-0.62% ± 0.14%** |
-| 300 | 160 | 1.875 | 8 M | 27.3604 ± 0.0298 | 27.3631 ± 0.0266 | -0.01% ± 0.15% | **-0.44% ± 0.14%** | +0.07 | **-0.31% ± 0.13%** |
-| 180 | 96 | 1.875 | 8 M | 27.4048 ± 0.0233 | 27.4435 ± 0.0243 | -0.14% ± 0.12% | **-0.28% ± 0.13%** | -0.03 | -0.02% ± 0.12% |
-| 90 | 48 | 1.875 | 8 M | 27.4769 ± 0.0190 | 27.4274 ± 0.0230 | +0.18% ± 0.11% | -0.02% ± 0.09% | +0.38 | -0.07% ± 0.12% |
-| 60 | 32 | 1.875 | 8 M | 27.5102 ± 0.0221 | 27.4181 ± 0.0227 | **+0.34% ± 0.12%** | +0.10% ± 0.11% | +0.27 | -0.11% ± 0.12% |
-| 30 | 16 | 1.875 | 8 M | 27.5568 ± 0.0298 | 27.4530 ± 0.0225 | **+0.38% ± 0.14%** | +0.27% ± 0.14% | +0.02 | +0.02% ± 0.12% |
-| 15 | 8 | 1.875 | 8 M | 27.4823 ± 0.0258 | 27.4478 ± 0.0224 | +0.13% ± 0.12% | reference | — | reference |
+| 900 | 480 | 1.875 | 16 M | 26.2870 ± 0.0282 | 26.4056 ± 0.0274 | **-0.45% ± 0.15%** | **-4.44% ± 0.12%** | +0.03 | **-3.80% ± 0.11%** |
+| 450 | 240 | 1.875 | 8 M | 27.2000 ± 0.0311 | 27.2769 ± 0.0299 | -0.28% ± 0.16% | **-1.03% ± 0.12%** | +0.34 | **-0.62% ± 0.12%** |
+| 300 | 160 | 1.875 | 16 M | 27.3568 ± 0.0183 | 27.3772 ± 0.0188 | -0.07% ± 0.10% | **-0.55% ± 0.08%** | +0.23 | **-0.26% ± 0.09%** |
+| 180 | 96 | 1.875 | 8 M | 27.4048 ± 0.0233 | 27.4435 ± 0.0243 | -0.14% ± 0.12% | **-0.28% ± 0.13%** | -0.03 | -0.02% ± 0.11% |
+| 90 | 48 | 1.875 | 8 M | 27.4769 ± 0.0190 | 27.4274 ± 0.0230 | +0.18% ± 0.11% | -0.02% ± 0.09% | +0.38 | -0.07% ± 0.10% |
+| 60 | 32 | 1.875 | 16 M | 27.4957 ± 0.0199 | 27.4235 ± 0.0160 | **+0.26% ± 0.09%** | -0.04% ± 0.08% | +0.38 | -0.09% ± 0.08% |
+| 30 | 16 | 1.875 | 8 M | 27.5568 ± 0.0298 | 27.4530 ± 0.0225 | **+0.38% ± 0.14%** | +0.27% ± 0.14% | +0.02 | +0.02% ± 0.10% |
+| 15 | 8 | 1.875 | 16 M | 27.5076 ± 0.0172 | 27.4478 ± 0.0158 | **+0.22% ± 0.09%** | reference | — | reference |
 
-- Backward prediction against the finest Δt: predicted rate 1 (allowed 0.75 to 1.25); fitted **+1.98 ± 0.14** over 4 points (900, 450, 300, 180): **fail**.
-  Not graded: fitting c·(Δt^p − 15^p) over the same points, which allows for the finite reference, gives p = +2.01 ± 0.14; fitting a first- and a second-order term together over all 7 points gives +0.007% ± 0.024% per 60 s (first order) and -0.019% ± 0.002% per (60 s)² (second order), χ² 5.9 on 5 degrees of freedom.
-- Forward tracer against the finest Δt (not the model's product; reported): predicted rate 1 (allowed 0.75 to 1.25); fitted **+2.53 ± 0.25** over 3 points (900, 450, 300): **fail**.
-- Reciprocity gap (B − F)/F against Δt, not graded: a straight line gives +0.22% ± 0.06% at Δt → 0 and -0.04% ± 0.01% per 60 s (χ² 10.7 on 6 d.o.f.; a line in Δt² instead: χ² 15.6).
+- Backward prediction against the finest Δt: predicted rate 1 (allowed 0.75 to 1.25); fitted **+1.95 ± 0.10** over 4 points (900, 450, 300, 180): **fail**.
+  Not graded: fitting c·(Δt^p − 15^p) over the same points, which allows for the finite reference, gives p = +1.97 ± 0.11; fitting a first- and a second-order term together over all 7 points gives -0.007% ± 0.019% per 60 s (first order) and -0.019% ± 0.001% per (60 s)² (second order), χ² 5.4 on 5 degrees of freedom.
+- Forward tracer against the finest Δt (not the model's product; reported): predicted rate 1 (allowed 0.75 to 1.25); fitted **+2.54 ± 0.21** over 3 points (900, 450, 300): **fail**.
+- Reciprocity gap (B − F)/F against Δt, not graded: a straight line gives +0.24% ± 0.05% at Δt → 0 and -0.05% ± 0.01% per 60 s (χ² 6.8 on 6 d.o.f.; a line in Δt² instead: χ² 15.2).
 
 **Sub-step count held at 32 (the sub-step length follows Δt).**
 
@@ -95,14 +95,14 @@ The predicted receptor enhancement from the written footprint times an emission 
 | 300 | 32 | 9.375 | 8 M | 25.4171 ± 0.0236 | 25.1679 ± 0.0252 | **+0.99% ± 0.14%** | **-8.45% ± 0.15%** | -0.20 | **-9.37% ± 0.12%** |
 | 180 | 32 | 5.625 | 8 M | 26.5727 ± 0.0316 | 26.4145 ± 0.0237 | **+0.60% ± 0.15%** | **-4.29% ± 0.15%** | +0.14 | **-4.88% ± 0.12%** |
 | 90 | 32 | 2.812 | 8 M | 27.2767 ± 0.0228 | 27.2182 ± 0.0228 | +0.21% ± 0.12% | **-1.76% ± 0.16%** | -0.34 | **-1.99% ± 0.11%** |
-| 60 | 32 | 1.875 | 8 M | 27.5102 ± 0.0221 | 27.4181 ± 0.0227 | **+0.34% ± 0.12%** | **-0.91% ± 0.14%** | -0.01 | **-1.27% ± 0.11%** |
+| 60 | 32 | 1.875 | 16 M | 27.4957 ± 0.0199 | 27.4235 ± 0.0160 | **+0.26% ± 0.09%** | **-0.91% ± 0.14%** | -0.01 | **-1.25% ± 0.10%** |
 | 30 | 32 | 0.9375 | 8 M | 27.6990 ± 0.0265 | 27.6699 ± 0.0226 | +0.11% ± 0.13% | -0.23% ± 0.12% | +0.35 | **-0.36% ± 0.11%** |
 | 15 | 32 | 0.4688 | 8 M | 27.7641 ± 0.0316 | 27.7701 ± 0.0226 | -0.02% ± 0.14% | reference | — | reference |
 
 - Backward prediction against the finest Δt: predicted rate 1 (allowed 0.75 to 1.25); fitted **+1.33 ± 0.05** over 4 points (300, 180, 90, 60): **fail**.
   Not graded: fitting c·(Δt^p − 15^p) over the same points, which allows for the finite reference, gives p = +1.27 ± 0.06; fitting a first- and a second-order term together over all 5 points gives -1.164% ± 0.106% per 60 s (first order) and -0.118% ± 0.023% per (60 s)² (second order), χ² 0.8 on 3 degrees of freedom.
 - Forward tracer against the finest Δt (not the model's product; reported): predicted rate 1 (allowed 0.75 to 1.25); fitted **+1.28 ± 0.03** over 5 points (300, 180, 90, 60, 30): **fail** (the slope's uncertainty spans the bound).
-- Reciprocity gap (B − F)/F against Δt, not graded: a straight line gives +0.01% ± 0.08% at Δt → 0 and +0.20% ± 0.03% per 60 s (χ² 2.1 on 4 d.o.f.; a line in Δt² instead: χ² 4.3).
+- Reciprocity gap (B − F)/F against Δt, not graded: a straight line gives -0.01% ± 0.07% at Δt → 0 and +0.20% ± 0.03% per 60 s (χ² 1.2 on 4 d.o.f.; a line in Δt² instead: χ² 3.3).
 
 **The sub-step count at each Δt** (count 32 against the count that gives 1.875 s, paired; from the two sweeps above).
 
@@ -264,65 +264,65 @@ Sub-steps per outer step: 300 s: 160, 120 s: 64, 60 s: 32, 30 s: 16. The referen
 
 ### Real meteorology, sub-step count held at 32
 
-Sub-steps per outer step: 300 s: 32, 120 s: 32, 60 s: 32. The reference is the finest step of the sweep. The steps do not share a noise stream, so the pairing by member matches the release draws only.
+Sub-steps per outer step: 300 s: 32, 120 s: 32, 60 s: 32, 30 s: 32. The reference is the finest step of the sweep. The steps do not share a noise stream, so the pairing by member matches the release draws only.
 
-**Mace Head 10 m, 13 UTC.** Relative difference from Δt = 60 s, paired by member; the last column is the standard error of one release of 20,000 particles at the default. A ring or an age band holding under 1% of the site's 0–40 m footprint is not compared (—).
+**Mace Head 10 m, 13 UTC.** Relative difference from Δt = 30 s, paired by member; the last column is the standard error of one release of 20,000 particles at the default. A ring or an age band holding under 1% of the site's 0–40 m footprint is not compared (—).
 
-| observable | 300 s | 120 s | r (default) | one release |
-|---|---|---|---|---|
-| 0–40 m | **-3.33% ± 0.11%** | **-0.72% ± 0.10%** | — | 0.36% |
-| 40–1,000 m | **+0.33% ± 0.04%** | **+0.07% ± 0.03%** | — | 0.11% |
-| 1–5 km | **-0.73% ± 0.22%** | -0.17% ± 0.19% | — | 0.62% |
-| concentration | **-3.33% ± 0.11%** | **-0.72% ± 0.10%** | — | 0.36% |
-| ring 0–50 km | **-0.91% ± 0.23%** | -0.38% ± 0.22% | — | 0.64% |
-| ring 50–200 km | **-1.24% ± 0.27%** | -0.35% ± 0.18% | — | 0.70% |
-| ring 200–800 km | **-6.35% ± 0.16%** | **-1.20% ± 0.09%** | — | 0.44% |
-| ring 800–∞ km | — | — | — | — |
-| age 0–3 h | **-1.12% ± 0.19%** | **-0.65% ± 0.22%** | — | 0.57% |
-| age 3–12 h | **-2.16% ± 0.20%** | **-0.40% ± 0.17%** | — | 0.68% |
-| age 12–24 h | **-6.14% ± 0.16%** | **-1.16% ± 0.11%** | — | 0.45% |
-| age 24–∞ h | **-6.71% ± 0.57%** | **-1.44% ± 0.57%** | — | 2.06% |
+| observable | 300 s | 120 s | 60 s | r (default) | one release |
+|---|---|---|---|---|---|
+| 0–40 m | **-3.58% ± 0.15%** | **-0.98% ± 0.12%** | -0.26% ± 0.15% | -0.18 | 0.36% |
+| 40–1,000 m | **+0.31% ± 0.02%** | **+0.06% ± 0.03%** | -0.02% ± 0.04% | -0.13 | 0.11% |
+| 1–5 km | **-0.58% ± 0.12%** | -0.01% ± 0.17% | +0.16% ± 0.23% | -0.11 | 0.62% |
+| concentration | **-3.58% ± 0.15%** | **-0.98% ± 0.12%** | -0.26% ± 0.15% | -0.18 | 0.36% |
+| ring 0–50 km | **-1.12% ± 0.23%** | **-0.59% ± 0.21%** | -0.21% ± 0.21% | -0.21 | 0.64% |
+| ring 50–200 km | -0.64% ± 0.32% | +0.26% ± 0.28% | +0.61% ± 0.31% | -0.03 | 0.70% |
+| ring 200–800 km | **-7.14% ± 0.11%** | **-2.03% ± 0.08%** | **-0.84% ± 0.14%** | -0.03 | 0.44% |
+| ring 800–∞ km | — | — | — | — | — |
+| age 0–3 h | **-1.44% ± 0.22%** | **-0.98% ± 0.23%** | -0.33% ± 0.21% | -0.02 | 0.57% |
+| age 3–12 h | **-1.91% ± 0.26%** | -0.14% ± 0.22% | +0.25% ± 0.26% | -0.00 | 0.68% |
+| age 12–24 h | **-6.88% ± 0.14%** | **-1.94% ± 0.11%** | **-0.80% ± 0.15%** | -0.02 | 0.45% |
+| age 24–∞ h | **-7.99% ± 0.36%** | **-2.80% ± 0.69%** | -1.38% ± 0.75% | -0.27 | 2.06% |
 
-**Tacolneston 185 m, 13 UTC.** Relative difference from Δt = 60 s, paired by member; the last column is the standard error of one release of 20,000 particles at the default. A ring or an age band holding under 1% of the site's 0–40 m footprint is not compared (—).
+**Tacolneston 185 m, 13 UTC.** Relative difference from Δt = 30 s, paired by member; the last column is the standard error of one release of 20,000 particles at the default. A ring or an age band holding under 1% of the site's 0–40 m footprint is not compared (—).
 
-| observable | 300 s | 120 s | r (default) | one release |
-|---|---|---|---|---|
-| 0–40 m | **-3.54% ± 0.14%** | **-0.93% ± 0.08%** | — | 0.37% |
-| 40–1,000 m | **+0.22% ± 0.04%** | +0.06% ± 0.04% | — | 0.12% |
-| 1–5 km | -0.37% ± 0.33% | -0.12% ± 0.28% | — | 0.87% |
-| concentration | **-3.50% ± 0.13%** | **-0.95% ± 0.07%** | — | 0.37% |
-| ring 0–50 km | **-1.13% ± 0.22%** | **-0.95% ± 0.18%** | — | 0.74% |
-| ring 50–200 km | **-4.64% ± 0.14%** | **-0.99% ± 0.16%** | — | 0.53% |
-| ring 200–800 km | **-3.46% ± 0.24%** | **-0.88% ± 0.14%** | — | 0.53% |
-| ring 800–∞ km | — | — | — | — |
-| age 0–3 h | **-1.49% ± 0.21%** | **-0.93% ± 0.16%** | — | 0.64% |
-| age 3–12 h | **-4.93% ± 0.14%** | **-1.03% ± 0.15%** | — | 0.54% |
-| age 12–24 h | **-2.92% ± 0.28%** | **-0.84% ± 0.16%** | — | 0.65% |
-| age 24–∞ h | **-4.42% ± 0.66%** | -0.91% ± 0.52% | — | 2.07% |
+| observable | 300 s | 120 s | 60 s | r (default) | one release |
+|---|---|---|---|---|---|
+| 0–40 m | **-3.81% ± 0.11%** | **-1.21% ± 0.10%** | **-0.28% ± 0.11%** | +0.33 | 0.37% |
+| 40–1,000 m | **+0.27% ± 0.03%** | +0.11% ± 0.06% | +0.05% ± 0.05% | -0.42 | 0.12% |
+| 1–5 km | **-0.62% ± 0.22%** | -0.37% ± 0.43% | -0.25% ± 0.36% | -0.40 | 0.87% |
+| concentration | **-3.77% ± 0.10%** | **-1.23% ± 0.09%** | **-0.29% ± 0.10%** | +0.37 | 0.37% |
+| ring 0–50 km | **-1.44% ± 0.25%** | **-1.26% ± 0.37%** | -0.32% ± 0.32% | -0.24 | 0.74% |
+| ring 50–200 km | **-5.17% ± 0.18%** | **-1.54% ± 0.19%** | **-0.55% ± 0.17%** | +0.30 | 0.53% |
+| ring 200–800 km | **-3.55% ± 0.17%** | **-0.97% ± 0.23%** | -0.09% ± 0.23% | -0.20 | 0.53% |
+| ring 800–∞ km | — | — | — | — | — |
+| age 0–3 h | **-1.75% ± 0.18%** | **-1.19% ± 0.31%** | -0.26% ± 0.28% | -0.32 | 0.64% |
+| age 3–12 h | **-5.55% ± 0.15%** | **-1.68% ± 0.14%** | **-0.66% ± 0.12%** | +0.50 | 0.54% |
+| age 12–24 h | **-2.87% ± 0.20%** | **-0.79% ± 0.27%** | +0.06% ± 0.28% | -0.26 | 0.65% |
+| age 24–∞ h | **-3.83% ± 0.56%** | -0.29% ± 0.46% | +0.62% ± 0.67% | +0.07 | 2.07% |
 
-**Tacolneston 185 m, 06 UTC (stable).** Relative difference from Δt = 60 s, paired by member; the last column is the standard error of one release of 20,000 particles at the default. A ring or an age band holding under 1% of the site's 0–40 m footprint is not compared (—).
+**Tacolneston 185 m, 06 UTC (stable).** Relative difference from Δt = 30 s, paired by member; the last column is the standard error of one release of 20,000 particles at the default. A ring or an age band holding under 1% of the site's 0–40 m footprint is not compared (—).
 
-| observable | 300 s | 120 s | r (default) | one release |
-|---|---|---|---|---|
-| 0–40 m | **+14.63% ± 0.25%** | **+3.58% ± 0.27%** | — | 0.60% |
-| 40–1,000 m | **-0.83% ± 0.03%** | **-0.18% ± 0.02%** | — | 0.08% |
-| 1–5 km | **-6.49% ± 0.31%** | **-1.87% ± 0.18%** | — | 0.74% |
-| concentration | **+18.66% ± 0.30%** | **+4.42% ± 0.31%** | — | 0.69% |
-| ring 0–50 km | -1.22% ± 1.23% | -1.52% ± 1.29% | — | 2.98% |
-| ring 50–200 km | **+16.90% ± 0.33%** | **+4.07% ± 0.31%** | — | 0.68% |
-| ring 200–800 km | **+12.75% ± 0.29%** | **+3.24% ± 0.34%** | — | 0.83% |
-| ring 800–∞ km | — | — | — | — |
-| age 0–3 h | **+2.69% ± 0.96%** | -0.12% ± 1.12% | — | 2.44% |
-| age 3–12 h | **+16.48% ± 0.33%** | **+4.18% ± 0.30%** | — | 0.63% |
-| age 12–24 h | **+12.95% ± 0.27%** | **+3.01% ± 0.30%** | — | 0.84% |
-| age 24–∞ h | — | — | — | — |
+| observable | 300 s | 120 s | 60 s | r (default) | one release |
+|---|---|---|---|---|---|
+| 0–40 m | **+16.51% ± 0.24%** | **+5.29% ± 0.26%** | **+1.64% ± 0.21%** | -0.09 | 0.60% |
+| 40–1,000 m | **-0.96% ± 0.03%** | **-0.31% ± 0.03%** | **-0.13% ± 0.02%** | +0.14 | 0.08% |
+| 1–5 km | **-6.76% ± 0.28%** | **-2.15% ± 0.25%** | -0.28% ± 0.23% | +0.27 | 0.74% |
+| concentration | **+21.40% ± 0.26%** | **+6.83% ± 0.35%** | **+2.31% ± 0.27%** | -0.34 | 0.69% |
+| ring 0–50 km | -0.57% ± 1.34% | -0.87% ± 1.20% | +0.66% ± 1.07% | +0.28 | 2.98% |
+| ring 50–200 km | **+19.40% ± 0.26%** | **+6.29% ± 0.31%** | **+2.14% ± 0.27%** | -0.47 | 0.68% |
+| ring 200–800 km | **+14.06% ± 0.27%** | **+4.44% ± 0.29%** | **+1.16% ± 0.22%** | +0.33 | 0.83% |
+| ring 800–∞ km | — | — | — | — | — |
+| age 0–3 h | **+3.64% ± 0.99%** | +0.80% ± 0.84% | +0.92% ± 0.90% | +0.16 | 2.44% |
+| age 3–12 h | **+18.87% ± 0.30%** | **+6.31% ± 0.29%** | **+2.04% ± 0.24%** | -0.38 | 0.63% |
+| age 12–24 h | **+14.28% ± 0.24%** | **+4.23% ± 0.29%** | **+1.18% ± 0.22%** | +0.28 | 0.84% |
+| age 24–∞ h | — | — | — | — | — |
 
 - MHD / 0–40 m: predicted rate 1; **cannot be evaluated** (2 point(s) above the particle noise; a rate needs 3).
 - MHD / concentration: predicted rate 1; **cannot be evaluated** (2 point(s) above the particle noise; a rate needs 3).
-- TACd / 0–40 m: predicted rate 1; **cannot be evaluated** (2 point(s) above the particle noise; a rate needs 3).
-- TACd / concentration: predicted rate 1; **cannot be evaluated** (2 point(s) above the particle noise; a rate needs 3).
-- TACn / 0–40 m: predicted rate 1; **cannot be evaluated** (2 point(s) above the particle noise; a rate needs 3).
-- TACn / concentration: predicted rate 1; **cannot be evaluated** (2 point(s) above the particle noise; a rate needs 3).
+- TACd / 0–40 m: predicted rate 1 (allowed 0.75 to 1.25); fitted **+1.30 ± 0.13** over 3 points (300, 120, 60): **fail** (the slope's uncertainty spans the bound).
+- TACd / concentration: predicted rate 1 (allowed 0.75 to 1.25); fitted **+1.27 ± 0.13** over 3 points (300, 120, 60): **fail** (the slope's uncertainty spans the bound).
+- TACn / 0–40 m: predicted rate 1 (allowed 0.75 to 1.25); fitted **+1.31 ± 0.09** over 3 points (300, 120, 60): **fail** (the slope's uncertainty spans the bound).
+- TACn / concentration: predicted rate 1 (allowed 0.75 to 1.25); fitted **+1.30 ± 0.07** over 3 points (300, 120, 60): **fail** (the slope's uncertainty spans the bound).
 
 ### Real meteorology, the sub-step length at each Δt
 
@@ -330,6 +330,7 @@ The run with 32 sub-steps against the run with the sub-step held at 1.875 s, at 
 
 | Δt (s) | sub-step at 32 (s) | against count | MHD / 0–40 m | MHD / concentration | TACd / 0–40 m | TACd / concentration | TACn / 0–40 m | TACn / concentration |
 |---|---|---|---|---|---|---|---|---|
+| 30 | 0.9375 | 16 | +0.22% ± 0.11% | +0.22% ± 0.11% | +0.15% ± 0.11% | +0.15% ± 0.11% | **-1.73% ± 0.19%** | **-2.44% ± 0.26%** |
 | 120 | 3.75 | 64 | **-0.69% ± 0.10%** | **-0.69% ± 0.10%** | **-0.66% ± 0.11%** | **-0.67% ± 0.11%** | **+4.13% ± 0.26%** | **+5.02% ± 0.33%** |
 | 300 | 9.375 | 160 | **-3.63% ± 0.16%** | **-3.63% ± 0.16%** | **-3.22% ± 0.13%** | **-3.14% ± 0.12%** | **+16.63% ± 0.33%** | **+21.12% ± 0.38%** |
 
@@ -445,16 +446,16 @@ Each member of a run is one independent backward release of N particles. Referen
 
 | N | members | RMS error against forward | RMS error against pooled backward | mean against forward |
 |---|---|---|---|---|
-| 2,000 | 200 | 6.51% | 6.49% | +0.31% ± 0.46% |
-| 8,000 | 200 | 2.96% | 2.91% | **+0.53% ± 0.21%** |
-| 20,000 | 200 | 1.95% | 1.90% | **+0.43% ± 0.14%** |
-| 32,000 | 128 | 1.61% | 1.55% | **+0.45% ± 0.14%** |
-| 128,000 | 64 | 0.70% | 0.70% | **+0.18% ± 0.09%** |
+| 2,000 | 200 | 6.51% | 6.49% | +0.29% ± 0.46% |
+| 8,000 | 200 | 2.96% | 2.92% | **+0.51% ± 0.21%** |
+| 20,000 | 200 | 1.95% | 1.91% | **+0.41% ± 0.14%** |
+| 32,000 | 128 | 1.61% | 1.55% | **+0.44% ± 0.14%** |
+| 128,000 | 64 | 0.70% | 0.69% | +0.16% ± 0.09% |
 
 - Against the forward reference, every N: predicted rate -0.5 (allowed -0.625 to -0.375); fitted **-0.52 ± 0.02** over 5 points (2000, 8000, 20000, 32000, 128000): **pass**.
-- Against the forward reference, N with RMS error ≥ twice the floor (0.18%): predicted rate -0.5 (allowed -0.625 to -0.375); fitted **-0.52 ± 0.02** over 5 points (2000, 8000, 20000, 32000, 128000): **pass**.
+- Against the forward reference, N with RMS error ≥ twice the floor (0.16%): predicted rate -0.5 (allowed -0.625 to -0.375); fitted **-0.52 ± 0.02** over 5 points (2000, 8000, 20000, 32000, 128000): **pass**.
 - Against the backward reference, every N: predicted rate -0.5 (allowed -0.625 to -0.375); fitted **-0.53 ± 0.02** over 5 points (2000, 8000, 20000, 32000, 128000): **pass**.
-- Against the backward reference, N with RMS error ≥ twice the floor (0.16%): predicted rate -0.5 (allowed -0.625 to -0.375); fitted **-0.53 ± 0.02** over 5 points (2000, 8000, 20000, 32000, 128000): **pass**.
+- Against the backward reference, N with RMS error ≥ twice the floor (0.11%): predicted rate -0.5 (allowed -0.625 to -0.375); fitted **-0.53 ± 0.02** over 5 points (2000, 8000, 20000, 32000, 128000): **pass**.
 
 ### Real meteorology
 
@@ -531,6 +532,7 @@ Grade (no rate is graded for this setting):
 | real met, 24 h (0.24 M particles) | 60 | 32 | 40 | 0 | 0.062 | 0 | 0.128 |
 | real met, 24 h (0.96 M particles) | 60 | 32 | 40 | 0 | 0.062 | 0 | 0.128 |
 | real met, 24 h (0.96 M particles) | 30 | 16 | 40 | 0 | 0.062 | 0 | 0.127 |
+| real met, 24 h (0.96 M particles) | 30 | 32 | 40 | 0 | 0.031 | 0 | 0.064 |
 
 ## Cost of the real-meteorology runs
 
@@ -552,10 +554,11 @@ Eager GPU runs (no `torch.compile`) on one GH200, the met windows read from this
 | 40 (40) | 24 | 60 | 32 | 0.24 M | 1920 | 438 | 6.1 | 1.0 |
 | 40 (40) | 24 | 60 | 32 | 0.96 M | 1920 | 481 | 6.3 | 1.3 |
 | 40 (40) | 24 | 30 | 16 | 0.96 M | 3840 | 636 | 6.2 | 1.4 |
+| 40 (40) | 24 | 30 | 32 | 0.96 M | 3840 | 1214 | 6.3 | 1.4 |
 
 ## Provenance
 
-- 239 run records; model source tree `src/lpdm` b8835ced5dbdd1c0978405fbea0044633ea885d7 (commits 509141b68e, 515a151aa6, 5362a6af91, c2a6f4bf47, dfdc2e1adf, e32e522efc, ecd448543b, f3569d9b1a; the branch does not change `src/`). Each record holds its configuration hash, seeds, device and settings.
+- 244 run records; model source tree `src/lpdm` b8835ced5dbdd1c0978405fbea0044633ea885d7 (commits 509141b68e, 515a151aa6, 5362a6af91, 65daa759d8, c2a6f4bf47, dfdc2e1adf, e32e522efc, ecd448543b, f3569d9b1a; the branch does not change `src/`). Each record holds its configuration hash, seeds, device and settings.
 - Regenerate: `PYTHONPATH=src python scripts/validation/convergence/analyse.py outputs/agents/A5/records --rerun-pulse outputs/agents/RERUN/pulse`, then `scripts/validation/convergence/plots.py`.
 
 <!-- figures:start -->
