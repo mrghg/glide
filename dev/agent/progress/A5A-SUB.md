@@ -107,11 +107,16 @@
     w'²/σ_w²] = 2; the density part is negligible). Balancing v_s·p against K·∂p/∂z with
     K = σ_w²·T_Lw gives a stationary bias δ ln p(z) = ∫ (Δ / 2T_Lw) ∂ ln σ_w²/∂z dz: first order in
     Δ, scaled by Δ/T_Lw, and of the sign of ∂σ_w²/∂z. Stable profile (σ_w ∝ 1 − z/h): downward
-    v_s, excess near the ground. With T_Lw = 30 s it predicts 32 − 128 contrasts of +3.0% between
-    0-10 m and 160-200 m and +5.2% between 0-10 m and 200-300 m; measured +3.0% and +4.4% (the top
-    layer, where σ_w → 0 at h, is over-predicted by about 2x). Convective σ_w² rises with height
-    near the ground, so the same term gives a deficit there, the sign of physics.md §8's
-    convective −1.7% and of A5's daytime −0.5% to −0.6% (argued).
+    v_s, excess near the ground. With the scheme's own σ_w and T_Lw (30 s floor;
+    `mechanism.py`, derived) the 00 UTC column's 32 − 128 differences by layer are: 0-10 m
+    +0.0246, 20-40 +0.0214, 80-120 +0.0105, 160-200 −0.0014, 300-377 −0.0157, 0-40 pooled +0.0226;
+    measured (paired) +0.026, +0.020, +0.010, −0.001, −0.0158, +0.0219 ± 0.0008. The absolute
+    values agree too (derived 1.030 and 1.0075 at 32 and 128; measured 1.031 and 1.009). (A
+    first estimate with T_Lw = 30 s everywhere over-predicted the top layer about 2x.) The same
+    formula gives, for a neutral column (h 800 m, u* 0.4) +0.003 and a convective one (h 1000 m,
+    u* 0.3, H +100 W m-2) −0.012 in 0-40 m (32 − 128), and −1.6% at 32 against well mixed for the
+    convective one, beside physics.md §8's measured −1.7% for its convective column (another
+    column; derived, compared loosely). Item 2e measures both columns.
 - verified:
 - docs:
 - handoff:
