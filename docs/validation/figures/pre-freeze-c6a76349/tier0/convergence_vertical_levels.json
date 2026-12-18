@@ -5,13 +5,13 @@
   "caption": "Real meteorology (ERA5, 17 January 2024): difference from the finest vertical grid against the number of levels, paired by member, on log axes. Shaded: each series' particle-noise band in this study (below 2 standard errors of the paired difference). Dotted horizontal lines: 2 standard errors of one production release of 20,000 particles. The large separate marker is the 23-level ladder used before task A01. No rate is predicted for this setting; agreement with the finest grid bounds nothing beyond it.",
   "image": "convergence_vertical_levels.png",
   "physics_tag": "pre-freeze-c6a76349",
-  "config_hash": "7907726448",
-  "git_rev": "3f33ddc40333c8ce032091bf2f428e0be806b7d6",
-  "created": "2026-12-18T15:38:44Z",
+  "config_hash": "a8f0e55e68",
+  "git_rev": "26cdf2c86ea1972c7177a984fb9b6f3145410407",
+  "created": "2026-12-18T16:08:49Z",
   "config": {
     "figure": "convergence_vertical_levels",
     "src_tree": "b8835ced5dbdd1c0978405fbea0044633ea885d7",
-    "records": 248
+    "records": 251
   },
   "metrics": {
     "MHD_0\u201340 m_40_vs_finest": 0.00641535,

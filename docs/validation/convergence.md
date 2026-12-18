@@ -493,6 +493,61 @@ Grade (no rate is graded for this setting):
 
 - emission pulse, predicted enhancement: error rises under refinement: none. Default against 64: **-0.64% ± 0.23%**; against 128: **-1.00% ± 0.15%**. One production release: ± 1.97%. Verdict against this study's noise: **fail**; against one production release's noise: **pass**.
 
+### Real meteorology, Δt = 60 s, 12 hours back (added after the time-step sweeps; not in the design)
+
+The real-meteorology time-step sweeps of section 1 showed the sub-step length to matter most at the stable night-time receptor, so the count was varied there directly: the receptors and releases of section 1, followed back 12 hours instead of 24 to fit one GPU hold. Sub-step length by count: 32: 1.875 s, 64: 0.9375 s, 128: 0.4688 s. The reference is the largest count, a finite refinement. The counts do not share a noise stream.
+
+**Mace Head 10 m, 13 UTC.** Relative difference from 128 sub-steps, paired by member; the last column is the standard error of one release of 20,000 particles at the default. A ring or an age band holding under 1% of the site's 0–40 m footprint is not compared (—).
+
+| observable | 32 sub-steps | 64 sub-steps | r (default) | one release |
+|---|---|---|---|---|
+| 0–40 m | **-0.53% ± 0.15%** | -0.13% ± 0.13% | +0.02 | 0.48% |
+| 40–1,000 m | +0.03% ± 0.02% | +0.01% ± 0.02% | +0.36 | 0.08% |
+| 1–5 km | +0.13% ± 0.58% | -0.15% ± 0.54% | +0.30 | 1.94% |
+| concentration | **-0.53% ± 0.15%** | -0.13% ± 0.13% | +0.02 | 0.48% |
+| ring 0–50 km | **-0.63% ± 0.22%** | -0.08% ± 0.17% | -0.18 | 0.64% |
+| ring 50–200 km | -0.29% ± 0.22% | -0.23% ± 0.25% | +0.14 | 0.70% |
+| ring 200–800 km | **-0.98% ± 0.24%** | +0.04% ± 0.28% | +0.37 | 1.00% |
+| ring 800–∞ km | — | — | — | — |
+| age 0–3 h | **-0.74% ± 0.20%** | -0.24% ± 0.19% | -0.07 | 0.57% |
+| age 3–12 h | **-0.45% ± 0.22%** | -0.15% ± 0.23% | -0.04 | 0.68% |
+| age 12–24 h | -0.01% ± 0.47% | **+1.70% ± 0.56%** | +0.08 | 1.51% |
+| age 24–∞ h | — | — | — | — |
+
+**Tacolneston 185 m, 13 UTC.** Relative difference from 128 sub-steps, paired by member; the last column is the standard error of one release of 20,000 particles at the default. A ring or an age band holding under 1% of the site's 0–40 m footprint is not compared (—).
+
+| observable | 32 sub-steps | 64 sub-steps | r (default) | one release |
+|---|---|---|---|---|
+| 0–40 m | **-0.60% ± 0.14%** | -0.09% ± 0.15% | +0.28 | 0.48% |
+| 40–1,000 m | +0.03% ± 0.02% | +0.02% ± 0.02% | -0.15 | 0.05% |
+| 1–5 km | -0.19% ± 1.25% | -1.02% ± 1.16% | -0.46 | 2.95% |
+| concentration | **-0.55% ± 0.15%** | -0.08% ± 0.16% | +0.23 | 0.49% |
+| ring 0–50 km | +0.14% ± 0.28% | +0.22% ± 0.22% | -0.21 | 0.74% |
+| ring 50–200 km | **-0.86% ± 0.17%** | -0.23% ± 0.17% | +0.14 | 0.53% |
+| ring 200–800 km | **-0.75% ± 0.24%** | -0.06% ± 0.29% | +0.17 | 0.70% |
+| ring 800–∞ km | — | — | — | — |
+| age 0–3 h | -0.03% ± 0.24% | +0.07% ± 0.21% | -0.23 | 0.64% |
+| age 3–12 h | **-0.83% ± 0.17%** | -0.16% ± 0.19% | +0.18 | 0.54% |
+| age 12–24 h | -0.55% ± 0.56% | +0.07% ± 0.41% | -0.16 | 1.51% |
+| age 24–∞ h | — | — | — | — |
+
+**Tacolneston 185 m, 06 UTC (stable).** Relative difference from 128 sub-steps, paired by member; the last column is the standard error of one release of 20,000 particles at the default. A ring or an age band holding under 1% of the site's 0–40 m footprint is not compared (—).
+
+| observable | 32 sub-steps | 64 sub-steps | r (default) | one release |
+|---|---|---|---|---|
+| 0–40 m | **+3.41% ± 0.35%** | **+0.94% ± 0.21%** | -0.30 | 0.99% |
+| 40–1,000 m | **-0.37% ± 0.04%** | **-0.10% ± 0.02%** | -0.31 | 0.11% |
+| 1–5 km | — | — | — | — |
+| concentration | **+3.68% ± 0.33%** | **+0.91% ± 0.27%** | -0.03 | 0.97% |
+| ring 0–50 km | **+3.28% ± 1.46%** | **+3.93% ± 1.72%** | -0.17 | 2.98% |
+| ring 50–200 km | **+3.32% ± 0.32%** | **+0.80% ± 0.23%** | -0.30 | 0.87% |
+| ring 200–800 km | **+4.05% ± 0.84%** | **+1.26% ± 0.57%** | -0.17 | 2.41% |
+| ring 800–∞ km | — | — | — | — |
+| age 0–3 h | +1.90% ± 1.09% | **+2.82% ± 1.02%** | -0.20 | 2.45% |
+| age 3–12 h | **+3.37% ± 0.33%** | **+0.85% ± 0.22%** | -0.29 | 0.94% |
+| age 12–24 h | **+5.97% ± 1.29%** | **+1.86% ± 0.65%** | -0.45 | 2.79% |
+| age 24–∞ h | — | — | — | — |
+
 ## Sub-step exceedance counters at every sweep point
 
 `runtime.substep_exceedance` of the backward runs (decision 0027): the fraction of active particle-sub-steps longer than 0.5 T_Lw, and the largest sub-step over T_Lw, in the boundary layer (BL) and the free troposphere (FT). In the synthetic columns the boundary-layer floor T_Lw ≥ 30 s bounds the BL ratio by Δt/(30 n).
@@ -538,6 +593,9 @@ Grade (no rate is graded for this setting):
 | real met, 24 h (3.84 M particles) | 60 | 32 | 40 | 0 | 0.062 | 0 | 0.128 |
 | real met, 24 h (0.96 M particles) | 30 | 16 | 40 | 0 | 0.062 | 0 | 0.127 |
 | real met, 24 h (0.96 M particles) | 30 | 32 | 40 | 0 | 0.031 | 0 | 0.064 |
+| real met, 12 h (0.96 M particles) | 60 | 32 | 40 | 0 | 0.062 | 0 | 0.127 |
+| real met, 12 h (0.96 M particles) | 60 | 64 | 40 | 0 | 0.031 | 0 | 0.064 |
+| real met, 12 h (0.96 M particles) | 60 | 128 | 40 | 0 | 0.016 | 0 | 0.032 |
 
 ## Cost of the real-meteorology runs
 
@@ -562,10 +620,13 @@ Eager GPU runs (no `torch.compile`) on one GH200, the met windows read from this
 | 40 (40) | 24 | 60 | 32 | 3.84 M | 1920 | 890 | 6.2 | 3.1 |
 | 40 (40) | 24 | 30 | 16 | 0.96 M | 3840 | 636 | 6.2 | 1.4 |
 | 40 (40) | 24 | 30 | 32 | 0.96 M | 3840 | 1214 | 6.3 | 1.4 |
+| 40 (40) | 12 | 60 | 32 | 0.96 M | 1200 | 301 | 5.5 | 1.0 |
+| 40 (40) | 12 | 60 | 64 | 0.96 M | 1200 | 573 | 5.3 | 1.0 |
+| 40 (40) | 12 | 60 | 128 | 0.96 M | 1200 | 1099 | 5.1 | 1.0 |
 
 ## Provenance
 
-- 248 run records; model source tree `src/lpdm` b8835ced5dbdd1c0978405fbea0044633ea885d7 (commits 3f33ddc403, 509141b68e, 515a151aa6, 5362a6af91, 65daa759d8, c2a6f4bf47, dfdc2e1adf, e32e522efc, ecd448543b, f3569d9b1a; the branch does not change `src/`). Each record holds its configuration hash, seeds, device and settings.
+- 251 run records; model source tree `src/lpdm` b8835ced5dbdd1c0978405fbea0044633ea885d7 (commits 26cdf2c86e, 3f33ddc403, 509141b68e, 515a151aa6, 5362a6af91, 65daa759d8, c2a6f4bf47, dfdc2e1adf, e32e522efc, ecd448543b, f3569d9b1a; the branch does not change `src/`). Each record holds its configuration hash, seeds, device and settings.
 - Regenerate: `PYTHONPATH=src python scripts/validation/convergence/analyse.py outputs/agents/A5/records --rerun-pulse outputs/agents/RERUN/pulse`, then `scripts/validation/convergence/plots.py`.
 
 <!-- figures:start -->

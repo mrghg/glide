@@ -5,13 +5,13 @@
   "caption": "(a) The sub-step count on the emission pulse, from task RERUN's records (decision 0027; not rerun): the predicted enhancement against 128 sub-steps, paired by seed. (b, c) Real meteorology: the 0\u201340 m footprint against the finest outer step of each sweep, with the sub-step length held (b) and with the count held (c). Shaded: below 2 standard errors. Open markers are negative differences.",
   "image": "convergence_substeps_real_met.png",
   "physics_tag": "pre-freeze-c6a76349",
-  "config_hash": "891f145523",
-  "git_rev": "3f33ddc40333c8ce032091bf2f428e0be806b7d6",
-  "created": "2026-12-18T15:38:46Z",
+  "config_hash": "5e4d9f9a6c",
+  "git_rev": "26cdf2c86ea1972c7177a984fb9b6f3145410407",
+  "created": "2026-12-18T16:08:51Z",
   "config": {
     "figure": "convergence_substeps_real_met",
     "src_tree": "b8835ced5dbdd1c0978405fbea0044633ea885d7",
-    "records": 248
+    "records": 251
   },
   "metrics": {
     "substeps_32_vs_finest": -0.0100438,

@@ -21,12 +21,13 @@ to 15 km ([0017](0017-model-levels-default.md)).
   reason to change either.
 - Keep 40 levels for v1, on the record that the vertical grid is **not shown
   to be converged**: the study found no finer grid that is.
-- **Reopen the sub-step count before the physics freeze.** It was decided on
-  the emission pulse (32 against 128 sub-steps: −1.0%). On real meteorology the
-  same halving of the sub-step changes the surface footprint of a stable
-  night-time receptor by more than that and in the other direction (item 2).
-  This study was not asked to settle the count and does not; it shows that the
-  evidence 0027 rests on does not cover that regime.
+- **Look again at the sub-step count before the physics freeze; 0027 is not
+  changed here.** It was decided on the emission pulse (32 against 128
+  sub-steps: −1.0%). On real meteorology the same comparison is
+  +3.4% ± 0.4% in the surface footprint of a stable night-time receptor and
+  −0.5% to −0.6% at two daytime ones (item 2). This study was not asked to
+  settle the count and does not; it shows that the evidence 0027 rests on does
+  not cover that regime.
 
 **Rationale, setting by setting.** *Measured* unless a line says otherwise;
 ± is one standard error; "above the noise" means more than 2 standard errors.
@@ -76,7 +77,24 @@ to 15 km ([0017](0017-model-levels-default.md)).
      footprint per 1.875 s. One production release has a standard error of
      0.6% in that footprint, so the change from halving the default sub-step is
      above the noise of a single release.
-   - SUBSTEP12
+   - A direct sweep of the count at the default 60 s step, run after seeing
+     this and not part of the design (12 h back, the same receptors and
+     releases): against 128 sub-steps, 32 sub-steps is **+3.41% ± 0.35%** in
+     the 0–40 m footprint of the stable night-time receptor (+3.68% ± 0.33% in
+     its concentration) and 64 sub-steps is +0.94% ± 0.21%; at the two daytime
+     receptors 32 sub-steps is −0.53% ± 0.15% and −0.60% ± 0.14%, and 64 is
+     within the noise (−0.13% ± 0.13%, −0.09% ± 0.15%). The steps 32 → 64 → 128
+     shrink (2.5%, then 0.9%, at night), so the error is converging, but 128 is
+     a finite refinement: the default's error there is at least 3.4%
+     (*measured*) and about 4% if the steps keep shrinking at that ratio
+     (*derived*).
+   - *What this does and does not show.* It is one receptor-hour (17 January
+     2024, 06 UTC) at one site, 16 releases, one vertical grid. The counts do
+     not share a noise stream, so the differences are unpaired in effect (the
+     members' correlation is −0.3 to 0.3). It shows the dependence on the
+     sub-step, in two independent sets of runs (12 h and 24 h back). It does
+     not show how common the regime is, where the error comes from, or that
+     128 sub-steps is right: real meteorology has no exact reference.
    - `runtime.substep_exceedance` does not see it: at the default the fraction
      of sub-steps longer than 0.5 T_Lw is zero in the boundary layer and in the
      free troposphere at every receptor (largest ratio 0.13). The counter
@@ -95,7 +113,11 @@ to 15 km ([0017](0017-model-levels-default.md)).
    next finer one grows instead of shrinking: +0.01%, +0.10%, +0.21% and
    +0.32% (± 0.05%) for 40 → 60 → 80 → 120 → 160. The finest grid is therefore
    not a converged reference, and the default's error is not bounded by this
-   sweep. LEVELS240
+   sweep. A 240-level grid, run after seeing this and not part of the designed
+   sweep, continues the trend at the two daytime receptors: 160 → 240 is
+   +0.40% ± 0.05% at Mace Head and +0.17% ± 0.03% at Tacolneston, which puts
+   the 40-level default +1.04% ± 0.05% and +0.67% ± 0.05% above 240 levels
+   (stable night: +0.23% ± 0.12%).
    - Under the plan's rule the default fails against this study's noise at all
      three receptors, and against the noise of one production release (2
      standard errors: 0.56%) at Mace Head; it passes that reading at
@@ -115,24 +137,29 @@ to 15 km ([0017](0017-model-levels-default.md)).
      number). The footprint moves accordingly: from 40 to 160 levels, 0.3% to
      1.7% more residence lies between 1 and 5 km and less below 1 km.
    - A finer default is not proposed: the run's host memory grows with the
-     level count (6 GiB at 40 levels, 21 GiB at 160, in this configuration),
+     level count (6 GiB at 40 levels, 21 GiB at 160, 30 GiB at 240, in this
+     configuration),
      and no finer grid of the sweep is itself converged.
 4. **Particles per release: 20,000.** The RMS error of an N-particle estimate
    falls at the predicted rate: −0.52 ± 0.03 for the analytic plume (2,000 to
    2 M particles) and −0.52 ± 0.02 for the emission pulse (2,000 to 128,000);
-   both pass. COUNTREALMET At 20,000 particles one release of the pulse has an
-   RMS error of 1.9%, and one release on real meteorology a standard error of
-   0.3% to 0.6% in the 0–40 m footprint summed over the domain. The count sets
+   both pass. On real meteorology (1,250 to 20,000 particles against 16
+   releases of 80,000) it is −0.52, −0.60 and −0.53 (± 0.09) for the 0–40 m
+   footprint at the three receptors: pass; the stable-night concentration, at
+   −0.628 ± 0.090, misses the bound of −0.625. At 20,000 particles one release of the pulse has an
+   RMS error of 1.9%, and one release on real meteorology an RMS error of 0.4%
+   (day) to 0.7% (stable night) in the 0–40 m footprint summed over the
+   domain. The count sets
    the noise and nothing else found here, so it is a cost choice, not an
    accuracy threshold.
 
 **What this means for the tolerances of the ladder.** At the shipped defaults
 the measured numerical errors of a footprint's surface sensitivity are
 systematic, not noise, and of the order of 1% to 2%: the sub-step (about −1%
-on the synthetic cases; of either sign on real meteorology, and at least 1.7%
-at the stable night-time receptor), the outer step where the boundary layer
+on the synthetic cases; −0.5% by day and at least +3.4% at the stable
+night-time receptor on real meteorology), the outer step where the boundary layer
 changes along the wind (about −0.5% on the synthetic case; not seen on real
-meteorology), and the vertical grid (+0.2% to +0.6% against 160 levels, not
+meteorology), and the vertical grid (+0.2% to +1.0% against 240 levels, not
 converged). A comparison against another model at the 1% level would see them.
 
 **Rejected alternatives.**
@@ -145,11 +172,12 @@ converged). A comparison against another model at the 1% level would see them.
   step part and leaves the sub-step part.
 - *More vertical levels now*: see item 3.
 - *Changing the sub-step count in this task*: out of its scope, and the
-  evidence here is one stable night at one site.
+  evidence here is one stable night at one site. 64 sub-steps would cost about
+  1.9 times the eager run time measured here (583 s against 311 s).
 
 **Status.** Proposed, 18 Dec 2026 (task A5). Open, in the order they bear on
-the freeze: (1) the sub-step count on stable nights: what error the default
-has at a receptor above a shallow boundary layer, where it comes from, and
-whether 0027 stands; (2) whether the grid dependence of item 3 comes from the
+the freeze: (1) the sub-step count on stable nights: how common the regime is, where the
+error comes from, and whether 0027 stands (the cheapest next runs are in the
+follow-ups of [dev/agent/progress/A5.md](../agent/progress/A5.md)); (2) whether the grid dependence of item 3 comes from the
 free-troposphere closure (one run with that closure's diffusivity held fixed
 across grids would tell).

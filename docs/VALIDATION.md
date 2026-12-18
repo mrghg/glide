@@ -38,7 +38,7 @@ GLIDE_SLOW_TESTS=1 .venv/bin/python -m pytest -q   # also the slow full-strength
 Tests marked slow (minutes each on CPU) are skipped unless `GLIDE_SLOW_TESTS=1`
 is set; they are full-strength versions of default-suite gates (§4).
 
-**971 tests on `main` at ee2e7a1 (18 Dec 2026): 939 passed and 32 skipped (the slow tier, and tests that need local meteorology or the DATEM and ETEX data), 42 minutes on 16 CPU threads, no network access.** The statement-coverage figure (90%) dates from an earlier, smaller suite and has not been remeasured.
+**971 tests on `main` at ee2e7a1 (18 Dec 2026): 939 passed and 32 skipped (the slow tier, and tests that need local meteorology or the DATEM and ETEX data), 42 minutes on 16 CPU threads, no network access.** Task A5 adds 25 (996 in all): on its branch at 3f33ddc, in a worktree that links only the two EUROPE ERA5 stores, 957 passed and 39 skipped in 41 minutes; the 7 further skips are tests that need stores not linked there, not tests of the task. The statement-coverage figure (90%) dates from an earlier, smaller suite and has not been remeasured.
 End-to-end tests use synthetic meteorology through `AnalyticMetReader`, so
 nothing depends on remote ERA5 or on the restricted validation datasets. Tests
 share no state and run order is irrelevant. Stochastic tests are seeded.
@@ -47,7 +47,7 @@ share no state and run order is irrelevant. Stochastic tests are seeded.
 
 ## 2. What the tests cover
 
-Counts are the tests collected on `main` at ee2e7a1 (18 Dec 2026), slow tier included: 971 in 49 files.
+Counts are the tests collected on `main` at ee2e7a1 (18 Dec 2026), slow tier included: 971 in 49 files; with the two files of task A5, 996 in 51.
 
 | File | Scope | Tests |
 | --- | --- | --- |
@@ -101,7 +101,7 @@ Counts are the tests collected on `main` at ee2e7a1 (18 Dec 2026), slow tier inc
 | `test_phase_timers.py` | The whole-run phase accountant (task A1) | 5 |
 | `test_validation_figures.py` | The validation figure library (task B7): statistics, provenance stamp, gallery page | 9 |
 | `test_convergence_grading.py` | The convergence grading of validation-plan §3 (task A5): the fitted rate over the points above the noise, the 25% tolerance, "cannot be evaluated", the refinement rule under both readings of the noise; the ungraded two-term fit and the mixed-sign flag | 18 |
-| `test_convergence_analysis.py` | The convergence analysis end to end on fabricated run records (task A5): a known first-order error recovered, records of two model sources refused, the results page rendered; the record validator on complete, truncated, altered, unlogged and unfinished records | 6 |
+| `test_convergence_analysis.py` | The convergence analysis end to end on fabricated run records (task A5): a known first-order error recovered, records of two model sources refused, the results page rendered; the record validator on complete, truncated, altered, unlogged and unfinished records; the sub-step counts of a real-meteorology sweep compared | 7 |
 
 ---
 
@@ -1825,6 +1825,25 @@ records; what they mean for the v1 defaults is in
 default was changed). The order of the stepping scheme was written down from
 the code before any time-step sweep was run
 ([dev/agent/progress/A5.md](../dev/agent/progress/A5.md)).
+
+What it found, in short (all measured; the page has the tables and what each
+comparison is paired on):
+
+- *Outer time step.* At a fixed sub-step length the 60 s default is within the
+  noise of a 30 s step on real meteorology and of a 15 s step on the emission
+  pulse, and −0.5% from a 15 s step on the horizontal-h case. The stated order
+  (1) fails the plan's grade: the pulse is second order, the horizontal-h case
+  1.3 ± 0.1.
+- *Sub-step count* (cited from decision 0027, and then measured on real
+  meteorology because the time-step sweeps pointed at it): 32 against 128
+  sub-steps is +3.4% ± 0.4% in the 0–40 m footprint of a stable night-time
+  receptor above a shallow boundary layer, and −0.5% to −0.6% at two daytime
+  receptors. One night, one site; not diagnosed.
+- *Vertical grid.* Not shown to be converged: the 40-level default is +0.2% to
+  +1.0% from 240 levels, and at Mace Head the steps between grids grow as the
+  grid is refined.
+- *Particle count.* The RMS error falls as N^−½ on the plume, the pulse and
+  real meteorology.
 
 The scripts are in `scripts/validation/convergence/`:
 

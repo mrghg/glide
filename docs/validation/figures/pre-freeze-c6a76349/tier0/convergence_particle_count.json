@@ -5,13 +5,13 @@
   "caption": "RMS error of independent N-particle estimates against the reference, on log axes, with the predicted slope \u2212\u00bd (dashed); bands are \u00b12 standard errors of the RMS. (a) Analytic plume against the exact solution, \u0394t = 5 s. (b) Emission pulse: one backward release of N particles against the forward tracer and against the pooled backward prediction. (c) Real meteorology: one release of N particles against the mean of the largest-count members.",
   "image": "convergence_particle_count.png",
   "physics_tag": "pre-freeze-c6a76349",
-  "config_hash": "504676e954",
-  "git_rev": "3f33ddc40333c8ce032091bf2f428e0be806b7d6",
-  "created": "2026-12-18T15:38:45Z",
+  "config_hash": "80482f7ade",
+  "git_rev": "26cdf2c86ea1972c7177a984fb9b6f3145410407",
+  "created": "2026-12-18T16:08:50Z",
   "config": {
     "figure": "convergence_particle_count",
     "src_tree": "b8835ced5dbdd1c0978405fbea0044633ea885d7",
-    "records": 248
+    "records": 251
   },
   "metrics": {
     "plume_rms_total_rate": -0.520508,
