@@ -1,6 +1,6 @@
 # A5A-SUB — A5a items 1-4: where the stable-night sub-step error comes from
 
-- status: CLAIMED
+- status: CLAIMED (runs in progress)
 - queue: A   model: claude-opus-5-5   branch: agent/A5A-substep (stacked on agent/A5-convergence, PR #98)
 - started: 2026-12-18   updated: 2026-12-18
 - plan:
@@ -58,6 +58,42 @@
     1,099 s for 12 h), about 2.75 GPU-hours for five nights; met cache
     /scratch/u6za/chxmr.u6za/glide-A5A-SUB-cache.
 - done:
+  - **Item 1 (measured; records `outputs/agents/A5A-SUB/item1/`, tables `night_b_tables.md`,
+    `steady_b_tables.md`; seeds and counts in each record's `spec`).**
+    - *Steady case* (TAC 06 UTC column held 12 h, receptor 175-195 m, 17 m above h = 168 m):
+      backward 0-40 m residence 16 vs 128 **+2.6% ± 1.6%**, 32 vs 128 **+0.8% ± 1.6%** (2 x 25k,
+      coupled, r 0.2: the interface coin is not coupled and crossings drive this case). Only 19% of
+      backward particles reach the boundary layer in 12 h (through the floor-set transmission,
+      σ_min/σ_FT). Not resolved as a model of the effect at this precision. It shows something
+      else instead: backward against forward (12-h residence; V_R·b / V_S·f) is **1.225 ± 0.030 at
+      32 and 1.090 ± 0.025 at 128**; the forward run (surface to above h) moves by −10% between 32 and
+      128 while the backward moves by −0.8% (measured). The exchange across a stable top through the
+      σ_w floor is not converged at 128 in the upward direction (see incidents/follow-ups).
+    - *Moving h* (the hourly TAC night, h falling through the inlet height in forward time; t_r
+      06 UTC, 12 h back; 4 x 25k, coupled to 256, seed 1): 0-40 m residence against 256, paired:
+      **16: +4.70% ± 0.07%, 32: +2.13% ± 0.06%, 64: +0.86% ± 0.06%, 128: +0.25% ± 0.06%**
+      (r 0.92-0.93). Fit d = c(Δ^p − Δ_256^p): **p = 1.06** (Δχ² = 1: 1.02-1.10; bootstrap sd 0.04),
+      χ² 0.6 on 2 dof. 32 vs 128 **+1.88%** and 64 vs 128 **+0.61%** (derived: differences of the
+      paired values against 256). Real meteorology (A5): +3.41% ± 0.35% and +0.94% ± 0.21%. Same
+      sign, first order, about half the size at 32: the case reproduces the effect.
+    - By layer (32 vs 256, paired): 0-10 m +2.5%, 10-20 +2.3%, 20-40 +1.8%, 40-80 +1.4%, 80-120
+      +0.7%, 120-200 m 0, 200-300 −0.6%, 300-400 −1.3% (measured): mass moves from the upper half
+      of the boundary layer to the lower half, smoothly with height, not at h. The excess grows
+      with age (+0.9% at 1-2 h back to +2.2% at 4-8 h; measured), as a bias of the stationary
+      state would.
+    - Against the forward reference (snapshot reciprocity at 3/6/9/12 h back; forward from 0-40 m
+      at 128 and 256, 2 x 25k each, independent seeds): backward 256 against forward 256 +0.45%,
+      −0.03%, −0.41%, +1.14% (each ± 1.8-2.6%); backward 128 against forward 256 +1.30%, +0.21%,
+      −1.01%, +1.14%; forward 128 against forward 256 −1.3%, +1.1%, 0.0%, +2.7% (± 2.5-3.5%)
+      (measured). The forward reference agrees with backward 128 and 256 within its noise (about
+      ±1% pooled); it cannot resolve the 0.25% between 128 and 256.
+  - **Item 2b (measured; `outputs/agents/A5A-SUB/item2b/`): the closed column, no interface.**
+    The 00 UTC TAC column (h 377 m, u* 0.515, H −51 W m-2, stable) with a lid at h, started in
+    the well-mixed state (uniform start reweighted by ρ(z0)), 6 h: 0-40 m residence per metre
+    over the column mean **1.031 ± 0.003 at 32, 1.009 ± 0.003 at 128** (1 = well mixed);
+    32 − 128 paired **+0.0219 ± 0.0008**, with the same profile as the night case (0-10 m +0.026,
+    300-377 m −0.016). The error is the sub-step's stationary (well-mixed) error inside the
+    stable boundary layer; it needs no interface.
 - verified:
 - docs:
 - handoff:
