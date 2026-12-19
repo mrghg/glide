@@ -13,7 +13,11 @@ default was changed). The task's progress record, with its incidents, is
 
 The text below was moved here from that progress file on 19 Dec 2026 with light
 edits only; its dates, and which parts were written before the sweeps and which
-after, are as originally recorded.
+after, are as originally recorded. The verifiable record of the next section is
+its first commit, 515a151 (author and committer date 2026-12-18 09:03:19 UTC,
+seven minutes before the "09:10 UTC" written in it); "pre-registered" here
+means written before the sweeps, not the project's validation pre-registration
+(A8b).
 
 ## The order of the stepping scheme, stated from the code before any Δt sweep
 

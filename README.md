@@ -238,10 +238,23 @@ its heights) from a CPU torch generator seeded `seed + i`. On the CPU, release
 random starting velocities reuse release 0's uniforms: a particle's starting u'
 depends on its own release time and on that of particle j ± 8 (and its v' on the
 heights). Releases with nearby seeds also share streams across runs (release i
-of seed s is release 0 of seed s + i). Measured: in a synthetic case where the
-wind turns during the release, the coupling moves 3-5% of the footprint between
-neighbouring cells (no change in totals or centroids); it was not resolved in a
-January 2024 smoke ensemble. Under `independent` each release's times
+of seed s is release 0 of seed s + i). Measured, in a synthetic case built so
+that the wind turns during the release: the coupling biases cells every run
+reaches by about 2% rms (2.5% on 80 seeds; 2.2% on 60 fresh seeds in the PR
+#104 review), moves at most about 1% of the footprint's mass between cells,
+changes no total or centroid, and has no detectable effect in the receptor's
+own cell (within ±0.4%); large relative changes appear only in near-empty cells.
+The pre-registered per-cell test did not show it; a global statistic chosen
+after seeing the data did, and the review replicated it on fresh seeds. It was
+not resolved in a January 2024 smoke ensemble. Who is affected: only seeded CPU
+runs, only the first batch, only release 0 (and, for `samples`, the particles
+whose starting velocity reuses release 0's height draws); CUDA runs, including
+production GPU runs, do not have the coupling (measured). On CUDA the option
+changes only which release times are drawn, and removes the sharing between
+seeds s and s + i (which would let consecutive-seed ensemble members share
+release times; argued, not measured). A production-scale CPU measurement (real
+meteorology, production release duration, several receptors) is a follow-up,
+not done. Under `independent` each release's times
 and heights come from separate numpy PCG64 streams derived from (seed, purpose,
 release index) by `SeedSequence` (`lpdm.rng_streams`); torch's default
 generators are seeded as before, so the turbulence, meander and convection noise
@@ -319,8 +332,9 @@ reuse the uniforms that set the release times (pre-existing; review S1 of A7;
 other K they are correlated. Measured (task RNGSTREAM, a synthetic case built to
 make release time matter, 80 seeds): the correlation of the pair's contributions
 is about -0.014 ± 0.005 for an x-weighted sum and consistent with zero for the
-others, which changes the K = 10 standard error by about 1% (at most 1.5% at
-three standard errors). CUDA runs are not
+others, which changes the K = 10 standard error by about 1% (at most 1.6% at
+three standard errors). That x-weighted value may not come from the coupling at
+all: unpaired neighbours (j, j + 1) in the same runs give -0.009. CUDA runs are not
 affected (measured). With `rng_streams: independent` the coupling is gone
 (measured), so any K is fine; under `legacy` on CPU, K = 8 avoids even the small
 effect.

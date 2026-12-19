@@ -29,7 +29,7 @@
   Run-level functionals: F0 lowest-layer total, F1 = sum x fp / sum fp, F2 = same for y, F3
   lowest layer, first time bin. Test: paired mean difference (independent - legacy) / SE (SE from the
   40 paired differences); "no difference" if |z| < 3 for all four (about alpha = 0.01 overall);
-  minimum detectable difference at 80% power = 3.4 SE, stated per functional. Per cell (cells with
+  minimum detectable difference at 80% power = 3.4 SE (wrong: 3.84 SE for |z| < 3; review S3), stated per functional. Per cell (cells with
   mean > 0): count of |paired t| > 3.56 (t_39, two-sided 0.001) against the binomial 99.9% bound.
 - Pair correlation (A7 question): rho = corr(L_j, L_(j+8)) over the pairs (j, j + 8) of each block of
   16, per-particle functionals F0, F1-type (sum x fp), F3, pooled over the 40 runs (20,480 pairs,
@@ -53,10 +53,12 @@
   (`SMOKE_LENGTH_S=43200`), everything else as above. No ensemble output had been seen.
 - Replicate block and pooled result (measured, `ens_synth_analysis_replicate.txt`,
   `ens_synth_analysis_pooled80.txt`, `ens_synth_percell_signflip.txt`): run-level functionals not
-  replicated (F3 z = -2.66 then +3.01, opposite signs; pooled +0.22). But per cell the pooled 80 seeds
-  show a real redistribution: 10 cells at |t| > 3.42 against a 99.9% bound of 5, confirmed by a
-  sign-flip test (10 at p < 0.001, 34 at p < 0.01, expected 0.7 and 7.5), mean t^2 1.5-2.1 per time
-  bin against 1.03; differences of 3-5% in well-visited cells, no net change in totals or centroids.
+  replicated (F3 z = -2.66 then +3.01, opposite signs, 4.0 SE apart, p 0.00025; review fresh seeds
+  -0.82 +- 1.56). The pre-registered per-cell count passed in each block (1 and 3 cells, bound 4): by
+  the pre-stated rule no per-cell bias was shown. Pooled (not pre-registered) 10 cells against 5;
+  the sign-flip Q statistic, written after block 2 was seen, gives Q 1.37 / 1.46 / 1.78 (p <= 0.001).
+  Size: about 2% rms per well-visited cell, at most about 1% of mass moved, none in the receptor
+  cell (review S1; superseded wording "differences of 3-5%").
 - **Arm C added at 13:14 UTC, after seeing the per-cell excess** (mechanism test): legacy draws with each
   release's times shuffled by a permutation from a separate generator (same times, same starting
   velocities, same default stream, coupling broken), seeds 5001-5040. Prediction if the coupling
@@ -67,7 +69,8 @@
   p < 0.001); C - independent Q = 0.98 (p = 0.79, none). As predicted: the per-cell differences come
   from the coupling, and `independent` matches legacy without it.
 - Smoke result (measured, `ens_smoke_analysis.txt`, `ens_smoke_arms.txt`): all six |z| <= 1.01 (pass);
-  MDD80 1.3% (0-40 m), 0.85%, 1.3%, 1.8% (near field); per cell no excess resolved (Q = 1.31, p = 0.07).
+  MDD80 at 3.84 SE 1.5% (0-40 m), 0.97%, 1.46%, 2.0% (near field) (`ens_smoke_analysis_mdd384.txt`;
+  superseded 1.3, 0.85, 1.3, 1.8 at 3.4 SE); per cell no excess resolved (Q = 1.31, p = 0.07).
 
 ## Findings (detail and numbers in decision 0039)
 
@@ -77,9 +80,11 @@
   release's u'). Consecutive seeds share release streams (CPU and CUDA). torch CPU seeds use 32 bits.
   CUDA: no coupling (measured).
 - Option on: couplings gone (measured, CPU and CUDA); footprints equivalent in totals and centroids
-  (synthetic 80 seeds, smoke 30 seeds); the legacy coupling did bias the synthetic footprint cell by
-  cell (3-5% in well-visited cells, zero-sum; replicated; mechanism confirmed by arm C). A7: K = 10 SE
-  moved by about 1% under legacy; the K = 8 advice can go once `independent` is on.
+  (synthetic 80 seeds, smoke 30 seeds); the legacy coupling biases the synthetic footprint cell by
+  cell, about 2% rms in well-visited cells and at most about 1% of mass (post-hoc Q; replicated by
+  the review's pre-registered run on seeds 9001-9060; arm C points to the coupling). CPU first batch
+  release 0 only; production GPU runs do not have it. A7: K = 10 SE moved by about 1% (at most 1.6%)
+  under legacy, weakly attributable (control pair -0.009); the K = 8 advice can go once `independent` is on.
 - Against my expectations (written first): I expected no detectable footprint bias; the per-cell
   bias was detected. The A7 expectation (|rho| < 0.02) held.
 
@@ -98,12 +103,14 @@
 - ruff format and check clean; `scripts/check_docs_math.py` OK on every Markdown file touched except
   `docs/VALIDATION.md`, which has the same 50 problems as on main.
 - GPU: 3 holds, 2.5 min in all (`gpu_holds.log`).
+- After the review (src docstrings changed, e37901e): golden CPU smoke option off rerun
+  (`golden-cpu-off-e37901e.compare.txt`): PASS, bit-identical; `tests/test_rng_streams.py` 11 passed.
 
 ## Not done
 
-- Production-size effect of the per-cell bias (20,000 particles, real meteorology, several receptors
-  and seasons): not measured; the smoke ensemble (2,000 particles, 12 h, one receptor, one night) does
-  not resolve it per cell.
+- Production-scale CPU measurement of the per-cell bias (review S5: legacy vs permuted, production
+  release duration, 40-60 seeds, a few receptors and seasons, real met, Q and near-receptor table at
+  modest n; scale by sqrt(n)): not done. The smoke ensemble does not resolve it per cell.
 - Smoke ensemble on CUDA, and the pair correlation in real meteorology (needs per-particle footprints
   on the full grid).
 - Per-release starting-velocity streams (would make the starting velocities batch-independent);
@@ -122,6 +129,16 @@
   deleted.
 - One flaky test in the full suite under load (above); not investigated further.
 
+## PR #104 review (16:14 UTC), checked against its records
+
+- Agreed with every finding after checking: S1 sizes (`review/effect_size_*.txt`, `near_receptor_cells.txt`);
+  S2 timing of Q (my scripts' times) and the fresh table; S3 (my rerun at 3.84 SE matches
+  `equivalence_recompute.txt`, smoke 40-1000 m 0.97% against its 0.96%, rounding); S4 (old text at
+  0d98143); S5; minors 1-9 (`torch_uniform_bits.txt`, `uniform_edges.txt`; the rho control is in my own
+  `ens_synth_analysis_pooled80.txt`). Disagreements: none of substance. The spawn collision is
+  documented, not made impossible: any other key layout changes the pinned values.
+- The A5 tidy (bda5b26) is outside the option's scope and can be split into its own PR.
+
 ## Regenerate
 
 From the worktree, GPU hidden, `PYTHONPATH=<worktree>/src`; scripts in
@@ -130,7 +147,7 @@ From the worktree, GPU hidden, `PYTHONPATH=<worktree>/src`; scripts in
 - `run_coupling.py <wt> cpu 4096 43 44 45 46 47 48 49 50`, then `summarise_coupling.py <logs>`
   (CUDA: same with `cuda`, under the GPU lock); `torch_level.py`.
 - `ens_synth.py <wt> 1024 <dir> <seeds>` (both arms; `ENS_MODES=permuted` for arm C), then
-  `analyse_synth.py <dir> 5001 5080`, `analyse_arms.py <dir> legacy independent 5001 5080`,
+  `analyse_synth.py <dir> 5001 5080` (3.84 SE since the review; `*_mdd384.txt`), `analyse_arms.py <dir> legacy independent 5001 5080`,
   `percell_signflip.py <dir> 5001 5080 synth`.
 - `SMOKE_LENGTH_S=43200 ens_smoke.py <wt> 2000 <dir> <seeds>`, then `analyse_smoke.py <dir> 6001 6030`
   and `analyse_arms.py <dir> legacy independent 6001 6030 smoke` (needs the EUROPE stores only).
