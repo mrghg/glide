@@ -1,0 +1,61 @@
+# A6TABLE — the reciprocity tables at current physics, with and without the half kick
+
+- status: IN PROGRESS. A study: no change to `src/`, to any test, tolerance, expected value or marker. A6 stays open.
+- model: claude-opus-5-5   branch: agent/A6TABLE (from origin/main 4f1cfc9)
+- started: 2026-12-19 19:43 UTC   **deadline (final report): 2026-12-20 00:43 UTC**; draft PR by 21:13 UTC
+- limits: 24 CPU threads (6 lanes x 4), 30 GB, CPU only (no GPU used). Records: outputs/agents/A6TABLE/ (main checkout); detached checkouts under /scratch/u6za/chxmr.u6za/A6TABLE/co_<sha>.
+
+## Plan (stated before running)
+
+Seeds (stated before running):
+- Step 1, main 4f1cfc9 at the default 32 sub-steps: all five `CASES` at seeds 0-5 (6 seeds). Four of the five
+  were within 0.03 of the 0.90 line when last measured (convective surface 0.882, convective above h 0.894 today,
+  stable below h 0.852/0.894, stable above h 0.922); stable surface (0.769) rides along in the stable lane at
+  no extra forward cost. Companions (teeth): `no_backward_sign_flip` seeds 0-5 (shares the convective forward
+  runs), `no_interface` and `straddling_stencil` seeds 0-2 (own forward runs). If time allows, seeds 6-9 for the
+  cases whose 6-seed mean is within 0.03 of 0.90.
+- Step 2 (convective_above_h): reproduce 0.938 at dfc4dae (the A6 branch head whose backward steps the 26 Nov
+  table says are bit-identical to main d19755d; the reciprocity test did not exist at d19755d itself), 16
+  sub-steps, seed 0; then 16 sub-steps at 50c97d7 and main, and 32 at 50c97d7; seeds 0-5 at dfc4dae@16 and
+  main@16 for the scatter. Intermediate commits (7b6c5eb #75/0030, 9bdc35f #74, 8c5dc22 #80/0032, 62bceef
+  #83/0035, 6d3e1f7 #84, 7637a60 #91/0036-0037-32 sub-steps) only if the code effect at 16 is resolved.
+- Step 3: the same seeds with `drift_displacement=half` on a detached checkout of origin/agent/HALFKICK
+  910d4ce (PROVISIONAL: under review tonight); first a bit-identity check of HALFKICK with the option off
+  against main on one case and seed, which decides whether main's runs are the paired baseline.
+- Moving-h: `run_moving_h.py --production-start` at 32, seeds 0-2 (surface, entrained; steady control), main and
+  half kick, as time allows.
+
+### What the first-order sub-step error predicts (step 3, written before any half-kick run)
+
+Argued. With "full" the sub-step's own drift kick displaces a particle by a·Δ² instead of a·Δ²/2, a spurious
+mean velocity (Δ/2)⟨a⟩ = (Δ/2)(1/ρ)∂(ρσ_w²)/∂z in the direction of integration. In steady state that biases the
+occupancy towards large σ_w² (roughly p/ρ ∝ (σ_w²)^{Δ/2T_L}): a surplus near the ground in the stable column
+(σ_w largest at the ground), a deficit near the ground in the convective one (σ_w grows with height there), a
+deficit just below a stable h (σ_w → floor). In this steady column the backward run is the mirrored forward
+process, the backward sum over the tested cells is (nearly) the conserved residence time, and the forward sum
+is the receptor's occupancy relative to its well-mixed share, so sum ratio ≈ 1/occupancy. First order: the
+error at 32 is about half that at 16. Predicted paired change (half − full) of the sum ratio at 32:
+- convective surface: down, by about the full-kick excess at 32 (≈ −0.005 to −0.010; 16-sub-step excess 1.6%).
+- stable surface: up, by about the full-kick deficit at 32 (≈ +0.008 to +0.012; 16-sub-step value 0.978).
+- stable below h (h−40..h): down, ≈ −0.003 to −0.007 (16-sub-step value 1.011-1.013), less certain: the
+  floor layer has no drift and no correction.
+- convective above h and stable above h (receptor in the free troposphere): no change beyond noise
+  (|Δ| < 0.005); their sums were already 0.998-1.004 at 16.
+- Agreement fraction: up in the two surface cases and stable below h if their failing cells carry the
+  first-order error; no change beyond the seed scatter for the two above-h cases. Per-cell ranges are ~12%,
+  so a ~1% occupancy error mostly shows in the sum, not in the cells.
+- Teeth: sign flip and interface removal still detected (gross faults). The straddling stencil's spurious
+  drift near h is partly carried by the displacement, so its signature should not grow with the half kick;
+  it may weaken.
+
+What would count against "the option removes the reciprocity failures as a class": a case that still fails
+the plan's criteria in most seeds (mean agreement below 0.90 by more than its seed s.e., or sum outside its
+range in most seeds) with the option on; a paired sum change of the wrong sign or much smaller than the
+full-kick error at 32 in the surface cases; a paired agreement change in the failing cases within the
+seed scatter (that is not a fix); or a planted fault that is detected without the option and not with it.
+
+## Done
+(in progress)
+
+## Incidents
+(none yet)
