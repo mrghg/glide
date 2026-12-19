@@ -149,6 +149,8 @@
   runs; GPU 16:08:46-16:19:24): TAC 185 m 32-vs-128 +0.30% ± 0.10% with the rule, +0.35% ± 0.08%
   without, change +0.05% ± 0.07% (within 2 SE of 0; H1 needed a fall of at least half). The switch
   did act: it moves the 128 footprint by +8.7% (TAC 185 m) and −21.7% (MHD).
+- **Full CPU suite** (`pytest_full_cpu.log`, at 41194d0, 8 threads, data visible,
+  `--deselect tests/test_shipped_configs_preflight.py`): 1053 passed, 31 skipped, 16 deselected.
 - **17 Jan night**: option runs at 32 and 128 reproduce A5A-SUB's plugin records bit for bit.
 
 ## Not done / incidents / regenerate
