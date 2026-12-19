@@ -53,3 +53,48 @@
   the receptor box (lon −20..10, lat 45..62; non-firing columns count as 0); ties to the
   earliest. Same receptors and hours as the study (Mace Head 13 UTC, Tacolneston 13 and
   06 UTC), 16 members, 48 h; production and option on, 40 and 240 levels, paired.
+- Interpretation recorded at 12:41 UTC, before results: "the 13 UTC met window" is the
+  window from 12 to 13 UTC, sampled at t_alpha 0.5 (the window a 13 UTC release starts in).
+  Chosen by `analysis.py pick-case`: **19 January 2024** (box-mean M_b 0.00671, firing
+  share 0.80; next 22 January, 0.00637). Record `offline/pick_case.json`.
+
+## Results (all measured unless labelled; records under `outputs/agents/CONVFIX/`)
+
+- **E1, acceptance: PASS.** Exact operator, option on, every bin within 0.2% per event:
+  real columns (50 × 9 windows, 40/80/160/240 levels, both directions) worst column and
+  bin 0.054% per event, 0.092% after 5; mean ≤ 0.008%. Synthetic ≤ 0.02%. Option off:
+  10–40 m +2.4% to +4.3% per event (mean), 0–10 m −2.5% to −2.9% forward
+  (`offline/wellmixed_real.json`; suite `tests/test_convection_mass_layers.py`).
+- **E2: as expected.** 40 levels, option on vs production, 0–40 m: MHD −4.79% ± 0.04%,
+  TACd −3.09% ± 0.06%, TACn −1.61% ± 0.03%. vs placement-only: within 0.05%.
+- **E3: as expected** (TACd 0.02 outside my range, within one SE). 40 vs 240 with the
+  option: MHD −1.23% ± 0.07%, TACd −0.92% ± 0.04%, TACn −0.39% ± 0.11%. Not within
+  ±0.2%, so the mass error did not carry the reversed residual.
+- Diagnosis on rebuilt pressure (alternative not taken): box M_b −11% to −15%
+  (`offline/diagnosis_on_rebuilt_pressure.json`).
+- Hanna's general pressure field: ρ 0.119% low at z = 0, ∂lnρ/∂z misses −1.2e-4 m⁻¹ at
+  z = 0 and half at 10 m (`offline/hanna_density_error.json`); argued ≤ 0.12% effect.
+- Tables: `tables.md` (`analysis.py convfix-tables`). Docs: grid-sensitivity.md §6.
+
+## Consolidation (step 4)
+
+- `grid_sensitivity/` is now `run_grid.py` (runs, `sweep`, FT variants folded in) and
+  `analysis.py` (all analyses). Old → new map in grid-sensitivity.md "Regenerating".
+- Verified: `tables` md and json byte-identical to A5A-GRID's; `conv-columns` identical;
+  `conv-offline`, `conv-wellmixed-true`, `conv-profile` identical on the windows rerun
+  (every 24 h, 40 levels); `flexpart-grid` byte-identical; `ft-closure` identical to the
+  old script at this code and within 1e-12 of the 18 Dec record; `fixture` reproduces
+  `tests/data/convfix_columns_jan2024.npz` exactly.
+- A5A-GRID.md cut to 74 lines; unique content moved to the page's appendix.
+
+## Incidents
+
+- 12:31 UTC, first GPU sweep: `data/era5-arco` missing in the worktree, run failed after
+  8 s inside the lock (logged). Symlinked the data directory (gitignored); relaunched.
+- 12:55 UTC, my mistake: launched the jan19 sweep with `CUDA_VISIBLE_DEVICES=""`, which
+  the runs would inherit. Stopped it (my PIDs) while it was still waiting for the lock; no
+  run started. The sweep now refuses to start with the GPU hidden.
+- My new cell-mass test first expected 2e-3 everywhere; interior cells are off by up to
+  1% because the reader regrids pressure linearly in height (not the option). Tight check
+  kept below 50 m, 1.5e-2 elsewhere, reason in the docstring. A wrong expectation in a
+  test written today, not a loosened existing test.

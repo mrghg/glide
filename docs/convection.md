@@ -433,22 +433,55 @@ forward updraft: forward convection lofts boundary-layer air to cloud top, so th
 backward (footprint) operator traces a particle that is aloft *now* down to the
 boundary-layer air it came from.
 
-Each particle uses $P$ of its own column (§1). Sampling is a uniform draw and a
-cumulative-sum search over the row of $P$; a particle whose sampled destination is its own layer keeps its position, and a
-mover is placed at a uniformly random height within the destination layer. (Known issues, task A5A-GRID and its independent review; not fixed:
-(1) the code places a mover between levels `dest − 1` and `dest`, the interval
-below the destination level, while the layer mass and the host layer are centred
-on the level (FLEXPART's `redist` places it between the half levels), and a mover
-whose destination is level 0 lands at exactly z = 0; (2) the layer masses come from
-the per-column pressure on the height grid, which is constant-extrapolated below
-ERA5's lowest model level (about 10 m), so the bottom layer's mass is near zero
-and the next about half its true value (FLEXPART's bottom layer reaches the
-surface pressure). A well-mixed ensemble is not kept well mixed: offline, one
-event raises the 0–40 m share by +2.6% to +3.4% (January 2024 columns, against the
-true air mass). In 0–10 m the two errors happen to cancel, so correcting the
-placement alone drains 0–10 m by about 3.5% per event; a fix needs both the
-placement and the bottom-layer masses. No particle run with both corrected
-exists yet. See [validation/grid-sensitivity.md](validation/grid-sensitivity.md) §3.) Only
+Each particle uses $P$ of its own column (§1).
+Sampling is a uniform draw and a cumulative-sum search over the row of $P$; a
+particle whose sampled destination is its own layer keeps its position. Where a
+mover lands, and which masses the layers have, depends on one option
+(`convection.emanuel.mass_consistent_layers`, task CONVFIX, off by default):
+
+- **Off (the default, the behaviour before it).** The layer masses are centred
+  half-brackets of the per-column pressure (`_layer_masses_per_area`), and a mover
+  is placed uniformly in height between levels `dest − 1` and `dest`, the interval
+  *below* its destination level; a mover whose destination is level 0 lands at
+  exactly z = 0. Two defects follow (task A5A-GRID and its review,
+  [validation/grid-sensitivity.md](validation/grid-sensitivity.md) §3): movers land
+  half a layer below the cell their layer mass and host rule describe; and the
+  per-column pressure, which the reader holds constant below ERA5's lowest model
+  level (about 10 m), makes the bottom layer nearly massless and the next about
+  half its true mass. A well-mixed ensemble is not kept well mixed: on real
+  January 2024 columns one event raises the 0–40 m share by about +2.5% to +3.4%;
+  in 0–10 m the two errors happen to cancel.
+- **On.** The layers are the particles' host cells: level $i$'s cell runs between
+  the height midpoints to its neighbours (level 0's from the ground, the top
+  level's to the top).
+  - The pressure below the lowest model level is rebuilt from the surface
+    pressure, $p(z) = p_s \exp(-g z / R_d T_v)$ with the lowest level's $T_v$:
+    exactly the reader's own first hydrostatic segment
+    (`model_level_pressure_pa`), so it joins the reader's pressure at that level.
+    This is done inside convection only (`surface_consistent_pressure`).
+  - The pressure at a cell bound is $\sqrt{p_i p_{i+1}}$ (ln p linear in height
+    between levels), and the layer mass is the cell's air mass
+    (`_cell_masses_per_area`), used for the entrainment shares and the generator.
+  - A mover is placed uniformly in air mass within its destination cell, mapped to
+    height by ln-p interpolation (`_place_in_cell_by_mass`); a mover to level 0
+    lands in [0, z₁/2], one to the top level in its upper half cell.
+  - The cloud diagnosis (lift, trigger, DTMIN and $M_b$) keeps the production
+    pressure. Its parcel at level 0 is the lowest model level's air (T, q and p all
+    from it), as FLEXPART's parcel is: FLEXPART's `pconv(1)` is the first model
+    level, and its surface pressure enters only as the bottom of the first layer
+    (`phconv(1) = psconv`, `conv_mod.f90`). Giving the parcel the surface pressure
+    would pair 10 m temperature with surface pressure: offline it lowers the
+    box-mean $M_b$ by 11–15% (task CONVFIX, 9 windows, 40 and 240 levels).
+
+  With the option on, a well-mixed ensemble stays well mixed in every height bin
+  from 0–10 m to 5–15 km, forward and backward, on 40 to 240 levels: on real
+  January 2024 columns (450 firing columns, 9 windows) within 0.01% per event on
+  average and 0.06% in the worst column, 0.09% after five events (exact
+  operator; `tests/test_convection_mass_layers.py`, `analysis.py wellmixed`). Decision record
+  [0039](../dev/decisions/0039-convection-mass-consistent-layers.md) (proposed)
+  sets out what turning it on changes.
+
+Only
 altitude changes — longitude, latitude and weight are untouched, so the particle
 count and total mass are exactly conserved.
 
@@ -537,11 +570,15 @@ convection:
     buoyancy_mass_flux_per_k: 0.00833   # 0.1·ALPHA/DAMPS, FLEXPART's 0.025 and 0.3
     application: exponential  # exact exp(Δt·Q) over the met interval (§6)
     trigger: flexpart_cloud_base   # FLEXPART's cloud-base test, no memory (decision 0034, §3)
+    mass_consistent_layers: false  # true: layers = host cells with true air masses, movers
+                                   # placed in their cell by mass (task CONVFIX, §6)
 ```
 
 A YAML with no `convection:` block produces output identical to a run with no
-convection at all. A run records its closure, application and trigger in
-`runtime.convection` of run_metadata.json.
+convection at all. A run records its closure, application, trigger and
+`mass_consistent_layers` in `runtime.convection` of run_metadata.json.
+`mass_consistent_layers` must be a boolean; it needs the surface-pressure channel
+`sp`, which the reader always supplies.
 
 **The trigger before decision 0034**, for A/B comparison: `trigger: glide`,
 with its options (§3):

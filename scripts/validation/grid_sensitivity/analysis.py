@@ -1346,6 +1346,59 @@ def _main_conv_columns(argv: list[str] | None = None) -> int:
     return 0
 
 
+def cmd_hanna_density(args) -> int:
+    """How wrong the general pressure field is near the ground, where Hanna uses it
+    (decision 0025: density for the Stohl-Thomson drift, theta for the free-troposphere
+    closure). The option rebuilds pressure below the lowest model level inside
+    convection only; this measures the error it leaves in Hanna's fields: rho and
+    d(ln rho)/dz on each level below 40 m, production pressure against the rebuilt one,
+    every column of the domain. (The footprint's dry-air density comes from the
+    surface pressure, ``lpdm.air_density``, and is not affected.)"""
+
+    from lpdm.convection.emanuel import EmanuelReducedConvection
+    from lpdm.turbulence.hanna import HannaScheme
+
+    torch.set_grad_enabled(False)
+    cpu = torch.device("cpu")
+    r_d = 287.05
+    res: dict = {"grids": {}}
+    for g in [int(x) for x in args.grids.split(",")]:
+        rows = []
+        for when in study_windows(args.every_hours):
+            w = torch.load(window_path(args.cache, g, when), weights_only=False)
+            a = EmanuelReducedConvection(mass_consistent_layers=True).column_state(
+                w, t_alpha=0.5, device=cpu, dtype=torch.float64
+            )
+            z = a.height_m.T  # [Z, C], ascending
+            t = a.t.T.double()
+            out = {"when": when, "levels": []}
+            dl = {}
+            for name, pr in (("production", a.pressure_pa.T), ("rebuilt", a.layer_pressure_pa.T)):
+                rho = pr.double() / (r_d * t)
+                dl[name] = (rho, HannaScheme._vertical_gradient(rho, z) / rho)
+            zmed = z.median(dim=1).values
+            for k in range(int((zmed < 40).sum())):
+                rel = dl["production"][0][k] / dl["rebuilt"][0][k] - 1
+                dd = dl["production"][1][k] - dl["rebuilt"][1][k]
+                out["levels"].append({
+                    "z_median_m": float(zmed[k]),
+                    "rho_rel_error_median": float(rel.median()),
+                    "rho_rel_error_p99_abs": float(rel.abs().quantile(0.99)),
+                    "dlnrho_dz_rebuilt_median_per_m": float(dl["rebuilt"][1][k].median()),
+                    "dlnrho_dz_error_median_per_m": float(dd.median()),
+                    "dlnrho_dz_error_p99_abs_per_m": float(dd.abs().quantile(0.99)),
+                })  # fmt: skip
+            rows.append(out)
+            print(f"L{g} {when}: " + "; ".join(
+                f"z={v['z_median_m']:.1f} drho {v['rho_rel_error_median']:+.2e} "
+                f"dlnrho/dz err {v['dlnrho_dz_error_median_per_m']:+.2e} "
+                f"(of {v['dlnrho_dz_rebuilt_median_per_m']:+.2e})" for v in out["levels"]), flush=True)  # fmt: skip
+            del w
+        res["grids"][str(g)] = rows
+    Path(args.out).write_text(json.dumps(res, indent=1))
+    return 0
+
+
 # ---------------------------------------------------------------------------
 # convfix-tables (task CONVFIX)
 # ---------------------------------------------------------------------------
@@ -1487,6 +1540,7 @@ def main(argv: list[str] | None = None) -> int:
     add("fixture", cmd_fixture)
     add("diagnosis", cmd_diagnosis, grids="40,240", every=6)
     add("pick-case", cmd_pick_case, cache=False)
+    add("hanna-density", cmd_hanna_density, grids="40,240", every=6)
     p = sub.add_parser("convfix-tables", help=cmd_convfix_tables.__doc__.split("\n")[0])
     p.add_argument("--records", type=Path, default=Path(CONVFIX_RECORDS))
     p.add_argument("--a5a", type=Path, default=Path(A5A_RECORDS))

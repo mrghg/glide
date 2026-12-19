@@ -39,6 +39,7 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -191,6 +192,10 @@ def sweep(argv: list[str]) -> int:
     ap.add_argument("--own-cache", type=Path, default=OWN_CACHE)
     ap.add_argument("--threads", type=int, default=8)
     args = ap.parse_args(argv)
+    if os.environ.get("CUDA_VISIBLE_DEVICES", None) == "":
+        raise SystemExit(
+            "sweep: the GPU is hidden (CUDA_VISIBLE_DEVICES is empty); the runs need it"
+        )
     args.out.mkdir(parents=True, exist_ok=True)
     args.logs.mkdir(parents=True, exist_ok=True)
     repo = HERE.parents[2]
