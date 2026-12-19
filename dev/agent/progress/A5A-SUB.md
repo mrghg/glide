@@ -91,6 +91,12 @@
        1.16 (1.04-1.28) (`item4/order_pool.md`); single nights range 2.6-4.6 with SEs 0.4-1.2
        and cannot determine it.
     7. The half kick is a **candidate, not yet a fix** (see proposed follow-ups).
+    - Review response: I checked each of the nine should-fix findings against the records and
+      agree with all of them; nothing is disputed. Checks made: the paired real-night table and
+      the pooled order recomputed with my own scripts (identical); one gate-harness pair rerun
+      (identical); the reviewer's column records read for the 30% and steep-column figures (not
+      rerun). One addition: the counted gate rerun shows the half kick is exercised by only 9 of
+      the 41 gate tests (verified, below).
     8. The steady case (h held, receptor above h) did not reproduce the effect at its precision;
        the study moved to the moving-h case, which did. That departs from the wording of the
        task's stop rule ("if the steady case doesn't reproduce it, try moving h") only in that
