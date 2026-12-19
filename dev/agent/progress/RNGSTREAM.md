@@ -83,6 +83,22 @@
 - Against my expectations (written first): I expected no detectable footprint bias; the per-cell
   bias was detected. The A7 expectation (|rho| < 0.02) held.
 
+## Verified
+
+- Golden, option off, CPU smoke at 4247dc7 (src clean): bit-identical (0 cells, endpoints identical);
+  the harness prints the expected `resolved_config_sha256` NOTE (`golden-cpu-off-4247dc7.compare.txt`).
+- Tests: `tests/test_rng_streams.py` 10 passed. Targeted (rng_streams, release_generator,
+  sample_release, main_config, subset_noise, footprint_subsets, main_runtime, convergence grading and
+  analysis): 284 passed, 1 skipped (CUDA), `pytest_targeted.log`. Full CPU suite at 4247dc7 (GPU hidden,
+  8 threads, `--deselect tests/test_shipped_configs_preflight.py`, worktree `data/era5-arco` holding the
+  two EUROPE stores only): 1048 passed, 31 skipped, 16 deselected, 1 failed, 46 min (`full_suite.log`).
+  The failure, `test_convmem_scripts.py::test_micro_cpu_cases_are_measured_in_fresh_processes` (a
+  fresh-process memory peak 196,608 B below the 2,764,800 B expected), passed twice on its own
+  (`convmem_rerun.log`); no convection or convmem code is touched here, so I read it as load-dependent.
+- ruff format and check clean; `scripts/check_docs_math.py` OK on every Markdown file touched except
+  `docs/VALIDATION.md`, which has the same 50 problems as on main.
+- GPU: 3 holds, 2.5 min in all (`gpu_holds.log`).
+
 ## Not done
 
 - Production-size effect of the per-cell bias (20,000 particles, real meteorology, several receptors
@@ -104,6 +120,7 @@
   `--run-dir`; it failed at once on a missing file and was rerun.
 - A timing trial of the smoke case (seed 6000) was stopped by PID at step 600; its run directory was
   deleted.
+- One flaky test in the full suite under load (above); not investigated further.
 
 ## Regenerate
 
