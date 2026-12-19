@@ -3,15 +3,13 @@
 - status: IN PROGRESS
 - queue: A (A5b, first candidate)   model: claude-opus-5-5   branch: agent/HALFKICK (from origin/main 0d98143)
 - started: 2026-12-19 12:21 UTC   **final report due 22:21 UTC** (10 h); draft PR due 14:21 UTC
-- limits: 24 CPU threads, 40 GB, 4 GPU-hours (GPU under the shared lock, holds < 25 min, logged in
-  `outputs/agents/HALFKICK/gpu_holds.log`)
+- limits: 24 CPU threads, 40 GB, 4 GPU-hours (shared lock, holds < 25 min, `item4/gpu_holds.log`)
 
 ## Plan and pre-stated expectations (written before the runs they concern)
 
 - **Option.** `turbulence.drift_displacement: full | half` (default `full`, bit-identical to main).
-  `half` displaces with w' − ½Δ·a, the kick computed in the loop from the same drift and Δ as the
-  velocity update. Expect: CPU smoke golden comparison identical to the fixture with the option
-  off (only the `resolved_config_sha256` NOTE, because the key is new).
+  `half` displaces with w' − ½Δ·a. Expect: CPU smoke golden identical with the option off (only
+  the `resolved_config_sha256` NOTE, because the key is new).
 - **Closed columns (item 2).** Expect, with the option on, the 0–40 m / lowest-5% occupancy within
   the noise of 1 at every count from 8 to 64 in the stable and neutral columns, and within about
   0.005 in the convective one (the review's column left −0.013 at 4 and ≤ 0.002 from 8); with it
@@ -19,9 +17,8 @@
   an option-on error at 32 larger than the option-off one in any regime, or an option-on error
   that does not fall with the sub-step. Tolerances are set from the pilot's measured noise and
   written below before the full runs.
-- **Transient (item 2).** Expect the spread of a release (backward, from a 0–40 m layer, first
-  1–3 h) to stay first order with the option on (the review: not a second-order scheme), with an
-  error at 32 no larger than off. **Against:** option on further from the fine reference than off.
+- **Transient (item 2).** Expect the spread of a release (backward, from a 0–40 m layer, 1–3 h) to
+  stay first order with the option, error at 32 no larger than off. **Against:** option further off.
 - **Reciprocity, steady stable column (item 2).** Prior evidence: 1.101 ± 0.021 off and
   1.029 ± 0.019 on at 128 (A5A-SUB `item2f/steady_recip.md`). Required with the option on at 128:
   the ratio within 2 SE of 1 (with the SE of this run). This is a requirement on evidence already
@@ -135,20 +132,23 @@
   torch.compile still running after 13 min at GPU 0%; I stopped it by PID).
 - **Full CPU suite** (`pytest_full_cpu.log`, 41194d0, `--deselect tests/test_shipped_configs_preflight.py`):
   1053 passed, 31 skipped, 16 deselected.
-- **Real met** (`item4/realmet_table.md`): 17 and 19 Jan at 32/128 reproduce A5A-SUB bit for bit.
+- **Real met** (`item4/realmet_table.md`; 6 nights + 2 days, option on, vs option-on 128): TAC 185 m
+  pooled +0.15, +0.06, +0.18 ± 0.04, −0.00% at 8, 16, 32, 64; TAC 10 m and MHD within 0.07% at
+  8–32. Max |e| + 2 SE: 2.3, 2.0, 2.4, 2.3% (all from 25 Jan 185 m, SE 0.6–0.8%); without it 1.5,
+  1.3, 1.0, 1.5%. Reference: (a) holds, (b) borderline (17 Jan 64 vs 128 +0.32% ± 0.24%). Walls
+  (5 counts at once) 133–139, 206–211, 318–325, 491–503, 770–863 s. 17/19 Jan 32 and 128 reproduce
+  A5A-SUB bit for bit.
+- **Item 3, 185 m:** H0 REFUTED by the rule (six nights 185 − 10 m at 32 +0.23% ± 0.07%, 3.3 SE),
+  but not sub-step-like (pooled 8/16/32: +0.17, +0.05, +0.22%; first order would be 15 : 7 : 3).
+  H1 REFUTED (above). H2 REFUTED (A/B +0.24% ± 0.09%, C +0.21% ± 0.12%). H3 untested.
 
-## Not done / incidents / regenerate
+## Not done / incidents
 
-- incidents (own):
-  - 12:37-12:56 the GPU queue was restarted three times before any hold ran (first one hold for
-    all five counts, which can exceed the 24-min timeout; then reordered to put the day cases
-    before the remaining nights). Each stop was by PID; one stray flock of the old queue was found
-    and stopped (logged in `item4/gpu_holds.log`). No GPU time used by any of them.
-  - The two day-case prefetches shared one run tag and collided; 27 Jan completed, 17 Jan was
-    rerun under its own tag.
-  - The first run of the existing gates with the option (12:49-13:10, 79 passed) is **invalid**:
-    `pytest -p runner` loads pytest's built-in `_pytest.runner`, not this study's plugin, so the
-    option was never on (caught because the per-test counts were missing). Kept as
-    `gates/invalid_pytest_p_runner_builtin.log`; replaced by `runner.py pytest`, which passes the
-    module to `pytest.main(plugins=...)`; the plugin now forces the option (runs through
-    `lpdm.main` pass the config's "full" explicitly).
+- Not done: compiled-path cost; H3; why the 185 m residual at 32 is not monotone (seed test queued).
+- Incidents (own): GPU queue restarted three times before any hold (12:37–12:56, stops by PID, one
+  stray flock stopped, no GPU used); two prefetches shared a tag (17 Jan rerun); the first gate
+  run with the option was **invalid** (`pytest -p runner` loads pytest's built-in plugin; kept as
+  `gates/invalid_pytest_p_runner_builtin.log`, replaced by `runner.py pytest`, which forces the
+  option); first CPU golden failed for want of the Dec 2023 store link (record renamed `_FAILED_`);
+  `bench_hold.sh` edited while running (restarted by PID); the compiled benchmark stopped by PID
+  after 13 min in torch.compile (logged in `item4/gpu_holds.log`).
