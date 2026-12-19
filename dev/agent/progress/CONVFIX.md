@@ -47,3 +47,9 @@
   convection off, +0.38% ± 0.08%). **Against E3:** a 40-vs-240 difference within ±0.2% at
   all three receptor-times would mean the mass error, not the cloud diagnosis, carried the
   reversed residual.
+- Extra convective case, rule fixed at 12:40 UTC before looking at any candidate: among
+  release days 19–30 January 2024, the day whose 13 UTC met window (production scheme,
+  40 levels, t_alpha 0.5) has the largest mean cloud-base mass flux over all columns of
+  the receptor box (lon −20..10, lat 45..62; non-firing columns count as 0); ties to the
+  earliest. Same receptors and hours as the study (Mace Head 13 UTC, Tacolneston 13 and
+  06 UTC), 16 members, 48 h; production and option on, 40 and 240 levels, paired.
