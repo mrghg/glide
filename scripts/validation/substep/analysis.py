@@ -1443,6 +1443,52 @@ def cmd_count_offset(argv: list[str]) -> int:
     if xo:
         print("\nMember correlation, option on against off, same case, seed and count: " +
               "; ".join(f"{s} {np.mean(v):+.2f} ({len(v)})" for s, v in xo.items()))  # fmt: skip
+
+    # Every count's shared offset at a seed with several cases, option on only (flat in the
+    # count): per case, y(n) = ln F(n) minus the case's mean over its counts; pooled over the cases with the SE inflated by the
+    # member correlation of y between cases (they share the seed's normals).
+    for (opt, seed), _ in sorted(
+        {(("half" if "hk" in t else "full"), sd): None for sd, t in full}.items()
+    ):
+        cases = [f for (sd, t), f in full.items() if sd == seed and ("hk" in t) == (opt == "half")]
+        counts = sorted(set.intersection(*(set(f) for f in cases))) if cases else []
+        if opt == "full" or len(cases) < 3 or len(counts) < 3:
+            continue  # production has a real first-order trend: use δ above
+        print(f"\nShared offset of each count, option {opt}, seed {seed}, {len(cases)} cases: "
+              "pooled y(n) = ln F(n) − mean over the counts; SE with the same-seed correlation; "
+              "z in brackets\n")  # fmt: skip
+        print("| site | " + " | ".join(str(n) for n in counts) + " | χ² of z (dof) |")
+        print("|---|" + "---|" * (len(counts) + 1))
+        for s in _SITES:
+            if not all(s in f[counts[0]] for f in cases):
+                continue
+            cells, zs = [], []
+            for n in counts:
+                vals, ses, mem = [], [], []
+                for f in cases:
+                    m = f[n][s].size
+                    v, se = jackknife(
+                        lambda sel, f=f, n=n, s=s, counts=counts: (
+                            math.log(f[n][s][sel].mean())
+                            - np.mean([math.log(f[k][s][sel].mean()) for k in counts])
+                        ),
+                        m,
+                    )
+                    vals.append(v)
+                    ses.append(se)
+                    mem.append(np.log(f[n][s]) - np.mean([np.log(f[k][s]) for k in counts], 0))
+                rho = float(np.mean([np.corrcoef(x, y)[0, 1]
+                                     for x, y in itertools.combinations(mem, 2)]))  # fmt: skip
+                w = 1 / np.array(ses) ** 2
+                pooled = float((w * np.array(vals)).sum() / w.sum())
+                sd = np.array(ses)
+                cov = rho * np.outer(w * sd, w * sd)
+                np.fill_diagonal(cov, (w * sd) ** 2)
+                se1 = math.sqrt(cov.sum()) / w.sum()
+                zs.append(pooled / se1)
+                cells.append(f"{100 * pooled:+.2f}% ± {100 * se1:.2f}% ({pooled / se1:+.1f})")
+            chi2 = float((np.array(zs) ** 2).sum())
+            print(f"| {s} | " + " | ".join(cells) + f" | {chi2:.1f} ({len(zs) - 1}) |")
     if a.json:
         a.json.write_text(json.dumps({"rows": [{k: v for k, v in r.items() if k != "members"}
                                                for r in rows], "summary": summary}, indent=1))  # fmt: skip
