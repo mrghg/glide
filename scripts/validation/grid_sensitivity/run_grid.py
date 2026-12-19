@@ -75,7 +75,7 @@ def install_two_level_cache(a5: Path, own: Path) -> dict:
 
 
 TAGS = {"closure": "", "ref40": "ftref40", "const": "ftconst", "noconv": "noconv",
-        "cellconv": "cellconv"}  # fmt: skip
+        "cellconv": "cellconv", "convfix": "convfix"}  # fmt: skip
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -115,10 +115,23 @@ def main(argv: list[str] | None = None) -> int:
 
         run_realmet.build_config = build_config
         rest = [*rest, "--levels", args.grid_name or "custom"]
-    if args.variant == "cellconv":  # convection movers placed in their layer-mass cell
-        from lpdm.convection.emanuel import EmanuelReducedConvection
+    if args.variant == "cellconv":  # placement-only switch, removed by task CONVFIX
+        raise SystemExit(
+            "variant cellconv needs the private switch EmanuelReducedConvection."
+            "_place_in_mass_cell, which task CONVFIX replaced by the option "
+            "convection.emanuel.mass_consistent_layers (variant convfix); run it from "
+            "main at 0d98143"
+        )
+    if args.variant == "convfix":  # task CONVFIX: convection.emanuel.mass_consistent_layers on
+        prev_fix = run_realmet.build_config
 
-        EmanuelReducedConvection._place_in_mass_cell = True
+        def build_config_convfix(a, out):
+            cfg = prev_fix(a, out)
+            cfg["convection"] = {"scheme": "emanuel_reduced",
+                                 "emanuel": {"mass_consistent_layers": True}}  # fmt: skip
+            return cfg
+
+        run_realmet.build_config = build_config_convfix
     if args.variant == "noconv":  # production otherwise; the configuration's own switch
         prev_build = run_realmet.build_config
 

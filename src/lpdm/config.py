@@ -524,6 +524,23 @@ class EmanuelConvectionConfig(_Frozen):
         ),
     )
 
+    # Task CONVFIX (off by default: the behaviour before it, bit for bit).
+    mass_consistent_layers: bool = Field(
+        False,
+        strict=True,
+        description=(
+            "Off (default): the convective layer masses are centred half-brackets of the "
+            "per-column pressure on the height grid, which the reader holds constant below "
+            "ERA5's lowest model level (so the bottom layer is nearly massless), and a mover "
+            "is placed between levels dest-1 and dest. On: the layers are the particles' "
+            "host cells (between height midpoints), their masses come from the pressure with "
+            "the levels below the lowest model level rebuilt from the surface pressure, and "
+            "a mover is placed uniformly in air mass within its destination cell. Changes "
+            "only the convective transport; the cloud diagnosis is unchanged "
+            "(docs/convection.md §6)."
+        ),
+    )
+
     @model_validator(mode="after")
     def _check_trigger(self) -> EmanuelConvectionConfig:
         if self.trigger != "glide" and self.closure != "buoyancy":
