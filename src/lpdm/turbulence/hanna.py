@@ -21,7 +21,6 @@ See `docs/turbulence.md` §4 (BL profiles) / §8 (surface-layer override).
 
 from __future__ import annotations
 
-import hashlib
 import logging
 import os
 from collections.abc import Callable
@@ -586,18 +585,35 @@ def surface_layer_sigma_w(z: torch.Tensor, ustar: torch.Tensor, L: torch.Tensor)
     return torch.where(z_over_L < 0.0, sigma_unstable, sigma_stable_or_neutral)
 
 
-def derived_stream_seed(base_seed: int, stream: str) -> int:
-    """A 63-bit seed for a named random stream, derived from a run's seed.
+# SeedSequence spawn-key purpose of the stationary meander start's stream
+# (`meander_start_normals`). RNGSTREAM's `lpdm.rng_streams` (proposed) numbers its
+# release purposes 1, 2; 101 is kept clear of them. Never reuse or renumber.
+PURPOSE_MEANDER_START = 101
 
-    SHA-256 of ``"<base_seed>/<stream>"``: different streams of one run, and the
-    same stream of different runs, get unrelated seeds, and none is ``base_seed + k``
-    for a small k (the release-time generators use ``seed + release_idx``,
-    `RunConfig.expand_to_batches`), so a stream seeded this way shares no draws
-    with them. Used by the stationary meander start (`HannaScheme._meander_start_draws`).
-    """
 
-    digest = hashlib.sha256(f"{int(base_seed)}/{stream}".encode()).digest()
-    return int.from_bytes(digest[:8], "little") & (2**63 - 1)
+def meander_start_normals(run_seed: int, batch: int, n: int) -> np.ndarray:
+    """[2, n] float64 standard normals for the stationary meander start of one batch.
+
+    From their own stream, ``PCG64(SeedSequence(entropy=run_seed,
+    spawn_key=(PURPOSE_MEANDER_START, batch)))``: SeedSequence hashes the whole
+    input into PCG64's 128-bit state, so the stream is unrelated to torch's default
+    generators (MT19937 / Philox, seeded with the run seed), to the release-time
+    generators (MT19937 seeded with ``seed + release_idx``) and to the streams of
+    other batches or seeds. (torch's CPU ``manual_seed`` keeps only 32 bits of a
+    seed, so a torch generator with a hashed seed could still meet one of those.)
+    The pair (u, v) of particle j is the Box–Muller pair of the 53-bit uniforms
+    ``raw[j]`` (radius) and ``raw[n + j]`` (angle), made from the raw 64-bit
+    outputs, so the draws depend only on PCG64 and SeedSequence, which numpy keeps
+    fixed across versions, and are the same on every device."""
+
+    ss = np.random.SeedSequence(
+        entropy=int(run_seed), spawn_key=(PURPOSE_MEANDER_START, int(batch))
+    )
+    raw = np.random.PCG64(ss).random_raw(2 * int(n))
+    u = ((raw >> np.uint64(11)).astype(np.float64) + 0.5) * 2.0**-53  # in (0, 1)
+    radius = np.sqrt(-2.0 * np.log(u[:n]))
+    angle = 2.0 * np.pi * u[n:]
+    return np.stack([radius * np.cos(angle), radius * np.sin(angle)])
 
 
 # ---------------------------------------------------------------------------
@@ -718,8 +734,8 @@ class HannaScheme(TurbulenceScheme):
         self.meander_stencil_radius = int(meander_stencil_radius)
         # A construction-time constant: with it off no draw and no operation is added.
         self.meander_stationary_start = bool(meander_stationary_start)
-        # The stationary start's own generator, made on first use (`_meander_start_draws`).
-        self._meander_start_generator: torch.Generator | None = None
+        # Batches started so far: the stationary start's stream key (`_meander_start_draws`).
+        self._meander_start_batches = 0
         # Unset (None) => half the meteorology interval, bound by the runtime from
         # the store before the first step (`bind_met_interval`); until then the
         # hourly-ERA5 value. Explicit values are never overridden. Docs §7.
@@ -884,30 +900,23 @@ class HannaScheme(TurbulenceScheme):
     # PRIVATE, for A/B tests only (no configuration sets it): True starts every
     # particle at u′ = v′ = w′ = 0, as before decision 0037.
     _zero_start: bool = False
-    # Tag of the stationary meander start's random stream (`_meander_start_draws`).
-    MEANDER_START_STREAM: ClassVar[str] = "glide/turbulence/meander-start"
 
     def _meander_start_draws(
         self, n_particles: int, *, device: torch.device, dtype: torch.dtype
     ) -> torch.Tensor:
         """[2, N] standard normals for the stationary meander start (option
-        ``meander_stationary_start``).
+        ``meander_stationary_start``), for the next batch of this scheme.
 
-        Drawn on the CPU from a generator kept on the scheme and made on first use,
-        seeded with `derived_stream_seed` of the default CPU generator's seed (the
-        run's, decision 0021) and `MEANDER_START_STREAM`. So the draws are
-        reproducible per run seed, differ for each batch of a run, are the same on
-        every device, take no draw from any default generator (the release
-        velocities and the step noise are the same draws with the option on or off),
-        and come from a stream that is not ``seed + k`` for a small k, as the
-        release-time generators are (``seed + release_idx``)."""
+        `meander_start_normals` of the default CPU generator's seed (the run's seed,
+        decision 0021) and the count of batches this scheme has started: reproducible
+        per run seed, different for each batch, the same on every device, and no draw
+        is taken from any default generator, so the release velocities and the step
+        noise are the same draws with the option on or off."""
 
-        if self._meander_start_generator is None:
-            self._meander_start_generator = torch.Generator().manual_seed(
-                derived_stream_seed(torch.initial_seed(), self.MEANDER_START_STREAM)
-            )
-        xi = torch.randn(2, n_particles, generator=self._meander_start_generator, dtype=dtype)
-        return xi.to(device)
+        batch = self._meander_start_batches
+        self._meander_start_batches += 1
+        xi = meander_start_normals(torch.initial_seed(), batch, n_particles)
+        return torch.from_numpy(xi).to(device=device, dtype=dtype)
 
     @staticmethod
     def _meander_started(

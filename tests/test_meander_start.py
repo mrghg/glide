@@ -316,30 +316,32 @@ def test_the_option_is_validated_passed_to_the_scheme_and_echoed() -> None:
 def test_the_start_stream_is_not_coupled_to_the_other_draws() -> None:
     """The stationary start's standard normals are uncorrelated with the turbulent
     start (u′, v′, w′ from the default generator), with the release-time draws of
-    the same seed (release k uses a CPU generator seeded seed + k), and between u
-    and v; its seed is derived, not seed + k. Tolerance: |r| < 4/√n (n = 200,000,
-    so 0.0089), for each of 3 seeds × 9 pairs."""
+    the same seed (release k uses a CPU generator seeded seed + k), with the next
+    seed's start and between u and v; they come from `meander_start_normals` of
+    (run seed, batch). Tolerance: |r| < 4/√n (n = 200,000, so 0.0089), for each of
+    3 seeds × 9 pairs."""
 
-    from lpdm.turbulence.hanna import derived_stream_seed
+    from lpdm.turbulence.hanna import meander_start_normals
 
     n = 200_000
     tol = 4.0 / math.sqrt(n)
     for seed in (0, 7, 42):
-        derived = derived_stream_seed(seed, HannaScheme.MEANDER_START_STREAM)
-        assert abs(derived - seed) > 10**9
-        assert derived != derived_stream_seed(seed + 1, HannaScheme.MEANDER_START_STREAM)
         scheme = HannaScheme(meander_enabled=True, meander_stationary_start=True)
         state = _init(scheme, n, seed=seed)
+        xi = meander_start_normals(seed, 0, n)
+        assert torch.equal(state["u_meander"], torch.from_numpy(xi[0]).float())
+        assert torch.equal(state["v_meander"], torch.from_numpy(xi[1]).float())
         others = {k: state[k] for k in ("u_prime", "v_prime", "w_prime")}
         for k in (0, 1):
             gen = torch.Generator(device="cpu").manual_seed(seed + k)
             others[f"release {k} times"] = torch.empty(n).uniform_(0.0, 3600.0, generator=gen)
+        others["next seed"] = torch.from_numpy(meander_start_normals(seed + 1, 0, n)[0])
         others["v_meander"] = state["v_meander"]
         for name, x in others.items():
             for m in ("u_meander", "v_meander"):
                 if name == m:
                     continue
-                r = float(torch.corrcoef(torch.stack([state[m], x]))[0, 1])
+                r = float(torch.corrcoef(torch.stack([state[m], x.float()]))[0, 1])
                 assert abs(r) < tol, (seed, m, name, r)
 
 
@@ -356,42 +358,62 @@ def _ou_displacement_variance(sigma: float, k: int, *, stationary: bool) -> floa
     return DT_S**2 * sigma**2 * float(cov.sum())
 
 
-@pytest.mark.parametrize("case_name", ["stable_low", "unstable_uniform"])
-def test_run_meander_displacement_is_the_analytic_ou_one(tmp_path, case_name: str) -> None:
-    """Through the production run path (`lpdm.main._run`, the full sub-step loop and
-    the release at the nearest step boundary of decision 0036) in horizontally
-    uniform steady met with a prescribed uniform σ_m: nothing else a particle does
-    depends on x or y, and the meander noise is drawn whether σ_m is 0 or not, so a
-    run with σ_m and the same seed's run with σ_m = 0 differ per particle by exactly
-    the meander displacement. Its variance after the 90 steps every particle takes
-    must be the discrete OU one: from N(0, σ_m²) with the option, from rest without.
-    Two releases: one at the run's first node, one 10 steps later (it waits
-    inactive). Tolerance (stated before running): 4 standard errors of a variance
-    pooled over the two axes, 4/√n; the other start's formula is 22% away."""
+K_STEPS = 90  # outer steps every particle of `paired_meander_displacements` takes
+
+
+def uniform_cases() -> dict:
+    """Horizontally uniform steady cases of the forward/backward harness."""
+
+    from dataclasses import replace
+
+    from test_reciprocity_meander import MND_LOW, MND_STABLE_LOW
+
+    return {"stable_low": MND_STABLE_LOW, "unstable_uniform": replace(MND_LOW, h_amp=0.0)}
+
+
+def paired_meander_displacements(
+    case_name: str,
+    out_dir,
+    *,
+    n: int,
+    sigma: float,
+    seed: int = 11,
+    n_substeps: int = 4,
+    device: str = "cpu",
+) -> dict:
+    """Per start and release: the variance of the meander displacement measured as
+    the difference between a run with a prescribed uniform σ_m and the same seed's
+    run with σ_m = 0, beside the discrete OU variance of each start.
+
+    Runs `lpdm.main._run` in a horizontally uniform steady case (`uniform_cases`)
+    with two releases of ``n`` particles and 20 s: one at the run's first node,
+    one 600 s (10 steps) later, which waits inactive; each is followed for 90
+    steps (decision 0036). Returns ``{start: {release: {...}}}`` with ``var`` (the
+    variance pooled over x and y, m²), ``var_x``, ``var_y``, ``n``, ``expected``
+    and ``other`` (the OU variance of this start and of the other one), ``corr_y``
+    (correlation of the meander's y displacement with the σ_m = 0 run's), and
+    ``alt_q99`` (99th percentile of the height difference, m)."""
 
     from dataclasses import replace
     from datetime import timedelta
+    from pathlib import Path
 
     import pandas as pd
     from test_reciprocity_hx import hx_windows
-    from test_reciprocity_meander import (
-        MND_LOW,
-        MND_STABLE_LOW,
-        prescribed_meander,
-        with_meander_start,
-    )
+    from test_reciprocity_meander import prescribed_meander, with_meander_start
     from test_reciprocity_pulse import WindowReader, pulse_config
 
     from lpdm.main import _run
 
-    base = {"stable_low": MND_STABLE_LOW, "unstable_uniform": replace(MND_LOW, h_amp=0.0)}
-    case = replace(base[case_name], receptor_t=(3 * 3600.0, 3 * 3600.0 + 20.0))
-    n, sigma, k_steps = 20_000, 0.3, 90
+    case = replace(uniform_cases()[case_name], receptor_t=(3 * 3600.0, 3 * 3600.0 + 20.0))
     m_per_deg_lon = M_PER_DEG_LON * math.cos(math.radians(case.receptor_lat))
 
     def run(sigma_m: float, start: str) -> pd.DataFrame:
-        out = tmp_path / f"{start}_{sigma_m}"
-        cfg = pulse_config(case, str(out), n_particles=n, n_members=2, seed=11, n_substeps=4)
+        out = Path(out_dir) / f"{case_name}_{start}_{sigma_m}"
+        cfg = pulse_config(
+            case, str(out), n_particles=n, n_members=2, seed=seed, n_substeps=n_substeps,
+            device=device,
+        )  # fmt: skip
         d = cfg.model_dump()
         d["release"]["samples"][1]["start_time"] -= timedelta(seconds=600)
         cfg = with_meander_start(type(cfg).model_validate(d), start)
@@ -401,20 +423,74 @@ def test_run_meander_displacement_is_the_analytic_ou_one(tmp_path, case_name: st
         return pd.read_parquet(out / "endpoint_particles.parquet")
 
     still = run(0.0, "zero")
+    result: dict = {}
     for start in ("stationary", "zero"):
         moved = run(sigma, start)
         assert np.array_equal(moved["release_idx"], still["release_idx"])
         dx = (moved["lon"] - still["lon"]).to_numpy(np.float64) * m_per_deg_lon
         dy = (moved["lat"] - still["lat"]).to_numpy(np.float64) * M_PER_DEG_LAT
-        # The meander moves nothing vertically: heights the same but for rounding.
-        assert np.quantile(np.abs(moved["alt"] - still["alt"]), 0.99) < 1.0
+        dz = np.abs((moved["alt"] - still["alt"]).to_numpy(np.float64))
+        still_dy = (still["lat"].to_numpy(np.float64) - case.receptor_lat) * M_PER_DEG_LAT
+        result[start] = {}
         for r in (0, 1):
             sel = moved["release_idx"].to_numpy() == r
-            var = 0.5 * (dx[sel].var() + dy[sel].var())
-            expected = _ou_displacement_variance(sigma, k_steps, stationary=start == "stationary")
-            other = _ou_displacement_variance(sigma, k_steps, stationary=start != "stationary")
-            assert abs(var / expected - 1.0) < 4.0 / math.sqrt(sel.sum()), (start, r, var, expected)
-            assert abs(var / other - 1.0) > 0.15, (start, r, var, other)
-            # The meander displacement is independent of the rest of the motion.
-            still_dy = (still["lat"].to_numpy(np.float64)[sel] - case.receptor_lat) * M_PER_DEG_LAT
-            assert abs(np.corrcoef(dy[sel], still_dy)[0, 1]) < 4.0 / math.sqrt(sel.sum())
+            result[start][r] = {
+                "n": int(sel.sum()),
+                "var_x": float(dx[sel].var()),
+                "var_y": float(dy[sel].var()),
+                "var": 0.5 * float(dx[sel].var() + dy[sel].var()),
+                "expected": _ou_displacement_variance(
+                    sigma, K_STEPS, stationary=start == "stationary"
+                ),
+                "other": _ou_displacement_variance(
+                    sigma, K_STEPS, stationary=start != "stationary"
+                ),
+                "corr_y": float(np.corrcoef(dy[sel], still_dy[sel])[0, 1]),
+                "alt_q99": float(np.quantile(dz[sel], 0.99)),
+            }
+    return result
+
+
+@pytest.mark.parametrize("case_name", ["stable_low", "unstable_uniform"])
+def test_run_meander_displacement_is_the_analytic_ou_one(tmp_path, case_name: str) -> None:
+    """Through the production run path (`lpdm.main._run`, the full sub-step loop and
+    the release at the nearest step boundary of decision 0036) in horizontally
+    uniform steady met with a prescribed uniform σ_m: nothing else a particle does
+    depends on x or y, and the meander noise is drawn whether σ_m is 0 or not, so a
+    run with σ_m and the same seed's run with σ_m = 0 differ per particle by exactly
+    the meander displacement (`paired_meander_displacements`). Its variance after
+    the 90 steps every particle takes must be the discrete OU one: from N(0, σ_m²)
+    with the option, from rest without, for a release at the first node and one
+    that waits 10 steps. Tolerance (stated before running): 4 standard errors of a
+    variance pooled over the two axes, 4/√n; the other start's formula is 22% away."""
+
+    res = paired_meander_displacements(case_name, tmp_path, n=20_000, sigma=0.3)
+    for start, by_rel in res.items():
+        for r, m in by_rel.items():
+            tol = 4.0 / math.sqrt(m["n"])
+            assert abs(m["var"] / m["expected"] - 1.0) < tol, (start, r, m)
+            assert abs(m["var"] / m["other"] - 1.0) > 0.15, (start, r, m)
+            # The meander displacement is independent of the rest of the motion, and
+            # moves nothing vertically (heights the same but for rounding).
+            assert abs(m["corr_y"]) < tol, (start, r, m)
+            assert m["alt_q99"] < 1.0, (start, r, m)
+
+
+@pytest.mark.parametrize("static", [False, True], ids=["dynamic", "static"])
+def test_the_option_starts_the_meander_in_forward_mode_too(static: bool) -> None:
+    """The scheme's forward mode (used by the reciprocity tests) uses the same
+    state: with the option the first step's meander velocity is N(0, σ_m²) and the
+    displacement is +u_m Δt. Tolerances as in the backward test (4 bands of about
+    10,000 particles: 5 s.e. of the mean and the variance)."""
+
+    n = 40_000
+    scheme, met = _scheme(static=static, stationary=True)
+    scheme._forward_in_time = True
+    p0 = _particles(n)
+    state = _init(scheme, n)
+    p1, state = _step(scheme, met, p0.clone(), state, torch.ones(n, dtype=torch.bool))
+    lon0 = p0[:, 0]
+    _check_standard_normal_by_band(state["u_meander"] / _sigma_u(lon0), lon0, "u forward")
+    _check_standard_normal_by_band(state["v_meander"] / _sigma_v(lon0), lon0, "v forward")
+    dx = (p1[:, 0] - p0[:, 0]).double() * M_PER_DEG_LON
+    np.testing.assert_allclose(dx, state["u_meander"].double() * DT_S, atol=0.15)
