@@ -1911,6 +1911,21 @@ def cmd_convdays_tables(args) -> int:
                         x = [obs[k][s][n] for k in keys]
                         rel, se = _jackknife(lambda a, b, c, d: _ratio(a, b) - _ratio(c, d), *x)
                         e[f"R {v} minus R off / {n}"] = {"rel": rel, "se": se}
+                keys = [
+                    ("option on", "40"),
+                    ("option on", "240"),
+                    ("production", "40"),
+                    ("production", "240"),
+                ]
+                if all(k in obs for k in keys):
+                    x = [obs[k][s][n] for k in keys]
+                    # The option's shift of R, and its change of |R| (> 0: the option makes it worse).
+                    rel, se = _jackknife(lambda a, b, c, d: _ratio(a, b) - _ratio(c, d), *x)
+                    e[f"R on minus R prod / {n}"] = {"rel": rel, "se": se}
+                    rel, se = _jackknife(
+                        lambda a, b, c, d: abs(_ratio(a, b)) - abs(_ratio(c, d)), *x
+                    )
+                    e[f"|R on| minus |R prod| / {n}"] = {"rel": rel, "se": se}
             ent[s] = e
         res["days"][str(day)] = ent
     # The second seed (1042) against the first (42), the same day and variant.
@@ -1947,14 +1962,19 @@ def cmd_convdays_tables(args) -> int:
                           "option vs production 40 / 0–40 m", "option vs production 240 / 0–40 m")
             ]  # fmt: skip
             md.append(f"| {day} Jan | {s} | " + " | ".join(cells) + " |")
-    md.append("\n## Convective part: R minus R with convection off, 0–40 m, % (jackknife SE)\n")
-    md.append("| day | receptor | production | option on |")
-    md.append("|---|---|---|---|")
+    md.append(
+        "\n## Convective part (R minus R with convection off) and the option's effect on R, 0–40 m, % (jackknife SE)\n"
+    )
+    md.append(
+        "| day | receptor | production minus off | option on minus off | R on minus R prod | abs(R on) minus abs(R prod) |"
+    )
+    md.append("|---|---|---|---|---|---|")
     for day in days:
         for s in SITES:
             e = res["days"][str(day)][s]
             cells = [cell(e[k]) if k in e else "—"
-                     for k in ("R production minus R off / 0–40 m", "R option on minus R off / 0–40 m")]  # fmt: skip
+                     for k in ("R production minus R off / 0–40 m", "R option on minus R off / 0–40 m",
+                               "R on minus R prod / 0–40 m", "|R on| minus |R prod| / 0–40 m")]  # fmt: skip
             md.append(f"| {day} Jan | {s} | " + " | ".join(cells) + " |")
     md.append("\n## Concentration, R (40 vs 240), % (member-based SE)\n")
     md.append("| day | receptor | production | option on | convection off |")
