@@ -22,7 +22,7 @@ for job in "$@"; do
   else
     extra=(--levels "$levels")
   fi
-  tag=""; [[ $variant == ref40 ]] && tag=_ftref40; [[ $variant == const ]] && tag=_ftconst; [[ $variant == noconv ]] && tag=_noconv; [[ $variant == cellconv ]] && tag=_cellconv
+  tag=""; [[ $variant == ref40 ]] && tag=_ftref40; [[ $variant == const ]] && tag=_ftconst; [[ $variant == noconv ]] && tag=_noconv; [[ $variant == cellconv ]] && tag=_cellconv; [[ $variant == convfix ]] && tag=_convfix
   rec="$OUT/realmet_${name}_dt060_n032_p20000x16_h48_cuda_s42${tag}.json"
   if [[ -e $rec ]]; then echo "skip $rec"; continue; fi
   if [[ $(date -u +%H%M) > 2330 && $(date -u +%H%M) < 2400 ]]; then echo "past 23:30 UTC, stopping"; break; fi

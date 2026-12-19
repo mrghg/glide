@@ -1,0 +1,49 @@
+# CONVFIX — convection placement and bottom-layer mass, behind an option (default off)
+
+- status: IN PROGRESS
+- queue: run of 19 Dec 2026   model: claude-opus-5-5   branch: agent/CONVFIX (from origin/main 0d98143)
+- started: 2026-12-19 12:21 UTC   **final report due 2026-12-19 21:21 UTC** (9 h); draft PR due by 14:21 UTC
+- limits: 20 CPU threads, 35 GB host memory, 3.5 GPU-hours (GPU only under the shared lock, holds < 25 min)
+- rules: `outputs/agents/RULES-2026-12-19.md` (main checkout)
+
+## Design (decided before any run; justification in the decision record)
+
+- One option, `convection.emanuel.mass_consistent_layers` (bool, default `false`).
+- With it on, the convective layers are the host cells the scheme already uses (the
+  cells between height midpoints around each level; level 0's cell is [0, z1/2], the top
+  level's [z(top-1/2), z_top]):
+  - **layer masses** are the air masses of those cells: interface pressures at the height
+    midpoints by ln-p interpolation, √(p_i p_{i+1});
+  - **the pressure below ERA5's lowest model level** is rebuilt hydrostatically from the
+    surface pressure `sp` (with the lowest level's T_v, exactly the reader's own first
+    segment in `model_level_pressure_pa`), inside convection only;
+  - **movers** are placed uniformly in air mass within the destination cell (dest 0 in
+    [0, z1/2], the top level in its upper half cell), mapped to height by ln-p interpolation.
+- The cloud diagnosis (parcel lift, LCL/LNB, trigger, DTMIN and M_b) keeps the production
+  pressure: production's level-0 parcel is the lowest model level's air (T, q, p all from
+  it), as FLEXPART's parcel is (FLEXPART's `pconv(1)` is the first model level; `psconv`
+  enters only as the bottom of the first layer, `phconv(1)`). Feeding `sp` to the parcel
+  would pair 10 m temperature with surface pressure. So the brief's third arm ("option on
+  with the cloud diagnosis unchanged") is the option itself; what the diagnosis would do
+  with the corrected pressure is measured offline instead.
+- The general pressure field (Hanna's density and θ) is not changed. Its own error below
+  10 m is measured offline and reported, not fixed.
+
+## Expectations, written before running (and what would count against)
+
+- E1 offline well-mixed test (synthetic and real 17 Jan columns, backward and forward):
+  option on keeps every height bin (0–10, 10–40, 40–100, 100–300, 300 m–1 km, 1–2, 2–5,
+  5–15 km) within 0.2% per event of the true air mass. Option off: 0–40 m about +2.5 to
+  +3.4% per event on real columns, 0–10 m near 0 (the two errors cancel). **Against:** any
+  bin off by more than 0.2% per event with the option on (my acceptance test; STOP rule).
+- E2 particle runs, 40 levels, option on against production, paired: Mace Head 0–40 m
+  −4.3% to −4.9% (near the placement-only −4.81%), Tacolneston by day about −3%, at night
+  about −1.5%. Option on against placement-only (A5A-GRID `cellconv`, same seeds): 0–40 m
+  within ±0.3%. **Against:** Mace Head outside −3.5% to −6%.
+- E3 grid sensitivity with the option on, 40 vs 240: close to placement-only (MHD about
+  −1.1% to −1.4%, TACd about −0.8% to −0.9%, TACn about −0.3% to −0.5%): the fix does not
+  remove the grid sensitivity, because the cloud base, top and flux stay diagnosed on grid
+  levels. Night-time Tacolneston is not expected to lose its sensitivity (it persists with
+  convection off, +0.38% ± 0.08%). **Against E3:** a 40-vs-240 difference within ±0.2% at
+  all three receptor-times would mean the mass error, not the cloud diagnosis, carried the
+  reversed residual.
