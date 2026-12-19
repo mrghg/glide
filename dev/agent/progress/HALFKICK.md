@@ -133,7 +133,8 @@
   (`gates/pytest_straddling_off.log`): **both fail on the code as on main** — the fault test with
   verdict "insufficient" (32 cells tested), and the gate itself,
   `test_backward_footprint_equals_forward_concentration[convective_above_h]`, with verdict "fail"
-  (frac_agree 0.894; with the option 0.906, "pass"). A pre-existing failure of an existing
+  (frac_agree 0.894 at 4 and at 8 threads, identical; with the option 0.906, "pass"; the
+  pass line is 0.9, `gates/pytest_convabove_off_8threads.log`). A pre-existing failure of an existing
   gate at this code (option off is bit-identical to main), borderline on its agreement fraction;
   not investigated further (STOP RULE: recorded, no physics change). For the human.
 - **17 Jan night**: option runs at 32 and 128 reproduce A5A-SUB's plugin records bit for bit.
