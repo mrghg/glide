@@ -43,7 +43,22 @@ So an inflation of 1.5 or more is detectable pooled; 1.2-1.3 is not reliably det
 (member correlation between nights at one seed) and, as control, between my nights (distinct
 seeds: expected 0).
 
+**Added 20:00 UTC after the coordinator's message (before the runs it concerns).** Also run
+64 sub-steps at the new seeds, to test the HALFKICK review's 64-run offset. Expected (derived):
+it is seed 42's draw shared by every night (all seed-42 64-runs use the same random numbers);
+then the offset δ = F64/[F128 + (F32 − F128)/3] − 1 pooled over independent new seeds is within
+2 SE of 0. Against: new seeds give δ < 0 beyond 2 SE at TAC 10 m. Vertical grid: A5's 240-level
+48-h run used 29.5 GB host memory (over my 20 GB), so the grid replicates are A5's case at 12 h,
+40 vs 240 levels, 32 sub-steps, four new seeds (no seed-42 arm at 12 h), met cache on the device
+(`realmet_on_device.py`), paired by member within a seed.
+
 ## Done
+- **Identity check (measured):** 19 Jan, 32 sub-steps, seed 42, on main 4f1cfc9 (src tree
+  7834bf16) reproduces A5A-SUB's record (tree b8835ced) bit for bit (`check/`). The new seeds
+  run the model of the seed-42 arm.
+- **Cross-case correlation (measured, existing records):** member k of one night against member
+  k of another at seed 42: r 0.3-0.6; on the 32-vs-128 influence 0.25-0.41. Pooled statements
+  over seed-42 nights: SE x1.5-2.1 by the joint jackknife (docs page §3).
 
 ## Not done
 

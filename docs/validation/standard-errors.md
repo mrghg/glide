@@ -54,7 +54,49 @@ are weak evidence.
 
 ## 3. Shared random numbers between cases
 
-(results pending)
+**Measured** from the studies' own records (A5A-SUB `item4`, its review, HALFKICK `item4`; all
+seed 42, same layout; `analysis.md` §3). Member k of one night against member k of another
+night, same scheme, site and count:
+
+| | TAC 185 m | TAC 10 m | MHD 10 m |
+|---|---|---|---|
+| production, seed 42, member footprints, mean r over night pairs | +0.45 to +0.60 | +0.37 to +0.51 | +0.46 to +0.55 |
+| half kick, seed 42, same | +0.28 to +0.47 | +0.37 to +0.55 | +0.39 to +0.62 |
+| production, seed 42, influence on the 32-vs-128 ratio, mean r | +0.41 ± 0.08 | +0.28 ± 0.09 | +0.35 ± 0.11 |
+| half kick, seed 42, same | +0.27 ± 0.06 | +0.25 ± 0.06 | +0.39 ± 0.07 |
+
+(Ranges are over the counts 8–128. The null sd of one r from 16 members is 0.26; the "± " are
+the spread of the pair values over √pairs, which treats overlapping pairs as independent and so
+is optimistic.) Nights run at different seeds show no comparable correlation (mean r between
+−0.18 and +0.25, from few independent runs so far).
+
+The same random numbers drive member k on every night, and the meteorology of different nights
+is not different enough to decorrelate them: a particle that starts with a downward velocity
+and draws more downward kicks in its first sub-steps is near the ground early on any night.
+(Argued; the release times are shared too, but the mean release time of 20,000 particles varies
+by about 7 s between members, too little to matter for a 12-hour footprint.)
+
+**Consequence (derived).** An inverse-variance mean of a ratio over K nights run at one seed
+has variance `SE_indep² · (1 + (K − 1)·ρ)` for a mean pairwise correlation ρ of the nights'
+errors, not `SE_indep²`. With ρ ≈ 0.3 and K = 6–8 the SE is about 1.6–1.8 times what the
+studies quoted. The correct SE needs no new runs: delete member k from every run of every night
+at once (a joint jackknife over the member index), which keeps the member as the unit across
+cases. Recomputed so (`analysis.md` §4):
+
+| pooled statement (records of PR #103 / #105) | value | SE as quoted | z | joint-jackknife SE | z |
+|---|---|---|---|---|---|
+| half kick, TAC 185 m, 32 vs 128, 8 cases | +0.18% | 0.045% | +4.1 | 0.081% | +2.2 |
+| half kick, TAC 10 m, 64 vs 128, 8 cases | −0.13% | 0.036% | −3.6 | 0.071% | −1.8 |
+| half kick, TAC 185 m − TAC 10 m at 32, 6 nights (HALFKICK's H0 test) | +0.23% | 0.073% | +3.1 | 0.128% | +1.8 |
+| production order R = (e32 − e128)/(e64 − e128), 10 TAC rows (A5A-SUB) | 3.24 | 0.19 | — | 0.28 | — |
+
+The last gives p = log2(R − 1) = 1.16 ± 0.18 (was ± 0.12): still consistent with first order.
+
+The same applies to the 64-sub-step offset the HALFKICK review found (section 4): every 64-run
+at seed 42 on every night uses the same random numbers, so "the 64 run is low in 9 of 9 cases"
+is close to one draw seen nine times. Production and half-kick runs at seed 42 share their
+random numbers too (the half kick changes the displacement, not the draws), so they are not
+independent confirmations of each other.
 
 ## 4. What changes in this week's conclusions
 
