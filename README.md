@@ -229,6 +229,24 @@ advection's trilinear gather; the weights and the sum stay in float32 (task A4,
 metres from the met domain's centre and written out in degrees
 ([docs/physics.md](docs/physics.md) §2).
 
+`simulation.rng_streams` (`legacy`, the default, or `independent`; task
+RNGSTREAM, [decision 0039](dev/decisions/0039-independent-release-streams.md),
+proposed) chooses where a seeded run's release draws come from. Under `legacy`
+release i draws its release times (and, for `kind: samples` with a height range,
+its heights) from a CPU torch generator seeded `seed + i`. On the CPU, release
+0's generator is then the same stream as torch's default generator, so Hanna's
+random starting velocities reuse release 0's uniforms: a particle's starting u'
+depends on its own release time and on that of particle j ± 8 (and its v' on the
+heights). Releases with nearby seeds also share streams across runs (release i
+of seed s is release 0 of seed s + i). Under `independent` each release's times
+and heights come from separate numpy PCG64 streams derived from (seed, purpose,
+release index) by `SeedSequence` (`lpdm.rng_streams`); torch's default
+generators are seeded as before, so the turbulence, meander and convection noise
+and the starting velocities are drawn as under `legacy`. Turning it on changes
+the release times (and heights) of every seeded run, on CPU and CUDA, so seeded
+output moves by sampling noise and the golden fixtures would need regenerating.
+It has no effect on a run without a seed.
+
 Memory controls live under `memory:` — `met_cache_max_hours` (set it above
 `simulation.length_seconds/3600 + batch_advance_hours` or consecutive batches
 re-fetch; a startup warning fires if it is too small), `met_cache_on_host`,
