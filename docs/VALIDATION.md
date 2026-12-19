@@ -1369,8 +1369,8 @@ Three parts, each measured with σ_m = 0 at 32 sub-steps (records in
 `outputs/agents/MEANDERFIX/residual/`, not in git; `residual_study.py` and
 `residual_table.py` in `scripts/validation/meander_start/`).
 
-- **The flank rows, and most of `low`'s +3%: the forward read the column 300 m
-  downwind of where the backward reads it.** A step reads $h$ after its
+- **Most of the flank residual, and `low`'s +3%: the forward read the column
+  300 m downwind of where the backward reads it.** A step reads $h$ after its
   advection: forward in time that is the step's end, backward its start
   (HXREC's point (i) above). Unshifted, the forward plume meets the change in
   $h$ of `near` and `low` $U\Delta t$ early, so it grows wider across the wind
