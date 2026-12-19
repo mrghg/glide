@@ -21,6 +21,9 @@ Commands
 - ``gpu OUT DAY HOUR COUNT [COUNT ...] [--drift-displacement half] [--timeout S]``: one GPU
   hold under the shared lock (``flock`` + ``timeout``), the counts run together, eager,
   logged to ``OUT/gpu_holds.log``.
+- ``gate-values OUT.jsonl near_surface|sigma_floor REGIME N off|on SEED``: the value the
+  near-surface or sigma-floor gate asserts on, from the gate's own harness (``tests/``), at any
+  count, option and seed (appended to OUT.jsonl with the number of loops run with the option).
 - ``check-halfkick``: shows that the production option reproduces A5A-SUB's harness diagnostic
   (``move_kick`` 0.5) bit for bit on a short column run.
 
@@ -878,20 +881,19 @@ def _set_transient(chunks=2, seed=13):
                                snap_hours=_TRANSIENT_SNAPS, **kw)  # fmt: skip
 
 
-def _set_recip(f_chunks=8, b_chunks=4):
+def _set_recip():
     """Steady stable column (A5A-SUB item 1's: TAC 06 UTC held, receptor row 175-195 m, 17 m
-    above h): backward from the row and forward from 0-40 m, 12 h, with the option on at 32,
-    128 and 256, and off at 256 (the off 32/128 values are A5A-SUB's records). New seeds."""
+    above h): backward from the row and forward from 0-40 m, 12 h, with the option on at 32
+    and 128 (4 backward and 8 forward chunks each) and at 256 (2 and 4), new seeds. The
+    option-off values are A5A-SUB's records (``item1``, ``more_steady``)."""
 
-    for opt, counts, kw in (("on", (32, 128, 256), {"scheme_kwargs": _HALF}),
-                            ("off", (256,), {})):  # fmt: skip
-        for n in counts:
-            for c in range(b_chunks):
-                d = _steady("backward", n, c, seed=21, n_fine=n, **kw)
-                yield dict(d, name=f"recip_{opt}_b_n{n:03d}_c{c}")
-            for c in range(f_chunks):
-                d = _steady("forward", n, c, seed=500 + n, **kw)
-                yield dict(d, name=f"recip_{opt}_f_n{n:03d}_c{c}")
+    for n, b_chunks, f_chunks in ((32, 4, 8), (128, 4, 8), (256, 2, 4)):
+        for c in range(b_chunks):
+            d = _steady("backward", n, c, seed=21, n_fine=n, scheme_kwargs=_HALF)
+            yield dict(d, name=f"recip_on_b_n{n:03d}_c{c}")
+        for c in range(f_chunks):
+            d = _steady("forward", n, c, seed=500 + n, scheme_kwargs=_HALF)
+            yield dict(d, name=f"recip_on_f_n{n:03d}_c{c}")
 
 
 SPEC_SETS = {
@@ -1096,6 +1098,77 @@ def check_halfkick() -> int:
 
 
 # ---------------------------------------------------------------------------
+# gate values: the near-surface and sigma-floor gates' own harnesses, values printed
+# ---------------------------------------------------------------------------
+
+
+def gate_values(gate: str, regime: str, n_sub: int, option: str, seed: int, threads: int) -> dict:
+    """The value a gate asserts on, from the gate's own harness imported unchanged from
+    ``tests/``, at a chosen sub-step count, option and seed (the tests fix the count and seed).
+    ``near_surface``: lowest 5% and 0-40 m occupancy of a closed column over its share
+    (``tests/test_near_surface_well_mixed.py``, tolerance ±0.09); ``sigma_floor``: the
+    downward/upward exchange ratio across a stable top (``tests/test_sigma_floor_gradient.py``,
+    band 0.98-1.32, 1 in the short-sub-step limit)."""
+
+    sys.path.insert(0, str(REPO / "tests"))
+    torch.set_num_threads(threads)
+    assert_worktree_lpdm()
+    drift = {"off": "full", "on": "half"}[option]
+    calls = {"loops": 0}
+    from lpdm.turbulence import hanna
+
+    orig = hanna.HannaScheme._integrate_vertical_substeps
+
+    def counted(self, **kw):
+        if self.drift_displacement == "half":
+            calls["loops"] += 1
+        return orig(self, **kw)
+
+    hanna.HannaScheme._integrate_vertical_substeps = counted
+    out = {"gate": gate, "regime": regime, "n_sub": n_sub, "option": option, "seed": seed}
+    t0 = time.perf_counter()
+    if gate == "near_surface":
+        import test_near_surface_well_mixed as T
+
+        blh, ustar, shf = T.REGIMES[regime]
+        torch.manual_seed(seed)
+        engine = T._LidEngine(blh, device="cpu")
+        scheme = T._LidHanna(meander_enabled=False, static_substeps=False, n_substeps=n_sub,
+                             drift_displacement=drift)  # fmt: skip
+        met = T._met(blh, ustar, shf)
+        n = 20_000
+        particles = torch.zeros(n, 4, dtype=torch.float32)
+        particles[:, 1] = 45.0
+        particles[:, 2] = torch.rand(n, dtype=torch.float32) * blh
+        particles[:, 3] = 1.0 / n
+        state = scheme.initialize_state(n, device=torch.device("cpu"), dtype=torch.float32)
+        active = torch.ones(n, dtype=torch.bool)
+        samples = []
+        for step in range(1, 361):  # as the test: 6 h at 60 s, every 15 min from 2 h
+            particles, state = scheme.step(particles, state, met, t_alpha=0.5, dt_seconds=60.0,
+                                           active_mask=active, engine=engine)  # fmt: skip
+            if step >= 120 and step % 15 == 0:
+                samples.append(particles[:, 2].clone())
+        z = torch.stack(samples)
+        out.update(blh=blh, tolerance=T.TOLERANCE,
+                   lowest_5pc=float((z < 0.05 * blh).float().mean()) / 0.05,
+                   lowest_40m=float((z < 40.0).float().mean()) / (40.0 / blh))  # fmt: skip
+    elif gate == "sigma_floor":
+        import test_sigma_floor_gradient as T
+
+        scheme = hanna.HannaScheme(meander_enabled=False, static_substeps=False,
+                                   n_substeps=n_sub, drift_displacement=drift)  # fmt: skip
+        r, se = T.transfer_ratio(scheme, T.GATE_N_PER_ROW, seed=seed, column=regime)
+        out.update(ratio=r, se=se, band=list(T.GATE_BAND))
+    else:
+        raise SystemExit(f"unknown gate {gate!r}")
+    out["loops_with_option"] = calls["loops"]
+    out["wall_seconds"] = round(time.perf_counter() - t0, 1)
+    out["provenance"] = provenance()
+    return out
+
+
+# ---------------------------------------------------------------------------
 # pytest plugin: run tests with the option on and count that it was used
 # ---------------------------------------------------------------------------
 
@@ -1190,6 +1263,21 @@ def main(argv=None) -> int:
         a = ap.parse_args(rest)
         return gpu_hold(a.out, a.day, a.hour, a.counts, a.drift_displacement, a.timeout,
                         a.met_cache, a.hours)  # fmt: skip
+    if cmd == "gate-values":
+        ap = argparse.ArgumentParser(prog="runner.py gate-values")
+        ap.add_argument("out", type=Path, help="JSONL file to append to")
+        ap.add_argument("gate", choices=["near_surface", "sigma_floor"])
+        ap.add_argument("regime")
+        ap.add_argument("n_sub", type=int)
+        ap.add_argument("option", choices=["off", "on"])
+        ap.add_argument("seed", type=int)
+        ap.add_argument("--threads", type=int, default=1)
+        a = ap.parse_args(rest)
+        rec = gate_values(a.gate, a.regime, a.n_sub, a.option, a.seed, a.threads)
+        with open(a.out, "a") as fh:
+            fh.write(json.dumps(rec) + "\n")
+        print(json.dumps({k: v for k, v in rec.items() if k != "provenance"}), flush=True)
+        return 0
     if cmd == "check-halfkick":
         return check_halfkick()
     raise SystemExit(f"unknown command {cmd!r}; see the module docstring")
