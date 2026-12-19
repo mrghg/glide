@@ -373,12 +373,14 @@ def _layer_masses_per_area(
     layer is the half-layer from level 0 (Z-1) to the midpoint with its
     neighbour. Returns the shape of ``pressure_pa``.
 
-    Known issues (task A5A-GRID and its review; not fixed): the particle
-    placement in ``_redistribute_particles`` uses the interval between levels
-    dest-1 and dest, not this centred layer; and the per-column pressure on the
-    AGL grid is constant-extrapolated below ERA5's lowest model level, so
-    p_0 ≈ p_1 there and the bottom layer's mass is near zero (the next about
-    half its true value). See docs/validation/grid-sensitivity.md.
+    Known issues with the option ``mass_consistent_layers`` off (the default;
+    task A5A-GRID and its review): the particle placement in
+    ``_redistribute_particles`` uses the interval between levels dest-1 and
+    dest, not this centred layer; and the per-column pressure on the AGL grid is
+    constant-extrapolated below ERA5's lowest model level, so p_0 ≈ p_1 there
+    and the bottom layer's mass is near zero (the next about half its true
+    value). The option replaces this function by `_cell_masses_per_area` on
+    `surface_consistent_pressure` (task CONVFIX). See docs/convection.md §6.
     """
 
     p = pressure_pa
@@ -387,6 +389,72 @@ def _layer_masses_per_area(
     dp[..., 0] = (p[..., 0] - p[..., 1]).abs() * 0.5
     dp[..., -1] = (p[..., -2] - p[..., -1]).abs() * 0.5
     return dp / GRAVITY_M_S2
+
+
+def _cell_interface_pressure(pressure_pa: torch.Tensor) -> torch.Tensor:
+    """Pressure at the bounds of each level's host cell, [..., Z + 1] (task CONVFIX).
+
+    A particle's host layer is its nearest level, so level i's cell runs between
+    the height midpoints to its neighbours; level 0's cell starts at level 0 (the
+    ground) and the top level's ends at the top level. With ln p linear in height
+    between levels, the pressure at a height midpoint is the geometric mean
+    √(p_i p_{i+1}). Element i is the cell's lower bound (higher pressure) of
+    level i, element i + 1 its upper bound.
+    """
+
+    p = pressure_pa
+    mid = torch.sqrt(p[..., :-1] * p[..., 1:])
+    return torch.cat([p[..., :1], mid, p[..., -1:]], dim=-1)
+
+
+def _cell_masses_per_area(pressure_pa: torch.Tensor) -> torch.Tensor:
+    """Air mass per unit area of each level's host cell, [..., Z] (task CONVFIX).
+
+    ``(p(lower bound) − p(upper bound)) / g`` over the cells of
+    `_cell_interface_pressure`: the mass of the cell a particle is assigned to
+    and placed in, so a mass-proportional (well-mixed) ensemble of particles is
+    the stationary distribution of the transition matrices. Used with the option
+    ``mass_consistent_layers``, on `surface_consistent_pressure`.
+    """
+
+    pi = _cell_interface_pressure(pressure_pa)
+    return (pi[..., :-1] - pi[..., 1:]).clamp(min=0.0) / GRAVITY_M_S2
+
+
+def surface_consistent_pressure(
+    pressure_pa: torch.Tensor,
+    height_m: torch.Tensor,
+    t_kelvin: torch.Tensor,
+    q: torch.Tensor,
+    surface_pressure_pa: torch.Tensor,
+) -> torch.Tensor:
+    """Per-column pressure [C, Z] with the levels below the lowest model level rebuilt.
+
+    The reader regrids the model-level pressure onto the height grid and holds
+    it constant below each column's lowest model level (about 10 m on ERA5;
+    `compute_agl_regrid_weights`), so p(level 0) is the lowest model level's
+    pressure, not the surface pressure. Here the levels below that model level
+    get ``sp·exp(−g z / (R_d T_v))`` with level 0's T_v (itself the lowest model
+    level's, by the same constant extrapolation). That is exactly the reader's
+    own first segment of `model_level_pressure_pa`, from the surface to the
+    lowest model level, so the profile is continuous there. The lowest model
+    level's height is recovered from the same relation,
+    ``z* = R_d T_v ln(sp / p_0) / g``; levels at or above it are unchanged.
+
+    ``pressure_pa``, ``height_m``, ``t_kelvin``, ``q`` are [C, Z] with the
+    surface at level 0; ``surface_pressure_pa`` is [C]. Computed in float64 and
+    returned in the dtype of ``pressure_pa``. Task CONVFIX; used only inside
+    convection, with the option ``mass_consistent_layers``.
+    """
+
+    p64 = pressure_pa.double()
+    z64 = height_m.double()
+    tv0 = virtual_temperature(t_kelvin[:, :1].double(), q[:, :1].double())  # [C, 1]
+    sp = surface_pressure_pa.double().unsqueeze(1)  # [C, 1]
+    scale = R_DRY_AIR_J_KG_K * tv0 / GRAVITY_M_S2  # scale height, m
+    z_star = scale * torch.log((sp / p64[:, :1].clamp(min=P_MIN_PA)).clamp(min=1.0))  # [C, 1]
+    p_hyd = sp * torch.exp(-z64 / scale)
+    return torch.where(z64 < z_star, p_hyd, p64).to(pressure_pa.dtype)
 
 
 def compute_lcl_lnb_cape(
@@ -898,8 +966,13 @@ def compute_mass_flux_matrices(
     i_lnb: torch.Tensor,
     m_b: torch.Tensor,
     cfl_max_outflux_frac: float | None = CFL_MAX_OUTFLUX_FRAC,
+    layer_mass: torch.Tensor | None = None,
 ) -> torch.Tensor:
     """`compute_mass_flux_matrix` for C columns at once: returns [C, Z, Z].
+
+    ``layer_mass`` [C, Z] (kg m⁻²) replaces the layer masses
+    `_layer_masses_per_area` would take from ``pressure_pa`` (the option
+    ``mass_consistent_layers`` passes the host-cell masses, task CONVFIX).
 
     ``pressure_pa`` is [C, Z] (ascending from the surface); ``i_lcl``, ``i_lnb``
     are [C] level indices and ``m_b`` [C] the cloud-base mass flux already
@@ -924,7 +997,7 @@ def compute_mass_flux_matrices(
     lnb = i_lnb.unsqueeze(1)
     mb = torch.where(valid, m_b, torch.ones_like(m_b)).unsqueeze(1)  # [C, 1]
 
-    m = _layer_masses_per_area(pressure_pa)  # [C, Z]
+    m = _layer_masses_per_area(pressure_pa) if layer_mass is None else layer_mass.to(dtype)
 
     # Entrainment: BL [0, LCL), mass-weighted so Σ e = m_b.
     in_bl = (k.unsqueeze(0) < lcl) & valid.unsqueeze(1)
@@ -1113,6 +1186,10 @@ class ColumnConvection(NamedTuple):
     m_b: torch.Tensor
     interval_s: float
     dtmin_k: torch.Tensor | None = None  # FLEXPART's DTMIN, K (task CONV)
+    # Pressure the layer masses and the placement use, Pa, [C, Z]: with the option
+    # `mass_consistent_layers`, `surface_consistent_pressure` (task CONVFIX); None
+    # otherwise (the layers then use `pressure_pa`, as the diagnosis does).
+    layer_pressure_pa: torch.Tensor | None = None
 
 
 def convection_interval_seconds(met_window: HourlyMetTensors) -> float:
@@ -1150,11 +1227,6 @@ class EmanuelReducedConvection(ConvectionScheme):
     """
 
     name: ClassVar[str] = "emanuel_reduced"
-    # PRIVATE, for A/B tests only (no configuration sets it; task A5A-GRID): True
-    # places a mover uniformly between the half levels around its destination
-    # level (the cell its layer mass describes, as FLEXPART ``redist`` does);
-    # False (production) places it between levels ``dest - 1`` and ``dest``.
-    _place_in_mass_cell: ClassVar[bool] = False
 
     def __init__(
         self,
@@ -1170,6 +1242,7 @@ class EmanuelReducedConvection(ConvectionScheme):
         updraft_w_max_m_s: float = UPDRAFT_W_MAX_M_S,
         trigger_height_above_lcl_m: float | None = None,
         trigger: str = "flexpart_cloud_base",
+        mass_consistent_layers: bool = False,
     ) -> None:
         """Construct the scheme.
 
@@ -1204,6 +1277,16 @@ class EmanuelReducedConvection(ConvectionScheme):
                         ``trigger_dtv_k`` at LCL+1 or at
                         ``trigger_height_above_lcl_m``, ``min_cape_j_kg`` and
                         ``min_cloud_depth_m``).
+                mass_consistent_layers: task CONVFIX, default False (the
+                        behaviour before it). True makes the convective layers the
+                        host cells (the cells between height midpoints around each
+                        level): their masses come from the pressure with the levels
+                        below the lowest model level rebuilt from the surface
+                        pressure (`surface_consistent_pressure`, inside convection
+                        only) and interpolated in ln p to the cell bounds
+                        (`_cell_masses_per_area`), and a mover is placed uniformly
+                        in air mass within its destination cell. The cloud
+                        diagnosis (lift, trigger, closure) is unchanged.
         """
 
         if closure_c <= 0:
@@ -1234,6 +1317,11 @@ class EmanuelReducedConvection(ConvectionScheme):
                 "'buoyancy' (its DTMIN > 0 test is the closure's M_b > 0); for closure "
                 "'cape_velocity' set trigger 'glide'"
             )
+        if not isinstance(mass_consistent_layers, bool):
+            raise ValueError(
+                f"mass_consistent_layers must be a bool, got {mass_consistent_layers!r}"
+            )
+        self.mass_consistent_layers = mass_consistent_layers
         self.trigger = trigger
         self.trigger_height_above_lcl_m = (
             None if trigger_height_above_lcl_m is None else float(trigger_height_above_lcl_m)
@@ -1295,6 +1383,23 @@ class EmanuelReducedConvection(ConvectionScheme):
             n_lev = field.shape[0]
             return field.reshape(n_lev, -1).transpose(0, 1)
 
+        sp_col: torch.Tensor | None = None
+        if self.mass_consistent_layers and met_window.pressure_hpa is not None:
+            # Per-column pressure from the reader: rebuild its levels below the
+            # lowest model level from the surface pressure (task CONVFIX). Without
+            # per-column pressure (synthetic windows) the level pressures are used
+            # as they are.
+            if "sp" not in met_window.channel_names:
+                raise ValueError(
+                    "convection.emanuel.mass_consistent_layers needs the surface "
+                    "pressure channel 'sp' in the met window"
+                )
+            sp_start, sp_end = met_window.channel("sp")  # [Z, Y, X], z-broadcast
+            sp_col = (
+                sp_start[0].to(device=device, dtype=dtype) * (1.0 - t_alpha)
+                + sp_end[0].to(device=device, dtype=dtype) * t_alpha
+            ).reshape(-1)
+
         t_start, t_end = met_window.channel("t")
         q_start, q_end = met_window.channel("q")
         t_field = (
@@ -1332,6 +1437,13 @@ class EmanuelReducedConvection(ConvectionScheme):
         q_col = q_col.contiguous()
         pressure_pa = pressure_pa.contiguous()
         height_col = height_col.contiguous()
+        layer_pressure_pa: torch.Tensor | None = None
+        if self.mass_consistent_layers:
+            layer_pressure_pa = (
+                pressure_pa
+                if sp_col is None
+                else surface_consistent_pressure(pressure_pa, height_col, t_col, q_col, sp_col)
+            )
 
         with phase("convection.lift"):
             i_lcl, i_lnb, cape, dtv, extra = compute_lcl_lnb_cape_columns(
@@ -1396,7 +1508,18 @@ class EmanuelReducedConvection(ConvectionScheme):
             m_b=m_b,
             interval_s=interval_s,
             dtmin_k=dtmin,
+            layer_pressure_pa=layer_pressure_pa,
         )
+
+    @staticmethod
+    def _layer_masses(cols: ColumnConvection, p_layer: torch.Tensor) -> torch.Tensor:
+        """Layer masses [U, Z] for the layer pressures ``p_layer`` of some columns:
+        the host-cell masses with the option ``mass_consistent_layers`` (when
+        ``cols.layer_pressure_pa`` is set), else the centred half-brackets."""
+
+        if cols.layer_pressure_pa is None:
+            return _layer_masses_per_area(p_layer)
+        return _cell_masses_per_area(p_layer.double()).to(p_layer.dtype)
 
     def column_mass_flux_matrices(self, cols: ColumnConvection) -> torch.Tensor:
         """The LEGACY CFL-scaled mass-flux matrix of every column, [C, Z, Z]
@@ -1406,11 +1529,15 @@ class EmanuelReducedConvection(ConvectionScheme):
         only the columns that fire and hold active particles, with
         `transition_matrices`."""
 
+        layer_mass = None
+        if cols.layer_pressure_pa is not None:
+            layer_mass = self._layer_masses(cols, cols.layer_pressure_pa)
         return compute_mass_flux_matrices(
             cols.pressure_pa,
             cols.i_lcl,
             cols.i_lnb,
             (cols.m_b * cols.interval_s).to(cols.pressure_pa.dtype),
+            layer_mass=layer_mass,
         )
 
     def transition_matrices(
@@ -1476,11 +1603,19 @@ class EmanuelReducedConvection(ConvectionScheme):
         dt = cols.interval_s if interval_s is None else float(interval_s)
         p = cols.pressure_pa[idx]
         lcl, lnb, mb = cols.i_lcl[idx], cols.i_lnb[idx], cols.m_b[idx]
-        layer_mass = _layer_masses_per_area(p).clamp(min=1e-6)
+        if cols.layer_pressure_pa is None:
+            layer_mass = _layer_masses_per_area(p).clamp(min=1e-6)
+            m_entrain = None  # `compute_mass_flux_matrices` takes them from `p`
+        else:  # option `mass_consistent_layers` (task CONVFIX)
+            layer_mass = self._layer_masses(cols, cols.layer_pressure_pa[idx]).clamp(min=1e-6)
+            m_entrain = layer_mass
         dtype = p.dtype
         if self.application == "exponential":
+            # The layer-mass keyword only with the option, so the call is the
+            # same as before task CONVFIX without it.
+            extra = {} if m_entrain is None else {"layer_mass": m_entrain.double()}
             rate = compute_mass_flux_matrices(
-                p.double(), lcl, lnb, mb.double(), cfl_max_outflux_frac=None
+                p.double(), lcl, lnb, mb.double(), cfl_max_outflux_frac=None, **extra
             )
             q = rate_generator(rate, layer_mass.double(), backward=backward)
             del rate
@@ -1492,7 +1627,8 @@ class EmanuelReducedConvection(ConvectionScheme):
                     courant_out.append(courant)
             return generator_exponential(q, dt).to(dtype)
         n = self.n_substeps if self.application == "substeps" else 1
-        fmass = compute_mass_flux_matrices(p, lcl, lnb, (mb * (dt / n)).to(dtype))
+        extra = {} if m_entrain is None else {"layer_mass": m_entrain}
+        fmass = compute_mass_flux_matrices(p, lcl, lnb, (mb * (dt / n)).to(dtype), **extra)
         if backward:
             step = backward_transition_matrices(fmass, layer_mass)
         else:
@@ -1533,6 +1669,7 @@ class EmanuelReducedConvection(ConvectionScheme):
             "closure": self.closure,
             "trigger": self.trigger,
             "application": self.application,
+            "mass_consistent_layers": self.mass_consistent_layers,
             "expm_courant_max": EXPM_COURANT_MAX,
         }
         if self._diag is None:
@@ -1630,6 +1767,7 @@ class EmanuelReducedConvection(ConvectionScheme):
                 generator=generator,
                 device=device,
                 dtype=dtype,
+                layer_pressure_col=cols.layer_pressure_pa,
             )
 
         with phase("convection.log"):
@@ -1666,6 +1804,7 @@ class EmanuelReducedConvection(ConvectionScheme):
         generator: torch.Generator | None,
         device: torch.device,
         dtype: torch.dtype,
+        layer_pressure_col: torch.Tensor | None = None,
     ) -> tuple[torch.Tensor, int]:
         """Redistribute eligible particles, each with its own column's transition matrix.
 
@@ -1674,9 +1813,25 @@ class EmanuelReducedConvection(ConvectionScheme):
         firing column ``s`` moves to layer ``j`` (`backward_transition_matrices`).
         A particle's host layer is its column's level nearest its height; it
         draws a destination from that row by cumulative sum and a uniform number.
-        Movers are placed at a uniform random height within the destination layer;
-        particles that draw their own layer keep their position. Only altitude
+        Particles that draw their own layer keep their position. Only altitude
         changes; lon/lat/weight are untouched.
+
+        Where a mover lands:
+
+        - ``layer_pressure_col`` None (the default, the behaviour before task
+          CONVFIX): uniformly in height between levels ``dest - 1`` and
+          ``dest``, the interval below the destination level (at exactly the
+          ground when ``dest`` is 0). This is not the cell the layer masses and
+          the host rule describe (task A5A-GRID).
+        - ``layer_pressure_col`` [C, Z] given (option ``mass_consistent_layers``):
+          uniformly in air mass within the destination level's host cell, between
+          the height midpoints to its neighbours (level 0: from the ground to the
+          midpoint; the top level: from the midpoint to the top level). The
+          pressure at a cell bound is the geometric mean of the levels' (ln p
+          linear in height, `_cell_interface_pressure`), the drawn pressure is
+          mapped to height by ln-p interpolation, and the cell's mass is
+          `_cell_masses_per_area` of the same pressures, so a mass-proportional
+          ensemble stays mass-proportional. One uniform per mover either way.
 
         ``eligible`` marks active particles in a firing column; ``particle_slot``
         maps each particle to its column's index in ``prob`` (-1: no matrix);
@@ -1721,19 +1876,66 @@ class EmanuelReducedConvection(ConvectionScheme):
         moved = dest != host
         n_moved = int(moved.sum().item())
         if n_moved > 0:
-            z_lo_d = heights.gather(1, (dest - 1).clamp(min=0).unsqueeze(1)).squeeze(1)
-            z_hi_d = heights.gather(1, dest.unsqueeze(1)).squeeze(1)
-            if EmanuelReducedConvection._place_in_mass_cell:  # A/B tests only (A5A-GRID)
-                z_d = z_hi_d
-                z_up = heights.gather(1, (dest + 1).clamp(max=n_lev - 1).unsqueeze(1)).squeeze(1)
-                z_lo_d = torch.where(dest > 0, 0.5 * (z_lo_d + z_d), z_d)
-                z_hi_d = torch.where(dest < n_lev - 1, 0.5 * (z_d + z_up), z_d)
             u_within = (
                 torch.rand(n, generator=generator, device=device, dtype=dtype)
                 if generator is not None
                 else torch.rand(n, device=device, dtype=dtype)
             )
-            z_new = z_lo_d + u_within[sel] * (z_hi_d - z_lo_d)
+            if layer_pressure_col is None:
+                z_lo_d = heights.gather(1, (dest - 1).clamp(min=0).unsqueeze(1)).squeeze(1)
+                z_hi_d = heights.gather(1, dest.unsqueeze(1)).squeeze(1)
+                z_new = z_lo_d + u_within[sel] * (z_hi_d - z_lo_d)
+            else:
+                z_new = EmanuelReducedConvection._place_in_cell_by_mass(
+                    heights, layer_pressure_col, particle_col[sel], dest, u_within[sel]
+                ).to(dtype)
             out[sel, 2] = torch.where(moved, z_new, z_particles)
 
         return out, n_moved
+
+    @staticmethod
+    def _place_in_cell_by_mass(
+        heights: torch.Tensor,
+        layer_pressure_col: torch.Tensor,
+        col: torch.Tensor,
+        dest: torch.Tensor,
+        u: torch.Tensor,
+    ) -> torch.Tensor:
+        """Heights [S] drawn uniformly in air mass within each destination cell.
+
+        ``heights`` [S, Z] are the particles' column heights, ``layer_pressure_col``
+        [C, Z] the layer pressures of all columns, ``col`` [S] each particle's
+        column, ``dest`` [S] its destination level and ``u`` [S] uniforms in
+        [0, 1). The cell of level d runs from pressure √(p_{d-1} p_d) (p_0 for
+        d = 0) down to √(p_d p_{d+1}) (p_top for the top level); the drawn
+        pressure is mapped to height by ln-p interpolation in the half cell it
+        falls in, so the result stays within [z_{d-1/2}, z_{d+1/2}]. Float64
+        intermediates; no host synchronisation (task CONVFIX).
+        """
+
+        n_lev = heights.shape[1]
+        flat = layer_pressure_col.reshape(-1)
+        base = col * n_lev
+        dm1 = (dest - 1).clamp(min=0)
+        dp1 = (dest + 1).clamp(max=n_lev - 1)
+
+        def _lnp(idx: torch.Tensor) -> torch.Tensor:
+            # Gather first, then take the log: only the movers' values.
+            return torch.log(flat[idx].double().clamp(min=P_MIN_PA))
+
+        lp_m, lp_d, lp_p = _lnp(base + dm1), _lnp(base + dest), _lnp(base + dp1)
+        z_m = heights.gather(1, dm1.unsqueeze(1)).squeeze(1).double()
+        z_d = heights.gather(1, dest.unsqueeze(1)).squeeze(1).double()
+        z_p = heights.gather(1, dp1.unsqueeze(1)).squeeze(1).double()
+        # Cell bounds in pressure (Pa); dm1 == dest at level 0 and dp1 == dest at
+        # the top, so the bound collapses onto the level there.
+        p_bot = torch.exp(0.5 * (lp_m + lp_d))
+        p_top = torch.exp(0.5 * (lp_d + lp_p))
+        p_new = p_bot - u.double() * (p_bot - p_top)
+        lp_new = torch.log(p_new.clamp(min=P_MIN_PA))
+        tiny = 1e-12
+        # Lower half cell (p_new above p_d): between level d-1 and d.
+        f_lo = ((lp_new - lp_d) / (lp_m - lp_d).clamp(min=tiny)).clamp(0.0, 0.5)
+        # Upper half cell: between level d and d+1.
+        f_hi = ((lp_d - lp_new) / (lp_d - lp_p).clamp(min=tiny)).clamp(0.0, 0.5)
+        return torch.where(lp_new > lp_d, z_d - f_lo * (z_d - z_m), z_d + f_hi * (z_p - z_d))
