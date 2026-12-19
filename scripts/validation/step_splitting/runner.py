@@ -1,0 +1,303 @@
+"""Runs of the step-splitting study (task SPLITORDER; docs/validation/step-splitting.md).
+
+One runner for the two kinds of run, reusing the existing harnesses unchanged; the tables
+come from ``analysis.py`` beside it.
+
+    PYTHONPATH=src python scripts/validation/step_splitting/runner.py recip OUT \
+        --case convective_surface --seed 1 [--pairs AV:AV,AV:TF,TF:AV,TF:TF,SYM:SYM] \
+        [--dt 30] [--drift half|full] [--threads 4] [--check-va DIR]
+    PYTHONPATH=src python scripts/validation/step_splitting/runner.py realmet OUT \
+        --split advect_first|turbulence_first|symmetric [--case jan17|jan25n] \
+        [run_realmet options: --dt, --hours, --members, --n-particles, --device ...] \
+        [--maps DIR] [--own-cache DIR]
+    PYTHONPATH=src python scripts/validation/step_splitting/runner.py gpu OUT LOG \
+        -- <realmet arguments>
+
+``recip``: the steady reciprocity cases of ``tests/test_reciprocity.py`` through the
+test's own procedure (``tr.reciprocity``: selection runs, bootstrap, verdict), with the
+backward map under one arrangement and the forward map under another (``--pairs``,
+backward:forward; AV advect first, TF turbulence first, SYM symmetric). The arrangement
+reaches the harness through the scheme's ``step_splitting`` (``tr.run_particles`` applies
+it as the runtime's dynamic path does); the forward runs of a variant are computed once
+per process and shared by the pairs. Each pair writes ``<name>.json`` (summary, pair,
+provenance) and ``<name>.npz`` (both maps, tested cells, 95% ranges) to OUT, as
+``scripts/validation/reciprocity/run_cases.py`` does (that file is not changed: another
+task edits it). ``--check-va DIR`` compares the forward TF map at the receptor row with
+the A6TABLE review's ``cf_VA_<case>_s<seed>_<drift>.npy`` (its hand-reordered forward
+run), bit for bit.
+
+``realmet``: A5's real-meteorology run (``scripts/validation/convergence/run_realmet.py``,
+imported: its configuration, receptors, observables) with ``simulation.step_splitting``
+set, ``--case jan17`` (its three receptor-hours on 17 January 2024) or ``jan25n`` (a
+stable night: Mace Head 10 m and Tacolneston 185 m, 06:00-07:00 UTC 25 January 2024).
+Besides the record it saves each member's 0-40 m footprint summed over ages, ``[member,
+lat, lon]``, to ``--maps`` (scratch). Met windows are read from the read-only caches in
+``READ_CACHES`` when there, else from the store into ``--own-cache``.
+
+``gpu``: one run under the shared GPU lock (``flock`` + ``timeout``, under 25 minutes),
+with the hold's start and end appended to LOG.
+"""
+
+from __future__ import annotations
+
+import argparse
+import dataclasses
+import json
+import os
+import subprocess
+import sys
+import time
+from datetime import UTC, datetime
+from functools import partial
+from pathlib import Path
+
+import numpy as np
+
+REPO = Path(__file__).resolve().parents[3]
+ABBREV = {"AV": "advect_first", "TF": "turbulence_first", "SYM": "symmetric"}
+GPU_LOCK = Path("/home/u6za/chxmr.u6za/code/glide/outputs/agents/gpu.lock")
+READ_CACHES = (
+    Path("/scratch/u6za/chxmr.u6za/glide-A5-metcache"),
+    Path("/scratch/u6za/chxmr.u6za/CONVDAYS/metcache"),
+)
+OWN_CACHE = Path("/scratch/u6za/chxmr.u6za/SPLITORDER/metcache")
+
+
+def _assert_worktree_lpdm() -> str:
+    import lpdm
+
+    path = str(Path(lpdm.__file__).resolve())
+    if not path.startswith(str(REPO / "src") + "/"):
+        raise SystemExit(f"lpdm imported from {path}, not from {REPO / 'src'}")
+    return path
+
+
+def _git_rev() -> str:
+    try:
+        return subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=REPO, capture_output=True, text=True, check=True
+        ).stdout.strip()
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        return "unknown"
+
+
+# --------------------------------------------------------------------------- reciprocity
+
+
+def recip(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(prog="runner.py recip")
+    ap.add_argument("out", type=Path)
+    ap.add_argument("--case", required=True)
+    ap.add_argument("--seed", type=int, required=True)
+    ap.add_argument("--pairs", default="AV:AV,AV:TF,TF:AV,TF:TF,SYM:SYM")
+    ap.add_argument("--dt", type=float, default=None)
+    ap.add_argument("--drift", choices=["full", "half"], default="half")
+    ap.add_argument("--n-substeps", type=int, default=None)
+    ap.add_argument("--threads", type=int, default=4)
+    ap.add_argument("--check-va", type=Path, default=None)
+    a = ap.parse_args(argv)
+
+    import torch
+
+    torch.set_num_threads(a.threads)
+    lpdm_path = _assert_worktree_lpdm()
+    sys.path.insert(0, str(REPO / "tests"))
+    import test_reciprocity as tr
+
+    from lpdm.turbulence import HannaScheme
+
+    a.out.mkdir(parents=True, exist_ok=True)
+    case = dataclasses.replace(tr.CASES[a.case], seed=a.seed)
+    if a.n_substeps is not None:
+        case = dataclasses.replace(case, n_substeps=a.n_substeps)
+    if a.dt is not None:
+        n_steps = round(case.n_steps * case.dt / a.dt)
+        if abs(n_steps * a.dt - case.n_steps * case.dt) > 1e-6:
+            raise SystemExit(f"--dt {a.dt} does not divide the case's {case.n_steps * case.dt} s")
+        case = dataclasses.replace(case, dt=a.dt, n_steps=n_steps)
+    for abbrev, split in ABBREV.items():
+        tr.VARIANTS[f"split_{abbrev}"] = partial(
+            HannaScheme, drift_displacement=a.drift, step_splitting=split
+        )
+    suffix = f"{a.drift}" + ("" if a.dt is None else f"_dt{a.dt:g}")
+    if a.n_substeps is not None:
+        suffix += f"_n{a.n_substeps}"
+    rr = case.receptor_row
+    for pair in a.pairs.split(","):
+        b, f = pair.split(":")
+        name = f"{a.case}_s{a.seed}_{suffix}_b{b}_f{f}"
+        if (a.out / f"{name}.json").exists():
+            print(f"{name}: exists, skipped", flush=True)
+            continue
+        t0 = time.time()
+        res = tr.reciprocity(case, backward_variant=f"split_{b}", forward_variant=f"split_{f}")
+        extra = {
+            "pair": pair,
+            "backward_split": ABBREV[b],
+            "forward_split": ABBREV[f],
+            "drift_displacement": a.drift,
+            "seconds": round(time.time() - t0, 1),
+            "lpdm": lpdm_path,
+            "git_rev": _git_rev(),
+            "created": datetime.now(UTC).isoformat(timespec="seconds"),
+        }
+        if a.check_va is not None and f == "TF":
+            va = a.check_va / f"cf_VA_{a.case}_s{a.seed}_{a.drift}.npy"
+            if va.exists() and a.dt is None and a.n_substeps is None:
+                cf = tr.forward_contributions(case, f"split_{f}")[:, :, rr, :].numpy()
+                extra["forward_TF_equals_review_cf_VA"] = bool(np.array_equal(cf, np.load(va)))
+        summary = {**res.summary(), "passes": tr._passes(res), **extra}
+        summary["case"] = dataclasses.asdict(res.case)
+        (a.out / f"{name}.json").write_text(json.dumps(summary, indent=2, default=float) + "\n")
+        np.savez_compressed(
+            a.out / f"{name}.npz", backward=res.backward, forward=res.forward,
+            tested=res.tested, tested_backward=res.tested_backward,
+            tested_forward=res.tested_forward, lo=res.lo, hi=res.hi, sum_lo=res.sum_lo,
+            sum_hi=res.sum_hi, z_edges=np.asarray(res.case.grid.z_edges),
+        )  # fmt: skip
+        keys = ("verdict", "frac_agree", "sum_ratio", "n_tested", "seconds")
+        print(name, json.dumps({k: summary.get(k) for k in keys}), flush=True)
+        if "forward_TF_equals_review_cf_VA" in extra:
+            print(f"  forward TF == review cf_VA: {extra['forward_TF_equals_review_cf_VA']}")
+    return 0
+
+
+# --------------------------------------------------------------------------- real met
+
+CASE_JAN25N = {
+    "MHD": {"lon": -9.9046, "lat": 53.3267, "z": 10.0, "start": "2024-01-25T06:00:00Z"},
+    "TACn": {"lon": 1.1387, "lat": 52.5176, "z": 185.0, "start": "2024-01-25T06:00:00Z"},
+}
+
+
+def install_layered_cache(read_dirs: tuple[Path, ...], own: Path) -> dict:
+    """``run_realmet.install_met_cache`` with read-only directories searched first: a
+    window is keyed exactly as there (start time, box, channels, vertical grid), read from
+    the first directory that holds it, else from the store and saved under ``own``."""
+
+    import hashlib
+
+    import torch
+
+    from lpdm.met_reader import ArcoEra5ZarrReader
+
+    own.mkdir(parents=True, exist_ok=True)
+    original = ArcoEra5ZarrReader.fetch_hourly_window
+    stats = {"hits": 0, "misses": 0, "read_from": {}}
+
+    def cached(self, request):
+        levels = np.asarray(self.agl_levels_m, dtype="float64")
+        ident = repr((request.spatial, tuple(self.channel_names), levels.tobytes().hex(),
+                      str(request.time.end)))  # fmt: skip
+        key = hashlib.sha256(ident.encode()).hexdigest()[:12]
+        fname = f"L{levels.size}_{request.time.start:%Y%m%dT%H%M}_{key}.pt"
+        for d in (*read_dirs, own):
+            if (d / fname).exists():
+                stats["hits"] += 1
+                stats["read_from"][str(d)] = stats["read_from"].get(str(d), 0) + 1
+                return torch.load(d / fname, weights_only=False)
+        stats["misses"] += 1
+        window = original(self, request)
+        tmp = (own / fname).with_suffix(f".tmp{id(window)}")
+        torch.save(window, tmp)
+        tmp.replace(own / fname)
+        return window
+
+    ArcoEra5ZarrReader.fetch_hourly_window = cached
+    return stats
+
+
+def realmet(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(prog="runner.py realmet")
+    ap.add_argument("out", type=Path)
+    ap.add_argument("--split", choices=list(ABBREV.values()), required=True)
+    ap.add_argument("--case", choices=["jan17", "jan25n"], default="jan17")
+    ap.add_argument("--maps", type=Path, default=Path("/scratch/u6za/chxmr.u6za/SPLITORDER/maps"))
+    ap.add_argument("--own-cache", type=Path, default=OWN_CACHE)
+    a, rest = ap.parse_known_args(argv)
+
+    lpdm_path = _assert_worktree_lpdm()
+    sys.path.insert(0, str(REPO / "scripts" / "validation" / "convergence"))
+    import run_realmet as rm
+
+    if a.case == "jan25n":
+        rm.CASE = CASE_JAN25N
+    split = a.split
+    tag = {"advect_first": "AV", "turbulence_first": "TF", "symmetric": "SYM"}[split]
+    tag = f"{a.case}_{tag}"
+    orig_build = rm.build_config
+
+    def build_config(args, out):
+        cfg = orig_build(args, out)
+        cfg["simulation"]["step_splitting"] = split
+        return cfg
+
+    rm.build_config = build_config
+    rm.install_met_cache = lambda _dir: install_layered_cache(READ_CACHES, a.own_cache)
+    orig_observables = rm.observables
+    a.maps.mkdir(parents=True, exist_ok=True)
+
+    def observables(store: Path) -> dict:
+        import xarray as xr
+
+        ds = xr.open_zarr(store)
+        fp = ds["footprint"].transpose("release", "time_ago", "z_bin", "latitude", "longitude")
+        k0 = int(np.flatnonzero(ds["z_bottom_m"].values == 0.0)[0])
+        sfc = fp.isel(z_bin=k0).sum("time_ago").values.astype(np.float64)
+        names = [str(n) for n in ds["site"].values]
+        out = orig_observables(store)
+        out["lpdm"] = lpdm_path
+        out["step_splitting"] = split
+        stem = store.parent.name.removeprefix("run_")
+        np.savez_compressed(
+            a.maps / f"{stem}.npz", sfc=sfc.astype(np.float32), names=np.asarray(names),
+            lon=ds["longitude"].values, lat=ds["latitude"].values,
+        )  # fmt: skip
+        return out
+
+    rm.observables = observables
+    if "--met-cache" not in rest and "--prefetch" not in rest:
+        rest += ["--met-cache", str(a.own_cache)]
+    if "--tag" not in rest:
+        rest += ["--tag", tag]
+    return rm.main([str(a.out), *rest])
+
+
+def gpu(argv: list[str]) -> int:
+    """One realmet run under the shared GPU lock, the hold logged."""
+
+    if "--" not in argv:
+        raise SystemExit("usage: runner.py gpu OUT LOG -- <realmet arguments>")
+    i = argv.index("--")
+    out, log = Path(argv[0]), Path(argv[1])
+    log.parent.mkdir(parents=True, exist_ok=True)
+    cmd = [
+        "flock", str(GPU_LOCK), "timeout", "-k", "30", "1440", sys.executable, __file__,
+        "realmet", str(out), *argv[i + 1:], "--device", "cuda",
+    ]  # fmt: skip
+    env = dict(os.environ)
+    env.pop("CUDA_VISIBLE_DEVICES", None)
+    t_req = datetime.now(UTC).isoformat(timespec="seconds")
+    with log.open("a") as fh:
+        fh.write(f"{t_req} requested: {' '.join(argv[i + 1 :])}\n")
+    # The hold starts when flock returns; the child logs its own start below.
+    wrapped = ["bash", "-c", 'echo "$(date -u +%FT%TZ) hold start" >> "$0"; exec "$@"', str(log)]
+    t0 = time.time()
+    rc = subprocess.run([*cmd[:2], *wrapped, *cmd[2:]], env=env).returncode
+    with log.open("a") as fh:
+        fh.write(
+            f"{datetime.now(UTC).isoformat(timespec='seconds')} hold end rc={rc} "
+            f"(wait+run {time.time() - t0:.0f} s): {' '.join(argv[i + 1 :])}\n"
+        )
+    return rc
+
+
+def main() -> int:
+    if len(sys.argv) < 2 or sys.argv[1] not in ("recip", "realmet", "gpu"):
+        print(__doc__)
+        return 2
+    return {"recip": recip, "realmet": realmet, "gpu": gpu}[sys.argv[1]](sys.argv[2:])
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
