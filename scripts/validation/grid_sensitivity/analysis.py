@@ -145,6 +145,18 @@ def bin_shares(mass: np.ndarray, edges: np.ndarray, bins=BINS_M) -> np.ndarray:
     return np.array([mass[(lo >= a) & (hi <= b)].sum() / total for a, b in bins])
 
 
+def reference_pressure(h: np.ndarray, p: np.ndarray, z_fix: float = 20.0) -> np.ndarray:
+    """Reference pressure on a column's levels, independent of the surface pressure:
+    below ``z_fix``, ln p extrapolated linearly in height from the two lowest levels
+    at or above it (the reference of task A5A-GRID's ``conv_wellmixed_true``); the
+    column's own pressure above."""
+
+    k2 = int((h < z_fix).sum())
+    lp = np.log(p)
+    slope = (lp[k2 + 1] - lp[k2]) / (h[k2 + 1] - h[k2])
+    return np.where(h < z_fix, np.exp(lp[k2] + slope * (h - h[k2])), p)
+
+
 def true_sub_bin_mass(edges: np.ndarray, z_ref: np.ndarray, p_ref: np.ndarray) -> np.ndarray:
     p = _interp_lnp(z_ref, p_ref, edges)
     return p[:-1] - p[1:]
