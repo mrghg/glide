@@ -224,6 +224,18 @@ dispersion only ([decision 0032](dev/decisions/0032-wind-aligned-horizontal-turb
 [docs/physics.md](docs/physics.md) §3.4). The golden fixtures were made with
 `grid` and are regenerated in the planned single regeneration PR.
 
+**`turbulence.drift_displacement`** (`full`, the default, or `half`) sets how
+much of each turbulence sub-step's own drift kick moves the particle in that
+sub-step. `full` is GLIDE's behaviour: the particle moves with the updated
+vertical velocity, so the drift displaces it by twice what a constant
+acceleration would, a first-order error in the well-mixed state (a surplus of
+residence near the ground on stable nights, a deficit by day). `half` moves it
+with the updated velocity less half the kick. It is off by default; whether to
+turn it on is proposed in
+[decision 0042](dev/decisions/0042-half-kick-drift-displacement.md)
+([docs/physics.md](docs/physics.md) §6,
+[docs/validation/substep-error.md](docs/validation/substep-error.md)).
+
 **`batch.max_releases_per_batch`** controls how many releases are integrated
 together in one engine pass, and it is the main memory lever. Keep it a multiple
 of the site count for multi-site runs; `make_multisite_config.py` sizes it

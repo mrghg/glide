@@ -548,7 +548,8 @@ def test_static_and_dynamic_substeps_bit_identical_when_all_active(n_substeps: i
     assert int(dyn[4][0] + dyn[4][3]) == n * n_substeps  # substeps_bl + substeps_ft
 
 
-def test_static_and_dynamic_steps_bit_identical_when_all_active() -> None:
+@pytest.mark.parametrize("drift_displacement", ["full", "half"])
+def test_static_and_dynamic_steps_bit_identical_when_all_active(drift_displacement: str) -> None:
     """Decision 0027 at the level of a whole ``step``: with every particle active
     (and no mean wind, so the static path's folded advection is the identity) the
     static path (full buffer, the CUDA-graph code) and the dynamic CPU path give
@@ -562,7 +563,9 @@ def test_static_and_dynamic_steps_bit_identical_when_all_active() -> None:
     results = []
     for static in (False, True):
         torch.manual_seed(5)
-        scheme = HannaScheme(n_substeps=4, static_substeps=static)
+        scheme = HannaScheme(
+            n_substeps=4, static_substeps=static, drift_displacement=drift_displacement
+        )
         n = 3000
         particles = torch.zeros(n, 4)
         particles[:, 2] = torch.rand(n) * 2000.0
@@ -615,6 +618,137 @@ def test_substep_count_is_fixed_and_coefficients_re_evaluated_at_current_height(
         assert len(heights) == 4
         assert not torch.equal(heights[0], inp["active_xyz"][:, 2])  # moved since the start
         assert torch.isfinite(xyz).all()
+
+
+def test_drift_displacement_validated() -> None:
+    """Task HALFKICK: "full" (default) or "half"; anything else is refused."""
+
+    assert HannaScheme().drift_displacement == "full"
+    assert HannaScheme(drift_displacement="half").drift_displacement == "half"
+    for bad in ("quarter", "", None):
+        with pytest.raises(ValueError):
+            HannaScheme(drift_displacement=bad)
+
+
+@pytest.mark.parametrize("forward", [False, True], ids=["backward", "forward"])
+@pytest.mark.parametrize("static", [False, True], ids=["dynamic", "static"])
+def test_half_kick_displaces_by_half_the_drift_kick_and_keeps_the_velocity(
+    static: bool, forward: bool
+) -> None:
+    """One sub-step on synthetic inputs with the same random draws: with
+    ``drift_displacement="half"`` each particle ends exactly ``d·(−½Δ·a)·Δ`` from
+    where ``"full"`` puts it (d = −1 backward, +1 forward; a the drift passed for
+    the direction of integration), and w', u', v' and the horizontal position are
+    bit-identical. With zero drift the two options are bit-identical throughout."""
+
+    from lpdm.gpu_engine import GPUEngine
+
+    engine = GPUEngine(device="cpu", dtype=torch.float64)
+    n, dt, half_drift = 256, 60.0, -1e-4
+    w_start = torch.linspace(-0.5, 0.5, n, dtype=torch.float64)
+    out = {}
+    for drift in (half_drift, 0.0):
+        for mode in ("full", "half"):
+            scheme = HannaScheme(n_substeps=1, drift_displacement=mode)
+            scheme._forward_in_time = forward
+            inp = _substep_inputs(n, T_Lw=100.0, seed=4, half_drift=drift)
+            inp = {k: (v.double() if isinstance(v, torch.Tensor) else v) for k, v in inp.items()}
+            inp["w_prime_in"] = w_start.clone()
+            inp["half_dsig2_dz_backward"] = torch.full((n,), drift, dtype=torch.float64)
+            mask = torch.ones(n, dtype=torch.bool) if static else None
+            torch.manual_seed(9)
+            out[(drift, mode)] = scheme._integrate_vertical_substeps(
+                engine=engine, active_mask=mask, **inp
+            )
+    d = 1.0 if forward else -1.0
+    full, half = out[(half_drift, "full")], out[(half_drift, "half")]
+    s2 = torch.full((n,), 0.6, dtype=torch.float32).pow(2).double()  # σ_w² as passed
+    a = (1.0 + w_start.pow(2) / s2) * half_drift  # (1 + w'²/σ_w²)·½∂σ_w²/∂z
+    expected = d * (-0.5 * a * dt) * dt
+    assert torch.allclose(half[0][:, 2] - full[0][:, 2], expected, rtol=1e-9, atol=1e-9)
+    assert torch.equal(half[0][:, :2], full[0][:, :2])
+    for i in (1, 2, 3):  # u', v', w'
+        assert torch.equal(half[i], full[i])
+    for a_, b_ in zip(out[(0.0, "full")], out[(0.0, "half")], strict=True):
+        assert (a_ is None and b_ is None) or torch.equal(a_, b_)
+
+
+def test_half_kick_ground_reflection_mirrors_the_half_kick_position() -> None:
+    """At the ground the reflection acts on the position the half-kick displacement
+    reached and flips the stored (end-of-sub-step) w', the same w' as "full"
+    stores: z → −z, w' → −w' (docs/physics.md §6, "The drift in the
+    displacement")."""
+
+    from lpdm.gpu_engine import GPUEngine
+
+    engine = GPUEngine(device="cpu", dtype=torch.float64)
+    n, dt, half_drift = 8, 6.0, -2e-3
+    res = {}
+    for mode in ("full", "half"):
+        scheme = HannaScheme(n_substeps=1, drift_displacement=mode)
+        inp = _substep_inputs(n, T_Lw=1.0e6, seed=1, half_drift=half_drift)
+        inp = {k: (v.double() if isinstance(v, torch.Tensor) else v) for k, v in inp.items()}
+        inp["active_xyz"][:, 2] = 0.5
+        inp["w_prime_in"] = torch.full((n,), 0.4, dtype=torch.float64)  # backward: moves down
+        inp["half_dsig2_dz_backward"] = torch.full((n,), half_drift, dtype=torch.float64)
+        inp["dt_seconds"] = dt
+        torch.manual_seed(3)
+        res[mode] = scheme._integrate_vertical_substeps(engine=engine, **inp)
+    w_end_full = res["full"][3]
+    assert torch.equal(res["half"][3], w_end_full)
+    assert (w_end_full < 0).all()  # reflected: the stored w' was flipped
+    w_new = -w_end_full  # the clipped, updated w' before the reflection
+    s2 = torch.full((n,), 0.6, dtype=torch.float32).pow(2).double()  # σ_w² as passed
+    a = (1.0 + 0.4**2 / s2) * half_drift
+    z_half_unreflected = 0.5 - (w_new - 0.5 * a * dt) * dt
+    assert (z_half_unreflected < 0).all()
+    assert torch.allclose(res["half"][0][:, 2], -z_half_unreflected, rtol=1e-12, atol=1e-12)
+
+
+@pytest.mark.parametrize("r_w", [1.5, 1e-9], ids=["transmit", "reflect"])
+def test_half_kick_at_the_boundary_layer_top_moves_the_crossing_position(r_w: float) -> None:
+    """A particle just below h whose sub-step crosses h (task HALFKICK; decision 0028's
+    rule): the rule acts on the position the half-kick displacement reached and on
+    the stored (end-of-sub-step) w', the same w' as "full" stores. Transmitted
+    (σ_w ratio r_w > 1, always transmitted), the part beyond h is scaled by r_w, so
+    "half" ends r_w·D from "full", D the unconstrained half-kick difference;
+    reflected (r_w ≈ 0), z → 2h − z, so it ends −D from "full". The stored w' is
+    bit-identical between the options in both cases."""
+
+    from lpdm.gpu_engine import GPUEngine
+
+    engine = GPUEngine(device="cpu", dtype=torch.float64)
+    n, dt, half_drift, h, w0 = 8, 6.0, -2e-3, 500.0, -1.0
+    res = {}
+    for mode in ("full", "half"):
+        scheme = HannaScheme(n_substeps=1, drift_displacement=mode)
+        inp = _substep_inputs(n, T_Lw=1.0e6, seed=1, half_drift=half_drift)
+        inp = {k: (v.double() if isinstance(v, torch.Tensor) else v) for k, v in inp.items()}
+        inp["active_xyz"][:, 2] = h - 1.0
+        inp["w_prime_in"] = torch.full((n,), w0, dtype=torch.float64)  # backward: moves up
+        inp["half_dsig2_dz_backward"] = torch.full((n,), half_drift, dtype=torch.float64)
+        inp["dt_seconds"] = dt
+        sig = torch.full((2, 3, n), 0.6, dtype=torch.float64)
+        sig[1] = 0.6 * r_w  # free-troposphere side: σ_B/σ_A = r_w going up
+        torch.manual_seed(3)
+        res[mode] = scheme._integrate_vertical_substeps(
+            engine=engine,
+            blh=torch.full((n,), h, dtype=torch.float64),
+            interface_sigmas=sig,
+            **inp,
+        )
+    z_full, z_half = res["full"][0][:, 2], res["half"][0][:, 2]
+    assert torch.equal(res["half"][3], res["full"][3])
+    s2 = torch.full((n,), 0.6, dtype=torch.float32).pow(2).double()  # σ_w² as passed
+    a = (1.0 + w0**2 / s2) * half_drift
+    d_free = -1.0 * (-0.5 * a * dt) * dt  # backward: d = −1
+    if r_w > 1:
+        assert (z_full > h).all() and (z_half > h).all()  # crossed and transmitted
+        expected = r_w * d_free
+    else:
+        assert (z_full < h).all() and (z_half < h).all()  # crossed and reflected
+        expected = -d_free
+    assert torch.allclose(z_half - z_full, expected, rtol=1e-9, atol=1e-9)
 
 
 def test_n_substeps_validated() -> None:

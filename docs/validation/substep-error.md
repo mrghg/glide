@@ -1,0 +1,553 @@
+# The sub-step error of the turbulence step (tasks A5A-SUB and HALFKICK)
+
+Where the vertical turbulence sub-step's error comes from, the evidence for it,
+and the option that removes its leading term
+(`turbulence.drift_displacement: half`, off by default;
+[decision 0042](../../dev/decisions/0042-half-kick-drift-displacement.md),
+proposed). The derivation is in
+[physics.md §6, "The drift in the displacement"](../physics.md). Each number is
+labelled **measured**, **derived** or **argued**; ± is one standard error;
+"paired" means differences taken particle by particle (columns, through the
+coupled noise below) or member by member (real meteorology, same seed and batch
+layout), with the SE of the paired differences. Records are under
+`outputs/agents/A5A-SUB/` and `outputs/agents/HALFKICK/` of the main checkout;
+per-particle arrays under `/scratch/u6za/chxmr.u6za/`. Commands to regenerate
+every table are under "Reproducing" at the end.
+
+## Summary
+
+- At the shipped 32 sub-steps the 0–40 m footprint of a stable night-time
+  receptor is too high by +1% to +3.7% against 128 sub-steps (measured on six
+  real nights); a convective one is low by up to −0.5%
+  ([decision 0038](../../dev/decisions/0038-v1-numerical-defaults.md), task A5,
+  and A5A-SUB).
+- Most of it is the sub-step's first-order *stationary* (well-mixed) error inside
+  the boundary layer, carried by the drift kick moving the particle within its
+  own sub-step: the scheme displaces the particle by the kick's $A\Delta^2$ where
+  a constant acceleration moves it $A\Delta^2/2$ (derived; measured in closed
+  columns, on a synthetic night and on real nights).
+- Displacing with the velocity less half the kick (`half`) removes that term. It
+  is not a second-order scheme; what is left is set out below.
+- With the option (task HALFKICK, measured): closed columns are within 0.006 of
+  well mixed from 8 to 64 sub-steps; transient errors are 20–50 times smaller;
+  in the reviewer's reciprocity runs over six seeds the near-surface sum
+  criterion fails in 0 of 27 runs against 11 of 27 without it; on real nights
+  and days no sub-step dependence is resolved between 8 and 64 sub-steps
+  (differences of about 0.2% or less between counts at one seed are not
+  resolved, see "A count-specific offset"); its cost is not measurable. The
+  pre-stated interface test failed in 2 of 24 entries; the reviewer's analysis
+  attributes the change beside $h$ to the bulk correction, not to the
+  interface. The correction is not the right one where the sub-step approaches
+  $T_L$ (steep column: +0.12 left at $\Delta/T_L$ up to 3.75). Steady
+  reciprocity is 1.026 ± 0.011 at 128, the rest unexplained.
+- Found on the way: the slow gate
+  `test_backward_footprint_equals_forward_concentration[convective_above_h]`
+  fails on `main`'s code at its own seed (agreement fraction 0.894 against
+  0.90), a seed fluctuation: the reviewer's seeds 1–5 pass it off, and with
+  the option it fails at one of six seeds too.
+
+## Mechanism (derived)
+
+Write $\Delta$ for the sub-step, $T_{Lw}$ for the Lagrangian time scale and
+$A = (1 + w'^2/\sigma_w^2) \tfrac12\partial_z\sigma_w^2 + \sigma_w^2\partial_z\ln\rho$
+for the drift. With a share $k$ of the kick removed from the displacement
+($k = 0$ is production, $k = 1/2$ the option), the stationary height density of
+the scheme satisfies, to leading order in $\Delta$ and in
+$\sigma_w T_{Lw}/H$ (the diffusion limit),
+
+$$
+\frac{\partial \ln p}{\partial z} = (1 - 2k) \frac{\Delta}{2T_{Lw}}
+\left(\frac{\partial \ln \sigma_w^2}{\partial z} + \frac{\partial \ln \rho}{\partial z}\right),
+$$
+
+derived by A5A-SUB (the drift part) and independently by its review (the full
+term, and the cancellation of the other $O(\Delta^2)$ local errors in the height
+marginal). Where $\sigma_w$ falls with height (stable) the scheme holds too much
+near the ground; where it rises (convective) too little; it grows where $T_{Lw}$
+is short. With the scheme's own $\sigma_w$ and $T_{Lw}$ profiles the formula
+predicts the measured stable closed column layer by layer (below). Outside the
+diffusion limit its coefficient is off (about 30% in a column with
+$\sigma_w T_{Lw}/h \approx 0.36$), while the dependence on $k$ holds.
+
+## Evidence before the option (task A5A-SUB, 18–19 Dec 2026)
+
+Harness: one horizontally uniform column through the production
+`HannaScheme.step`, backward and forward, with *coupled noise*: runs at
+different sub-step counts share one Brownian path (a coarse sub-step's normal is
+the sum of the fine ones over $\sqrt m$, so each run keeps the production law),
+which pairs the counts particle by particle. The column is ERA5 at the
+Tacolneston grid point, 16 Jan 18 UTC to 17 Jan 06 UTC (06 UTC: $h$ 168 m,
+u\* 0.237, $H$ −12.1 W m⁻², stable). Records `outputs/agents/A5A-SUB/item1`
+to `item2f`.
+
+**The moving-h night** (hourly column, receptor row 175–195 m at 06 UTC, 12 h
+back, 0–40 m residence, 4 × 25,000, coupled to 256; measured): against 256,
+paired, 16: +4.70% ± 0.07%, 32: +2.13% ± 0.06%, 64: +0.86% ± 0.06%, 128:
++0.25% ± 0.06%; order $p = 1.06$ (1.02–1.10). 32 vs 128 is +1.88% (real
+meteorology that night, A5: +3.41% ± 0.35%). By layer (32 vs 256) mass moves
+from the upper half of the boundary layer to the lower half smoothly with height,
+not at $h$; the excess grows with age as a stationary bias would. The receptor
+height barely matters (10 m +1.73%, 50 m +1.74%, 185 m +1.87%, 400 m +1.66%);
+the outer step does not matter at a fixed sub-step length (30/60/120 s: +1.90%,
++1.87%, +1.83%).
+
+**Switches on the moving-h night** (32 vs 128, change in the error, paired;
+measured): interface rule off −0.16% ± 0.07%, lid at $h$ −0.05% ± 0.05%,
+decision 0030 off +0.00% ± 0.06%, density drift off +0.05% ± 0.08%, 4σ clip off
++0.04% ± 0.04%, zero basal gradient +0.08% ± 0.06%, $z_\mathrm{ubl}$ 10 m
++0.10% ± 0.07%, against +1.87% ± 0.06%. No boundary term carries it; the
+interface carries about 9% in this case.
+
+**The closed column** (00 UTC column, $h$ 377 m, u\* 0.515, $H$ −51 W m⁻²;
+lid at $h$, well-mixed start, 6 h; 0–40 m residence per metre over the column
+mean; measured): 1.031 ± 0.003 at 32 and 1.009 ± 0.003 at 128; 32 − 128
++0.0219 ± 0.0008, needing no interface. Derived from the formula with the
+scheme's profiles, layer by layer: 0–10 m +0.0246, 20–40 +0.0214, 80–120
++0.0105, 160–200 −0.0014, 300–377 −0.0157, against measured +0.026, +0.020,
++0.010, −0.001, −0.0158. Holding $T_{Lw}$ at 30 s raises it to +0.0305, and
+switching the $T_L$ floors off to +0.0356 (it grows where $T_{Lw}$ is short).
+
+**The share of the kick** (A5A-SUB's harness diagnostic, which became the
+option; 32 − 128, 0–40 m, paired; measured):
+
+| column | production ($k = 0$) | half ($k = 1/2$) | none ($k = 1$) |
+|---|---|---|---|
+| stable closed | +0.0219 ± 0.0008 | −0.0003 ± 0.0007 | −0.0220 ± 0.0008 |
+| neutral closed ($h$ 800 m, u\* 0.4) | +0.0030 ± 0.0011 | −0.0009 ± 0.0011 | — |
+| convective closed ($h$ 1000 m, u\* 0.3, $H$ +100) | −0.0100 ± 0.0008 | +0.0010 ± 0.0008 | — |
+| moving-h night (receptor row) | +1.87% ± 0.06% | −0.01% ± 0.06% | — |
+
+Linear in $k$, as derived. A small residual remained in 0–10 m of the
+convective column with $k = 1/2$ (+0.0042 ± 0.0018 at 32).
+
+**Real nights, paired** (A5's `run_realmet.py`, 12 h back, 16 × 20,000, seed 42,
+same three-site batch; jackknife SEs over members; measured; production at 32
+vs 128 on the other nights is in A5A-SUB's `item4/nights_table.md`: TAC 185 m
++1.4% to +2.5%, TAC 10 m +1.0% to +2.7%):
+
+| night, site | production 32 vs 128 | half 32 vs 128 | production − half | half 128 / production 128 − 1 |
+|---|---|---|---|---|
+| 17 Jan TAC 185 m | +3.74% ± 0.25% | +0.42% ± 0.18% | +3.32% ± 0.14% | −1.16% ± 0.09% |
+| 17 Jan TAC 10 m | +2.55% ± 0.10% | +0.13% ± 0.09% | +2.42% ± 0.05% | −0.84% ± 0.04% |
+| 17 Jan MHD 10 m (convective) | −0.04% ± 0.14% | +0.04% ± 0.14% | −0.08% ± 0.18% | +0.13% ± 0.10% |
+| 19 Jan TAC 185 m | +2.49% ± 0.12% | +0.30% ± 0.10% | +2.19% ± 0.05% | −0.66% ± 0.03% |
+| 19 Jan TAC 10 m | +1.95% ± 0.10% | +0.02% ± 0.09% | +1.93% ± 0.03% | −0.63% ± 0.02% |
+| 19 Jan MHD 10 m (convective) | −0.52% ± 0.14% | +0.18% ± 0.17% | −0.70% ± 0.08% | +0.16% ± 0.05% |
+
+Two points were left open: the +0.3–0.4% left at the 185 m inlet (absent at
+10 m and on the synthetic night, −0.01% ± 0.06%), and the steady-column
+reciprocity (backward/forward 12-h residence, receptor 17 m above a held stable
+$h$: 1.215 ± 0.023 at 32 and 1.101 ± 0.021 at 128 in production; 1.059 ± 0.020
+and 1.029 ± 0.019 with $k = 1/2$). Both are taken up below.
+
+**Further detail from A5A-SUB** (measured unless marked):
+
+- *The steady case* (06 UTC column held 12 h, receptor 17 m above $h$ = 168 m):
+  backward 0–40 m residence 16 vs 128 +2.6% ± 1.6%, 32 vs 128 +0.8% ± 1.6%
+  (2 × 25,000; coupling buys little, r 0.2, because the uncoupled interface draw
+  drives this case: only 19% of backward particles reach the boundary layer in
+  12 h, through the floor-set transmission). It did not resolve the effect; the
+  moving-h case did.
+- *Is 128 converged?* On the moving-h night 128 vs 256 is +0.25% ± 0.06%; the
+  order fit puts 128 at +0.52% above $\Delta \to 0$ (derived); the $k = 1/2$
+  run, flat from 32 to 128, puts production's 128 at +0.67% ± 0.05% above it
+  (assuming one limit).
+- *Forward reference* (forward from 0–40 m to the receptor row at 128 and 256,
+  snapshots at 3, 6, 9, 12 h back, inverse-variance pooled; independent seeds):
+  backward 128 −0.08% ± 0.86%, 256 −0.29% ± 0.85%, 32 +1.86% ± 0.87%, 16
+  +4.08% ± 0.89% against forward 256; forward 128 against forward 256
+  +0.09% ± 1.22%. It confirms the sign and size at 32 at about 2σ and cannot see
+  0.5%.
+- *Particle diagnostics*: the excess grows from +1.5% of the band at 1–2 h back
+  to +2.3–2.7% at 3–8 h. Splits by first boundary-layer age show groups of
+  opposite sign, but the $k = 1/2$ run has a similar split with a zero total, so
+  they are not evidence for an interface mechanism (argued).
+- *Production on five more nights* (rule fixed before any run; 0–40 m
+  footprint, 32 vs 128, 64 vs 128 in brackets; ± one SE over the 16 members,
+  95% intervals in `outputs/agents/A5A-SUB/item4/nights_table.md`):
+
+  | night (rule) | ERA5 $h$ at TAC 06 UTC | TAC 185 m | TAC 10 m | MHD 10 m (MHD $h/L$) |
+  |---|---|---|---|---|
+  | 25 Jan (A: inlet above $h$) | 103 m | +1.57% ± 0.84% (+0.28%) | +2.65% ± 0.25% (+1.02%) | +1.19% ± 0.12% (stable, 2.3) |
+  | 29 Jan (B: near $h$) | 192 m | +2.37% ± 0.11% (+0.77%) | +1.99% ± 0.07% (+0.59%) | +0.27% ± 0.20% (convective, −22) |
+  | 19 Jan (B) | 214 m | +2.49% ± 0.12% (+0.79%) | +1.95% ± 0.10% (+0.52%) | −0.52% ± 0.14% (convective, −9.2) |
+  | 4 Jan (C: well inside) | 430 m | +1.52% ± 0.10% (+0.39%) | +1.34% ± 0.09% (+0.30%) | −0.46% ± 0.13% (convective, −3.3) |
+  | 2 Jan (C) | 963 m | +1.43% ± 0.12% (+0.42%) | +0.97% ± 0.11% (+0.21%) | +0.26% ± 0.12% (stable, 2.3) |
+
+  Real meteorology pooled over ten TAC rows: (e32 − e128)/(e64 − e128) =
+  3.24 ± 0.19, order 1.16 (1.04–1.28).
+- *Gate values*, near-surface harness, one seed, lowest 5% / 0–40 m occupancy
+  (reviewer's runs; tolerance ±0.09):
+
+  | regime | variant | 4 | 8 | 32 |
+  |---|---|---|---|---|
+  | stable | production | 1.153 / 1.143 | 1.075 / 1.068 | 1.031 / 1.022 |
+  | stable | $k = 1/2$ | 0.997 / 0.994 | 0.997 / 0.994 | 1.012 / 1.001 |
+  | convective | production | 0.856 / 0.789 | 0.946 / 0.935 | 0.992 / 0.996 |
+  | convective | $k = 1/2$ | 0.983 / 0.980 | 1.001 / 1.019 | 1.003 / 1.015 |
+
+The existing gates are weak evidence either way: their tolerances (±0.09
+near-surface, ±0.08 to ±0.20 at the boundary-layer top) are 4–10 times the
+effect at 32 sub-steps, and production passes the near-surface gate even at 8.
+
+## The option in the model (task HALFKICK, 19 Dec 2026)
+
+`turbulence.drift_displacement: half` implements the diagnostic above in
+`HannaScheme._integrate_vertical_substeps` (the kick passed explicitly, all
+four paths: dynamic, static, compiled CUDA graph, forward). With the option off
+the CPU smoke golden fixture is reproduced bit for bit (only
+`resolved_config_sha256` changes, because the key is new); with it on, the
+17 Jan real-night runs at 32 and 128 sub-steps reproduce A5A-SUB's diagnostic
+records bit for bit (measured). Tolerances and hypotheses below were written in
+`dev/agent/progress/HALFKICK.md` before the runs they judge.
+
+**Closed columns** (stable: the 00 UTC TAC profile with $h$ 376.6 m; neutral:
+$h$ 800 m, u\* 0.4; convective: $h$ 1000 m, u\* 0.3, $H$ +100 W m⁻²; lid at $h$,
+well-mixed start, 6 h, 4 × 25,000, coupled to 128; 0–40 m residence per metre
+over the column mean, SE about 0.002; measured):
+
+| column | option | 4 | 8 | 16 | 32 | 64 | 128 |
+|---|---|---|---|---|---|---|---|
+| stable | off | 1.249 | 1.122 | 1.060 | 1.030 | 1.015 | 1.008 |
+| stable | on | 1.002 | 1.000 | 1.000 | 1.001 | 1.001 | 1.001 |
+| neutral | off | 1.035 | 1.017 | 1.008 | 1.003 | 1.001 | 1.000 |
+| neutral | on | 0.998 | 0.999 | 0.998 | 0.998 | 0.998 | 0.999 |
+| convective | off | 0.862 | 0.937 | 0.967 | 0.981 | 0.987 | 0.991 |
+| convective | on | 0.984 | 0.997 | 0.996 | 0.995 | 0.995 | 0.994 |
+
+All three pre-stated tests pass: with the option every count from 8 to 64 is
+within 0.010 of 1 (worst 0.0055); paired against 128 within 0.005 at 16–64
+(worst +0.0023 ± 0.0006); at 32 the option's error against 128 is 0.0001
+(stable) and 0.0013 (convective) against 0.0217 and 0.0097 off. The convective
+column's lowest 10 m tends to about 0.988 at 128 from both sides, so that
+deficit is not a sub-step error.
+
+**The interface** (decision 0028's open column: uniform in $[0, 2h]$, the
+interface at $h$, a lid at $2h$, exact answer 1 in every band; 5 seeds ×
+20,000, paired by seed; measured). With the option every band is within 0.05 of
+1 at 8, 16 and 32 sub-steps, and it removes production's stable deficit just
+below $h$ (h−50…h at 16: 0.975 → 0.998; at 8: 0.967 → 1.008). **The pre-stated
+test fails** in 2 of 24 entries: it also required the option not to be further
+from 1 than production by more than 2 SE of the paired difference, and at 16
+sub-steps it is, in the stable h…h+50 band (production 1.002 ± 0.013, option
+1.011 ± 0.013, paired +0.009 ± 0.002) and the neutral h−50…h band (1.000 ±
+0.015 against 1.013 ± 0.013, paired +0.013 ± 0.003). The option's change at
+$h$ falls with the sub-step (stable h…h+50: +0.019, +0.009, +0.003 at 8, 16,
+32): a first-order change at the interface, as derived (the crossing moves by
+$O(A\Delta^2)$). Post hoc, 15 more seeds at 16 sub-steps put the stable band at
+0.982 ± 0.006 (production) and 0.992 ± 0.007 (option), and the neutral band at
+1.000 ± 0.005 and 1.007 ± 0.004.
+
+The failure of the pre-stated criterion stands as recorded. The independent
+review (its runs and derivation, `outputs/agents/HALFKICK/review/REVIEW.md`,
+finding 2; seeds 1–10 at 8, 32 and 64 sub-steps and 1–20 at 16, pooled with
+mine) reads it differently from my "change at the interface" above, and I
+agree with it. The paired change (option − production) in each band beside
+$h$ matches the diffusion-limit prediction of removing production's *bulk*
+first-order tilt, $\partial\ln p/\partial z = (\Delta/2T_{Lw}) \partial\ln\sigma_w^2/\partial z$
+integrated over the boundary layer with the production profiles, which has no
+interface term (reviewer's runs and derivation):
+
+| regime | band | option − production, paired, 8 / 16 / 32 / 64 | predicted, 8 / 16 / 32 / 64 |
+|---|---|---|---|
+| stable | 0–5% h | −0.079 / −0.039 / −0.021 / −0.008 | −0.084 / −0.042 / −0.021 / −0.010 |
+| stable | h−200…h−50 | +0.021 / +0.011 / +0.006 / +0.002 | +0.026 / +0.013 / +0.007 / +0.003 |
+| stable | h−50…h | +0.042 / +0.020 / +0.009 / +0.004 | +0.044 / +0.022 / +0.011 / +0.006 |
+| stable | h…h+50 | +0.016 / +0.010 / +0.002 / +0.004 | (free-troposphere side; not predicted) |
+| neutral | 0–5% h | −0.017 / −0.009 / −0.003 / −0.003 | −0.019 / −0.009 / −0.005 / −0.002 |
+| neutral | h−200…h−50 | +0.011 / +0.004 / +0.005 / −0.003 | +0.009 / +0.004 / +0.002 / +0.001 |
+| neutral | h−50…h | +0.016 / +0.008 / +0.002 / −0.001 | +0.010 / +0.005 / +0.002 / +0.001 |
+
+Paired SEs are 0.0004–0.005 (h…h+50 up to 0.01). The criterion compared
+$|x - 1|$ for the two variants using the paired SE (0.001–0.003), but the
+absolute band values carry seed noise of 0.004–0.013, 3–6 times that, and the
+harness has its own residual (both variants tend to 0.984–0.993 beside $h$ at
+64); with 20 seeds the stable entry reverses (option 0.992 ± 0.007 against
+production 0.982 ± 0.006). In the reviewer's own two-layer column the option's
+change below $h$ comes from the correction in the upper boundary layer, and
+production's deficit there is present with a closed lid instead of the
+interface; no crossing had a displacement and a stored velocity of opposite
+sign in 10⁵ (neutral, stable) and 5–16 of 4.4·10⁵ (convective). No first-order
+interface error from the option above about 0.005 in a 50 m band was found.
+
+A principled interface treatment exists (described by the reviewer, not
+implemented): split the sub-step at the crossing time $t^{\ast}$ of the
+constant-acceleration path, apply the transmit-or-reflect rule to the velocity
+there, and integrate the remaining $\Delta - t^{\ast}$ with the coefficients of the
+side the particle ends on. It removes an $O(A\Delta)$ velocity and
+$O(A\Delta^2)$ position error at a crossing that both options carry where the
+drift just below $h$ is non-zero. It is a possible follow-up, not shown to be
+needed at the 0.005 level. A unit test now pins what the option does at a
+crossing (`test_half_kick_at_the_boundary_layer_top_moves_the_crossing_position`:
+transmitted, the half-kick difference beyond $h$ is scaled by the σ_w ratio;
+reflected, it is mirrored; the stored $w'$ is the same as production's).
+
+**The existing gates with the option forced on** (`runner.py pytest`, every
+`HannaScheme` built with `half`, loops counted per test; measured): 79 passed
+of the fast selection, the option active in 42 of them (near-surface 3/3,
+boundary-layer top 6/6, σ-floor 3/33, the reciprocity families 30/46); the other
+37 never run a turbulence loop. Gate values (the gates' own harnesses, three
+seeds, off → on):
+
+| gate (limit) | count | off | on |
+|---|---|---|---|
+| near-surface, stable, lowest 5% / 0–40 m (±0.09) | 8 | 1.081 / 1.071 | 1.000 / 0.997 |
+| | 16 | 1.038 / 1.035 | 0.999 / 0.998 |
+| | 32 | 1.032 / 1.026 | 1.013 / 1.007 |
+| near-surface, convective | 8 | 0.943 / 0.917 | 1.000 / 1.005 |
+| | 16 | 0.977 / 0.968 | 1.006 / 1.008 |
+| | 32 | 0.989 / 0.990 | 1.003 / 1.012 |
+| near-surface, neutral | 8 | 1.014 / 1.017 | 0.997 / 0.995 |
+| σ-floor exchange ratio across a stable top (0.98–1.32; 1 in the limit) | 16 | 1.161 ± 0.022 | 1.068 ± 0.018 |
+| | 32 | 1.096 ± 0.025 | 1.055 ± 0.020 |
+| | 64 | 1.072 ± 0.012 | 1.030 ± 0.011 |
+
+The fast selection excludes the slow release checks (`GLIDE_SLOW_TESTS=1`).
+With the option forced on, 16 of the 17 pass at the tests' own seeds, the
+option active in all; "the gates pass with it on" holds at those seeds only.
+`test_reciprocity_fails_when_the_physics_is_broken[straddling_stencil]` fails
+with the option on and off: it has no power for its fault, because
+`reciprocity()` applies the planted fault to the forward runs too
+(`tests/test_reciprocity.py`, `forward_variant` defaults to the backward
+variant), and a fault shared by both directions preserves reciprocity
+(reviewer's finding, checked in the code). With the option off, on code
+bit-identical to `main`, the gate
+`test_backward_footprint_equals_forward_concentration[convective_above_h]`
+fails at its seed (agreement fraction 0.894 against 0.90, at 4 and 8 threads;
+0.906 with the option). That difference is seed noise, not a fix: in the
+reviewer's runs (seeds 0–5, option off and on) the agreement is identical on
+and off at seeds 1 and 2, varies by 0.03–0.05 between seeds, and fails at 1 of
+6 seeds either way (off seed 0, on seed 4, 0.837).
+
+What the option does do for reciprocity (the reviewer's runs: the five steady
+cases at seeds 0–5, `stable_above_h` at 0–2, 27 runs per option, the test's own
+`reciprocity()` with the seed replaced; I recomputed the counts from its
+records, `outputs/agents/HALFKICK/review/recip/steady_*.jsonl`): the sum
+criterion fails in 11 of 27 runs off and 0 of 27 on (`convective_surface` sum
+1.003–1.011 off, 0.995–1.003 on; `stable_surface` 0.987–0.992 off,
+0.997–1.004 on), the cell criterion in 11 and 6, and the verdict in 16 and 6;
+6 of 27 is close to the 10–14% a correct model fails by chance. On the moving-h
+surface receptor at seeds 0–2 the mean sum ratio goes from 1.0065 to 1.0001
+(all pass either way; each run's 95% range ±1.8%).
+
+**Transient** (backward releases, 3 h, interface open, 2 × 25,000 coupled to
+256; paired differences from 256 of the same option; measured). Release row
+175–195 m in the stable TAC 06 UTC column (h 168 m held), mean height error:
+
+| age | 8 off | 8 on | 32 off | 32 on |
+|---|---|---|---|---|
+| 3 min | −0.84 m | −0.056 m | −0.18 m | −0.006 m |
+| 15 min | −3.5 m | −0.14 m | −0.77 m | −0.03 m |
+| 1 h | −6.9 m | −0.27 m | −1.6 m | −0.06 ± 0.05 m |
+| 3 h | −8.6 m | −0.42 m | −2.0 m | −0.04 ± 0.08 m |
+
+and the fraction below 40 m at 1 h: +0.0129 (8 off), +0.0002 (8 on),
++0.0035 (32 off), +0.0005 ± 0.0009 (32 on), of 0.114. The 0–10 m stable
+release and the 175–195 m convective one behave alike, with one exception: the
+convective release's spread at 3 min changes sign and is about as large with the
+option (sd error +0.092 ± 0.020 m at 8 against −0.076 ± 0.021 m off; spread
+115 m). At short ages the option's mean-height error falls by 3.6, 2.7 and 2.3
+per halving of the sub-step (8 → 64), production's by 2.1–2.3: the option's
+transient error is smaller but not uniformly second order.
+
+**Steady reciprocity** (A5A-SUB's steady column: receptor row 17 m above a held
+stable $h$; backward $V_R b$ against forward $V_S f$, 12 h; new seeds; measured):
+with the option 1.048 ± 0.014 at 32, 1.025 ± 0.013 at 128 and 1.015 ± 0.019
+at 256; pooled with A5A-SUB's option runs, 1.026 ± 0.011 at 128 (production
+1.101 ± 0.021). What is left is 2.4 SE from 1 and sits in the forward run,
+which still moves +3.2% ± 1.2% from 32 to 128 (backward +0.7% ± 1.0%).
+
+**Cost** (`benchmark.py` on `configs/ab_multisite_perf.yaml` cut to 12 h back
+and four release hours: 12 releases × 20,000, 960 steps; GH200, eager,
+synchronised phase timers; full, half, full, half in one GPU hold; measured):
+the step phase took 324.7 and 328.3 ms per step with the option off and 329.5
+and 315.8 ms with it on, process wall 349.7, 351.1, 350.3 and 340.6 s. The
+difference, −1.2% ± 1.9%, is not measurable against run-to-run spread. The two
+option-off runs' endpoints are identical; the option-on endpoints differ from
+them. The compiled path (`GLIDE_COMPILE=1`) was not benchmarked: its cold
+compile had not finished after 13 minutes and was stopped. The option adds one
+multiply-subtract per particle and sub-step inside the compiled body (argued:
+negligible there too).
+
+**Real meteorology** (A5's real-met harness: Tacolneston 185 m and 10 m, Mace
+Head 10 m; one-hour release, 12 h back, 16 members × 20,000, seed 42, the
+option on at every count; 0–40 m footprint against the option at 128,
+member-paired, jackknife SE; GH200, the five counts of a case run together in
+one GPU hold; measured). The nights are A5A-SUB's six (rule A: inlet above
+$h$; B: near $h$; C: well inside). The two convective days were chosen before
+any daytime field was looked at: the two January 2024 days with the most
+negative $h/L$ at Tacolneston at 12 UTC, classified as A5A-SUB classified the
+nights (27 Jan, $h/L$ −2.5; 17 Jan, −2.3), released at 12 UTC. Tacolneston
+185 m:
+
+| case | 8 | 16 | 32 | 64 |
+|---|---|---|---|---|
+| 25 Jan (A) | +1.09% ± 0.60% | +0.59% ± 0.68% | −0.86% ± 0.77% | −0.72% ± 0.80% |
+| 29 Jan (B) | +0.01% ± 0.14% | −0.08% ± 0.15% | +0.27% ± 0.11% | +0.03% ± 0.10% |
+| 19 Jan (B) | +0.27% ± 0.16% | +0.03% ± 0.13% | +0.30% ± 0.10% | +0.08% ± 0.12% |
+| 17 Jan (B) | +0.97% ± 0.24% | +0.73% ± 0.27% | +0.42% ± 0.18% | +0.32% ± 0.24% |
+| 4 Jan (C) | +0.03% ± 0.14% | −0.02% ± 0.13% | +0.07% ± 0.10% | −0.07% ± 0.10% |
+| 2 Jan (C) | +0.11% ± 0.13% | +0.06% ± 0.16% | +0.21% ± 0.11% | +0.05% ± 0.14% |
+| 27 Jan, 12 UTC | +0.22% ± 0.63% | −0.53% ± 0.61% | −0.23% ± 0.59% | −0.17% ± 0.48% |
+| 17 Jan, 12 UTC | +0.04% ± 0.14% | +0.10% ± 0.12% | +0.04% ± 0.10% | −0.17% ± 0.14% |
+| pooled, 8 cases | +0.15% ± 0.06% | +0.06% ± 0.06% | +0.18% ± 0.04% | −0.00% ± 0.05% |
+
+Tacolneston 10 m and Mace Head pool to within 0.07% of zero at 8, 16 and 32
+(largest entries with an SE under 0.3%: +0.35% ± 0.11% at 8 on 17 Jan, TAC
+10 m; −0.25% ± 0.12% at 32 on 2 Jan, MHD); at 64 TAC 10 m pools to −0.13% ± 0.04%. The full
+table, with every site, the 185 − 10 m differences and the 95% bounds, is
+`outputs/agents/HALFKICK/item4/realmet_table.md`. For comparison, production at 32
+against production at 128 was +1.0% to +2.7% at the Tacolneston inlets on the
+five nights in the table above.
+
+The "tolerance each count would meet", as the largest |error| + 2 SE over all
+24 entries (8 cases × 3 sites), is 2.3%, 2.0%, 2.4% and 2.3% at 8, 16, 32 and
+64. It is flat in the count and set at every count by one entry, 25 Jan
+185 m, whose footprint is small (186 against 1,600–3,700) and whose SE
+(0.6–0.8%) is five times the others'; without it, 1.5%, 1.3%, 1.0% and 1.5%,
+set by the next noisiest entry. It is a noise bound, not evidence that 8 or 16
+sub-steps meet a tolerance. The evidence is the pooled per-count difference
+against 128 (eight cases, inverse-variance):
+
+| site | 8 | 16 | 32 | 64 |
+|---|---|---|---|---|
+| TAC 185 m | +0.15% ± 0.06% | +0.06% ± 0.06% | +0.18% ± 0.04% | −0.00% ± 0.05% |
+| TAC 10 m | +0.03% ± 0.05% | −0.03% ± 0.05% | +0.02% ± 0.04% | −0.13% ± 0.04% |
+| MHD 10 m | −0.04% ± 0.05% | −0.07% ± 0.05% | −0.01% ± 0.05% | +0.06% ± 0.04% |
+
+None is above 0.2%, none rises from 64 to 8 as a first-order error would, and
+by the next paragraph differences this small are not resolved at one seed.
+Choosing a count would need a dependence that rises above that: several
+independent seeds per case (widely separated, or `simulation.rng_streams:
+independent`), more cases with large footprints at each inlet, and the
+64-sub-step offset explained. They do not tell whether 128 is itself converged: the closed columns
+say it is (the option's error changes by at most 0.003 from 8 to 128 there), but on 17 Jan 64
+against 128 at 185 m is +0.32% ± 0.24%, as large as 32's. So the reference
+passes the pre-stated credibility condition (a) and is borderline on (b).
+Wall times (five counts at once on one GPU, so contended; they include the met
+reads) were 133–139, 206–211, 318–325, 491–503 and 770–863 s at 8, 16, 32,
+64 and 128. The two "convective days" are only weakly unstable January days
+($h$ 490–640 m).
+
+**A count-specific offset at 64 sub-steps** (found by the reviewer; I
+rechecked it from the records). At Tacolneston 10 m the 64-sub-step run is low
+against both its neighbours: $F(32)/F(64) - 1$ is positive in 9 of 9
+option-on cases (the eight above and the seed-43 replicate), and
+$F(64)/F(128) - 1$ is negative in 8 of 9 (the reviewer counted 7 by its own
+measure), by about −0.1% to −0.15%. The reviewer derives the same in 4 of 5
+production nights (a first-order error plus a 64-run offset fits). Its cause
+is not known (argued candidates: something count-specific in how one seed's
+noise stream is consumed, or a numerical path specific to the 0.9375 s
+sub-step). So differences of about 0.2% or less between counts at one seed are
+not resolved by these runs, and the pooled TAC 10 m −0.13% at 64 is not a
+sub-step error.
+
+**The 185 m residual (item 3)**, hypotheses stated before the GPU runs
+(`dev/agent/progress/HALFKICK.md`):
+
+- *Noise* (H0) is refuted by the pre-stated rule: over the six nights,
+  185 m − 10 m at 32 pools to +0.23% ± 0.07% (3.3 SE; 185 m alone +0.22% ±
+  0.05%). But the residual does not behave like a sub-step error. A first-order
+  error against 128 would give 8 : 16 : 32 in the ratio 15 : 7 : 3; the pooled
+  185 m values are +0.17%, +0.05% and +0.22% (six nights), and on three of
+  the four nights where 32 shows +0.27–0.42%, 16 shows less.
+- *The interface rule* (H1) is refuted: with the rule switched off on 19 Jan
+  (the `free_interface` diagnostic set on the production class in the run's
+  process; 32 and 128, member-paired with the rule-on runs), the 185 m
+  32-vs-128 residual is +0.35% ± 0.08% against +0.30% ± 0.10% with it, a
+  change of +0.05% ± 0.07%. The switch acts (it moves the 128 footprint by
+  +8.7% at 185 m and −21.7% at Mace Head), but not on the residual.
+- *Inlet position against $h$* (H2) is refuted: 185 m − 10 m at 32 is +0.24%
+  ± 0.09% on the A/B nights and +0.21% ± 0.12% on the C nights.
+- *The seed* (H0b, stated after the table above and before its run): rerun
+  19 Jan, the most significant entry, with seed 43 at all five counts. The 185 m
+  32-vs-128 residual becomes −0.26% ± 0.15% (seed 42: +0.30% ± 0.10%; the
+  difference, −0.56% ± 0.16%, is 3.5 times its SE), while the two seeds' 128
+  footprints agree (+0.18% ± 0.18%). So the residual does not reproduce. Either
+  the seed-42 entry was a fluctuation picked out by its size, or the
+  member-jackknife SE understates the run-to-run spread of these paired
+  differences; one comparison cannot tell which (argued). Either way, H0's
+  refutation above rests on that SE and is not secure.
+- *Horizontal inhomogeneity* (H3) is what the pre-statement left if H0, H1 and
+  H2 were refuted; it was not tested (argued only).
+
+The 185 m residual is therefore not established as a sub-step error: it is
+non-monotone in the count, it does not reproduce with another seed, and it is
+of the size the 64-sub-step offset shows is unresolved. On the standard
+errors, the reviewer pooled 24 seed-to-seed comparisons (the 15 entries of
+19 Jan, seeds 42 and 43, and 9 from the A5 review, seeds 42, 1042, 2042):
+$\chi^2$/dof = 28.0/24, so the member jackknife is a valid estimate of
+seed-to-seed spread (95% upper bound on an inflation about 1.5), and the 3.5 SE
+above is mainly one 2.9σ entry picked out for its size. The seed-43 replicate
+was not fully independent in its releases: release seeds are `seed + index`
+over the 48 release samples, so seed 43 reused 47 of seed 42's 48 release-time
+streams shifted by one (the induced correlation is positive and small: member
+correlation 0.13 across counts). Future replicates need widely separated seeds
+(as A5 used, 1042 and 2042) or `simulation.rng_streams: independent`
+(decision 0039, now on `main`).
+
+**Minor points** (from the review, checked against the code or records):
+
+- The displacement velocity $w' - \Delta a/2$ can exceed the 4σ_w clip by
+  $|a|\Delta/2$: in the reviewer's column at 8 sub-steps in about 2.4·10⁻⁵ of
+  particle-sub-steps (stable and neutral), never with `full`. Harmless: the
+  clipped velocity is the one that feeds back (physics.md §6).
+- Non-Hanna schemes take no keyword arguments, so the option would be ignored
+  there; `_scheme_kwargs` now logs a warning when it is set to `half` under
+  another scheme (nothing at the default).
+- The convective transient at 3 minutes is real and immaterial: the spread
+  error is 8·10⁻⁴ of the 115 m spread and first order in both options (with the
+  option 0.092, 0.039, 0.022 and 0.005 m at 8–64). The option removes only the
+  drift's $O(\Delta^2)$ term; the others remain, and for the spread of a fresh
+  release they have the opposite sign (argued, reviewer).
+- The new key changes `resolved_config_sha256` with the option off (footprints
+  and endpoints bit-identical); provenance keyed on that hash will see it.
+
+**A5A-SUB prose not carried into the cut progress file** (from
+`git show 0d98143:dev/agent/progress/A5A-SUB.md`; measured by A5A-SUB):
+
+- Steady case: the forward run carries most of the production mismatch (−8.7%
+  from 32 to 128 against −0.8% backward).
+- Closed-column switches (32 − 128, 0–40 m, paired, 2 × 25,000): production
+  +0.0219 ± 0.0008; decision 0030 off +0.0219 ± 0.0008; density drift off
+  +0.0222 ± 0.0008; zero basal gradient +0.0225 ± 0.0008; 4σ clip off +0.0213 ±
+  0.0011 (1 chunk); $T_{Lw}$ held at 30 s in the whole boundary layer +0.0305 ±
+  0.0008; $T_L$ floors off +0.0356 ± 0.0002 (mostly in 0–10 m, +0.051). None of
+  the boundary terms carries it; it grows where $T_L$ is shorter.
+- Steady column with the receptor inside the boundary layer (00 UTC column
+  held, $h$ 377 m, `steady00`): +2.41% ± 0.04%; moving $h$ is not needed.
+- The 25 Jan TAC 185 m footprint is small (186 against 1,600–3,700) and its
+  interval includes 0.
+- The 19 Jan half-kick reference runs: production runs A5A-SUB's, half-kick runs
+  the reviewer's (02:14–02:25 UTC); 17 Jan the other way round (reviewer's
+  production runs 02:01–02:13 UTC). Every paired value was recomputed by
+  A5A-SUB from the four records of each night.
+- The gate-plugin counts (old plugin, which counted adjusted calls): 41 selected
+  gate tests, 41 passed, 3 skipped, 57,920 adjusted calls, active in 9 of the
+  41. The new plugin counts loops, so these figures cannot be regenerated in
+  that form.
+- Commands as A5A-SUB ran them: `switches $O/item2d $P/item2d`;
+  `steady-recip $O/item2f steadyhk`; wm prefixes `wm_<regime>_<opt>`.
+
+## Reproducing
+
+All from a worktree with `PYTHONPATH=src`, CPU work with
+`CUDA_VISIBLE_DEVICES=""`. `O` is the records directory, `P` the per-particle
+directory. The runner and the analysis module each document every subcommand
+and the old commands they replace (`scripts/validation/substep/runner.py`,
+`scripts/validation/substep/analysis.py`).
+
+- Column runs: `python scripts/validation/substep/runner.py specs SET > $O/SET/specs.jsonl`,
+  then `python scripts/validation/substep/runner.py launch $O/SET/specs.jsonl $O/SET $P/SET --jobs N`.
+  Sets: A5A-SUB's `item1`, `item2`, `item2b`–`item2f`, `item2f_forward`,
+  `more_forward`, `more_steady`, `rz010` (regenerated identical to the old spec
+  scripts); HALFKICK's `wm`, `wm_pilot`, `transient`, `recip`, `recip_coupled`.
+- Real meteorology (GPU, under the shared lock):
+  `python scripts/validation/substep/runner.py gpu $O DAY HOUR COUNT ... [--drift-displacement half] [--switch NAME] [--seed S]`;
+  tables: `python scripts/validation/substep/analysis.py realmet $O TAG ...` (HALFKICK's tags
+  `night<YYYYMMDD>hk`, `day<YYYYMMDD>h12hk`) and
+  `python scripts/validation/substep/analysis.py realmet-switch $O TAG TAG_SWITCH`.
+- Steady reciprocity, coupled: `python scripts/validation/substep/analysis.py recip-coupled $O/recip_coupled $P/recip_coupled`.
+- Gate values: `python scripts/validation/substep/runner.py gate-values OUT.jsonl GATE REGIME N off|on SEED`;
+  the existing gates with the option forced on, counted per test:
+  `python scripts/validation/substep/runner.py pytest <tests>`.

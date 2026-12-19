@@ -448,6 +448,9 @@ def test_scheme_kwargs_forwards_meander_only_for_hanna() -> None:
         # Horizontal turbulence along and across the wind unless configured
         # (decision 0032, default since 28 Nov 2026).
         "horizontal_frame": "wind",
+        # The displacement takes the whole drift kick unless configured (task
+        # HALFKICK; the "half" option is off by default).
+        "drift_displacement": "full",
         # Boundary-layer depth limits default to the long-standing 50 m floor and
         # no ceiling (A03, decision 0024).
         "blh_min_m": 50.0,
@@ -726,3 +729,44 @@ def test_boundary_layer_depth_limits_default_and_forwarded() -> None:
 def test_boundary_layer_depth_limits_rejected_when_invalid(limits) -> None:
     with pytest.raises(ValidationError):
         RunConfig.model_validate(_base_dict(turbulence={"scheme": "hanna_1982", **limits}))
+
+
+def test_drift_displacement_default_validated_and_forwarded() -> None:
+    """``turbulence.drift_displacement`` (task HALFKICK) defaults to the scheme's
+    default "full", refuses any other value than "full" or "half", is forwarded to
+    the scheme and is part of the resolved configuration that run_metadata.json
+    records."""
+
+    from lpdm.main import _scheme_kwargs
+    from lpdm.turbulence import hanna
+
+    cfg = RunConfig.model_validate(_base_dict(turbulence={"scheme": "hanna_1982"}))
+    assert cfg.turbulence.drift_displacement == hanna.DRIFT_DISPLACEMENT_DEFAULT == "full"
+    assert cfg.model_dump(mode="json")["turbulence"]["drift_displacement"] == "full"
+    on = RunConfig.model_validate(
+        _base_dict(turbulence={"scheme": "hanna_1982", "drift_displacement": "half"})
+    )
+    assert _scheme_kwargs(on)["drift_displacement"] == "half"
+    assert on.model_dump(mode="json")["turbulence"]["drift_displacement"] == "half"
+    for bad in ("quarter", "Half", True, 0.5):
+        with pytest.raises(ValidationError):
+            RunConfig.model_validate(
+                _base_dict(turbulence={"scheme": "hanna_1982", "drift_displacement": bad})
+            )
+
+
+def test_drift_displacement_warns_for_a_scheme_that_ignores_it(caplog) -> None:
+    """A non-Hanna scheme takes no kwargs, so ``drift_displacement: half`` would be
+    ignored silently; ``_scheme_kwargs`` logs a warning instead (and nothing at the
+    default)."""
+
+    from lpdm.main import _scheme_kwargs
+
+    base = {"scheme": "placeholder_constant_ou"}
+    with caplog.at_level("WARNING", logger="lpdm.main"):
+        assert _scheme_kwargs(RunConfig.model_validate(_base_dict(turbulence=base))) == {}
+    assert "drift_displacement" not in caplog.text
+    half = RunConfig.model_validate(_base_dict(turbulence={**base, "drift_displacement": "half"}))
+    with caplog.at_level("WARNING", logger="lpdm.main"):
+        assert _scheme_kwargs(half) == {}
+    assert "drift_displacement='half' has no effect" in caplog.text
