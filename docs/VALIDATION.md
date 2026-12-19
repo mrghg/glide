@@ -53,7 +53,7 @@ Counts in the table are the tests collected on `main` at ee2e7a1 (18 Dec 2026), 
 | --- | --- | --- |
 | `test_met_reader.py` | Reader mechanics: units, ω→w, heat-flux sign, longitude conventions, multi-store stitching, model-level detection, terrain-following wiring | 76 |
 | `test_main_config.py` | Config schema, release expansion, batching | 51 |
-| `test_main_runtime.py` | End-to-end on synthetic met: trajectories, well-mixed through the production scheme, static/dynamic parity, graph guards, outputs, memory-guard aborts | 102 |
+| `test_main_runtime.py` | End-to-end on synthetic met: trajectories, well-mixed through the production scheme, static/dynamic parity, graph guards (with and without the stationary meander start), outputs, memory-guard aborts | 114 |
 | `test_hanna.py` | Regime formulae, stability classification, meander, sub-step machinery, per-window caches, compile gating, static/dynamic equivalence | 73 |
 | `test_window_cache.py` | Per-window caches keyed by the window, not its start time alone: a reused `HannaScheme` (both step paths, and through `_run`) and `ParticleDryAirDensity` match fresh instances on a second met source with the same times; static buffer addresses unchanged | 6 |
 | `test_vertical_grid.py` | Terrain-following resample kernels: AGL regrid, sub-surface exclusion, slope correction, hydrostatic model-level pressure | 24 |
@@ -88,7 +88,7 @@ Counts in the table are the tests collected on `main` at ee2e7a1 (18 Dec 2026), 
 | `test_model_level_pressure_ab.py` | The hydrostatic model-level pressure against ECMWF's L137 a/b definition (task A01) | 3 |
 | `test_reciprocity_pulse.py` | A written footprint times an emission pulse against a forward tracer, through the production run path (task PULSE); planted unit and age-bin faults; the release check is slow, at the default sub-step count | 6 |
 | `test_reciprocity_hx.py` | Reciprocity across a horizontal change in boundary-layer depth, for an elevated inlet (task HXREC); the cases are slow | 6 |
-| `test_meander_start.py` | The test-only stationary start of the meander velocities: $N(0, \sigma_m^2)$ at a particle's first step on both paths, late releases, the stationary displacement variance, and the default state and random stream untouched with the option off (task MEANDER) | 9 |
+| `test_meander_start.py` | The option `turbulence.meander.stationary_start`: $N(0, \sigma_m^2)$ at a particle's first step on both paths and in forward mode, with $\sigma_m$ read at the advected position; late releases; the stationary displacement variance; the default state and random stream untouched with the option off; the configuration key; no correlation with the turbulent start or the release-time draws; the analytic OU displacement through `_run`, option on and off (tasks MEANDER, MEANDERFIX) | 16 |
 | `test_reciprocity_meander.py` | The forward/backward harness with a prescribed uniform $\sigma_m$: the checked start, sources split into rows across the wind, the forward tracer with a stationary meander (task MEANDER; the study itself is a script) | 5 |
 | `test_reciprocity_tools.py` | The reciprocity study tools: forward-record summaries, and the checks before run records are pooled | 6 |
 | `test_pulse_coverage.py` | The pulse coverage script on the trapezoid runtime: a known hit, a genuine zero, and a hook that was never called | 1 |
@@ -1174,12 +1174,15 @@ at zero and reach $N(0, \sigma_m^2)$ over $\tau_m$ (1,800 s on hourly
 meteorology). The reciprocity theorem assumes the backward release is drawn from
 the stationary distribution of every velocity the particle carries, so the zero
 start is an approximation. This subsection (task MEANDER, 18 Dec 2026) measures
-what it costs. **Nothing in production changed.** The comparison uses a
-test-only class attribute, `HannaScheme._meander_stationary_start` (default
-False, no configuration key): the meander velocities start from
-$N(0, \sigma_m^2)$ with $\sigma_m$ at the particle at its first step, from a
-generator of their own, so a zero-start run and a stationary-start run of the
-same seed share every other random draw and are compared pairwise.
+what it costs. The comparison used a test-only class attribute, which task
+MEANDERFIX (19 Dec 2026) made the option `turbulence.meander.stationary_start`
+(default false, so nothing changes unless it is set; proposed decision 0040):
+the meander velocities start from $N(0, \sigma_m^2)$ with $\sigma_m$ at the
+particle at its first step, from a random stream of their own, so a zero-start
+run and a stationary-start run of the same seed share every other random draw
+and are compared pairwise. (MEANDER's own runs drew the start from a torch CPU
+generator; MEANDERFIX's from a PCG64 stream: the same distribution, other
+draws.)
 
 **The size of $\sigma_m$.** In the January 2024 EUROPE store
 (`scripts/validation/meander_start/sigma_m_stats.py`; 248 three-hourly windows,
@@ -1586,13 +1589,48 @@ made wider:
   with the summary's 57 hourly cells, gets 1.85. The cells are correlated, so
   this is weak evidence, of at most a factor of about 1.2 in the standard
   errors.
-- **Limits of the tests of the test-only start.** It is not tested under
-  `torch.compile` (every paired run here was eager). The unit tests have no
-  wind, so they cannot tell whether $\sigma_m$ is read at the particle before
-  or after the step's advection.
-- Production starts the meander at zero. Whether to start it from
-  $N(0, \sigma_m^2)$ is a decision for the physics freeze; the options are in
-  `dev/agent/progress/MEANDER.md`.
+- **Limits of MEANDER's tests of the start**, both closed by MEANDERFIX: the
+  start was not tested under `torch.compile` (every paired run here was eager),
+  and the unit tests had no wind, so they could not tell whether $\sigma_m$ is
+  read at the particle before or after the step's advection.
+- By default the meander starts at zero. Whether to turn the option on is set
+  out in the proposed decision 0040.
+
+**The option, measured (task MEANDERFIX, 19 Dec 2026).**
+
+*The displacement against its analytic value, through the production run path*
+(`test_meander_start.paired_meander_displacements`; `run_synthetic.py OUT
+--analytic CASE --sigma 0.3 --n-back 200000 --seed 5 --n-substeps 32`, CPU;
+records `outputs/agents/MEANDERFIX/synthetic/analytic_*.json`). In horizontally
+uniform steady meteorology nothing a particle does depends on x or y, and the
+meander noise is drawn whether $\sigma_m$ is 0 or not, so a run with a prescribed
+uniform $\sigma_m$ and the same seed's run with $\sigma_m = 0$ differ per
+particle by exactly the meander displacement. After the 90 steps that every
+particle takes, its variance (pooled over x and y) is compared with the discrete
+OU value of each start, $\Delta t^2\sum_{i,j}\mathrm{Cov}(u_i, u_j)$ with
+$\mathrm{Cov} = \sigma_m^2 a^{|i-j|}$ from $N(0, \sigma_m^2)$ and
+$\sigma_m^2 a^{|i-j|}(1 - a^{2\min(i,j)})$ from rest. Release 0 starts at the
+run's first node; release 1 waits 10 steps inactive. 200,000 particles per
+release, so one standard error of the pooled variance is 0.22%:
+
+| start (option) | release | variance (km²) | analytic, this start | analytic, the other start | measured / analytic − 1 |
+|---|---|---|---|---|---|
+| stationary (on) | 0 | 1.1948 | 1.1956 | 0.9410 | −0.07% |
+| stationary (on) | 1 | 1.1965 | 1.1956 | 0.9410 | +0.07% |
+| zero (off) | 0 | 0.9400 | 0.9410 | 1.1956 | −0.11% |
+| zero (off) | 1 | 0.9391 | 0.9410 | 1.1956 | −0.20% |
+
+Each start matches its own formula within one standard error and is 21–27%
+(about 100 standard errors) from the other's. The meander displacement is
+uncorrelated with the rest of the motion (|r| ≤ 0.003 with the σ_m = 0 run's
+cross-wind displacement) and moves nothing vertically (heights equal to 0.4 mm
+at the 99th percentile). The stable case (`stable_low`) and a horizontally
+uniform unstable one give the same variances to the digits shown: the
+displacement is the meander's alone, from the same draws, whatever the
+small-scale turbulence does, so the two cases are one check, not two. This
+test is not limited by the forward/backward harness's residual. The default
+suite runs it at 20,000 particles (`test_run_meander_displacement_is_the_analytic_ou_one`,
+tolerance 4 standard errors).
 
 Reproduce: `run_synthetic.py OUT --case C --sigma S --seed N --n-back 250000
 --members 8 --n-fwd 2000000 --device cuda` and `--table OUT`;
@@ -1652,6 +1690,9 @@ slowdown with no error message. Both are caught without a GPU (see
 - `test_step_core_does_not_recompile_per_step` — sets
   `torch._dynamo.config.error_on_recompile` and steps through changing $\alpha$,
   meteorology values and level arrays, raising on any **recompile**.
+
+Both run with the meander on, in both horizontal frames, and with and without
+`turbulence.meander.stationary_start` (whose marker is one more input of the core).
 
 Plus `test_compiled_hot_paths_match_eager_and_never_hard_fail`, which enforces
 that the compiled path agrees with the eager reference and that a compile failure

@@ -1693,6 +1693,7 @@ def _scheme_kwargs(cfg: RunConfig) -> dict[str, object]:
         "meander_enabled": m.enabled,
         "meander_coefficient": m.coefficient,
         "meander_stencil_radius": m.stencil_radius,
+        "meander_stationary_start": m.stationary_start,
         "n_substeps": cfg.turbulence.n_substeps,
         "flexpart_tl_floors": cfg.turbulence.flexpart_tl_floors,
         "surface_layer_override": cfg.turbulence.surface_layer_override,
@@ -2253,11 +2254,12 @@ def _run(
     scheme.bind_met_interval(met_interval_s)
     if getattr(scheme, "meander_enabled", False):
         LOGGER.info(
-            "meander: timescale %.0f s (%s)",
+            "meander: timescale %.0f s (%s); velocities start %s",
             scheme.meander_timescale_seconds,
             "configured"
             if cfg.turbulence.meander.timescale_seconds is not None
             else "half the met interval",
+            "from N(0, sigma_m^2)" if scheme.meander_stationary_start else "at 0",
         )
     if met_interval_s > 3600:
         LOGGER.warning(
