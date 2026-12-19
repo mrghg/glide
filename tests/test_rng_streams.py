@@ -97,6 +97,38 @@ def test_stream_derivation_is_pinned() -> None:
     )
 
 
+def test_legacy_draws_are_pinned() -> None:
+    """The default ("legacy") release draws must not move: pinned values for a
+    two-release batch (release 0 with a sampled column, release 1 a point; seeds 7
+    and 8), so a change to the legacy path fails here as well as in the golden."""
+
+    pb = _gen(_rel(0, seed=7, n=8), _rel(1, seed=8, n=8, top=None, minutes=5), mode="legacy")
+    t0, h0 = _times_heights(pb, 0)
+    t1, h1 = _times_heights(pb, 1)
+    np.testing.assert_array_equal(
+        t0[:4].numpy(),
+        np.array(
+            [320.9535217285156, 119.28191375732422, 395.5270080566406, 394.1341552734375],
+            dtype=np.float32,
+        ),
+    )
+    np.testing.assert_array_equal(
+        h0[:4].numpy(),
+        np.array(
+            [42.87845230102539, 86.61415100097656, 86.94488525390625, 59.58416748046875],
+            dtype=np.float32,
+        ),
+    )
+    np.testing.assert_array_equal(
+        t1[:4].numpy(),
+        np.array(
+            [658.75634765625, 807.1776733398438, 867.8461303710938, 477.9181823730469],
+            dtype=np.float32,
+        ),
+    )
+    assert torch.all(h1 == 10.0)
+
+
 def test_independent_streams_are_reproducible_and_depend_on_seed_release_and_purpose() -> None:
     a = _gen(_rel(0, seed=7), run_seed=7)
     b = _gen(_rel(0, seed=7), run_seed=7)

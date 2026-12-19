@@ -35,9 +35,21 @@ torch's CPU generator could not be used per release in the same way: its
 so hashed seeds would collide with probability about ``M**2 / 2**33``.
 
 Uniforms are made from the raw 64-bit outputs (the top 24 bits, times
-``2**-24``, as torch's CPU ``uniform_`` does for float32), so the draws depend
-only on PCG64 and ``SeedSequence``, whose streams numpy keeps fixed across
-versions, not on ``Generator`` methods, which it does not promise to keep.
+``2**-24``), so the draws depend only on PCG64 and ``SeedSequence``, whose
+streams numpy keeps fixed across versions, not on ``Generator`` methods, which
+it does not promise to keep. This is not torch's arithmetic: torch's CPU
+``uniform_`` for float32 takes the low 24 bits of a 32-bit word and scales in
+double before the cast, so the two differ by one ulp in about 5% of draws
+(measured by the PR #104 review, ``torch_uniform_bits.txt``). Nothing depends
+on matching torch.
+
+Spawn keys: every stream here is ``SeedSequence(entropy=run_seed,
+spawn_key=(purpose, release_idx))``. ``SeedSequence(run_seed).spawn(k)[p]``
+has spawn key ``(p,)`` and its own children ``(p, j)``, so code that later
+spawns from the run seed would reproduce these streams for ``p`` = 1 or 2.
+Any new use of the run seed with numpy must take a new purpose id from the
+list below (never ``spawn`` on the bare run seed); the key layout cannot be
+changed without changing seeded output.
 
 What does not change: torch's default generators are still seeded with the run
 seed, so the turbulence and convection noise and the random start are drawn as
@@ -76,11 +88,13 @@ def release_stream(run_seed: int, release_idx: int, purpose: int) -> np.random.P
 def stream_uniform(
     run_seed: int, release_idx: int, purpose: int, n: int, low: float, high: float
 ) -> torch.Tensor:
-    """``n`` float32 uniforms in ``[low, high)`` from one (release, purpose) stream (CPU).
+    """``n`` float32 uniforms from one (release, purpose) stream (CPU).
 
-    ``u = (raw >> 40) * 2**-24`` from the raw 64-bit outputs, then
-    ``u * (high - low) + low`` in float32, the arithmetic of torch's CPU
-    ``uniform_`` for float32."""
+    ``u = (raw >> 40) * 2**-24`` in ``[0, 1)`` from the raw 64-bit outputs, then
+    ``u * (high - low) + low`` in float32. The float32 rounding can return
+    ``high`` itself (for ``u`` near 1), as torch's ``uniform_`` can; for a
+    release duration of 1 to 86400 whole seconds with ``low = 0`` it never does
+    (checked by the PR #104 review, ``uniform_edges.txt``)."""
 
     raw = release_stream(run_seed, release_idx, purpose).random_raw(int(n))
     u = torch.from_numpy((np.asarray(raw, dtype=np.uint64) >> _TOP24).astype(np.float32))
