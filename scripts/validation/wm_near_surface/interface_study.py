@@ -33,6 +33,7 @@ Variants (``--variant``):
 
 * ``prod``: ``HannaScheme(n_substeps=n)`` as on the PYTHONPATH.
 * ``old``: ``HannaScheme()`` with its own defaults (main's adaptive schedule).
+* ``half``: ``prod`` with ``drift_displacement="half"`` (task HALFKICK).
 * ``nocross``: this branch with the crossing rule switched off (one-sided
   stencil only).
 * ``nostencil``: this branch with the drift stencil allowed to straddle h, as
@@ -133,6 +134,8 @@ def build_scheme(variant: str, n: int) -> HannaScheme:
     kw = dict(meander_enabled=False, static_substeps=False)
     if variant == "old":
         return HannaScheme(**kw)
+    if variant == "half":  # task HALFKICK: turbulence.drift_displacement "half"
+        return HannaScheme(n_substeps=n, drift_displacement="half", **kw)
     cls = {"prod": HannaScheme, "rescale": HannaScheme, "carry": HannaScheme, "nocross": NoCross,
            "nostencil": NoStencil}[variant]  # fmt: skip
     return cls(n_substeps=n, **kw)

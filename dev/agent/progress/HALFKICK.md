@@ -38,6 +38,17 @@
   nights option-on 64 against 128 is small compared with the 8/16/32 errors (it bounds a
   first-order residual at 128 by about the 64-vs-128 step). Stated against (b) when measured.
 
+- **Interface test (item 2), stated before the runs (12:45 UTC).** Decision 0028's `open2h`
+  harness (`scripts/validation/wm_near_surface/interface_study.py`, uniform in [0, 2h], the
+  interface at h, a lid at 2h; exact answer 1 in every band), B7's three regimes, n = 8, 16, 32,
+  variants `prod` and `half`, seeds 1–5 × 20,000. Seed s.d. of a 50 m band there 0.003–0.046, so
+  the SE of a 5-seed mean is up to about 0.02. Required with the option on: every band
+  (h−200…h−50, h−50…h, h…h+50, h+50…h+200) within ±0.05 of 1 at n = 16 and 32, and not further
+  from 1 than production by more than 2 SE of the paired (same-seed) difference. Expected: the
+  stable h−50…h deficit of production (−0.056, −0.033, −0.016 at 8, 16, 32 in 0028's table)
+  shrinks with the option. **Against:** a band outside ±0.05, or the option worse than
+  production beyond 2 SE.
+
 ## Not done / incidents / regenerate
 
 (filled in as the work proceeds)
