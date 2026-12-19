@@ -8,7 +8,8 @@ is labelled **measured** (with the record), **derived** (with how) or
 summary is in [dev/agent/progress/A5A-GRID.md](../../dev/agent/progress/A5A-GRID.md);
 the working details are in the appendix below, and the chronological record in
 git history. Task CONVFIX (§6) corrected both convection defects behind an option
-and re-measured.
+and re-measured. Task CONVDAYS (§7) measured the 40-vs-240-level error on four more
+January days, with and without the option.
 
 ## The question
 
@@ -548,6 +549,46 @@ the box-mean cloud-base mass flux falls 11–15% (mean 13%) on 40 and 240 levels
 the firing share by about one point, and 98% of firing columns agree. The
 diagnosis' level-0 parcel is the lowest model level's air, as FLEXPART's is; the
 rebuilt pressure would pair 10 m temperature with surface pressure.
+
+## 7. More January days (task CONVDAYS)
+
+Before this task the 40-vs-240-level error had been measured on two days, 17 and
+19 January 2024. Two days cannot show what is typical. Task CONVDAYS adds four more
+January 2024 days, with the same three receptor-times and the same configuration
+(16 releases × 20,000 particles, 48 h back, 32 sub-steps, January store), and three
+variants: production, the option on (§6), and convection off. Records:
+`$GLIDE_AGENT_OUTPUTS/CONVDAYS/` (`records/`, `offline/`, `logs/`, `tables.md`). The
+rule, the expectations and the offline prediction were written in
+[dev/agent/progress/CONVDAYS.md](../../dev/agent/progress/CONVDAYS.md) before any run.
+R below is the 0–40 m footprint on 40 levels against 240, same variant, paired over
+the 16 releases. **Every ± is a member-based standard error from one seed.** Task
+SECHECK is testing whether those errors are too small, so no conclusion here rests on
+one entry under 3 of them.
+
+**How the days were chosen** (meteorology only; `analysis.py pick-days`; rule
+committed at 19:47 UTC, scan 19:49–19:54, first new-day run 20:17).
+- *Upwind sector.* Every column 50–1,000 km from the receptor whose bearing lies
+  within ±45° of the direction the mean 0–1,500 m wind comes from, at the release
+  hour.
+- *Index I.* The sector mean of the production cloud-base mass flux on 40 levels
+  (non-firing columns count as 0), averaged over the four 6-hourly windows of the
+  24 h before release.
+- *Picks*, in order, from release days 3–31 January except 17 and 19:
+  - the largest I at Mace Head (S_M);
+  - the largest mean I at Tacolneston (S_T);
+  - the smallest larger-of-the-two (N);
+  - the larger-of-the-two closest to the median (W).
+
+| pick | day | I, Mace Head (kg m⁻² s⁻¹) | I, Tacolneston | flow |
+|---|---|---|---|---|
+| S_M | 15 Jan | 0.0130 | 0.0108 | northerly |
+| S_T | 18 Jan | 0.0126 | 0.0090 | northerly |
+| N | 25 Jan | 0.0024 | 0.0018 | south-westerly |
+| W | 29 Jan | 0.0076 | 0.0019 | northerly at Mace Head, south-westerly at Tacolneston |
+| earlier | 17 Jan | 0.0129 | 0.0079 | northerly |
+| earlier | 19 Jan | 0.0092 | 0.0064 | southerly to westerly |
+
+CONVDAYS_RESULTS_PLACEHOLDER
 
 ## Appendix: working details of task A5A-GRID
 

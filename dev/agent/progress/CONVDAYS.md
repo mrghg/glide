@@ -122,3 +122,12 @@ A first hold of two 40-level runs side by side (17 Jan, seed 1042) took 824 and 
 against 742–790 s alone (CONVFIX): two runs per hold nearly double the throughput, so
 40-level runs share holds (two or three), 240-level runs run alone. The queue follows the
 order above; the convection-off runs of 25 and 29 Jan are last and are the first dropped.
+
+**Revised at 21:10 UTC (before any 240-level run of a new day).** Lock waits and the
+240-level prefetches (13–14 min each, which may not overlap a 240-level run within 30 GB)
+leave about 200 GPU-minutes. Kept, in order: 15 and 18 Jan (all three variants), the second
+seed at 240 levels on 17 Jan, 25 and 29 Jan production and option on, convection off at
+240 levels on 15 and 18 Jan, then 29 Jan's 240-level pair. Dropped: convection off on
+25 and 29 Jan, and the second seed at 240 levels on 15 Jan (15 Jan keeps a 40-level
+second seed: unpaired level and paired option-vs-production checks). Queue
+`logs/driver4.sh`.
