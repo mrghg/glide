@@ -1126,6 +1126,10 @@ option does, each chosen from the derivation:
   well-mixed-consistent where $\sigma_w$ is constant on each side, where $A = 0$
   and the option changes nothing; with $A \neq 0$ beside $h$ it is first order in
   $\Delta$ anyway, and the option moves the crossing point by $O(A\Delta^2)$.
+  (Splitting the sub-step at the crossing time of the constant-acceleration
+  path would remove that first-order error for both options; the review of
+  task HALFKICK found no need for it at the 0.005 level in a 50 m band, the
+  measured change beside $h$ being the bulk correction's.)
   When $|v_1| < |A|\Delta/2$ the displacement and the stored velocity have
   opposite signs (the path turned within the sub-step); the rule needs no
   special case, since it uses only the side of each end and $|w'|$: a particle
