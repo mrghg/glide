@@ -455,12 +455,15 @@ variant, paired):
 
 | receptor, 0–40 m | production 40 | option on 40 | option on 160 | placement only 40 | no convection 40 |
 |---|---|---|---|---|---|
-| Mace Head 13 UTC | +1.04% ± 0.05% | **−1.23% ± 0.07%** | L160_MHD | −1.27% ± 0.08% | −0.02% ± 0.04% |
-| Tacolneston 13 UTC | +0.67% ± 0.05% | **−0.92% ± 0.04%** | L160_TACd | −0.88% ± 0.05% | +0.24% ± 0.04% |
-| Tacolneston 06 UTC | +0.23% ± 0.12% | **−0.39% ± 0.11%** | L160_TACn | −0.42% ± 0.10% | +0.38% ± 0.08% |
+| Mace Head 13 UTC | +1.04% ± 0.05% | **−1.23% ± 0.07%** | +0.24% ± 0.06% | −1.27% ± 0.08% | −0.02% ± 0.04% |
+| Tacolneston 13 UTC | +0.67% ± 0.05% | **−0.92% ± 0.04%** | +0.13% ± 0.05% | −0.88% ± 0.05% | +0.24% ± 0.04% |
+| Tacolneston 06 UTC | +0.23% ± 0.12% | **−0.39% ± 0.11%** | −0.15% ± 0.07% | −0.42% ± 0.10% | +0.38% ± 0.08% |
 
 The option leaves the grid sensitivity of placement only: reversed, and larger
-in magnitude than production's at all three receptor-times. This was expected
+in magnitude than production's at all three receptor-times on 40 levels; 160
+levels are within 0.25% of 240 (placement only: +0.20%, +0.10%, −0.20%). The
+option's own effect shrinks with refinement but does not vanish: on 160 and 240
+levels it still lowers the Mace Head 0–40 m footprint by 2.74% and 2.60%. This was expected
 (E3): the cloud base, top and flux are still diagnosed on grid levels, and task
 A5A-GRID's offline fixed-cloud test puts most of the reversed residual there
 (argued for the particle runs, not measured). Without convection the sensitivity

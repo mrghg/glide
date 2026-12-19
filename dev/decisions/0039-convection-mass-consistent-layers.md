@@ -68,10 +68,19 @@ in `runtime.convection` of run_metadata.json). With it on:
   task A5A-GRID's placement-only run (same seeds): within 0.05% in 0–40 m. So
   the change in the footprint is the placement's; the bottom-layer mass matters
   for 0–10 m well-mixedness, not for these totals.
-- GRID_PLACEHOLDER
-- Runtime: the same operations plus a few gathers per mover (argued; the
-  particle runs' wall times are in the records). No host synchronisation added;
-  convection runs eagerly outside the compiled step.
+- Grid sensitivity, 0–40 m against 240 levels with the option on: 40 levels
+  **−1.23% ± 0.07%** (Mace Head), **−0.92% ± 0.04%** (Tacolneston day),
+  **−0.39% ± 0.11%** (night); 160 levels +0.24%, +0.13%, −0.15%. Production on 40
+  levels: +1.04%, +0.67%, +0.23%. The option does not remove the sensitivity; it
+  reverses it, as placement alone did, because the cloud base, top and flux stay
+  diagnosed on grid levels (argued from task A5A-GRID's offline fixed-cloud
+  test). On 240 levels the option still lowers the Mace Head 0–40 m footprint by
+  2.60% ± 0.06%: the placement error does not vanish with refinement.
+- Runtime: the same operations plus a few gathers per mover. Wall time of the
+  48 h runs (GH200, shared node): 723, 784 and 787 s on 40, 160 and 240 levels,
+  against 724, 734 and 749 s for placement only (measured once each; the
+  difference is within what node sharing gives, not resolved). No host
+  synchronisation added; convection runs eagerly outside the compiled step.
 - With it off, the CPU smoke golden is bit-identical. Adding the key changes
   `resolved_config_sha256` of the golden manifests (the fixtures are not edited).
 
