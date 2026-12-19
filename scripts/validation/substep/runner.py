@@ -901,12 +901,28 @@ def _set_recip():
             yield dict(d, name=f"recip_on_f_n{n:03d}_c{c}")
 
 
+def _set_recip_coupled():
+    """HALFKICK item 3: the steady reciprocity column with the option on, 32 and 128 coupled
+    (n_fine 128, same seed), backward and forward, 4 x 25,000 each, with the interface rule as
+    in production and switched off (``free_interface``): the forward run's sub-step dependence
+    paired by particle, and whether the interface rule carries it."""
+
+    for sw in ("production", "free_interface"):
+        tag = "prod" if sw == "production" else "free"
+        for n in (32, 128):
+            for c in range(4):
+                d = _steady("backward", n, c, seed=31, n_fine=128, switch=sw, scheme_kwargs=_HALF)
+                yield dict(d, name=f"recipc_{tag}_b_n{n:03d}_c{c}")
+                d = _steady("forward", n, c, seed=41, n_fine=128, switch=sw, scheme_kwargs=_HALF)
+                yield dict(d, name=f"recipc_{tag}_f_n{n:03d}_c{c}")
+
+
 SPEC_SETS = {
     "item1": _set_item1, "item2": _set_item2, "item2b": _set_item2b, "item2c": _set_item2c,
     "item2d": _set_item2d, "item2e": _set_item2e, "item2f": _set_item2f,
     "item2f_forward": lambda: _set_item2f(forward_fixed=True), "more_forward": _set_more_forward,
     "more_steady": _set_more_steady, "rz010": _set_rz010,
-    "wm": _set_wm, "wm_pilot": _set_wm_pilot, "transient": _set_transient, "recip": _set_recip,
+    "wm": _set_wm, "wm_pilot": _set_wm_pilot, "transient": _set_transient, "recip": _set_recip, "recip_coupled": _set_recip_coupled,
 }  # fmt: skip
 
 

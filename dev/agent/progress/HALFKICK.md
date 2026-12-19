@@ -82,6 +82,15 @@
   where the configuration is identical. Refuted if the ratio at 128 departs from 1 by more than
   3 SE; also reported: the forward run's 32-vs-128 move (A5A-SUB +3.1% ± 2%).
 
+- **Item 3, steady reciprocity, second test (stated 15:15 UTC, before the runs).** The forward run
+  carries the remaining dependence (+3.2% ± 1.2% from 32 to 128, unpaired). Set `recip_coupled`:
+  option on, 32 and 128 coupled (n_fine 128, same seed), 4 x 25,000, backward and forward, with
+  the interface rule (`prod`) and without it (`free_interface`). (a) Noise hypothesis: the paired
+  forward 32 − 128 is within 2 SE of 0; refuted if beyond 3 SE. (b) Interface hypothesis (the rule
+  is first order where the drift is non-zero beside h, and the forward run must cross h upward to
+  reach the row): with the rule off, the paired forward 32 − 128 falls by at least half; refuted
+  if the change is within 2 SE of 0.
+
 ## Results (measured unless marked; tables and detail in docs/validation/substep-error.md)
 
 - **Closed columns: PASS** all three pre-stated tests (`wm/wm_*.md`); worst option-on error 0.0055
