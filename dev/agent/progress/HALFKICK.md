@@ -38,6 +38,16 @@
   nights option-on 64 against 128 is small compared with the 8/16/32 errors (it bounds a
   first-order residual at 128 by about the 64-vs-128 step). Stated against (b) when measured.
 
+- **Closed-column tolerances (item 2), stated 12:50 UTC from the pilot, before the full runs.**
+  Pilot (`outputs/agents/HALFKICK/wm_pilot`, one chunk of 25,000 at 32, seed 10): 0–40 m
+  residence per metre over the column mean, off / on: stable 1.0287 / 0.9998, neutral 1.0031 /
+  0.9999, convective 0.9835 / 0.9974, SE 0.0042–0.0060 per chunk (particle SE, delta method).
+  Full runs: 4 chunks (100,000; SE about 0.002–0.003), 4–128 sub-steps coupled to 128, seed 11.
+  Tests, option on, each regime: (A) |r − 1| ≤ 0.010 at n = 8, 16, 32, 64 (about 3–5 SE;
+  production at 32 fails it in the stable column); (B) |r(n) − r(128)| ≤ 0.005, paired, at
+  n = 16, 32, 64; (C) at n = 32, in the stable and convective columns, the paired on − off
+  difference has the sign opposite to off's error and the option-on error against 128 is at most
+  a third of the option-off error against 128. n = 4 (and B at n = 8) reported, not tested.
 - **Interface test (item 2), stated before the runs (12:45 UTC).** Decision 0028's `open2h`
   harness (`scripts/validation/wm_near_surface/interface_study.py`, uniform in [0, 2h], the
   interface at h, a lid at 2h; exact answer 1 in every band), B7's three regimes, n = 8, 16, 32,

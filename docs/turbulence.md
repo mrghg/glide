@@ -626,6 +626,7 @@ turbulence:
   flexpart_tl_floors: true    # §5 — leave on
   surface_layer_override: false   # §8 — leave off
   horizontal_frame: wind      # wind | grid; grid reproduces runs before 0032
+  drift_displacement: full    # full | half; half = the corrected sub-step displacement (off)
   boundary_layer_depth_min_m: 50    # §2; validation runs: 100
   boundary_layer_depth_max_m: null  # §2; null = no maximum; validation runs: 4500
   meander:
@@ -657,6 +658,17 @@ proportion to it. The keys `substep_c` and `max_substeps` of the old per-particl
 adaptive schedule are refused. How often a sub-step is long compared with
 $T_{Lw}$ is recorded for every run in `run_metadata.json` under
 `runtime.substep_exceedance` ([physics.md](physics.md) §6).
+
+`drift_displacement` (task HALFKICK, off by default) sets how much of a
+sub-step's own drift kick $\Delta a$ the sub-step's displacement carries:
+`full` (GLIDE's behaviour) moves the particle with the updated $w'$, so the
+drift displaces it by $a\Delta^2$; `half` moves it with $w' - \Delta a/2$, the
+displacement of a constant acceleration, and keeps the whole kick in the stored
+$w'$. `full` leaves a first-order error in the well-mixed state; `half` removes
+its leading term. Why, what the boundary rules see, and the evidence:
+[physics.md](physics.md) §6 ("The drift in the displacement") and
+[validation/substep-error.md](validation/substep-error.md); the proposal to turn
+it on is [decision 0039](../dev/decisions/0039-half-kick-drift-displacement.md).
 
 **Extra meteorology required by `hanna_1982`:**
 
