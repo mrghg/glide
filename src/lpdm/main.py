@@ -65,7 +65,7 @@ from lpdm.met_reader import (
 from lpdm.output_writer import OutputWriter
 from lpdm.phase_timers import install as install_phase_timer
 from lpdm.phase_timers import make_phase_timer
-from lpdm.release_generator import generate_batch_particles
+from lpdm.release_generator import generate_batch_particles, subset_particle_counts
 from lpdm.runtime import DEVICE
 from lpdm.turbulence import TurbulenceScheme, get_scheme, list_schemes
 from lpdm.turbulence.hanna import SURFACE_LAYER_OVERRIDE_WARNING
@@ -2228,6 +2228,20 @@ def _run(
     ) - timedelta(seconds=sim.length_seconds)
     _validate_meteorology_time_coverage(reader, cfg, schedule_release_end, schedule_sim_start)
     _validate_meteorology_space_coverage(reader, cfg)
+    # Particle-subset footprints (task A7): every release must fill every subset.
+    n_subsets = cfg.output_grid.footprint_subsets
+    if n_subsets is not None:
+        fewest = min(rel.n_particles for rel in all_releases)
+        if fewest < n_subsets:
+            raise PreflightValidationError(
+                f"output_grid.footprint_subsets = {n_subsets}, but a release has only "
+                f"{fewest} particles; every subset needs at least one particle"
+            )
+        LOGGER.info(
+            "footprint subsets: %d per release (particle j in subset j mod %d)",
+            n_subsets,
+            n_subsets,
+        )
 
     # Source cadence drives the met bracketing, the cache key and the convection
     # cadence, so log what was actually measured: it is not recoverable from the
@@ -2313,7 +2327,7 @@ def _run(
         _reset_device_peak(device)
         _log_device_memory(f"batch {batch.batch_idx} start", device)
         with phase_timer.phase("particle_generation"):
-            particle_batch = generate_batch_particles(batch, device=device_str)
+            particle_batch = generate_batch_particles(batch, device=device_str, n_subsets=n_subsets)
         # Released at (lon, lat); held in the engine's frame from here on.
         particles = engine.frame.to_frame(particle_batch.particles)
         # release_idx from the batch is global; remap to batch-local for the
@@ -2335,6 +2349,8 @@ def _run(
             device=device,
             dtype=accumulation_dtype,
             frame=engine.frame,
+            n_subsets=n_subsets,
+            subset_idx=particle_batch.subset_idx,
         )
 
         if not footprint_store_created:
@@ -2352,6 +2368,13 @@ def _run(
                     attrs=footprint_attrs,
                     keep_mantissa_bits=out_grid.footprint_keep_mantissa_bits,
                     zstd_level=out_grid.footprint_zstd_level,
+                    subset_n_particles=(
+                        None
+                        if n_subsets is None
+                        else np.stack(
+                            [subset_particle_counts(r.n_particles, n_subsets) for r in all_releases]
+                        )
+                    ),
                 )
             footprint_store_created = True
 
@@ -2872,6 +2895,11 @@ def _run(
                 gridder.tensor.to(torch.float32),
                 release_start=batch_release_offset,
                 release_stop=batch_release_offset + len(batch.releases),
+                footprint_subset=(
+                    None
+                    if gridder.subset_tensor is None
+                    else gridder.subset_tensor.to(torch.float32)
+                ),
             )
             # Endpoints are written in (lon, lat): out of the frame here.
             endpoint_particles_chunks.append(
@@ -2991,6 +3019,15 @@ def _run(
         },
         "footprint_units": _footprint_units_doc(cfg, accumulation_dtype_requested),
     }
+    if n_subsets is not None:
+        # Only when on, so the default metadata keeps its keys (task A7).
+        metadata["footprint_subsets"] = {
+            "n_subsets": n_subsets,
+            "assignment": "particle j of each release (generation order) in subset j mod K",
+            "variable": "footprint_subset",
+            "normalisation": "subsets sum to footprint; subset k estimates it as "
+            "(n / subset_n_particles[k]) * footprint_subset[k]",
+        }
     writer.write_metadata_json(outputs.metadata, metadata)
     phase_timer.stop(final_phase)
 

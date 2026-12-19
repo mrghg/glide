@@ -625,6 +625,14 @@ class OutputGridConfig(_Frozen):
     # Also write `footprints_sparse.zarr`, the footprint as COO per release
     # (lpdm.sparse_footprint; loader `comparison.load_sparse_footprint`).
     footprint_sparse: bool = False
+    # Particle-subset footprints for noise estimates (task A7). None (default)
+    # writes nothing extra. K >= 2: particle j of each release (in generation
+    # order) is in subset j mod K, and the store gains `footprint_subset`, each
+    # subset's contribution with the ordinary weights (the K subsets sum to
+    # `footprint`), with `subset_n_particles` (lpdm.subset_noise turns them into
+    # standard errors). Every release needs at least K particles. Costs K x one
+    # batch's grid of accumulator memory and K x the footprint's storage.
+    footprint_subsets: int | None = Field(None, ge=2)
 
     @field_validator("z_edges_m")
     @classmethod

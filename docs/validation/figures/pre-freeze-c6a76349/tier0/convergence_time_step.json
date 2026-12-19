@@ -1,0 +1,31 @@
+{
+  "figure_id": "convergence_time_step",
+  "tier": 0,
+  "title": "Convergence: the time step",
+  "caption": "Error against the time step on log axes, with the slope the scheme's order predicts (dashed) and each series' particle-noise band (shaded: below 2 standard errors); open markers are negative errors. (a) The analytic plume against its exact solution (homogeneous turbulence: second order). (b) The emission pulse and (c) the horizontal change in h: the backward prediction against the same case at \u0394t = 15 s, with the sub-step length held at 1.875 s (solid) and with the count held at 32 (dotted). (d) The backward prediction against the forward tracer at the same setting, with a straight-line fit (linear axes). The legends give the fitted rate and the grade of validation-plan \u00a73.",
+  "image": "convergence_time_step.png",
+  "physics_tag": "pre-freeze-c6a76349",
+  "config_hash": "49b2198567",
+  "git_rev": "848ff01787f55ba9ca76b9c04f14f6a4f41044cf",
+  "created": "2026-12-18T16:59:26Z",
+  "config": {
+    "figure": "convergence_time_step",
+    "src_tree": "b8835ced5dbdd1c0978405fbea0044633ea885d7",
+    "records": 251
+  },
+  "metrics": {
+    "plume_total_rate": 1.67497,
+    "plume_total_rate_centred": 2.09164,
+    "pulse_S_rate": 1.91676,
+    "pulse_N_rate": 1.33264,
+    "hx_upwind_S_rate": 1.29839,
+    "hx_upwind_N_rate": 1.25287,
+    "hx_downwind_S_rate": null,
+    "hx_downwind_N_rate": 0.913618,
+    "gap_per_60s_pulse": -0.000544835,
+    "gap_per_60s_h(x) upwind": -0.0111774,
+    "gap_per_60s_h(x) downwind": 0.00032173
+  },
+  "source": "scripts/validation/convergence (task A5)",
+  "command": "plots.py"
+}

@@ -501,6 +501,142 @@ Model: Opus 5.5, high effort. Run strictly in order unless a task is BLOCKED.
   noise band, and the converged fraction marked.
 - **Runtime.** Sweeps: budget 6 GPU-hours; stop and report if exceeded.
 
+### A5a — Where the stable-night sub-step error and the vertical-grid sensitivity come from
+
+_Added 18 Dec 2026 from task A5 (PR #98) and its independent review. Proposed
+by the coordinating session (Claude Fable 5.2) and agreed by Matt in session;
+the reasoning marked "argued" below has not been tested._
+
+- **Size:** S–M. **Depends on:** A5 (PR #98). **Before the `v0-physics` tag.**
+  **Model:** Opus 5.5, high effort.
+- **Why.** Decision 0027 chose 32 turbulence sub-steps for v1 on a −1.0%
+  error on the emission-pulse case, against a tolerance of 1% on the
+  predicted enhancement. A5 measured, on January 2024 ERA5 at Tacolneston
+  185 m on a stable night (17 Jan 2024, 06 UTC), a 0–40 m footprint at 32
+  sub-steps +3.41% ± 0.35% above 128 sub-steps (64: +0.94% ± 0.21%); the
+  review replicated it with new seeds (pooled +3.33% ± 0.21%) and found that
+  only the sub-step count differs between the runs. The two daytime receptors
+  are −0.5% and −0.6%. `runtime.substep_exceedance` is zero there (largest
+  sub-step 0.13 of $T_{Lw}$), so the error is not an unresolved Lagrangian
+  timescale. The inlet was 17–32 m above ERA5's boundary-layer height in the
+  release hour. Argued, not measured: the error comes from how a sub-step
+  treats the boundary-layer-top interface or the gradients beside it, not
+  from the smooth interior. If so, neither a per-particle adaptive count
+  keyed on $T_{Lw}$ nor a higher-order interior integrator removes it.
+- **Scope.**
+  1. A synthetic forward/backward reciprocity case in the A6 harness with an
+     exact reference: an elevated receptor just above a shallow stable
+     boundary layer (take the profile from the A5 night; state how), steady
+     and horizontally uniform, both starts of decision 0037 as the theory
+     requires. Show first that it reproduces the sign and rough size of the
+     real-meteorology effect under sub-step refinement (16, 32, 64, 128,
+     256). If it does not, say so and stop: the case is then not a model of
+     the effect.
+  2. Attribute the error by switching one thing at a time, each through a
+     private test-only switch with the default path bit-identical: the
+     interface rule at $h$ (decision 0028), the drift gradient at the σ_w
+     floor (0030), the density drift, the ground reflection, the receptor's
+     distance above $h$ (sweep it through and away from the interface), and
+     the outer step at a fixed sub-step length.
+  3. Report which term carries the error, its order in the sub-step length,
+     and whether 128 sub-steps is converged against the forward reference.
+  4. On real meteorology (January 2024 EUROPE store only): the 32 / 64 / 128
+     trio on four or five other stable nights and at a surface inlet, to say
+     how common the regime is.
+  5. **The vertical grid's sensitivity** (added 18 Dec 2026; separate from
+     items 1–4 and can run first). A5 found the 0–40 m footprint at Mace Head
+     10 m, 13 UTC, +0.64% ± 0.04% at the 40-level default against 160 levels
+     and +1.04% ± 0.05% against 240, with the step between successive grids
+     growing (+0.01, +0.10, +0.21, +0.32, +0.40%), although from 80 levels
+     the grid is finer than ERA5's own levels below 5 km. Argued by A5, not
+     measured: the free-troposphere gradient-Richardson closure is evaluated
+     on differences between grid levels, so its diffusivity depends on their
+     spacing. FLEXPART has no such closure (constant diffusivities above the
+     boundary layer) and takes its height grid from the model levels at one
+     reference column. Test it: rerun the Mace Head and Tacolneston grid
+     comparison (40, 80, 160, 240 levels; A5's records, seeds and scripts)
+     with the free-troposphere turbulence held the same on every grid,
+     through a private test-only switch with the default path bit-identical.
+     Two variants: the closure's fields computed once on a fixed grid (the
+     40-level one, or ERA5's levels at each column) and interpolated to the
+     run's grid; and the closure replaced by a constant diffusivity. If the
+     growth with refinement disappears in the first, the cause is the
+     closure's stencil. Then report, as a comparison only, the same receptors
+     on a grid built FLEXPART's way (the model-level heights at a
+     low-terrain reference column).
+- **Out of scope.** No change to a default, to decision 0027, to the
+  vertical grid or to the production step. A fix, if one is identified, is a
+  separate task with its own decision record.
+- **Acceptance.** A table of the error against sub-step length for each
+  switch, with standard errors and the comparison type stated; the
+  attribution stated as measured, derived or argued; the frequency table;
+  for item 5, the grid table for each variant beside A5's, and a statement
+  of whether the closure explains the sensitivity;
+  `docs/VALIDATION.md` and `docs/physics.md` §8 updated; an independent
+  review before the result is relayed.
+- **Runtime.** Synthetic part on CPU. Real-meteorology part: about 35
+  GPU-minutes per night (A5's measured 301 / 573 / 1109 s at 32 / 64 / 128,
+  eager); budget 4 GPU-hours. Item 5: A5's 48-hour grid runs took host memory
+  of 6 GiB at 40 levels, 21 GiB at 160 and 30 GiB at 240; budget 2 further
+  GPU-hours, and reuse A5's meteorology cache on scratch if it is still
+  there.
+
+### A5b — Turbulence integrator prototypes in a column
+
+_Added 18 Dec 2026 with A5a. The candidates and test programme are those of
+the external integrator study of 30 Nov 2026 (Codex; in the paper repository
+under `reviews/`), which was proposed for after v1 and is brought forward
+because 32 sub-steps is now shown to miss the 1% tolerance in one regime and
+64 costs about twice the step time._
+
+- **Size:** M–L. **Depends on:** A5a (its case is one of the tests, and its
+  attribution decides which candidate is worth building first).
+  **Before the `v0-physics` tag, time-boxed:** stop and report after one
+  week of sessions whatever the state. **Model:** Opus 5.5, high effort.
+- **Why a different integrator and not an adaptive count.** The present
+  sub-step samples the drift at the start and moves the particle with the end
+  velocity: first order, so halving the error doubles the cost. The
+  per-particle adaptive count that decision 0027 replaced biased the
+  well-mixed state by itself (a sub-step length that depends on height), a
+  count that only adds sub-steps near the ground still biased the neutral
+  column, and neither would have refined in the A5 case, where $T_{Lw}$ is
+  resolved. A fixed global count also keeps the CUDA-graph step's static
+  shapes (decision 0004).
+- **Scope.** In a private single-column harness that reuses the production
+  coefficient, density, interface and carry routines (no production change):
+  1. the present scheme as the baseline, bit-identical to production in the
+     column;
+  2. a symmetric splitting (half drift kick, half displacement, exact OU,
+     half displacement, half kick), with the ground and the interface handled
+     on each displacement leg;
+  3. the exact joint velocity–displacement OU update with the drift frozen
+     over the sub-step, and its analytic moments as a test oracle;
+  4. a stochastic predictor–corrector (Honeycutt) only if 2 and 3 point to
+     coefficient sampling as the limit.
+  Compare each at 4, 8, 16 and 32 sub-steps with the baseline at 32, 64 and
+  128 on: the three well-mixed columns (stable, neutral, convective; ground
+  and boundary-layer-top occupancy and directional exchange), the A5a stable
+  case, the emission pulse, and the steady and moving-$h$ reciprocity cases.
+  Test the smooth interior, the ground and the interface separately, so that
+  a gain lost at one of them is attributed to it. Measure step cost
+  (coefficient evaluations, random draws, GPU wall time), not only accuracy.
+- **Decision rule** (for the human; the task proposes, it does not choose).
+  A candidate goes forward if it meets 1% on the named observables (whole
+  95% interval inside ±1%, as the integrator study proposes) at a sub-step
+  count whose measured step cost is below the baseline's at 64. If the error
+  is in the interface rule, that is fixed first and the count re-studied. If
+  neither, v1 ships the present scheme at 64 as the documented fallback of
+  decision 0027.
+- **Acceptance.** Error-against-cost table and figure for every candidate
+  and test, with standard errors; a decision record proposing the integrator
+  and count for v1 with what is not shown; no production default changed. A
+  production implementation (both step paths, compiled CUDA graph, golden
+  fixtures regenerated once, reciprocity studies rerun) is a separate task
+  after the human accepts.
+- **Note on cost of delay.** Before the tag a new integrator costs a fixture
+  regeneration and a rerun of the Tier 0 studies. After the tag and the
+  pre-registration it is a new physics version and a rerun of Tiers 1–3.
+
 ### A6 — Forward–backward reciprocity test (1b)
 
 - **Size:** S–M. **Depends on:** A5.

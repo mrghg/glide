@@ -23,9 +23,9 @@ _Last updated: 2026-12-18._
 | **Model-level meteorology** | Reader auto-detects hybrid model levels and reconstructs per-level pressure hydrostatically. **Validated and the default** (task A01, [decision 0017](dev/decisions/0017-model-levels-default.md)): runs end to end on a GH200 with graph capture intact; the hydrostatic pressure matches ECMWF's L137 a/b to under 1 Pa near the surface where the surface geopotential is consistent (not in steep terrain on ARCO stores: see A01's progress file); with the same surface fields, 0–40 m sensitivity changes by +0.5 to +3.5% against pressure levels. Built-in grid: 40 stretched levels. |
 | **Meteorology input** | Met format 2.0 ([docs/met_schema.md](docs/met_schema.md); decisions [0019](dev/decisions/0019-met-format-versioning.md), [0020](dev/decisions/0020-time-meaning-of-period-fields.md)): provenance attributes, a fill rule for isolated missing source values, and per-variable labels for means and accumulations, which the reader holds through the window they average (as NAME does). Where no grid point lies on a `met_domain` bound, the reader also reads the first point beyond it. u\* comes from the surface stresses. Stores are prepared by [met-bazarr](https://github.com/mrghg/met-bazarr) `v0.2.0` ([decision 0018](dev/decisions/0018-met-bazarr.md)): ERA5 from the ARCO copy (bit-identical to GLIDE's own downloader apart from u\*) and the Met Office UM analyses NAME runs on. ERA5 straight from ECMWF is a separate, later source. |
 | **Multi-site releases** | `multi_point_periodic` — sites share meteorology windows, so per-window costs amortise across the whole network. |
-| **Streaming output** | `footprints.zarr` (5-D), `endpoint_particles.parquet`, `trajectory_diagnostics.parquet`, `run_metadata.json`, written per batch. |
+| **Streaming output** | `footprints.zarr` (5-D), `endpoint_particles.parquet`, `trajectory_diagnostics.parquet`, `run_metadata.json`, written per batch. Optional, off by default: compressed and sparse footprints (B2); particle-subset footprints (`output_grid.footprint_subsets`, task A7), from which `lpdm.subset_noise` gives the particle-noise standard error of anything linear in a footprint from a single run (README "Outputs"; on seeded CPU runs the subsets are exactly independent only for K = 2, 4 or 8, a pre-existing seed coupling found in review). |
 | **GPU execution** | Whole per-step body captured as one CUDA graph, device-gated; the eager CPU path is the numerical reference. ([docs/architecture.md](docs/architecture.md)) Particle positions are held in metres from the met domain's centre (task A4; a float32-rounding-level change, [docs/physics.md](docs/physics.md) §2); an optional bfloat16 wind gather exists and is off (no measurable gain; dev/agent/progress/A4.md). The venv must be built on uv's own Python, which ships `Python.h`; without it `torch.compile` silently falls back to eager, and `scripts/gpu_env.sh` warns and borrows the `cray-python` headers. |
-| **Tests** | 971 (939 passed, 32 skipped: the slow tier, and tests that need local data or the DATEM/ETEX archives) on `main` at ee2e7a1, 18 Dec 2026: 42 min on 16 CPU threads, no network. Includes analytic dispersion checks, well-mixed gates near the ground (60 s step) and across the boundary-layer top, and fault-injection-checked tests for backward convection, terrain slope and multi-site assignment. ([docs/VALIDATION.md](docs/VALIDATION.md)) |
+| **Tests** | 971 (939 passed, 32 skipped: the slow tier, and tests that need local data or the DATEM/ETEX archives) on `main` at ee2e7a1, 18 Dec 2026: 42 min on 16 CPU threads, no network. Task A5 adds 27 (998; 959 passed and 39 skipped in its worktree, which lacks some data stores). Task A7 adds 66 (63 at its review, plus 3 added on 19 Dec): 1034 on its branch at 3d015b3, 987 passed and 47 skipped, in a worktree without the local meteorology links. The merged suite has not yet been run as a whole on `main`. Includes analytic dispersion checks, well-mixed gates near the ground (60 s step) and across the boundary-layer top, and fault-injection-checked tests for backward convection, terrain slope and multi-site assignment. ([docs/VALIDATION.md](docs/VALIDATION.md)) |
 
 ---
 
@@ -171,8 +171,13 @@ scope and release gate, and the sequence. The tasks themselves are in
    fixes (decisions 0027, 0028); the residence-counting rule (A2: `trapezoid`
    with a float64 accumulator, the default since 30 Nov 2026, decision 0029);
    local coordinates and half-precision meteorology (A4). Next: sorting particles for memory locality
-   (A4b); convergence studies that set the defaults (A5); the reciprocity test
-   (A6); in-batch parameter ensembles (A7). Per-particle time steps (A3) are on
+   (A4b); the reciprocity test
+   (A6); the convergence studies (A5,
+   [docs/validation/convergence.md](docs/validation/convergence.md),
+   [decision 0038](dev/decisions/0038-v1-numerical-defaults.md): no default
+   changed; the vertical grid is not shown to be converged); particle-subset
+   footprints for noise estimates (A7's bootstrap part, which Tier 3 and B4
+   need; A7's per-particle parameter groups are deferred to after v1). Per-particle time steps (A3) are on
    hold: a step length that depends on a particle's position biases the
    well-mixed state (decision 0027), so the spec needs revising first, and the
    step is only ~7–17% of wall time.

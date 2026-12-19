@@ -243,7 +243,7 @@ Written under `io.output_uri`:
 | File | Contents |
 | --- | --- |
 | `footprints.zarr` | the 5-D footprint store, streamed one batch at a time. Time-ago bins are `output_grid.time_bin_seconds` wide (default 1 h), counted back from each release window's end; `n_time_bins` of them must cover the simulation length unless `output_grid.drop_older_ages: true`, and the axis adds bins for the release window. Vertical layers are `[lo, hi)`, so the ground is in the first layer. `time_ago_start_hours` / `time_ago_end_hours` give each bin's edges. Values depend on `output_grid.density_weighting` (decision 0022): `dry_air` (default) divides each counted particle-second by the dry-air density at the particle, giving s m³ kg⁻¹, which `M_air / h` (0.02897 kg mol⁻¹ / 40 m) turns into m² s mol⁻¹ of dry air with no further density; `none` gives plain residence seconds. The store's attributes (on the dataset and the `footprint` variable) declare `density_weighting`, `units` and `density_formula`: read them rather than assume, as `lpdm.comparison.to_stilt_surface_footprint` does. `output_grid.deposition.position` sets where in each step residence is counted: `trapezoid` (default: half the step at the start position and half at the end, each half split between time-ago bins by its overlap with them, each with its own density; decision 0029) or `endpoint` (the end of the step, the default before 30 Nov 2026; `step_mean` was removed as measured-biased); the store attribute `deposition_position` and `run_metadata.json` (`footprint_units`) record it; `output_grid.accumulation_dtype` sets the precision the footprint is summed in: `auto` (default) is float64, except on MPS, which has no float64, where it is float32 with a warning; `float32` or `float64` force one (an explicit `float64` is refused on MPS); the run records the dtype it used, and the store stays float32 ([docs/physics.md](docs/physics.md) §7) |
-| `footprints_sparse.zarr` | only with `output_grid.footprint_sparse: true`: the same footprint as non-zero cells per release (COO); load with `lpdm.comparison.load_sparse_footprint` |
+| `footprints_sparse.zarr` | only with `output_grid.footprint_sparse: true`: the same footprint as non-zero cells per release (COO); load with `lpdm.comparison.load_sparse_footprint`. With particle subsets it also holds `value_subset` (each subset's value at the footprint's entries); load with `lpdm.comparison.load_sparse_footprint_subsets` |
 | `endpoint_particles.parquet` | final particle states |
 | `trajectory_diagnostics.parquet` | per-run diagnostics |
 | `run_metadata.json` | provenance, config echo, timings, guard report; `footprint_units` repeats the footprint's weighting and units |
@@ -256,6 +256,61 @@ for validation output). On a 72-release, 5-day EUROPE run (task B2) the default
 store is 7.7 MB; zstd level 9 gives 6.1 MB, 10 bits + zstd 4.8 MB, 7 bits + zstd
 3.9 MB. The sparse copy is 6.0 MB there (8.6% of cells non-zero); it pays off
 for time-resolved footprints, where far more cells are empty.
+
+**Particle-subset footprints for noise estimates** (task A7; off by default).
+`output_grid.footprint_subsets: K` (K >= 2) puts particle j of each release (in
+the order the release generator makes them) in subset j mod K, and adds to
+`footprints.zarr` the variable `footprint_subset` (`release`, `subset`,
+`time_ago`, `z_bin`, `latitude`, `longitude`; float32), each subset's
+contribution with the ordinary particle weights 1/n, so that the K subsets sum to
+`footprint` up to the rounding of each stored value: per cell within 2^-24 of the
+sum of the subsets plus 2^-24 of the footprint, or, with
+`footprint_keep_mantissa_bits: b`, within 2^-(b+1) of those (each subset is
+bit-rounded on its own). Subset k alone estimates the footprint as
+`(n / subset_n_particles[k]) * footprint_subset[k]`; the coordinates `subset`
+and `subset_n_particles` (`release`, `subset`) come with it, and
+`run_metadata.json` gains a `footprint_subsets` entry. The assignment draws no
+random numbers, so `footprint` and every other output are bit-identical to a run
+without subsets, and it does not depend on which releases share a batch, the
+batch size, the device or the step path. `endpoint_particles.parquet` has no
+subset column: a release's rows are contiguous and in generation order, so the
+subset of a row is its position among the rows with the same `release_idx`
+(counting from 0, in file order) mod K. Every release needs at least K
+particles; when n is not a multiple of K the sizes differ by one, and the
+helpers allow for it. `lpdm.comparison.linear_functional_noise` turns the
+subsets into the estimate, standard error and Student-t interval (K - 1 degrees
+of freedom) of anything linear in the footprint (a regional sum, the footprint
+times an emission map; the map must be on the footprint grid with no missing values, and a mismatch raises an error), and `lpdm.comparison.jackknife_standard_error` gives a
+delete-one-subset jackknife for a smooth non-linear quantity (statistical basis
+and assumptions in `lpdm.subset_noise`). Cost: K more accumulator grids of one
+batch in memory plus their float32 copy for the write (both counted in the
+gridder's size cap), one extra scatter per deposit, and K times the footprint's
+storage (dense; sparse: K values per non-zero entry). K = 10 leaves the
+standard error itself uncertain by about 24% (one standard deviation,
+sqrt(1 / (2 (K - 1)))); K = 20, about 16%.
+
+Limits of the standard error. (1) It assumes independent particles. On a seeded
+CPU run the first release's particles j and j + 8 share random numbers: the
+release generator and torch's default generator get the same seed, and the
+starting turbulent velocities reuse the uniforms that set the release times
+(pre-existing; review S1 of A7). With K = 2, 4 or 8 each such pair is in one
+subset and the subsets stay independent; with other K the subsets are weakly
+correlated, which would bias the standard error low. The effect was not detected
+in 30 runs at K = 3 or 10 (Hanna scheme) and is argued small, as the starting
+velocity is forgotten within the Lagrangian time scale; CUDA runs and the other
+releases are argued not to be affected. Choose K = 8 on CPU until this is fixed.
+(2) The t interval assumes close-to-normal subset estimates; it undercovers for
+quantities that few particles per subset reach or that are dominated by a few
+large contributions (a single cell, a short time bin), and a cell no particle
+reaches has a standard error of 0 and a zero-width interval. Use it for
+quantities that many particles contribute to (regional sums, emission-weighted
+totals). (3) The tests (a variance-ratio test over 30 seeded runs each, K = 8
+with the placeholder scheme and K = 10 with Hanna;
+`tests/test_footprint_subsets.py`) catch an error in the standard error of more
+than about 50%, not a small bias such as (1) might cause. The new config field
+appears as `output_grid.footprint_subsets: null` in the config echo of every
+run, with the option off too, so `resolved_config_sha256` differs from that of
+runs made before A7 (the golden harness prints a NOTE; outputs are unchanged).
 
 ---
 

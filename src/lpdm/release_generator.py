@@ -238,6 +238,55 @@ class ParticleBatch:
     release_time_offsets_s: torch.Tensor  # (N,) float32, seconds after batch_start_time
     release_window_end_offsets_s: torch.Tensor  # (N,) float32, seconds after batch_start_time
     batch_start_time: datetime  # earliest release_time in the batch (UTC)
+    # Particle-subset index (task A7, `output_grid.footprint_subsets`): (N,) int64,
+    # `subset_indices` per release. None when subsets are off.
+    subset_idx: torch.Tensor | None = None
+
+
+def subset_indices(n_particles: int, n_subsets: int) -> torch.Tensor:
+    """Subset of each of a release's ``n_particles`` particles (task A7): ``j mod K``.
+
+    Particle ``j`` (0-based, in the order the release generator makes them) is in
+    subset ``j % n_subsets``, so subset ``k`` holds ``n // K + (k < n % K)``
+    particles. The rule uses no random numbers and depends on nothing but
+    ``(n_particles, n_subsets)``: not on the batch the release is in, the batch
+    size, the device or the step path, and turning subsets on leaves every random
+    draw, so every trajectory and the ordinary footprint, unchanged.
+
+    Independence of the subsets. Each particle's release time (and height for
+    ``kind: samples``) and its turbulence and convection noise are drawn per
+    particle, and no draw is paired or stratified by index, so the subsets would
+    be independent but for one pre-existing coupling (review S1 of A7): on a
+    seeded CPU run the first release's generator is seeded with the run seed,
+    as is torch's default CPU generator, so both produce the same uniforms. The
+    first normal draws from the default generator (Hanna's random start, once
+    per batch; argued: the placeholder's first step noise) then reuse the
+    release-time uniforms, and torch's CPU ``randn`` pairs element j with j + 8
+    in blocks of 16 (Box-Muller): the release times and starting velocities of
+    particles j and j + 8 of the first release depend on the same two uniforms.
+    With K = 2, 4 or 8 each such pair is in one subset and the subsets stay
+    independent; with any other K the pair is split and the subsets are weakly
+    correlated (not detected at 30 runs, K = 3 and 10; argued small, as the
+    starting velocity is forgotten within T_L). Other releases (seeded seed +
+    index) and CUDA runs (noise from the device generator) are not affected
+    (argued).
+    """
+
+    if n_subsets < 1:
+        raise ValueError(f"n_subsets must be >= 1, got {n_subsets}")
+    if n_particles < n_subsets:
+        raise ValueError(
+            f"a release with {n_particles} particles cannot fill {n_subsets} subsets "
+            "(output_grid.footprint_subsets); every subset needs a particle"
+        )
+    return torch.arange(n_particles, dtype=torch.int64) % n_subsets
+
+
+def subset_particle_counts(n_particles: int, n_subsets: int) -> np.ndarray:
+    """Particles in each subset of a release under `subset_indices`: (K,) int64."""
+
+    k = np.arange(n_subsets, dtype=np.int64)
+    return n_particles // n_subsets + (k < n_particles % n_subsets).astype(np.int64)
 
 
 def _uniform(
@@ -262,8 +311,13 @@ def generate_batch_particles(
     *,
     device: torch.device | str = DEVICE,
     dtype: torch.dtype = torch.float32,
+    n_subsets: int | None = None,
 ) -> ParticleBatch:
     """Build a :class:`ParticleBatch` for a (possibly multi-release) batch.
+
+    With ``n_subsets`` (task A7) each release's particles are also tagged with
+    `subset_indices` (``subset_idx``); this draws no random numbers, so the
+    particles are the same as without it.
 
     Per-release semantics:
 
@@ -298,6 +352,7 @@ def generate_batch_particles(
     release_idx_chunks: list[torch.Tensor] = []
     offset_chunks: list[torch.Tensor] = []
     window_end_offset_chunks: list[torch.Tensor] = []
+    subset_chunks: list[torch.Tensor] = []
 
     for rel in batch.releases:
         n = rel.n_particles
@@ -344,6 +399,8 @@ def generate_batch_particles(
         window_end_offset_chunks.append(
             torch.full((n,), rel_offset_s + duration_s, dtype=torch.float32, device=device_t)
         )
+        if n_subsets is not None:
+            subset_chunks.append(subset_indices(n, n_subsets).to(device=device_t))
 
     return ParticleBatch(
         particles=torch.cat(particle_chunks, dim=0),
@@ -351,4 +408,5 @@ def generate_batch_particles(
         release_time_offsets_s=torch.cat(offset_chunks, dim=0),
         release_window_end_offsets_s=torch.cat(window_end_offset_chunks, dim=0),
         batch_start_time=batch_start,
+        subset_idx=torch.cat(subset_chunks, dim=0) if n_subsets is not None else None,
     )

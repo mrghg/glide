@@ -118,6 +118,12 @@ Explanations of each item follow each table.
   - *Convergence studies:* each numerical setting (time step, sub-steps,
     particle count, number of vertical levels) is refined until the answer
     stops changing. The results set the defaults.
+  - *Follow-ups from the convergence studies (18 Dec 2026; queue tasks A5a
+    and A5b, before the freeze):* where the sub-step error on stable nights
+    comes from (32 sub-steps is +3.3% above 128 in one real-meteorology
+    case); whether the footprint's 0.5–1% dependence on the vertical grid is
+    the free-troposphere closure; and, time-boxed, prototypes of a better
+    turbulence integrator.
 - **1c.** A table listing every equation in the physics documentation, its
   literature source, where it is in the code, and which test checks it. An
   external scientist reviews and signs it.
