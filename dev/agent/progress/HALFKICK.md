@@ -130,6 +130,11 @@
   resolved config gives the fixture's hash back. The `ab_multisite_perf/cuda` fixture's hash
   changes the same way; its new value needs a run and was not measured. Fixtures not edited.
 
+- **Real meteorology, 17 Jan night with the option** (one GPU hold, 14:02:55-14:15:54 UTC, all five
+  counts together): the 32 and 128 runs reproduce A5A-SUB's plugin records bit for bit (every
+  member's 0-40 m footprint identical), so the option in the model is the diagnostic that was
+  measured.
+
 ## Not done / incidents / regenerate
 
 - incidents (own):
