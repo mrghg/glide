@@ -1,8 +1,8 @@
 # A5A-SUB — A5a items 1-4: where the stable-night sub-step error comes from
 
-- status: REVIEW (draft PR #103; all runs done)
+- status: PR OPEN #103 (draft; all runs done)
 - queue: A   model: claude-opus-5-5   branch: agent/A5A-substep (stacked on agent/A5-convergence, PR #98)
-- started: 2026-12-18   updated: 2026-12-18
+- started: 2026-12-18   updated: 2026-12-19
 - plan:
   - **Scope.** QUEUE.md (main) A5a items 1-4 only; item 5 (vertical grid) is another agent's.
     No change under `src/`, no default, not decision 0027. Switches are private subclasses
@@ -241,6 +241,18 @@
     half-kick test, measured; the interface's share). docs/VALIDATION.md §11, the sub-step
     bullet: diagnosed, with links. No new page.
 - handoff:
+  - Suggested PROGRESS.md "Current state" line: A5a items 1-4 (PR #103, stacked on #98): the
+    stable-night sub-step error is the sub-step's first-order well-mixed error, carried by the
+    drift kick within its own sub-step, not by the BL-top interface; a half-kick displacement
+    removes it in synthetic columns and about 88% of it on the real 17 Jan night; a decision on
+    adopting it is proposed, not made. Item 5 (vertical grid) is a separate task.
+  - Resources used: GPU 11 holds, 94.6 min in total (00:20-01:55 UTC, eager, under the lock;
+    budget 4 h); CPU up to 26 single-thread workers, about 22 GB resident at most; /home quota
+    31 GB used of 101 GB (nothing over 1 GB written there); particle arrays and the met cache
+    (18 GB) on /scratch.
+  - Not done: a half-kick run of the item-4 nights other than 17 Jan; a forward reference
+    precise enough to see production's 0.5% at 128 directly; the +0.4% residual with the half
+    kick on the real night; the steady case's remaining forward dependence with the half kick.
   - Records: `outputs/agents/A5A-SUB/<item>/` (JSON per run, spec inside; tables `*.md`);
     per-particle arrays `/scratch/u6za/chxmr.u6za/glide-A5A-SUB-cache/particles/<item>/`; met
     cache `/scratch/u6za/chxmr.u6za/glide-A5A-SUB-cache/met`.
