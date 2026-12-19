@@ -1448,21 +1448,24 @@ def cmd_convfix_tables(args) -> int:
                 blk[g] = {f"{s} / {n}": grading.paired_ratio(o[g][s][n], o["240"][s][n])
                           for s in sites for n in names}  # fmt: skip
             res[case]["grid"][v] = blk
-        md += (
-            "\n| receptor / observable | "
-            + " | ".join(f"{v} {g}" for v, blk in res[case]["grid"].items() for g in blk)
-            + " |\n|---|"
-            + "---|" * sum(len(b) for b in res[case]["grid"].values())
-            + "\n"
-        )
-        for s in sites:
-            for n in names:
-                k = f"{s} / {n}"
-                md += (
-                    f"| {k} | "
-                    + " | ".join(fmt(blk[g][k]) for blk in res[case]["grid"].values() for g in blk)
-                    + " |\n"
-                )
+        if any(res[case]["grid"].values()):
+            md += (
+                "\n| receptor / observable | "
+                + " | ".join(f"{v} {g}" for v, blk in res[case]["grid"].items() for g in blk)
+                + " |\n|---|"
+                + "---|" * sum(len(b) for b in res[case]["grid"].values())
+                + "\n"
+            )
+            for s in sites:
+                for n in names:
+                    k = f"{s} / {n}"
+                    md += (
+                        f"| {k} | "
+                        + " | ".join(
+                            fmt(blk[g][k]) for blk in res[case]["grid"].values() for g in blk
+                        )
+                        + " |\n"
+                    )
         ref_names = [v for v in obs if v != "option on"]
         for ref in ref_names:
             if "option on" not in obs:

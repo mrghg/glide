@@ -76,6 +76,13 @@ in `runtime.convection` of run_metadata.json). With it on:
   diagnosed on grid levels (argued from task A5A-GRID's offline fixed-cloud
   test). On 240 levels the option still lowers the Mace Head 0–40 m footprint by
   2.60% ± 0.06%: the placement error does not vanish with refinement.
+- A second, more convective case (19 Jan 2024, chosen by a rule fixed
+  beforehand): option on against production on 40 levels, 0–40 m, Mace Head
+  **−6.09% ± 0.18%**, Tacolneston −2.33% ± 0.04% (day) and −1.75% ± 0.03%
+  (night). 40 vs 240 levels: production +4.39%, +0.79%, +0.44%; option on
+  +0.70%, −0.53%, −0.36%. The remaining grid sensitivity's sign and size depend
+  on the case (larger in magnitude than production's on 17 Jan, smaller on
+  19 Jan).
 - Runtime: the same operations plus a few gathers per mover. Wall time of the
   48 h runs (GH200, shared node): 723, 784 and 787 s on 40, 160 and 240 levels,
   against 724, 734 and 749 s for placement only (measured once each; the

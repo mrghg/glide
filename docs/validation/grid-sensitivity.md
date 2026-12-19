@@ -470,7 +470,24 @@ A5A-GRID's offline fixed-cloud test puts most of the reversed residual there
 is −0.02% at Mace Head, +0.24% at Tacolneston by day and +0.38% at night. A
 grid-independent cloud diagnosis (option 4 of §5) is the remaining step.
 
-JAN19_PLACEHOLDER
+**The extra convective case, 19 January 2024** (chosen by a rule fixed before any
+candidate was looked at: the day of 19–30 January with the largest box-mean
+cloud-base mass flux in its 12–13 UTC window; `analysis.py pick-case`; same
+receptors, hours and members; measured, paired):
+
+| receptor, 0–40 m | option vs production, 40 levels | 240 levels | 40 vs 240, production | 40 vs 240, option on |
+|---|---|---|---|---|
+| Mace Head 13 UTC | **−6.09% ± 0.18%** | −2.64% ± 0.15% | **+4.39% ± 0.21%** | **+0.70% ± 0.19%** |
+| Tacolneston 13 UTC | **−2.33% ± 0.04%** | −1.04% ± 0.07% | +0.79% ± 0.15% | −0.53% ± 0.14% |
+| Tacolneston 06 UTC | **−1.75% ± 0.03%** | −0.96% ± 0.02% | +0.44% ± 0.04% | −0.36% ± 0.04% |
+
+On this day the production grid sensitivity at Mace Head is four times that of
+17 January, and the option shrinks it to +0.70%; at Tacolneston it reverses
+sign at a smaller magnitude. So the remaining sensitivity's sign and size depend
+on the case: on 17 January the option made it larger in magnitude, on 19
+January smaller, at all three receptor-times. Two cases, one seed each; no
+convection-off run was made for 19 January, so its non-convective part is not
+separated.
 
 **The general pressure field is not changed.** Hanna's density and θ
 (decision 0025) still use the constant-extrapolated pressure below the lowest

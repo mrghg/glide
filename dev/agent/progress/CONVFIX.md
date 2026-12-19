@@ -70,6 +70,9 @@
 - **E3: as expected** (TACd 0.02 outside my range, within one SE). 40 vs 240 with the
   option: MHD −1.23% ± 0.07%, TACd −0.92% ± 0.04%, TACn −0.39% ± 0.11%. Not within
   ±0.2%, so the mass error did not carry the reversed residual.
+- Extra case 19 Jan (production and option, 40 and 240): option vs production at 40
+  levels MHD −6.09% ± 0.18%, TACd −2.33% ± 0.04%, TACn −1.75% ± 0.03%; 40 vs 240
+  production +4.39% / +0.79% / +0.44%, option +0.70% / −0.53% / −0.36%.
 - Diagnosis on rebuilt pressure (alternative not taken): box M_b −11% to −15%
   (`offline/diagnosis_on_rebuilt_pressure.json`).
 - Hanna's general pressure field: ρ 0.119% low at z = 0, ∂lnρ/∂z misses −1.2e-4 m⁻¹ at
