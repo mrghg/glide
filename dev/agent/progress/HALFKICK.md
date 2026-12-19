@@ -98,4 +98,16 @@
 
 ## Not done / incidents / regenerate
 
-(filled in as the work proceeds)
+- incidents (own):
+  - 12:37-12:56 the GPU queue was restarted three times before any hold ran (first one hold for
+    all five counts, which can exceed the 24-min timeout; then reordered to put the day cases
+    before the remaining nights). Each stop was by PID; one stray flock of the old queue was found
+    and stopped (logged in `item4/gpu_holds.log`). No GPU time used by any of them.
+  - The two day-case prefetches shared one run tag and collided; 27 Jan completed, 17 Jan was
+    rerun under its own tag.
+  - The first run of the existing gates with the option (12:49-13:10, 79 passed) is **invalid**:
+    `pytest -p runner` loads pytest's built-in `_pytest.runner`, not this study's plugin, so the
+    option was never on (caught because the per-test counts were missing). Kept as
+    `gates/invalid_pytest_p_runner_builtin.log`; replaced by `runner.py pytest`, which passes the
+    module to `pytest.main(plugins=...)`; the plugin now forces the option (runs through
+    `lpdm.main` pass the config's "full" explicitly).

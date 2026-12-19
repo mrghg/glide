@@ -96,8 +96,7 @@
       `python $A nights-table $O/item4 outputs/agents/A5/records/realmet`; `python $A paired-hk
       ...`; `python $A order-pool ...`;
     - item 4 (GPU, under the lock): `python $R gpu $O/item4 <day> 6 128`, then `... 64 32`;
-    - the half kick against the gates: `PYTHONPATH=src:scripts/validation/substep pytest
-      -p runner <tests>` (the retired `halfkick_plugin` is replaced by the production option,
+    - the half kick against the gates: `python $R pytest <tests>` (the retired `halfkick_plugin` is replaced by the production option,
       forced on by the plugin hooks in `runner.py`).
 - incidents (A5A-SUB's own, condensed; full text in git history):
   - The item-2c launcher chain failed silently once; caught from the empty log, relaunched.

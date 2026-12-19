@@ -29,10 +29,12 @@ Commands
 - ``check-halfkick``: shows that the production option reproduces A5A-SUB's harness diagnostic
   (``move_kick`` 0.5) bit for bit on a short column run.
 
-Pytest plugin (replaces A5A-SUB's ``halfkick_plugin.py``): ``PYTHONPATH=src:scripts/validation/
-substep pytest -p runner ...`` runs the selected tests with ``drift_displacement="half"`` as the
-default of every ``HannaScheme`` the tests build and prints, per test, how many sub-step loops
-and particle-sub-steps ran with the option on (0 means the test never exercised it).
+Pytest plugin (replaces A5A-SUB's ``halfkick_plugin.py``): ``PYTHONPATH=src python
+scripts/validation/substep/runner.py pytest [pytest args]`` runs pytest with this module as a
+plugin: every ``HannaScheme`` the tests build gets ``drift_displacement="half"`` (forced, also
+through ``lpdm.main``, which passes the config's value), and the summary prints, per test, how many sub-step loops and particle-sub-steps ran with the
+option on (0 means the test never exercised it). (Not ``pytest -p runner``: that name is
+pytest's own built-in ``_pytest.runner`` plugin, so the hooks here would silently not load.)
 
 Old commands (A5A-SUB, 18-19 Dec 2026) and their replacements:
 ``column.py SPEC OUT P`` → ``runner.py column SPEC OUT P``; ``specs_item1.py`` (and
@@ -40,7 +42,7 @@ Old commands (A5A-SUB, 18-19 Dec 2026) and their replacements:
 (``item2``, ``item2b``, ``item2c``); ``specs_extra.py SET`` → ``runner.py specs SET``;
 ``launch.py ...`` → ``runner.py launch ...``; ``run_nights.py OUT --night D [--half-kick]`` →
 ``runner.py night OUT --night D [--drift-displacement half]``; ``gpu_queue.sh --hold OUT D C ...``
-→ ``runner.py gpu OUT D 6 C ...``; ``pytest -p halfkick_plugin`` → ``pytest -p runner``. A spec
+→ ``runner.py gpu OUT D 6 C ...``; ``pytest -p halfkick_plugin ...`` → ``runner.py pytest ...``. A spec
 with ``move_kick`` 0.5 runs the production option (bit-identical to the old diagnostic); 0.0
 ("no kick") stays a harness-only diagnostic of the coupled engine.
 """
@@ -1196,7 +1198,10 @@ def pytest_configure(config):  # noqa: ARG001 (pytest hook)
     orig_loop = hanna.HannaScheme._integrate_vertical_substeps
 
     def init(self, *a, **kw):
-        kw.setdefault("drift_displacement", "half")
+        # Forced, not a default: runs through lpdm.main pass the config's value ("full")
+        # explicitly. Tests that ask for "full" on purpose (the option's own tests) are not
+        # gates and are not run under the plugin.
+        kw["drift_displacement"] = "half"
         orig_init(self, *a, **kw)
 
     def loop(self, **kw):
@@ -1292,6 +1297,10 @@ def main(argv=None) -> int:
             fh.write(json.dumps(rec) + "\n")
         print(json.dumps({k: v for k, v in rec.items() if k != "provenance"}), flush=True)
         return 0
+    if cmd == "pytest":
+        import pytest
+
+        return pytest.main(rest, plugins=[sys.modules[__name__]])
     if cmd == "check-halfkick":
         return check_halfkick()
     raise SystemExit(f"unknown command {cmd!r}; see the module docstring")

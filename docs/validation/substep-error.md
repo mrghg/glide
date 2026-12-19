@@ -192,4 +192,4 @@ and the old commands they replace (`scripts/validation/substep/runner.py`,
   `python scripts/validation/substep/runner.py gpu $O DAY HOUR COUNT ... [--drift-displacement half]`.
 - Gate values: `python scripts/validation/substep/runner.py gate-values OUT.jsonl GATE REGIME N off|on SEED`;
   the existing gates with the option forced on, counted per test:
-  `PYTHONPATH=src:scripts/validation/substep pytest -p runner <tests>`.
+  `python scripts/validation/substep/runner.py pytest <tests>`.
