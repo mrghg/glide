@@ -838,11 +838,61 @@ class HannaScheme(TurbulenceScheme):
         if self.meander_enabled:
             state["u_meander"] = torch.zeros(n_particles, device=device, dtype=dtype)
             state["v_meander"] = torch.zeros(n_particles, device=device, dtype=dtype)
+            if self._meander_stationary_start:
+                xi = self._meander_start_draws(n_particles, device=device, dtype=dtype)
+                state["u_meander"], state["v_meander"] = xi[0].contiguous(), xi[1].contiguous()
+                state["meander_unstarted"] = torch.ones(
+                    n_particles, device=device, dtype=torch.bool
+                )
         return state
 
     # PRIVATE, for A/B tests only (no configuration sets it): True starts every
     # particle at u′ = v′ = w′ = 0, as before decision 0037.
     _zero_start: bool = False
+    # PRIVATE, for A/B tests only (no configuration sets it; task MEANDER): False
+    # (production) starts the meander velocities at 0. True starts them from the
+    # local stationary distribution: `initialize_state` stores standard normals ξ in
+    # `u_meander`, `v_meander` and marks every particle in `meander_unstarted`; a
+    # particle's first active step replaces them by ξ·σ_m, with the σ_m that step
+    # interpolates at the particle, before the meander's velocity update, so the
+    # first displacement already uses N(0, σ_m²) (`_meander_started`). The ξ come
+    # from the scheme's own generator (`_meander_start_draws`), not the default one,
+    # so the release velocities and the step noise of a run are the same draws
+    # whether this is on or off.
+    _meander_stationary_start: bool = False
+    _meander_start_generator: torch.Generator | None = None
+
+    def _meander_start_draws(
+        self, n_particles: int, *, device: torch.device, dtype: torch.dtype
+    ) -> torch.Tensor:
+        """[2, N] standard normals for the stationary meander start (tests only).
+
+        Drawn on the CPU from a generator kept on the scheme, seeded on first use
+        from the default generator's seed (the run's, decision 0021): reproducible
+        per seed, different for each batch of a run, and no draw is taken from the
+        default generator of any device."""
+
+        if self._meander_start_generator is None:
+            self._meander_start_generator = torch.Generator().manual_seed(
+                (torch.initial_seed() + 0x6D65616E) % (2**63)
+            )
+        xi = torch.randn(2, n_particles, generator=self._meander_start_generator, dtype=dtype)
+        return xi.to(device)
+
+    @staticmethod
+    def _meander_started(
+        u_meander: torch.Tensor,
+        v_meander: torch.Tensor,
+        unstarted: torch.Tensor,
+        sm: torch.Tensor,
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """The stationary start's first step: ξ → ξ·σ_m for particles not yet started."""
+
+        return (
+            torch.where(unstarted, u_meander * sm[0], u_meander),
+            torch.where(unstarted, v_meander * sm[1], v_meander),
+        )
+
     # Finite-difference step (m) for the well-mixed drift's ∂σ_w²/∂z.
     DRIFT_FD_DELTA_M: ClassVar[float] = 1.0
     # PRIVATE, for A/B tests only (no configuration sets it): True restores the
@@ -905,6 +955,11 @@ class HannaScheme(TurbulenceScheme):
                 frame=engine.frame,
                 wind_dtype=engine.wind_dtype,
             )
+            # Tests only (`_meander_stationary_start`): absent in production, so the
+            # core's inputs and graph are unchanged there.
+            meander_unstarted = state.get("meander_unstarted")
+            if meander_unstarted is not None:
+                inputs["meander_unstarted"] = meander_unstarted
             graph_core = self._maybe_graph_compile(engine)
             core_fn = graph_core if graph_core is not None else self._step_core
             if graph_core is not None:
@@ -939,6 +994,8 @@ class HannaScheme(TurbulenceScheme):
             if self.meander_enabled:
                 state["u_meander"] = u_m.clone()
                 state["v_meander"] = v_m.clone()
+            if meander_unstarted is not None:
+                state["meander_unstarted"] = meander_unstarted & ~active_mask
             return particles.clone(), state
 
         # DYNAMIC / boolean-indexed path (CPU): touch only the active subset; the empty
@@ -1077,14 +1134,21 @@ class HannaScheme(TurbulenceScheme):
                 met_window, device, dtype, frame
             )
             sm = self._interp_3d_field(meander_fields, meander_bounds, x, y, z_eval, engine)
+            u_meander_in = state["u_meander"][active_mask]
+            v_meander_in = state["v_meander"][active_mask]
+            if "meander_unstarted" in state:  # tests only (`_meander_stationary_start`)
+                u_meander_in, v_meander_in = self._meander_started(
+                    u_meander_in, v_meander_in, state["meander_unstarted"][active_mask], sm
+                )
+                state["meander_unstarted"][active_mask] = False
             u_meander_active = engine.update_langevin_velocity(
-                state["u_meander"][active_mask],
+                u_meander_in,
                 t_lagrangian=self.meander_timescale_seconds,
                 sigma_w2=sm[0].pow(2),
                 dt_seconds=dt_seconds,
             )
             v_meander_active = engine.update_langevin_velocity(
-                state["v_meander"][active_mask],
+                v_meander_in,
                 t_lagrangian=self.meander_timescale_seconds,
                 sigma_w2=sm[1].pow(2),
                 dt_seconds=dt_seconds,
@@ -1419,6 +1483,7 @@ class HannaScheme(TurbulenceScheme):
         ascending,
         dt_seconds,
         engine,
+        meander_unstarted=None,
     ):
         """Pure-tensor WHOLE per-step pipeline for the static path -- the torch.compile /
         CUDA-graph target (docs/architecture.md S5): RK2 advection + interp + column turbulence +
@@ -1564,14 +1629,19 @@ class HannaScheme(TurbulenceScheme):
                 level_arr=level_arr,
                 ascending=ascending,
             )
+            u_meander_in, v_meander_in = u_meander, v_meander
+            if meander_unstarted is not None:  # tests only (`_meander_stationary_start`)
+                u_meander_in, v_meander_in = self._meander_started(
+                    u_meander, v_meander, meander_unstarted, sm
+                )
             u_meander_new = engine.update_langevin_velocity(
-                u_meander,
+                u_meander_in,
                 t_lagrangian=self.meander_timescale_seconds,
                 sigma_w2=sm[0].pow(2),
                 dt_seconds=dt_seconds,
             )
             v_meander_new = engine.update_langevin_velocity(
-                v_meander,
+                v_meander_in,
                 t_lagrangian=self.meander_timescale_seconds,
                 sigma_w2=sm[1].pow(2),
                 dt_seconds=dt_seconds,

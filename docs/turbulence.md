@@ -461,7 +461,8 @@ per-resolution constant.
 The process has **no drift term** and symmetric forcing, so unlike the vertical
 drift it needs no backward sign flip. Leaving out the drift is an approximation:
 $\sigma_m$ varies in the horizontal, and without a correction particles can
-slowly collect where it is small. State $(u_m, v_m)$ starts at zero.
+slowly collect where it is small. State $(u_m, v_m)$ starts at zero (what that
+costs is measured below).
 
 **How large that effect is (Tier 0 meander test, part 2; task A03).** Particles
 spread evenly in area over the EUR box (30° W – 40° E, 32 – 72° N) at 50 m,
@@ -491,6 +492,87 @@ recorded as a known approximation (`docs/physics.md`, approximations table) and
 left uncorrected: below particle noise at the validation's particle counts, and a
 correction would change the physics before the freeze for an effect under the
 noise floor. Revisit if dense-cloud uses (many releases averaged per cell) need it.
+
+**What the zero start costs (task MEANDER, 18 Dec 2026).** The turbulent
+velocities of a released particle are drawn from their local distribution
+(decision 0037); the meander velocities start at zero and reach
+$N(0, \sigma_m^2)$ over $\tau_m$. For a uniform $\sigma_m$ the displacement
+variance of a particle whose meander starts from the stationary distribution is
+$2\sigma_m^2\tau_m^2\left[t/\tau_m - (1 - e^{-t/\tau_m})\right]$, and the
+from-rest form above is that less
+
+$$
+(\sigma_m\tau_m)^2\left(1 - e^{-t/\tau_m}\right)^2
+$$
+
+(*derived*). For a uniform $\sigma_m$ the zero start therefore makes the plume
+too narrow, in each horizontal direction, by a variance that grows to
+$(\sigma_m\tau_m)^2$ within a few $\tau_m$ and then stays (that it stays on real
+meteorology, where $\sigma_m$ varies along the path, is *argued*): a length $\sigma_m\tau_m$ of 0.18 km at
+$\sigma_m = 0.1\ \mathrm{m\ s^{-1}}$ and 0.81 km at $0.45\ \mathrm{m\ s^{-1}}$
+on hourly meteorology. In the January 2024 EUROPE store $\sigma_m$ has a median
+of 0.06–0.09, a 99th percentile of 0.37–0.46 and a maximum of 1.2–1.7 m s⁻¹
+between 10 and 700 m (`scripts/validation/meander_start/sigma_m_stats.py`).
+
+*Measured* with a test-only stationary start
+(`HannaScheme._meander_stationary_start`, no configuration key: the velocities
+start from $N(0, \sigma_m^2)$ with $\sigma_m$ at the particle at its first
+step), same seed and same other random draws as the zero start:
+
+- **Forward against backward, prescribed uniform $\sigma_m$**
+  (`tests/test_reciprocity_meander.py`,
+  `scripts/validation/meander_start/run_synthetic.py`; steady 5 m s⁻¹ wind,
+  surface sources 11–19 km upwind of the receptor, 32 sub-steps, GPU; three
+  cases: a 5–15 m inlet in a stable layer, and a 5–15 m and a 650–750 m inlet in
+  unstable air). A source 58 km wide across the wind does not see the start
+  (paired change within 0.2%). Rows of cells 2.8 km wide do. At 0.45 m s⁻¹ the
+  zero start is 7–11% too high in the row under the plume axis and 21–47% too
+  low in the rows either side, against a forward run whose meander is
+  stationary; the stationary start is within −3 to +2% of that forward run.
+  The same rows differ from the forward by −6 to +3% with no meander at all,
+  a residual of the test that is not explained, so the stationary start is
+  verified only to that.
+  At 0.1 m s⁻¹ the stationary start lowers the axis row by 0.5–0.7% and raises
+  the rows either side by 6% in the unstable cases, and changes nothing in the
+  stable one, whose plume is narrower than the row. The cross-wind fractions
+  follow the variance above (stable case at 0.45 m s⁻¹, axis row: 0.907 derived
+  and 0.903 measured from rest, 0.819 and 0.817 stationary). In the first 5 km
+  at 0.45 m s⁻¹ the wide source also changes, by up to 1.5%: velocities that
+  differ between particles from the first step spread the arrivals along the
+  wind, and in the stable case they also remove an aliasing of the cell edges
+  against the 300 m spacing that the particles keep there
+  ([physics.md](physics.md), known limitations: single crossings).
+- **Real meteorology, paired runs** (`scripts/validation/meander_start/run_real_pairs.py`;
+  Mace Head 10 m and Tacolneston 185 m, a night and a day hour, January 2024,
+  five or six paired samples of 100,000 particles per release; 0–40 m footprint
+  summed over ages).
+  - *Sums over rings of cells around the receptor* hide most of the change,
+    because the cells under the plume's axis and those beside it change in
+    opposite senses. On the output grid of the shipped configurations (cells of
+    about 23 × 26 km) every ring is within 0.2% on 15 January ($\sigma_m$ 0.08–0.19 m s⁻¹);
+    the largest change is +0.49% ± 0.04%, in Tacolneston's own cell on the
+    night of the month's largest $\sigma_m$ there (5 January: 0.45–0.68 m s⁻¹ in
+    1.8–4.9 m s⁻¹ of wind).
+  - *Single cells of the shipped grid*: on that night the twelve cells holding
+    40% of Tacolneston's footprint change by 2.0% root mean square (standard
+    errors 0.3%), about −1% along the plume and up to +6.2% ± 0.3% beside it.
+    The day's other three releases, and 15 January in blocks of 25 km, show at
+    most 0.35% beyond their noise.
+  - *Single cells of 2.8 km*: on 15 January the cells with at least 0.5%
+    of the footprint change by 1.0–1.5% root mean square at three of the four
+    releases (0.3% at the fourth), and single cells by up to 5%.
+
+So the zero start costs little on cells of tens of kilometres at ordinary
+$\sigma_m$, and one to several per cent per cell where the cells or the plume are
+not much wider than $\sigma_m\tau_m$: on kilometre-scale grids, and on the
+shipped grid when $\sigma_m$ is large and the plume narrow. The real-meteorology
+numbers rest on two dates and one seed per date and grid (five members of one
+run, whose standard errors have 4 degrees of freedom; members of one GPU run
+were checked to be independent samples by the independent review, see
+VALIDATION.md).
+Production starts the meander at zero. The tables are in
+[VALIDATION.md §3](VALIDATION.md#how-the-meander-velocities-start--test_reciprocity_meanderpy);
+the options are in `dev/agent/progress/MEANDER.md`.
 
 Meander is **off by default** in code so existing baselines stay bit-identical,
 and **on** in every shipped example config.
