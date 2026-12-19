@@ -31,6 +31,16 @@ model as an option and tested it
   up to 0.122 off), and makes the transient error 20–50 times smaller in a
   stable release (measured). It is not a second-order scheme: the transient
   error falls by 2.3–3.6 per halving, not a clean 4.
+- On real meteorology (six stable nights, two convective days) the option
+  leaves no sub-step dependence above a few tenths of a percent between 8 and
+  64 sub-steps (pooled Tacolneston 185 m +0.15%, +0.06%, +0.18% ± 0.04%,
+  −0.00%; 10 m and Mace Head within 0.07%), where production at 32 is +1% to
+  +2.7% at Tacolneston (measured).
+- Its cost is not measurable (step phase −1.2% ± 1.9%, eager GPU; measured);
+  the compiled path was not benchmarked.
+- The existing gates pass with it forced on, and its gate values sit closer to
+  their limits (near-surface within 0.013 of 1 at 8–32 sub-steps; σ-floor
+  exchange ratio 1.16 → 1.07 at 16) (measured).
 - The choices inside it follow from the derivation: the boundary rules see the
   end-of-sub-step velocity (the reflection is the mirror of the
   constant-acceleration path; crossings are decided from positions); the 4σ clip
@@ -49,6 +59,25 @@ model as an option and tested it
 - *Moving the whole kick out of the displacement* ($k = 1$): flips the sign of
   the error (measured by A5A-SUB).
 
+**Against, or not settled** (measured unless marked):
+
+- The pre-stated interface test fails in 2 of 24 entries: at 16 sub-steps the
+  option is further from 1 than production by more than 2 paired SE in one
+  50 m band beside $h$ (stable above, neutral below; +0.009 and +0.013). The
+  option changes the crossing by a first-order amount, as derived; the change
+  falls with the sub-step.
+- The spread of a convective release at 3 minutes has an error of about the
+  same size as production's, of opposite sign.
+- Steady reciprocity at 128 is 1.026 ± 0.011 with the option (1.10 without);
+  the remaining dependence is in the forward run and is not explained.
+- A +0.2% residual at the 185 m inlet at 32 sub-steps on real nights is
+  significant pooled but not monotone in the count; noise, the interface rule
+  and the inlet's position against $h$ were each tested and refuted as its
+  explanation.
+- Found on the way, not caused by the option: the slow gate
+  `test_backward_footprint_equals_forward_concentration[convective_above_h]`
+  fails on `main` (agreement 0.894 against 0.90); it passes with the option.
+
 **Status.** Proposed. Option implemented, default `full`. Open for the human:
-the default (`half` or `full`) for v1, given the interface test's result and the
-remaining points listed in the validation page.
+the default (`half` or `full`) for v1, in view of the points above; and what to
+do about the slow reciprocity gate failing on `main`.
