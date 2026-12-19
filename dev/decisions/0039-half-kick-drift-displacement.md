@@ -26,9 +26,11 @@ model as an option and tested it
 **Rationale** (the derivation is in [physics.md §6](../../docs/physics.md),
 "The drift in the displacement"; the numbers in the validation page).
 
-- It removes the leading term of the error exactly, in every regime, for a
-  negligible cost; it is not a second-order scheme, so transients stay first
-  order.
+- It removes the leading term of the stationary error, in every regime
+  (closed columns within 0.006 of well mixed from 8 to 64 sub-steps, against
+  up to 0.122 off), and makes the transient error 20–50 times smaller in a
+  stable release (measured). It is not a second-order scheme: the transient
+  error falls by 2.3–3.6 per halving, not a clean 4.
 - The choices inside it follow from the derivation: the boundary rules see the
   end-of-sub-step velocity (the reflection is the mirror of the
   constant-acceleration path; crossings are decided from positions); the 4σ clip

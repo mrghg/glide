@@ -149,6 +149,14 @@
   runs; GPU 16:08:46-16:19:24): TAC 185 m 32-vs-128 +0.30% ± 0.10% with the rule, +0.35% ± 0.08%
   without, change +0.05% ± 0.07% (within 2 SE of 0; H1 needed a fall of at least half). The switch
   did act: it moves the 128 footprint by +8.7% (TAC 185 m) and −21.7% (MHD).
+- **Cost (item 1)** (`bench/eager_*.{md,json}`; `benchmark.py`, ab_multisite_perf cut to 12 h back,
+  12 releases x 20,000, 960 steps, GH200, eager, synchronised phase timers, interleaved full,
+  half, full, half in one hold 16:59:41-17:22:56): process wall 349.7, 351.1 s (full) and 350.3,
+  340.6 s (half); step phase 324.7, 328.3 ms/step (full) and 329.5, 315.8 (half). Difference
+  −1.2% ± 1.9% in the step phase (mean of two, spread as SE): **not measurable** at ±2%. Full
+  runs reproduce each other bit for bit; the half run's endpoints differ (option active).
+  Compiled cost not measured: the compiled run (`GLIDE_COMPILE=1`) had not left torch.compile after
+  13 min at GPU 0%, so I stopped it (by PID) and ran eager.
 - **Full CPU suite** (`pytest_full_cpu.log`, at 41194d0, 8 threads, data visible,
   `--deselect tests/test_shipped_configs_preflight.py`): 1053 passed, 31 skipped, 16 deselected.
 - **17 Jan night**: option runs at 32 and 128 reproduce A5A-SUB's plugin records bit for bit.
