@@ -73,8 +73,33 @@ present state).
 - *Synthetic forward/backward* (MEANDER; docs/VALIDATION.md §3): with a uniform
   σ_m of 0.45 m s⁻¹ the zero start is 7–11% too high on the row of cells under the
   plume axis and 21–47% too low beside it; the stationary start returns every row to
-  the residual the same case has with no meander. RESULTS-RESIDUAL.
-- *Real meteorology* (January 2024, MEANDER and MEANDERFIX): RESULTS-REAL.
+  the residual the same case has with no meander. That residual (up to 6% with no
+  meander) was mostly the harness (MEANDERFIX, *measured*, paired): the forward read
+  the boundary-layer depth 300 m downwind of where the backward reads it, and the
+  point release aliased against the cell edges on the step lattice. Both are removed
+  in the harness (tests only). With the corrected harness, `near` at 0.45 m s⁻¹
+  (one seed, 8 × 250,000 backward, 2,000,000 forward particles): stationary start
+  −0.84% ± 0.24% (wide), −0.84% ± 0.30% (axis), −0.86% ± 0.48% (flank), every row
+  at the case's common offset; zero start +8.3% ± 0.3% (axis), −22.8% ± 0.4%
+  (flank). The other cases have not been rerun with the corrected harness.
+- *Real meteorology* (January 2024; MEANDERFIX, *measured*, paired on/off, same seed,
+  5 members; docs/VALIDATION.md "Real meteorology, four nights"). Four nights chosen
+  by a rule fixed in advance from the meteorology alone: the two high-σ_m nights
+  (5 and 22 Jan) and two others (15 and 27 Jan); MHD 10 m and TAC 185 m night
+  releases, the shipped 0.25° grid.
+  - On 5 Jan at TAC (σ_m 0.57 m s⁻¹) single cells change by 1.9% rms beyond noise
+    (largest +5.9% ± 0.3%), and the receptor cell by +0.42% ± 0.10%. This repeats
+    MEANDER's result with independent draws.
+  - Everywhere else the change is ≤ 0.3% rms beyond noise.
+  - On the inversion quantities (domain total, a British Isles box, footprint ×
+    100 km or 50 km Gaussians, × a smooth random field) the change is ≤ 0.1%,
+    except the British Isles box for TAC on 5 Jan: +0.32% ± 0.04%. The box's east
+    edge is 60 km from the receptor.
+  - Every change is below the particle noise of one production release (20,000
+    particles): at most 0.86 of it, and at most 0.13 apart from that box.
+  - Two expectations stated beforehand were missed. 22 Jan at MHD gave 0.27%, not
+    about 2% (half the σ_m, in strong winds). The box exceeded the ≤ 0.2% expected,
+    though it stayed under the 0.5% stated as the threshold for "not small".
 
 **What cannot be verified, and why.**
 - With σ_m varying in space there is no exact reference: without a drift term the
@@ -84,7 +109,16 @@ present state).
 - Real meteorology has no truth to compare with; the real-meteorology numbers say
   what the option changes, not which start is right. The argument for the
   stationary start is reciprocity and consistency with decision 0037.
-- RESULTS-LIMITS.
+- The corrected harness leaves a common offset of about −1% to −2% for the
+  650–750 m inlet (with $h$ uniform too; HXREC open issue 3) and possibly a
+  1-point remainder on the `near` flank (2.4 s.e.). The forward/backward test
+  cannot resolve the meander start more finely than that; the analytic test
+  above has no such floor, but it checks only the meander's own displacement in
+  uniform meteorology.
+- The real-meteorology sample is four nights and one seed per night, in January
+  only. The 27 Jan pair ran on the CPU with 20,000 particles because the GPU budget
+  ran out. The kilometre-scale grids where MEANDER found larger per-cell changes
+  (its 15 Jan fine grid: 1.5% rms) were not rerun.
 
 **Rejected alternatives.**
 - *Draw ξ from the default generator* (as 0037 does for u′, v′, w′). Every later

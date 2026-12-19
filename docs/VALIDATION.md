@@ -1720,6 +1720,50 @@ test is not limited by the forward/backward harness's residual. The default
 suite runs it at 20,000 particles (`test_run_meander_displacement_is_the_analytic_ou_one`,
 tolerance 4 standard errors).
 
+*Real meteorology, four nights (task MEANDERFIX).* The nights were chosen by a
+rule fixed before any run, from the meteorology alone: the nights of highest $\sigma_m$
+(5 Jan, highest at Tacolneston, and 22 Jan, highest at Mace Head 10 m, from the
+earlier $\sigma_m$ record), then at least as many others from the fixed list 15,
+27, 9, 21 Jan. The setup is MEANDER's: the smoke configuration, night releases
+02:00–03:00 UTC at MHD 10 m and TAC 185 m, 24 h back, the shipped 0.25° grid, and
+5 members per release. Each night is a pair with the option off and on, using the
+same seed (21) and the new random stream. Members have 100,000 particles per
+release on the GPU (eager). 27 Jan ran on the CPU with 20,000 particles, because
+the GPU budget was spent. Its pair is still paired; it is just noisier.
+
+The cell columns count the 0.25° cells holding at least 0.5% of the release's
+0–40 m footprint, and $d$ is (on − off)/off. The inversion-quantity columns cover
+five quantities: the domain total, a British Isles box, footprint × a 100 km
+Gaussian about London, × a 50 km Gaussian about the receptor, and × a smooth
+random field. For each night they give the largest $|d|$ among the five, and its
+ratio to the particle noise of one production release of 20,000 particles. That
+noise is measured from the members' spread and scaled.
+
+| night | release | receptor cell | cells | rms d beyond noise | beyond 3 s.e. | largest cell | largest inversion-quantity d | / noise |
+|---|---|---|---|---|---|---|---|---|
+| 5 Jan (H) | MHD | −0.01% ± 0.02% | 61 | 0.00% | 3 | +1.24% ± 0.71% | −0.09% (box) | 0.13 |
+| 5 Jan (H) | TAC | +0.42% ± 0.10% | 12 | 1.93% | 9 | +5.93% ± 0.28% | +0.32% (box) | 0.86 |
+| 22 Jan (H) | MHD | +0.01% ± 0.01% | 50 | 0.27% | 3 | −2.51% ± 0.62% | +0.01% | 0.02 |
+| 22 Jan (H) | TAC | +0.07% ± 0.05% | 6 | 0.05% | 0 | −0.20% ± 0.13% | −0.07% (total) | 0.13 |
+| 15 Jan | MHD | +0.02% ± 0.00% | 54 | 0.19% | 3 | −1.14% ± 0.23% | +0.02% | 0.03 |
+| 15 Jan | TAC | −0.00% ± 0.01% | 56 | 0.00% | 1 | −1.34% ± 0.45% | +0.02% | 0.03 |
+| 27 Jan (CPU) | MHD | −0.04% ± 0.02% | 58 | 0.10% | 2 | −2.12% ± 0.81% | −0.02% (total) | 0.05 |
+| 27 Jan (CPU) | TAC | +0.23% ± 0.77% | 37 | 0.00% | 1 | −1.63% ± 0.56% | +0.10% (London) | 0.10 |
+
+What was expected beforehand, and how it came out:
+
+- **Ordinary nights: per-cell changes ≤ 0.3% rms beyond noise, ring sums within 0.2%.** Met.
+- **Nights of high $\sigma_m$: about 2% rms beyond noise, with single cells up to about 6%.**
+  - Met on 5 Jan at TAC: it repeats MEANDER's seed-1 result (+0.49%, 2.00%, +6.18%) with draws that share nothing with it.
+  - Not met on 22 Jan at MHD, which gave 0.27%. That night's $\sigma_m$ (0.29 m s⁻¹) is half of 5 Jan's at TAC (0.57). The winds were strong, so the plume is long and wide compared with $\sigma_m\tau_m$ (*argued*).
+- **Regional sums and smooth-field quantities: change ≤ 0.2%.** Met everywhere except one case: the British Isles box for TAC on 5 Jan, at +0.32% ± 0.04%.
+  - The box's east edge (2° E) is 60 km from Tacolneston, so it cuts the plume as a cell edge does.
+  - The pre-stated threshold for "not small for an inversion" was 0.5% beyond noise. No quantity reached it, and every change is below one production release's particle noise (at most 0.86 of it, and at most 0.13 apart from that box).
+
+Records: `outputs/agents/MEANDERFIX/real/<date>/` (not in git), with
+`run_real_pairs.py --nights DIR ...` for the table and `--summary`, `--cells`,
+`--inversion` for each night's detail.
+
 Reproduce: `run_synthetic.py OUT --case C --sigma S --seed N --n-back 250000
 --members 8 --n-fwd 2000000 --device cuda` and `--table OUT`;
 `run_real_pairs.py OUT --date D --seed N --members 5 --start zero|stationary

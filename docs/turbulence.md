@@ -607,7 +607,21 @@ generators (the turbulent start and the step noise), the stream shares no state
 with the release-time generators, and a run with the option on and the same
 seed's run with it off share every other draw. It works on both execution paths
 (on the compiled one the mark is one more input of the captured step) and in the
-scheme's forward mode. MEANDERFIX_RESULTS
+scheme's forward mode.
+*Measured* (MEANDERFIX):
+- With the option off, the CPU smoke golden is bit-identical and the compiled CUDA
+  one passes (0 cells differing).
+- Through the run path in uniform meteorology, the meander displacement matches
+  the discrete OU variance of the configured start within 0.2% (200,000 particles,
+  s.e. 0.22%), with the option on and off.
+- The corrected forward/backward harness puts every row of the `near` case at
+  σ_m = 0.45 m s⁻¹ at the case's common offset with the option on (−0.84% to
+  −0.86%). With the zero start the axis is +8.3% and the flank −22.8%.
+- On four January 2024 nights the inversion quantities changed by ≤ 0.1%, apart
+  from one regional box at +0.3%. Every change is below the particle noise of a
+  production release.
+
+The tables are in VALIDATION.md §3.
 
 Meander is **off by default** in code so existing baselines stay bit-identical,
 and **on** in every shipped example config.

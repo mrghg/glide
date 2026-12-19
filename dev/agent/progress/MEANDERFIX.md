@@ -130,3 +130,9 @@
   release-width change reproduced from its records by me. Sub-agent GPU 18.0 min. Merged its
   branch (conflict in `backward_run` resolved: both the config key and the release spread).
   After the merge: reciprocity_meander/hx/pulse + meander_start 33 passed, 2 skipped (slow tier).
+- 15:39 27 Jan pair (CPU, 20,000/release, 33 min per run, 10 GB RSS) done: nothing beyond noise
+  (MHD 0.10%, TAC 0.00% rms beyond noise; inversion quantities ≤ 0.10%).
+  Four-night table and expectation check in VALIDATION.md ("Real meteorology, four nights");
+  two expectations missed (22 Jan MHD 0.27% not ~2%; 5 Jan TAC box +0.32% > 0.2%, < 0.5%).
+- 15:45 residual_table.py folded into `residual_study.py table` (output identical, checked).
+  0040, turbulence.md §7 filled.
