@@ -93,6 +93,22 @@ class SimulationConfig(_Frozen):
             "without a seed."
         ),
     )
+    # The order of the mean-wind advection and the turbulence step within an outer step
+    # (task SPLITORDER; proposed decision 0044, docs/physics.md §6). Off by default;
+    # whether to change it is the human's decision.
+    step_splitting: Literal["advect_first", "turbulence_first", "symmetric"] = Field(
+        "advect_first",
+        description=(
+            "Order of the mean-wind advection and the turbulence step within each outer "
+            "step (task SPLITORDER, decision 0044, proposed). 'advect_first' (default, "
+            "unchanged): advect with the wind at the height the particle starts the step "
+            "at, then the turbulence step. 'turbulence_first': the turbulence step, then "
+            "advect with the wind at the height it ends at (the time reverse of the "
+            "default). 'symmetric': half the advection, the turbulence step, the other "
+            "half (Strang splitting: second order in the step where the default is first "
+            "order under vertical wind shear; two RK2 advections per step)."
+        ),
+    )
 
     @field_validator("start_time", mode="before")
     @classmethod

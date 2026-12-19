@@ -68,6 +68,7 @@ from lpdm.phase_timers import make_phase_timer
 from lpdm.release_generator import generate_batch_particles, subset_particle_counts
 from lpdm.runtime import DEVICE
 from lpdm.turbulence import TurbulenceScheme, get_scheme, list_schemes
+from lpdm.turbulence.base import advection_legs
 from lpdm.turbulence.hanna import SURFACE_LAYER_OVERRIDE_WARNING
 from lpdm.vertical_grid import default_agl_levels
 
@@ -1707,6 +1708,9 @@ def _scheme_kwargs(cfg: RunConfig) -> dict[str, object]:
         "surface_layer_override": cfg.turbulence.surface_layer_override,
         "horizontal_frame": cfg.turbulence.horizontal_frame,
         "drift_displacement": cfg.turbulence.drift_displacement,
+        # The static path folds the advection into the scheme's step, so the scheme
+        # needs the order too (task SPLITORDER); the runtime applies it otherwise.
+        "step_splitting": cfg.simulation.step_splitting,
         "blh_min_m": cfg.turbulence.boundary_layer_depth_min_m,
         "blh_max_m": cfg.turbulence.boundary_layer_depth_max_m,
     }
@@ -2176,6 +2180,9 @@ def _run(
     # CPU). Auto: static on CUDA, dynamic elsewhere; `GLIDE_STATIC_SUBSTEPS`
     # overrides (used to exercise the static path on CPU in tests).
     use_static = use_static_step_path(device)
+    # Order of the advection and the turbulence step (task SPLITORDER; default
+    # "advect_first", the code path as before).
+    step_splitting = sim.step_splitting
     # Dry-air density at each counted particle (decision 0022), or None for
     # plain residence seconds.
     particle_density: ParticleDryAirDensity | None = None
@@ -2589,15 +2596,22 @@ def _run(
                         )
                     pending_half = _HalfStep(active_mask, elapsed_s + half_s, half_s)
                     pending_window = met_window
-                if not scheme.step_includes_advection(engine):
+                # The runtime's own advection legs (none when the scheme folds them in):
+                # before the turbulence step and, with `simulation.step_splitting`, after.
+                legs_before, legs_after = (
+                    ((), ())
+                    if scheme.step_includes_advection(engine)
+                    else advection_legs(step_splitting, t_cursor, delta_s)
+                )
+                for leg_upper, leg_s in legs_before:
                     with phase_timer.phase("advect"):
                         advected_full = _advect_active_particles(
                             engine,
                             device,
                             particles,
                             met_window,
-                            t_cursor,
-                            delta_s,
+                            leg_upper,
+                            leg_s,
                             particles.dtype,
                             wind_mean_cache=wind_mean_cache,
                         )[0]
@@ -2612,6 +2626,19 @@ def _run(
                         active_mask=active_mask,
                         engine=engine,
                     )
+                for leg_upper, leg_s in legs_after:
+                    with phase_timer.phase("advect"):
+                        advected_full = _advect_active_particles(
+                            engine,
+                            device,
+                            particles,
+                            met_window,
+                            leg_upper,
+                            leg_s,
+                            particles.dtype,
+                            wind_mean_cache=wind_mean_cache,
+                        )[0]
+                        particles = torch.where(active_mask.unsqueeze(1), advected_full, particles)
                 # Convection: once per met bracket (Emanuel matrix is constant in a window).
                 bracket_start = met_window.metadata.time_start
                 if bracket_start != last_convection_bracket_start:
@@ -2691,18 +2718,46 @@ def _run(
                             )
                         pending_half = _HalfStep(active_mask, elapsed_s + half_s, half_s)
                         pending_window = met_window
-                    with phase_timer.phase("advect"):
-                        advected_active, t_alpha, wind_mean = _advect_active_particles(
-                            engine,
-                            device,
-                            active_particles,
-                            met_window,
-                            t_cursor,
-                            delta_s,
-                            particles.dtype,
-                            wind_mean_cache=wind_mean_cache,
-                        )
-                        particles[active_mask] = advected_active
+                    if step_splitting == "advect_first":
+                        with phase_timer.phase("advect"):
+                            advected_active, t_alpha, wind_mean = _advect_active_particles(
+                                engine,
+                                device,
+                                active_particles,
+                                met_window,
+                                t_cursor,
+                                delta_s,
+                                particles.dtype,
+                                wind_mean_cache=wind_mean_cache,
+                            )
+                            particles[active_mask] = advected_active
+                        legs_after = ()
+                    else:
+                        # `simulation.step_splitting` (task SPLITORDER): the turbulence
+                        # step and the surface fields still take the step's midpoint weight.
+                        with phase_timer.phase("wind_mean"):
+                            t_alpha, wind_mean = _advection_alpha_wind_mean(
+                                met_window,
+                                t_cursor,
+                                delta_s,
+                                device,
+                                particles.dtype,
+                                wind_mean_cache,
+                            )
+                        legs_before, legs_after = advection_legs(step_splitting, t_cursor, delta_s)
+                        advected_active = None
+                        for leg_upper, leg_s in legs_before:
+                            with phase_timer.phase("advect"):
+                                particles[active_mask] = _advect_active_particles(
+                                    engine,
+                                    device,
+                                    particles[active_mask],
+                                    met_window,
+                                    leg_upper,
+                                    leg_s,
+                                    particles.dtype,
+                                    wind_mean_cache=wind_mean_cache,
+                                )[0]
 
                     with phase_timer.phase("step"):
                         particles, turbulence_state = scheme.step(
@@ -2714,6 +2769,18 @@ def _run(
                             active_mask=active_mask,
                             engine=engine,
                         )
+                    for leg_upper, leg_s in legs_after:
+                        with phase_timer.phase("advect"):
+                            particles[active_mask] = _advect_active_particles(
+                                engine,
+                                device,
+                                particles[active_mask],
+                                met_window,
+                                leg_upper,
+                                leg_s,
+                                particles.dtype,
+                                wind_mean_cache=wind_mean_cache,
+                            )[0]
 
                     # Deep convection - fired ONCE per met-update interval (when the
                     # cursor crosses into a new hourly bracket), not per timestep.

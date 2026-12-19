@@ -13,6 +13,7 @@ math.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from datetime import datetime, timedelta
 from typing import ClassVar, TypeAlias
 
 import torch
@@ -21,6 +22,36 @@ from lpdm.gpu_engine import GPUEngine
 from lpdm.met_reader import HourlyMetTensors
 
 TurbulenceState: TypeAlias = dict[str, torch.Tensor]
+
+# The order of the mean-wind advection and the turbulence step within one outer step
+# (`simulation.step_splitting`, task SPLITORDER; proposed decision 0044, docs/physics.md
+# §6). "advect_first" (default, GLIDE's behaviour): advect with the wind at the height
+# the particle starts the step at, then the turbulence step. "turbulence_first": the
+# turbulence step, then advect with the wind at the height it ends at (the exact time
+# reverse of "advect_first"). "symmetric": half the advection, the turbulence step, the
+# other half (Strang splitting; its own time reverse).
+STEP_SPLITTINGS = ("advect_first", "turbulence_first", "symmetric")
+STEP_SPLITTING_DEFAULT = "advect_first"
+
+
+def advection_legs(
+    step_splitting: str, t_cursor: datetime, delta_s: float
+) -> tuple[tuple[tuple[datetime, float], ...], tuple[tuple[datetime, float], ...]]:
+    """The advection legs of one backward step ``(t_cursor - delta_s, t_cursor]``, as
+    ``(before, after)``: the legs run before and after the turbulence step, each
+    ``(upper time, seconds)`` for ``main._advect_active_particles``, whose RK2 takes
+    the wind at the leg's own midpoint time. "symmetric" gives two half legs
+    (midpoints ``t_cursor - delta_s/4`` and ``t_cursor - 3 delta_s/4``); the others
+    one whole leg (midpoint ``t_cursor - delta_s/2``)."""
+
+    if step_splitting == "advect_first":
+        return ((t_cursor, delta_s),), ()
+    if step_splitting == "turbulence_first":
+        return (), ((t_cursor, delta_s),)
+    if step_splitting == "symmetric":
+        half = 0.5 * delta_s
+        return ((t_cursor, half),), ((t_cursor - timedelta(seconds=half), half),)
+    raise ValueError(f"step_splitting must be one of {STEP_SPLITTINGS}, got {step_splitting!r}")
 
 
 class TurbulenceScheme(ABC):

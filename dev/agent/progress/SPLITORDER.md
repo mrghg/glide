@@ -1,0 +1,78 @@
+# SPLITORDER — the order of advection and turbulence within a step
+
+Exploratory task, NOT in the human's pre-approved list; nothing merges without him.
+Branch `agent/SPLITORDER` from origin/main e14c6f2. Draft PR only.
+Started 2026-12-19 23:16 UTC (`date -u`). Deadline for the final report: **2026-12-20 05:16 UTC**;
+draft PR by 01:16 UTC. Limits: 12 CPU threads, 25 GB, 2 GPU-hours (holds < 25 min, logged).
+Decision number: 0043 is taken by ALLON (PR #113), so this takes **0044** (proposed).
+
+## Code reading (question 1; read 23:20–23:40 UTC)
+
+Per outer step (backward, `t_cursor` → `t_cursor − Δt`), on every path today:
+1. node deposit (trapezoid, decision 0029) at the step's upper node, before anything moves;
+2. RK2 advection with U at the particle's starting (x, y, z); both stages at the step's
+   midpoint time; the probe moves z by the resolved w only (turbulent z is not in it);
+3. turbulence step at the ADVECTED column (h, u*, σ, wind axes read at the advected x, y),
+   n sub-steps of OU + displacement + interface + reflection; meander at the outer dt;
+4. convection (first step of each met bracket); 5. `endpoint` deposit (non-default) /
+   escape check.
+Dynamic CPU path: 2 in `main._run`, 3 in `HannaScheme.step`. Static path: 2+3 in
+`HannaScheme._step_core` (one compiled graph). Forward harness (`tests/test_reciprocity.py`
+`run_particles`): 2 (wind-negated window) then 3 with `_forward_in_time`: the SAME order.
+So time (midpoint) is symmetric under reversal; the height of the advection wind and the
+column of the turbulence step are not: each direction uses the start height for U and the
+end column for turbulence, in its own direction of integration.
+
+## Derivation (before any run)
+
+U depending on z only (horizontally uniform, steady): backward node-n position under
+advect-first (AV) is x0 − Δt Σ_{j<n} U(z_j) (left sum), turbulence-first (TF) the right sum,
+the continuous path (to O(Δt²) per step, trapezoid) the mean of the two. Telescoping:
+x_AV − x_exact = +(Δt/2)[U(z_n) − U(z_0)] (downwind of exact, i.e. short of the upwind
+travel, when the particle has risen into faster wind), x_TF − x_exact = −(Δt/2)[...] exactly
+opposite. A boundary term: it does not grow with time; per node it depends only on the
+current and the release height. Neither order is more accurate; both are first order with
+opposite signs. Symmetric (half advection, turbulence, half advection; Strang) is the
+trapezoid: O(Δt²). With U(x, z, t) the same holds at leading order (the horizontal variation
+is handled by RK2 inside each leg). Turbulence column: AV reads it at the step's backward
+end, TF at its start, symmetric at the midpoint (first, first, second order). Cost of
+symmetric: two RK2 legs = 4 wind evaluations (8 grid_samples of the two met times) per step
+against 2 (4); TF costs nothing extra.
+
+Forward run of the reciprocity test under AV: forward displacement error −(Δt/2)(U_end −
+U_start) in its own direction, so b/f displacement difference Δt[U(z_S) − U(z_R)], as the
+reviewer found; backward AV is the exact mirror of forward TF (and TF of AV, symmetric of
+symmetric).
+
+## Expectations, written before any run (question 2)
+
+(a) Reciprocity (half kick on, as the review; surface receptors; rows h/10, columns 3 km).
+- bwd AV / fwd AV (today): the reviewer's pattern (convective rows 7–12 near +11%, far −3%).
+- bwd AV / fwd TF and bwd TF / fwd AV (mirrors): flat within noise; fwd TF equals the
+  reviewer's `cf_VA` maps bit for bit.
+- bwd TF / fwd TF: the pattern reversed, same size: rows 7–12 near ≈ −7%, far ≈ +2.4%
+  (convective); k = 0–1 ≈ −0.7%, k = 10–12 ≈ +2%; agreement ≈ AV/AV's.
+- bwd sym / fwd sym: flat, agreement ≈ the mirrors' (0.93).
+- The stable low-row far deficit (rows 0–2, k = 10–12, −3% with the mirror): NOT splitting;
+  predicted to remain in every mirrored pair and in sym/sym.
+- At 30 s: AV/AV pattern about halves row by row; mirrors and sym/sym stay flat.
+- Sums unchanged by the arrangement (columns exchange material).
+Counts against: TF/TF not reversed; sym/sym keeping > 1/4 of the AV/AV pattern; mirrors
+not flat; sums moved by more than their noise.
+
+(b) Real footprints (Jan 2024; MHD 10 m 13 UTC, TAC 185 m 13 UTC and 06 UTC 17 Jan, one more
+stable night; 16 members paired; arrangement minus today).
+- 0–40 m total: |Δ| < 0.2% everywhere (no first-order mechanism moves the total).
+- Along-wind: the shift is (Δt/2)ΔU between the counted (0–40 m) and the release height:
+  MHD 10 m ≈ 0 (both near the ground); TAC 185 m: TF − AV ≈ −Δt(U_185 − U_sfc) ≈ 100–350 m
+  toward the receptor (night larger); symmetric half of it. First moment of the 0–40 m
+  footprint: ≤ 0.1% relative; near/far split ≤ 0.1 percentage point.
+- Per-cell rms relative change over the 90% cells: systematic part ≲ 0.5%, the rest noise.
+- At 30 s the AV − symmetric differences halve.
+- So: immaterial against the 1% tolerance on the ~25 km output grid. Counts against: a
+  resolved (> 3 s.e.) change > 0.5% in the 0–40 m total or first moment.
+
+## Status
+
+- [ ] option on every path, tests, PR   - [ ] reciprocity runs   - [ ] real-met runs
+- [ ] docs page, decision 0044, physics.md entry   - [ ] full CPU suite, golden comparison
