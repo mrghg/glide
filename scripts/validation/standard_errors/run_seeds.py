@@ -90,7 +90,9 @@ def main(argv: list[str] | None = None) -> int:
         seed = int(seed)
         if night == "a5":
             name = f"realmet_L{n}_dt060_n032_p20000x16_h12_cuda_s{seed}_a5dev"
-            cost = 10 * int(n)  # grids: the 240-level run first
+            # grids: keep the command-line order (240, 40, 240, 40), so a 240-level run (about
+            # 10 GB of host memory) runs beside a 40-level one, not beside another 240
+            cost = 1_000_000 - len(todo)
         else:
             n = int(n)
             name = record_name(night, n, seed, a.tag)
@@ -109,7 +111,13 @@ def main(argv: list[str] | None = None) -> int:
     rc_all = 0
     while todo or running:
         while todo and len(running) < a.slots:
-            night, n, seed, name, _ = todo.pop(0)
+            # at most one fine-grid run at once (about 10 GB of host memory each)
+            fine = any("_L240_" in r[0] or "_L160_" in r[0] for r in running)
+            pick = next((i for i, t in enumerate(todo)
+                         if not (fine and t[0] == "a5" and int(t[1]) >= 160)), None)  # fmt: skip
+            if pick is None:
+                break
+            night, n, seed, name, _ = todo.pop(pick)
             if night == "a5":
                 cmd = [sys.executable, str(HERE / "realmet_on_device.py"), str(a.out),
                        "--levels", str(n), "--n-substeps", "32", "--hours", "12",
