@@ -50,7 +50,8 @@ flags change signs, not draws (A).
 3. *Consecutive seeds share streams (M, test).* Release i of the run with seed
    s is the same stream as release 0, and the default CPU generator, of the run
    with seed s + i. Ensembles of multi-release runs on consecutive seeds
-   therefore share release times between members. The first batch's random
+   therefore share release times between members, on CPU and CUDA alike (the
+   release draws are made on the CPU). On the CPU the first batch's random
    start of run s + i also reuses run s's release-i uniforms. Single-release
    ensembles are not affected.
 4. *Only the low 32 bits of a CPU seed count (M).* `manual_seed(s)` and
@@ -110,7 +111,22 @@ With the option off, the CPU smoke golden output is bit-identical to `main`
   `tests/test_rng_streams.py` asserts both sides at n = 1024: legacy coupling
   present, independent within 4 SE of zero.
 - *Footprints equivalent (M), synthetic.* RESULTS-SYNTH
-- *Footprints equivalent (M), January 2024 smoke.* RESULTS-SMOKE
+- *Footprints equivalent (M), January 2024 smoke.* The shipped smoke physics
+  (Hanna, meander, Emanuel convection, 60 s step) at Mace Head 10 m,
+  2024-01-01 00 UTC, but 12 h back (not 1 day, for time) and 2,000 particles.
+  Seeds 6001–6030, both schemes, paired by seed. Pre-registered rule: |z| < 3
+  for every functional. All six |z| ≤ 1.01:
+  - 0–40 m total +0.16% ± 0.39%;
+  - 40–1000 m total +0.15% ± 0.25%;
+  - 1000–5000 m total −0.27% ± 0.38%;
+  - the near-field (within 2°) 0–40 m total +0.44% ± 0.52%;
+  - centroids within 0.013° (lon) and 0.003° (lat).
+
+  The smallest differences detectable at 80% power are 1.3%, 0.85%, 1.3% and
+  1.8% of the means. Per cell (105 cells of the 0–40 m layer): no cell at
+  |t| > 3.66, and the global sign-flip test gives Q = 1.31, p = 0.07
+  (`ens_smoke_analysis.txt`, `ens_smoke_arms.txt`). One receptor and one date:
+  this covers a winter night release at a coastal site, nothing more.
 - *Did the old coupling bias the ordinary footprint?* RESULTS-BIAS
 - *A7 subset standard error at K = 10.* RESULTS-A7
 

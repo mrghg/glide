@@ -26,13 +26,17 @@ With K - 1 degrees of freedom, (L - E L) / SE follows Student's t with K - 1
 degrees of freedom when the Lhat_k are close to normal (each sums n_k
 particles), which gives the interval of `linear_functional_noise`.
 
-**When the assumption fails.** (1) On a seeded CPU run the first release's
-particles j and j + 8 share random numbers (release time and starting velocity;
-`lpdm.release_generator.subset_indices`, review S1, pre-existing). With K = 2,
-4 or 8 each such pair stays in one subset and the subsets remain independent;
-with other K they are weakly correlated, which would bias SE low (not detected
-at 30 runs; argued small). Other releases and CUDA runs are not affected
-(argued). (2) The t interval assumes close-to-normal subset estimates. With few
+**When the assumption fails.** (1) On a seeded CPU run with
+``simulation.rng_streams: legacy`` (the default) the first release's particles j
+and j + 8 share random numbers (release time and starting velocity;
+`lpdm.release_generator.subset_indices`, review S1 of A7, decision 0039). With
+K = 2, 4 or 8 each such pair stays in one subset and the subsets remain
+independent. With other K and pair correlation rho, E[SE^2] / Var(L) =
+(1 - rho / (K - 1)) / (1 + rho) (derived). Measured in a synthetic case built
+to make release time matter (task RNGSTREAM, 80 seeds), rho = -0.014 +- 0.005
+for an x-weighted sum and consistent with zero otherwise: about 1% on SE at
+K = 10. CUDA runs are not affected (measured), and with
+``rng_streams: independent`` the coupling is gone (measured). (2) The t interval assumes close-to-normal subset estimates. With few
 particles in a subset reaching a quantity, or very skewed contributions (a
 single cell, a short time bin), it undercovers: for exponential per-particle
 values and n_k <= 26 the measured coverage of a 95% interval was 94.1-94.7%

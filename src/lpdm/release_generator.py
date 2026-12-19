@@ -262,20 +262,15 @@ def subset_indices(n_particles: int, n_subsets: int) -> torch.Tensor:
     Independence of the subsets. Each particle's release time (and height for
     ``kind: samples``) and its turbulence and convection noise are drawn per
     particle, and no draw is paired or stratified by index, so the subsets would
-    be independent but for one pre-existing coupling (review S1 of A7): on a
-    seeded CPU run the first release's generator is seeded with the run seed,
-    as is torch's default CPU generator, so both produce the same uniforms. The
-    first normal draws from the default generator (Hanna's random start, once
-    per batch; argued: the placeholder's first step noise) then reuse the
-    release-time uniforms, and torch's CPU ``randn`` pairs element j with j + 8
-    in blocks of 16 (Box-Muller): the release times and starting velocities of
-    particles j and j + 8 of the first release depend on the same two uniforms.
-    With K = 2, 4 or 8 each such pair is in one subset and the subsets stay
-    independent; with any other K the pair is split and the subsets are weakly
-    correlated (not detected at 30 runs, K = 3 and 10; argued small, as the
-    starting velocity is forgotten within T_L). Other releases (seeded seed +
-    index) and CUDA runs (noise from the device generator) are not affected
-    (argued).
+    be independent but for one pre-existing coupling (review S1 of A7, decision
+    0039): on a seeded CPU run with ``rng_streams="legacy"`` the first release's
+    generator and torch's default CPU generator are the same stream, Hanna's
+    random start reuses the release-time (and ``samples`` height) uniforms, and
+    torch's CPU ``randn`` pairs element j with j + 8 in blocks of 16
+    (Box-Muller). With K = 2, 4 or 8 each such pair is in one subset and the
+    subsets stay independent; with other K the pair is split (measured effect on
+    the K = 10 standard error about 1%, task RNGSTREAM). CUDA runs and
+    ``rng_streams="independent"`` are not affected (measured).
     """
 
     if n_subsets < 1:

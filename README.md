@@ -308,15 +308,19 @@ standard error itself uncertain by about 24% (one standard deviation,
 sqrt(1 / (2 (K - 1)))); K = 20, about 16%.
 
 Limits of the standard error. (1) It assumes independent particles. On a seeded
-CPU run the first release's particles j and j + 8 share random numbers: the
-release generator and torch's default generator get the same seed, and the
-starting turbulent velocities reuse the uniforms that set the release times
-(pre-existing; review S1 of A7). With K = 2, 4 or 8 each such pair is in one
-subset and the subsets stay independent; with other K the subsets are weakly
-correlated, which would bias the standard error low. The effect was not detected
-in 30 runs at K = 3 or 10 (Hanna scheme) and is argued small, as the starting
-velocity is forgotten within the Lagrangian time scale; CUDA runs and the other
-releases are argued not to be affected. Choose K = 8 on CPU until this is fixed.
+CPU run with `simulation.rng_streams: legacy` (the default) the first release's
+particles j and j + 8 share random numbers: the starting turbulent velocities
+reuse the uniforms that set the release times (pre-existing; review S1 of A7;
+[decision 0039](dev/decisions/0039-independent-release-streams.md)). With K = 2,
+4 or 8 each such pair is in one subset and the subsets stay independent; with
+other K they are correlated. Measured (task RNGSTREAM, a synthetic case built to
+make release time matter, 80 seeds): the correlation of the pair's contributions
+is about -0.014 ± 0.005 for an x-weighted sum and consistent with zero for the
+others, which changes the K = 10 standard error by about 1% (at most 1.5% at
+three standard errors). CUDA runs are not
+affected (measured). With `rng_streams: independent` the coupling is gone
+(measured), so any K is fine; under `legacy` on CPU, K = 8 avoids even the small
+effect.
 (2) The t interval assumes close-to-normal subset estimates; it undercovers for
 quantities that few particles per subset reach or that are dominated by a few
 large contributions (a single cell, a short time bin), and a cell no particle
