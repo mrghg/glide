@@ -131,3 +131,9 @@ seed at 240 levels on 17 Jan, 25 and 29 Jan production and option on, convection
 25 and 29 Jan, and the second seed at 240 levels on 15 Jan (15 Jan keeps a 40-level
 second seed: unpaired level and paired option-vs-production checks). Queue
 `logs/driver4.sh`.
+
+**Revised at 22:50 UTC** (lock waits of 15–25 min per hold). Before any 240-level run of
+25 January, its pair moves ahead of the 240-level second seed. The second seed on two
+cases is kept at 40 levels: 17 January (done) and 15 January (option on, in the 25 January
+40-level hold). It is an unpaired check of each run's level against the member SEs. The
+240-level seed check on 17 January follows if the lock allows. Queue `logs/driver5.sh`.

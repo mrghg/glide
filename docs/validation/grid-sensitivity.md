@@ -717,6 +717,23 @@ python $G/run_grid.py sweep $C/records $C/logs convfix:40 convfix:240 convfix:16
 python $G/run_grid.py OUT --variant closure --case jan19 --levels 40 --prefetch --own-cache DIR  # met, CPU
 python $G/run_grid.py sweep $C/records $C/logs --case jan19 --own-cache DIR closure:40 convfix:40 closure:240 convfix:240
 python $G/analysis.py convfix-tables --records $C/records --out-json $C/tables.json --out-md $C/tables.md
+# Task CONVDAYS (§7); $D = $GLIDE_AGENT_OUTPUTS/CONVDAYS, DIR = a met cache of your own:
+python $G/analysis.py pick-days $D/offline/pick_days.json
+python $G/run_grid.py OUT --variant closure --case jan15 --levels 40 --prefetch --own-cache DIR  # met, CPU; also
+#   --levels 240, and --case jan18, jan25, jan29 (a 240-level prefetch needs up to 33 GB of host memory)
+# GPU; jobs joined by + share one hold (40 levels only); @case and %seed per job:
+python $G/run_grid.py sweep $D/records $D/logs --own-cache DIR --seed 1042 --threads 3 closure:40+convfix:40
+python $G/run_grid.py sweep $D/records $D/logs --own-cache DIR --seed 1042 convfix:240
+python $G/run_grid.py sweep $D/records $D/logs --own-cache DIR --threads 2 \
+    closure:40@jan15+convfix:40@jan15+noconv:40@jan15 closure:40@jan18+convfix:40@jan18+noconv:40@jan18 \
+    convfix:40@jan15%1042+closure:40@jan15%1042+closure:40@jan25 convfix:40@jan25+closure:40@jan29+convfix:40@jan29
+python $G/run_grid.py sweep $D/records $D/logs --own-cache DIR closure:240@jan15 convfix:240@jan15 \
+    closure:240@jan18 convfix:240@jan18 closure:240@jan25 convfix:240@jan25 noconv:240@jan15 noconv:240@jan18 \
+    closure:240@jan29 convfix:240@jan29
+python $G/analysis.py ventilation $D/offline/ventilation.json --days 17,19,15,18,25,29 --max-columns 40 \
+    --cache-dirs /scratch/u6za/chxmr.u6za/glide-A5-metcache,DIR,/scratch/u6za/chxmr.u6za/CONVFIX/metcache
+python $G/analysis.py convdays-tables --ventilation $D/offline/ventilation.json \
+    --out-json $D/tables.json --out-md $D/tables.md
 ```
 
 The `cellconv` runs (placement only) need task A5A-GRID's private switch, which
