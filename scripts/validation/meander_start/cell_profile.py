@@ -19,7 +19,10 @@ horizontal turbulence is weak the cell edges then alias against those positions
 (docs/physics.md, "Known limitations": single crossings). A horizontal velocity
 that differs from particle to particle from the first step (a stationary meander
 of a few tenths of a m/s) removes the pattern; the zero start does not until the
-meander has grown. This script shows which columns that moves footprint between.
+meander has grown. This script shows which columns that moves footprint between. It
+keeps production's point release (``release_width_m=0``); ``run_synthetic.py`` spreads
+the releases over the forward's 600 m receptor segment, which removes the pattern from
+the forward/backward comparison (task MEANDERFIX).
 """
 
 from __future__ import annotations
@@ -48,7 +51,7 @@ def run(args: argparse.Namespace) -> int:
     store = mnd.backward_run(
         case, out / f"run_{name}", sigma_m=args.sigma, start=args.start,
         n_particles=args.n_back, n_members=args.members, seed=args.seed,
-        n_substeps=args.n_substeps, device=args.device,
+        n_substeps=args.n_substeps, device=args.device, release_width_m=0.0,
     )  # fmt: skip
     ds = xr.open_zarr(store)
     fp = ds["footprint"].isel(z_bin=0).transpose("release", "time_ago", "latitude", "longitude")

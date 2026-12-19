@@ -34,6 +34,20 @@ through the production step in forward mode).
   ``flank``, the rows either side (1.38–4.15 km from the axis, both sides
   summed), beside ``wide`` (±29 km). The output grid is shifted by half a cell
   in latitude from HXREC's so that the receptor is at a cell centre.
+- The two directions are made to estimate the same thing (task MEANDERFIX). (i)
+  The forward step reads h after its advection, at the step's end; the backward
+  step, also after its advection, at the step's start in forward time. Unshifted,
+  the forward plume meets the change in h of ``near`` and ``low`` U·Δt = 300 m
+  early, which widens it across the wind and moved 1–4% between the rows and the
+  wide source (measured). ``forward_rows`` therefore reads h U·Δt upwind of the
+  particle, as HXREC's slow test does (``column_shift``). (ii) A point release in
+  a steady uniform wind puts every backward particle near a multiple of U·Δt from
+  the receptor at each step boundary, and where the turbulence is weak the cell
+  edges alias against those positions (``cell_profile.py``; up to 2% on
+  ``stable_low``'s downwind band). The receptor is a segment of 2·U·Δt along the
+  wind (``SEGMENT_M``): the forward box, and the backward releases spread
+  uniformly over it (``release_along_wind``), which removes the lattice and makes
+  the two estimate the same segment mean.
 - Cases (``CASES``): ``near``, HXREC's near case (inlet 650–750 m, h 400 → 1,000 m
   along the wind, unstable); ``low``, the same met with the inlet at 5–15 m;
   ``stable_low``, a 5–15 m inlet in a horizontally uniform stable layer
@@ -63,6 +77,7 @@ from test_reciprocity_hx import (
     ForwardResult,
     HxCase,
     Patch,
+    column_shift,
     hx_windows,
     predict_steady,
 )
@@ -74,8 +89,11 @@ from lpdm.main import _advect_active_particles, _run, _scheme_kwargs
 from lpdm.turbulence import HannaScheme, get_scheme
 
 # The footprint grid of HXREC moved half a cell (0.0125°) in latitude: the receptor's
-# latitude is a cell centre, so one row of cells is centred on the plume axis.
-_GRID = {"lat_bounds": (44.6875, 45.3125)}
+# latitude is a cell centre, so one row of cells is centred on the plume axis. The
+# receptor is a segment 2·U·Δt (600 m) long along the wind in both directions (the
+# forward box, and the backward releases spread over it: ``release_along_wind``).
+SEGMENT_M = 2 * HX.wind_m_s * HX.dt_s
+_GRID = {"lat_bounds": (44.6875, 45.3125), "box_m": SEGMENT_M}
 MND_NEAR = replace(HX, **_GRID)
 MND_LOW = replace(MND_NEAR, receptor_z=(5.0, 15.0))
 MND_STABLE_LOW = replace(MND_LOW, h_mid=200.0, h_amp=0.0, ustar=0.2, shf=-20.0)
@@ -171,14 +189,58 @@ def meander_start(start: str, seen: dict | None = None):
         seen.pop("active", None)
 
 
+@contextlib.contextmanager
+def release_along_wind(width_m: float):
+    """Within the block every backward release's particles are spread uniformly in
+    longitude over ``width_m`` metres centred on the release point (a receptor
+    segment along the wind, the forward box's), from a generator seeded by the
+    release's own seed, so a run is still set by its seed. ``width_m = 0`` is the
+    point release of production."""
+
+    if width_m == 0.0:
+        yield
+        return
+    import lpdm.main as lpdm_main
+
+    original = lpdm_main.generate_batch_particles
+
+    def spread(batch, **kw):
+        pb = original(batch, **kw)
+        start = 0
+        for rel in batch.releases:
+            n = rel.n_particles
+            gen = torch.Generator().manual_seed(7_919 * int(rel.seed or 0) + 17)
+            off = (torch.rand(n, generator=gen, dtype=torch.float64) - 0.5) * width_m
+            pb.particles[start : start + n, 0] += (off / M_PER_DEG_LON).to(pb.particles)
+            start += n
+        assert start == pb.particles.shape[0]
+        return pb
+
+    lpdm_main.generate_batch_particles = spread
+    try:
+        yield
+    finally:
+        lpdm_main.generate_batch_particles = original
+
+
 def backward_run(
-    case: HxCase, out: Path, *, sigma_m: float, start: str, seen: dict | None = None, **kw
+    case: HxCase,
+    out: Path,
+    *,
+    sigma_m: float,
+    start: str,
+    seen: dict | None = None,
+    release_width_m: float | None = None,
+    **kw,
 ) -> Path:
     """GLIDE backward through ``lpdm.main._run`` with the prescribed σ_m and the
-    given meander start; returns the footprint store."""
+    given meander start; returns the footprint store. The releases are spread
+    along the wind over ``release_width_m`` (``release_along_wind``; default the
+    forward box, ``case.box_m``; 0 is production's point release)."""
 
+    width = case.box_m if release_width_m is None else release_width_m
     cfg = pulse_config(case, str(out), **kw)  # type: ignore[arg-type]
-    with prescribed_meander(sigma_m), meander_start(start, seen):
+    with prescribed_meander(sigma_m), meander_start(start, seen), release_along_wind(width):
         meta = _run(cfg, reader=WindowReader(hx_windows(case)))
     assert meta["runtime"]["status"] == "completed"
     return out / "footprints.zarr"
@@ -223,13 +285,24 @@ def forward_rows(
     device: str = "cpu",
     chunk: int | None = None,
     meander_from_rest: bool = False,
+    column_shift_m: float | None = None,
 ) -> dict[str, ForwardResult]:
     """The steady enhancement at the receptor from a constant flux over each row
     of ``band`` (``test_reciprocity_hx.forward_steady`` with the meander: σ_m
     prescribed, the meander velocities started from N(0, σ_m²), and the cross-wind
     start integrated per row). One set of particles serves every row, so the rows'
     estimates are correlated. ``meander_from_rest`` starts the forward meander at
-    zero instead (a diagnostic: emission at rest, not the reference)."""
+    zero instead (a diagnostic: emission at rest, not the reference).
+
+    ``column_shift_m`` moves the forward step's read of h (``column_shift``). The
+    default, −U·Δt, reads the column where the backward step reads it: a step reads
+    it after its advection, which forward in time is the step's end and backward its
+    start, U·Δt (300 m) apart. Without the shift the forward plume sees the change
+    in h 300 m early, which in ``near`` and ``low`` moves 1–3% between the rows and
+    the wide source (task MEANDERFIX, docs/VALIDATION.md). 0 is the unshifted read."""
+
+    if column_shift_m is None:
+        column_shift_m = -case.wind_m_s * case.dt_s
 
     if chunk is not None and chunk < n_particles:
         parts = []
@@ -237,7 +310,8 @@ def forward_rows(
             n = min(chunk, n_particles - first)
             parts.append(forward_rows(case, band, sigma_m=sigma_m, n_particles=n,
                                       n_substeps=n_substeps, seed=seed * 1000 + i, device=device,
-                                      meander_from_rest=meander_from_rest))  # fmt: skip
+                                      meander_from_rest=meander_from_rest,
+                                      column_shift_m=column_shift_m))  # fmt: skip
         return {r: ForwardResult(np.concatenate([p[r].a for p in parts]), parts[0][r].n_steps,
                                  case.box_m) for r in ROWS}  # fmt: skip
 
@@ -270,7 +344,8 @@ def forward_rows(
     state = scheme.initialize_state(n_particles, device=dev, dtype=torch.float32)
     assert "meander_unstarted" not in state
     t_cursor = T0 + timedelta(seconds=1800.0 + 0.5 * dt)  # mid-window; the met is steady
-    sig = eulerian_sigmas(scheme, window, particles[:, :3], engine, t_alpha=0.5)
+    with column_shift(column_shift_m):
+        sig = eulerian_sigmas(scheme, window, particles[:, :3], engine, t_alpha=0.5)
     g = torch.randn(n_particles, 5, generator=gen).to(dev)
     state["u_prime"] = sig[:, 0] * g[:, 0]
     state["v_prime"] = sig[:, 1] * g[:, 1]
@@ -288,7 +363,7 @@ def forward_rows(
     acc = {r: torch.zeros(n_particles, dtype=torch.float64, device=dev) for r in ROWS}
     zr0, zr1 = case.receptor_z
     active = torch.ones(n_particles, dtype=torch.bool, device=dev)
-    with prescribed_meander(sigma_m):
+    with prescribed_meander(sigma_m), column_shift(column_shift_m):
         for _ in range(n_steps):
             particles, t_alpha, _ = _advect_active_particles(
                 engine, dev, particles, advect_window, t_cursor, dt, torch.float32
@@ -429,3 +504,55 @@ def test_forward_rows_split_the_wide_source_and_see_the_meander() -> None:
         assert np.all(r["axis"].a + r["flank"].a <= r["wide"].a * (1 + 1e-12) + 1e-30)
     share = {s: r["axis"].mean / r["wide"].mean for s, r in res.items()}
     assert share[0.0] > 0.95 and share[1.0] < 0.7, share
+
+
+def test_release_along_wind_spreads_each_release_over_the_segment(monkeypatch) -> None:
+    """Default suite, no particles stepped: each release's particles move along x
+    only, uniformly within ±width/2, by draws set by the release's seed; width 0 is
+    the point release untouched."""
+
+    import types
+
+    import lpdm.main as lpdm_main
+
+    def fake(batch, **kw):
+        n = sum(r.n_particles for r in batch.releases)
+        p = torch.zeros(n, 4)
+        p[:, 1] = 45.0
+        return types.SimpleNamespace(particles=p)
+
+    monkeypatch.setattr(lpdm_main, "generate_batch_particles", fake)
+    rel = types.SimpleNamespace
+    batch = types.SimpleNamespace(releases=[rel(n_particles=20_000, seed=11),
+                                            rel(n_particles=20_000, seed=12)])  # fmt: skip
+    with release_along_wind(0.0):
+        assert lpdm_main.generate_batch_particles is fake
+    with release_along_wind(SEGMENT_M):
+        a = lpdm_main.generate_batch_particles(batch).particles
+        b = lpdm_main.generate_batch_particles(batch).particles
+    assert lpdm_main.generate_batch_particles is fake
+    torch.testing.assert_close(a, b, rtol=0, atol=0)
+    assert torch.equal(a[:, 1:], fake(batch).particles[:, 1:])
+    x_m = a[:, 0].double() * M_PER_DEG_LON
+    assert float(x_m.abs().max()) <= 0.5 * SEGMENT_M * (1 + 1e-6)
+    for part in (x_m[:20_000], x_m[20_000:]):
+        assert abs(float(part.mean())) < 5.0
+        assert abs(float(part.std()) / (SEGMENT_M / math.sqrt(12.0)) - 1.0) < 0.02
+    assert not torch.equal(a[:20_000, 0], a[20_000:, 0])
+
+
+def test_forward_rows_reads_h_where_the_backward_step_does() -> None:
+    """Default suite, seconds: by default the forward reads h U·Δt upwind of the
+    particle (``column_shift``), which changes the ``near`` forward (h varies along
+    the wind) and not the ``stable_low`` one (h uniform) beyond float32 rounding."""
+
+    kw = {"sigma_m": 0.0, "n_particles": 3_000, "n_substeps": 4, "seed": 2}
+    shift = -MND_NEAR.wind_m_s * MND_NEAR.dt_s
+    near = {s: forward_rows(MND_NEAR, "upwind", column_shift_m=s, **kw) for s in (None, shift, 0.0)}
+    np.testing.assert_array_equal(near[None]["wide"].a, near[shift]["wide"].a)
+    assert not np.array_equal(near[None]["wide"].a, near[0.0]["wide"].a)
+    flat = {
+        s: forward_rows(MND_STABLE_LOW, "downwind", column_shift_m=s, **kw) for s in (None, 0.0)
+    }
+    # The same h either way; only the float32 rounding of the interpolation differs.
+    np.testing.assert_allclose(flat[None]["wide"].a, flat[0.0]["wide"].a, rtol=1e-5, atol=0)
