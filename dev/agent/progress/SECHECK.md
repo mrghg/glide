@@ -1,0 +1,54 @@
+# SECHECK — are the member-based standard errors of the real-meteorology studies sound?
+
+- status: IN PROGRESS (draft PR)
+- model: claude-opus-5-5   branch: agent/SECHECK (from origin/main 4f1cfc9)
+- started: 2026-12-19 19:43 UTC   **final report due: 2026-12-20 00:43 UTC**
+- scope: a study; no change under `src/`. Limits: 8 CPU threads, 20 GB host, 3 GPU-hours.
+- records: `outputs/agents/SECHECK/` (main checkout); met cache copy
+  `/scratch/u6za/chxmr.u6za/SECHECK/met` (from `glide-A5A-SUB-cache/met`).
+
+## Plan (written before any run)
+
+**What a member is (derived from the code; detail in docs/validation/standard-errors.md).**
+Member k of site j is release `16j + k` of one `kind: samples` batch (TAC 185 m, TAC 10 m,
+MHD 10 m; 16 each). Its release times come from a CPU generator seeded `seed + release index`;
+its turbulence, start-velocity and convection draws are its own elements of tensors drawn from
+torch's default CUDA generator, seeded once per run with `seed`. Nothing random is drawn once
+per batch and applied to all members, and the meteorology is deterministic. So, given the code,
+the 16 members of one case are independent and identically distributed and the member SE is a
+consistent estimate of the seed-to-seed sd of that case's ratio (15 dof each).
+What it cannot see: anything shared between *cases*. Runs with the same seed and particle layout
+consume the same random numbers member by member: on different nights (the A5A-SUB and HALFKICK
+nights are all seed 42), and between settings with the same count (grids, options). Pooled or
+cross-case statements that treat cases as independent then understate their errors.
+
+**Test (pre-stated).** Per case c (night x site), seeds s (42 plus new), the 32-vs-128 ratio
+e_cs with member SE σ_cs. Q_c = Σ_s (e_cs − ê_c)²/σ_cs² (ê_c inverse-variance mean) is
+λ²·χ²(R_c − 1) if the true seed sd is λ·σ. λ̂² = ΣQ/Σ(R_c − 1), CI from χ² quantiles, checked
+by a Monte Carlo null that also draws the SEs with 15 dof. Pooled, and by 185 m / 10 m, stable /
+other (MHD on these nights is convective at 06 UTC).
+
+**Budget and power.** Hold = 2 new seeds of one night (128 x 2 and 32 x 2, 3 at once, ~15 min).
+Nights in order 19, 29, 4, 17 Jan (production), 2 new seeds each = 4 holds, then a third seed
+per night if the lock allows. Seeds `100000 + 1000·day + 100·replicate` (100 apart: no shared
+release streams; distinct per night so new-seed cases share nothing).
+Pooled dof and 95% CI for λ if λ̂ = 1 / power of a one-sided 5% test at λ = 1.3, 1.5, 2:
+- 4 nights x 3 sites x 2 new seeds: 24 dof, λ in 0.78-1.39; power 0.61 / 0.88 / 1.00.
+- with a third seed: 36 dof, 0.81-1.30; 0.74 / 0.96 / 1.00.
+- one site class (4 cases, 2 new seeds): 8 dof, 0.68-1.92; 0.33 / 0.55 / 0.87.
+So an inflation of 1.5 or more is detectable pooled; 1.2-1.3 is not reliably detectable.
+
+**Expected result (derived): λ ≈ 1 within a case.** Against: a pooled CI for λ excluding 1
+(lower bound above 1). A cross-case component is tested from the existing seed-42 records
+(member correlation between nights at one seed) and, as control, between my nights (distinct
+seeds: expected 0).
+
+## Done
+
+## Not done
+
+## Incidents
+- Hold 1 (19:48 UTC) failed in 10 s: the worktree has no `data/era5-arco` (gitignored);
+  symlinked it to the project store (untracked). About 1 GPU-minute.
+
+## Regenerate
