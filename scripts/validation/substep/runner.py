@@ -17,10 +17,12 @@ Commands
 - ``night OUT --night YYYY-MM-DD [--release-hour 6] [--drift-displacement full|half]
   [run_realmet options]``: one real-meteorology run of the three receptors (Tacolneston 185 m
   and 10 m, Mace Head 10 m) released for an hour from ``--release-hour`` UTC on the given day
-  (A5's ``run_realmet.py`` physics and observables, imported).
-- ``gpu OUT DAY HOUR COUNT [COUNT ...] [--drift-displacement half] [--timeout S]``: one GPU
-  hold under the shared lock (``flock`` + ``timeout``), the counts run together, eager,
-  logged to ``OUT/gpu_holds.log``.
+  (A5's ``run_realmet.py`` physics and observables, imported). ``--switch NAME`` (one of the
+  column switches below, e.g. ``free_interface``) sets that switch's methods on the production
+  class in the run's process: a diagnostic, tagged ``_NAME``.
+- ``gpu OUT DAY HOUR COUNT [COUNT ...] [--drift-displacement half] [--switch NAME]
+  [--timeout S]``: one GPU hold under the shared lock (``flock`` + ``timeout``), the counts
+  run together, eager, logged to ``OUT/gpu_holds.log``.
 - ``gate-values OUT.jsonl near_surface|sigma_floor REGIME N off|on SEED``: the value the
   near-surface or sigma-floor gate asserts on, from the gate's own harness (``tests/``), at any
   count, option and seed (appended to OUT.jsonl with the number of loops run with the option).
@@ -998,6 +1000,15 @@ def night(argv: list[str]) -> int:
     drift = pop("--drift-displacement", "full")
     if drift not in ("full", "half"):
         raise SystemExit("--drift-displacement must be full or half")
+    switch = pop("--switch", "production")
+    if switch != "production":
+        # Diagnostic only: the switch's methods are set on the production class in this
+        # process (the scheme is built by run_realmet through the registry).
+        from lpdm.turbulence import HannaScheme
+
+        for name, fn in vars(scheme_class(switch)).items():
+            if callable(fn) and not name.startswith("__"):
+                setattr(HannaScheme, name, fn)
     run_realmet.STORE = STORE
     run_realmet.CASE = {k: {**v, "start": f"{day}T{hour:02d}:00:00Z"} for k, v in SITES.items()}
     build = run_realmet.build_config
@@ -1012,14 +1023,16 @@ def night(argv: list[str]) -> int:
     if "--tag" not in argv:
         stem = "night" if hour == 6 else "day"
         tag = stem + day.replace("-", "") + ("" if hour == 6 else f"h{hour:02d}")
-        argv += ["--tag", tag + ("hk" if drift == "half" else "")]
+        tag += "hk" if drift == "half" else ""
+        tag += "" if switch == "production" else "_" + switch
+        argv += ["--tag", tag]
     if "--levels" not in argv:
         argv += ["--levels", "40"]
     return run_realmet.main(argv)
 
 
 def gpu_hold(out: Path, day: str, hour: int, counts: list[int], drift: str, timeout_s: int,
-             met_cache: Path, hours: int = 12) -> int:  # fmt: skip
+             met_cache: Path, hours: int = 12, switch: str = "production") -> int:  # fmt: skip
     """One hold of the shared GPU: wait for the lock, then run ``counts`` together (eager),
     each a ``night`` run, under ``timeout``; start and end logged to OUT/gpu_holds.log."""
 
@@ -1028,30 +1041,30 @@ def gpu_hold(out: Path, day: str, hour: int, counts: list[int], drift: str, time
 
     out.mkdir(parents=True, exist_ok=True)
     log = out / "gpu_holds.log"
-    inner = [f'echo "$(date -u +%FT%T) hold start: {day} {hour:02d}h {drift} n={counts}" >> {log}']
+    what = f"{day} {hour:02d}h {drift} {switch} n={counts}"
+    inner = [f'echo "$(date -u +%FT%T) hold start: {what}" >> {log}']
     for c in counts:
-        tag = f"{day.replace('-', '')}h{hour:02d}{'hk' if drift == 'half' else ''}_n{c}"
+        tag = f"{day.replace('-', '')}h{hour:02d}{'hk' if drift == 'half' else ''}_{switch}_n{c}"
         inner.append(
             f"{PY} {Path(__file__).resolve()} night {out} --night {day} --release-hour {hour} "
-            f"--drift-displacement {drift} --n-substeps {c} --hours {hours} --device cuda "
+            f"--drift-displacement {drift} --switch {switch} --n-substeps {c} --hours {hours} "
+            "--device cuda "
             f"--met-cache {met_cache} > {out}/run_{tag}.log 2>&1 &"
         )
     inner += [
         "wait",
-        f'echo "$(date -u +%FT%T) hold end: {day} {hour:02d}h {drift} n={counts}" >> {log}',
+        f'echo "$(date -u +%FT%T) hold end: {what}" >> {log}',
     ]
     script = "\n".join(inner)
     env = dict(os.environ, PYTHONPATH=str(REPO / "src"), OMP_NUM_THREADS="2")
     env.pop("GLIDE_COMPILE", None)
     env.pop("CUDA_VISIBLE_DEVICES", None)
     with open(log, "a") as fh:
-        fh.write(
-            f"{datetime.now(UTC):%FT%T} waiting for lock: {day} {hour:02d}h {drift} n={counts}\n"
-        )
+        fh.write(f"{datetime.now(UTC):%FT%T} waiting for lock: {what}\n")
     rc = subprocess.run(["flock", GPU_LOCK, "timeout", "-k", "30", str(timeout_s), "bash", "-c",
                          script], env=env).returncode  # fmt: skip
     with open(log, "a") as fh:
-        fh.write(f"{datetime.now(UTC):%FT%T} released (rc {rc}): {day} {hour:02d}h n={counts}\n")
+        fh.write(f"{datetime.now(UTC):%FT%T} released (rc {rc}): {what}\n")
     return rc
 
 
@@ -1258,11 +1271,12 @@ def main(argv=None) -> int:
         ap.add_argument("--drift-displacement", default="full")
         ap.add_argument("--timeout", type=int, default=1440)
         ap.add_argument("--hours", type=int, default=12)
+        ap.add_argument("--switch", default="production", help="diagnostic switch (column's)")
         ap.add_argument("--met-cache", type=Path,
                         default=Path("/scratch/u6za/chxmr.u6za/HALFKICK/met"))  # fmt: skip
         a = ap.parse_args(rest)
         return gpu_hold(a.out, a.day, a.hour, a.counts, a.drift_displacement, a.timeout,
-                        a.met_cache, a.hours)  # fmt: skip
+                        a.met_cache, a.hours, a.switch)  # fmt: skip
     if cmd == "gate-values":
         ap = argparse.ArgumentParser(prog="runner.py gate-values")
         ap.add_argument("out", type=Path, help="JSONL file to append to")

@@ -59,6 +59,29 @@
   shrinks with the option. **Against:** a band outside ±0.05, or the option worse than
   production beyond 2 SE.
 
+- **Item 3, the 185 m residual (stated 13:05 UTC, before any GPU run).** A5A-SUB: with the
+  option, 32 vs 128 at TAC 185 m +0.42% ± 0.18% (17 Jan), +0.30% ± 0.10% (19 Jan); TAC 10 m
+  +0.13%, +0.02%; synthetic night −0.01% ± 0.06%. Hypotheses, each with its refutation:
+  - H0 (noise/selection): two entries at 2.3σ and 3σ. Test: the six nights with the option,
+    pooled inverse-variance, 185 m minus 10 m, member-paired within a night. H0 is refuted if the
+    pooled 185 m residual exceeds 3 SE; confirmed-as-noise if it is within 2 SE of 0.
+  - H1 (the interface rule): the TPM97 rule is first order where A ≠ 0 beside h and the option
+    moves the crossing by O(AΔ²). Test: 19 Jan, option on, interface rule off (`free_interface`)
+    at 32 and 128, member-paired with the rule-on runs. H1 predicts the 185 m 32-vs-128 residual
+    falls by at least half and to within 2 SE of 0, with the 10 m inlet unchanged. Refuted if
+    the change in the residual is within 2 SE of 0.
+  - H2 (inlet relative to h, by the night rule): if the residual is tied to the inlet near or
+    above h, it is larger on A/B nights (25, 29, 19, 17 Jan) than on C nights (4, 2 Jan).
+    Refuted if the C nights show the same residual (difference within 2 SE).
+  - H3 (horizontal inhomogeneity, terrain or mean vertical motion: real-met features the
+    synthetic night lacks) is what is left if H1 and H2 are refuted and H0 is refuted; not
+    tested directly here (argued).
+- **Item 3, steady reciprocity (stated 13:05 UTC).** Hypothesis: with the option, what is left
+  (1.029 ± 0.019 at 128) is noise. Test: the `recip` set (option on, backward 4 × 25k and
+  forward 8 × 25k at 32 and 128, 2 + 4 at 256, new seeds), pooled with A5A-SUB's option-on runs
+  where the configuration is identical. Refuted if the ratio at 128 departs from 1 by more than
+  3 SE; also reported: the forward run's 32-vs-128 move (A5A-SUB +3.1% ± 2%).
+
 ## Not done / incidents / regenerate
 
 (filled in as the work proceeds)
