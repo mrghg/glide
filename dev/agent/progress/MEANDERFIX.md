@@ -69,17 +69,11 @@
   the backward advection, so it is below 1 (0.43 in band 0). The test's criterion,
   N(0, 1) at the advected position, passed on the first run; only the wrong-way check was
   corrected (now < 0.8), and the test docstring says so.
-- 12:47 CPU smoke golden, option off: PASS, bit-identical footprint and endpoints
-  (`outputs/agents/MEANDERFIX/golden/smoke_cpu_dcf590c.log`; the run used the src of dcf590c,
-  the record is stamped a0dc79d, whose src differs only in the option-on draw). NOTE
-  `resolved_config_sha256` differs: new smoke hash 2c7a82c35e42301b474a673dde232280b01b2c4b48ee7f13194f887b90f69c3c;
-  deleting the new key from the run's config gives the fixture's 02d73850… exactly.
-- 13:01 targeted CPU tests (test_main_config, test_random_start, test_hanna,
-  test_reciprocity_meander): 142 passed, 1 failed: `test_scheme_kwargs_forwards_meander_only_for_hanna`
-  compares `_scheme_kwargs` with an exact dict, which lacked the new key; the key added
-  to the expected dict (the test checks the plumbing, no tolerance involved); 51/51 pass.
-- Inversion quantities from MEANDER's kept stores (5 Jan, shipped grid; 15 Jan, fine grid):
-  `outputs/agents/MEANDERFIX/real/inversion_MEANDER_records.md`.
+- 12:47 CPU smoke golden, option off: PASS, bit-identical (record stamped a0dc79d, run on
+  dcf590c's src). New smoke `resolved_config_sha256` 2c7a82c35e42301b474a673dde232280b01b2c4b48ee7f13194f887b90f69c3c;
+  without the new key the fixture's 02d73850… exactly.
+- 13:01 `test_scheme_kwargs_forwards_meander_only_for_hanna` compares `_scheme_kwargs` with an
+  exact dict: the new key added to it (plumbing, no tolerance).
 - 13:04–13:28 GPU hold 1 (24 min): CUDA smoke golden, compiled, option off: PASS (0 cells
   differing, endpoints identical, `compiles=2`, no "WON'T CONVERT";
   `outputs/agents/MEANDERFIX/golden/smoke_cuda_compiled.log`). Cold compile took most of the
