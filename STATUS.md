@@ -327,9 +327,29 @@ relevant docs page with its consequence.
   surface sums were measured at 16, the default until 30 Nov 2026): the
   near-surface well-mixed error (surface sums +0.7% ± 0.4% high at 32 pooled
   over moving and steady, 1–3% at 16), a first-order sub-step
-  asymmetry of 1.3 for boundary-layer rows 40–160 m below a stable h, the
-  tight 90% criterion (null calibration 92–97%), and a rerun of the five
-  steady cases at current main (last run on a scratch merge with #75). A
+  asymmetry of 1.3 for boundary-layer rows 40–160 m below a stable h, and
+  the tight 90% criterion. **The five steady cases at current main** (task
+  A6TABLE, 19 Dec 2026; 8 seeds each at 32 sub-steps, seeds 0–5 the review of
+  #105's; measured, docs/VALIDATION.md §3): this replaces a one-seed table at
+  16 sub-steps (26 Nov), whose verdicts no longer stand, because the default
+  became 32 and one seed cannot separate a case from chance. Agreement varies
+  by 0.014–0.080 (sd) from seed to seed, so 0.01 of agreement is within noise.
+  Off, 23 of 40 runs fail: the two surface receptors (convective 7 of 8,
+  stable 8 of 8) and the receptor just below a stable h (5 of 8) robustly,
+  through sums 0.7–1.2% off and too few cells agreeing; the two receptors
+  above h fail 1 and 2 of 8, as chance would. The 0.938 → 0.894 change of the
+  convective receptor above h is seed scatter plus the sub-step change, not a
+  physics change (the 26 Nov commit at 16 sub-steps, 6 seeds, 0.958 ± 0.024;
+  main at 16, 0.951 ± 0.030). With the half kick (decision 0042, merged off
+  by default) 7 of 40 fail: no sum fails beyond one marginal run, and the
+  below-h receptor passes all 8; the two surface receptors still agree about
+  0.03–0.05 less than an exact null run through the same procedure (null
+  0.93–0.96, 2 of 40 runs fail), so their remaining cell failures are partly
+  systematic: an along-wind gradient of the backward/forward ratio, +2% near
+  the receptor to −3% (convective) and −13% (stable) far upwind, which halving
+  the outer step does not halve (cause not identified). The
+  straddling-stencil planted fault detects nothing as coded (the joint cell
+  selection removes every cell where its fault shows). A
   comparison with too few tested cells (fewer than 20, or more than 10% of the
   backward sensitivity excluded by the forward-50 rule; provisional, to be
   agreed before release validation) is reported as insufficient coverage and

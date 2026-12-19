@@ -79,8 +79,45 @@ end backward; and the residence is counted at one end of the step), not a sub-st
 Prediction if true: the k = 0-1 excess and the far-upwind deficit roughly halve (about +1% and 2-4% low).
 Refuted if they stay as at 60 s (within noise), since the sub-step length is unchanged.
 
-## Done
-(in progress)
+## Done (22:45 UTC; all measured unless marked; records under outputs/agents/A6TABLE/)
+
+- Steady, 32 sub-steps, seeds 0-7, off (main 4f1cfc9) and on (HALFKICK 910d4ce; d64c1aa reproduces seed 0):
+  fails (sum / cells / verdict) off 16/16/23 of 40, on 1/7/7. Tables in docs/VALIDATION.md section 3.
+  46 duplicated runs equal the review's records field for field (`tables_{off,on}.verify`).
+- Predictions against results: every paired sum change has the predicted sign and size (conv surface
+  -0.0071 +- 0.0001, stable surface +0.0114 +- 0.0003, below h -0.0051 +- 0.0003, above h |d| < 0.002).
+  Agreement: predicted up in the surface cases; measured +0.004 +- 0.010 (convective, refuted) and +0.017
+  +- 0.009 (stable, 1.8 s.e.); below h +0.021 +- 0.009. The option does not remove the cell failures at the
+  surface as a class (my criterion above: refuted for the surface cases). Teeth: as predicted for sign flip
+  and interface; the straddling stencil detects nothing either way (one-way valve at h, removed by the joint
+  selection).
+- Bisect of convective above h (0.938 -> 0.894): no resolved shift. dfc4dae at 16, 6 seeds, 0.958 +- 0.024;
+  main at 16, 0.951 +- 0.030; main at 32, 8 seeds, 0.950 +- 0.028. Seed 0 changed with the sub-step count
+  (16 -> 32, 30 Nov) and 50c97d7 = main at both counts. The intermediate commits were not run (not needed).
+- Exact null (`--null fwd|bwd`, seeds 0-4 of 5 cases): agreement 0.93-0.96, 2 of 40 fail (cells). Derived:
+  independent-cell fail probability 0.003-0.05 by cell count; about 5-10% per run with the sum. Production
+  on vs null (Welch, 8 v 8): convective surface -0.050 (p 0.007), stable surface -0.029 (p 0.11), the rest
+  within noise. So 7 of 40 is chance for above/below h, not for the surface receptors.
+- Along-wind pattern (`--by-column`): b/f +2% near receptor, -3% (conv) / -13% (stable) far upwind; nulls
+  flat. Hypothesis (outer-step error, first order) tested at dt 30: near excess unchanged, far deficit down
+  about a quarter -> refuted as the main cause. Cause open.
+- Moving h, seeds 0-2: all 12 moving runs pass off and on; surface sum excess off +0.68% -> on -0.04%, paired
+  -0.72% +- 0.13%; controls 1 fail off, 2 on (cells, chance-sized).
+- h end-vs-start asymmetry: zero in every case run (derived: h horizontally uniform; same time weight).
+
+Not done: seeds 8-9 and moving seeds 3-5 (dropped for time), the hx/pulse cases (no slow variants), a 15 s
+step and a longer or unsheared run for the along-wind pattern, intermediate bisect commits.
+
+Regenerate (PYTHONPATH=src; O=outputs/agents/A6TABLE; R=outputs/agents/HALFKICK/review/recip):
+`run_cases.py --table $O/main $O/null $R/steady_full_s*.jsonl --jsonl-substeps 32` (on: `$O/halfkick
+$O/halfkick_d64c1aa $R/steady_half_s*.jsonl`); `--paired BASE OTHER` (comma lists); `--by-column $O/main
+$O/halfkick $O/null $O/dt30`; `--table $O/bisect/dfc4dae`; `rerun_tables.py a6 $O/moving_main
+$O/moving_halfkick`.
 
 ## Incidents
-(none yet)
+
+- I killed the bash wrapper (183789) instead of the xargs process (183793) when stopping the duplicate
+  queue, so duplicates kept launching until I killed 183793; I then started two extra lanes and briefly
+  exceeded 24 threads; I killed them and their two new jobs by PID and re-queued.
+- My prediction that the surface cases' agreement would rise with the half kick was wrong (convective).
+- `--table` failed on the 26 Nov records (no `verdict`/`excluded_fraction`); fixed to read them.

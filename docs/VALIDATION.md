@@ -233,52 +233,241 @@ about 15 minutes for all eight on 8 threads), not part of the default suite.
 A6 stays open against the plan's criterion: the results below are recorded as
 they are, and nothing was tuned to make them pass.
 
-Results at main's physics (this branch's backward steps are bit-identical to
-main d19755d; seed 0; `scripts/validation/reciprocity/run_cases.py`, outputs
-in `outputs/agents/A6/revise/main/`, measured). "Selected" is the cells each
-selection run keeps; "agree" the fraction of tested cells inside their range;
-"sum" backward over forward summed over the tested cells, with its 95% noise
-range.
+#### Results at current physics, with and without the half kick (task A6TABLE)
 
-| Case (receptor row) | Selected bwd / fwd | Tested | Agree | Sum | Plan criteria |
+Measured on 19 Dec 2026 at the default 32 sub-steps, CPU, through the test's
+own procedure (`scripts/validation/reciprocity/run_cases.py`; records in
+`outputs/agents/A6TABLE/`, not in git; regenerate the tables with
+`run_cases.py --table` and `--paired` on those directories and the review's
+`.jsonl` files, `--jsonl-substeps 32`). **Off** is main at **4f1cfc9** (the
+default, `turbulence.drift_displacement: full`). **On** is
+`drift_displacement: half` (decision 0042, proposed; merged off by default in
+#105 as e14c6f2): measured at `agent/HALFKICK` **910d4ce** while the option
+was under review (provisional then), and seed 0 of the two convective cases
+reproduces exactly at d64c1aa, whose `src/` is e14c6f2's. Whether to turn it on
+is the human's decision.
+Seeds 0–5 (stable above $h$ 0–2) of both are the independent review's runs of
+PR #105 (`outputs/agents/HALFKICK/review/recip/steady_{full,half}_s*.jsonl`, at
+910d4ce with the option forced off or on). This task reran seeds 0–3 of every
+case off at 4f1cfc9, and with the option on seeds 0, 1 and 4 of the convective
+cases and 1, 2 and 4 of the stable ones: in all 46 duplicated runs every
+printed field (selected and tested cells, agreement, sum and its range,
+verdict) equals the review's record (`tables_{off,on}.verify`), so the
+option-off runs at 910d4ce are main's. Seeds 6–7, stable
+above $h$ 3–5, the companions and the null calibration are this task's.
+
+| Case (receptor row) | Option | Seeds | Selected bwd / fwd | Tested | Agree, mean ± sd (range) | Sum ratio, mean ± sd (range) | Sum range (95%) | Fails: sum / cells / verdict |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| convective, 0–150 m | off | 0–7 | 151–154 / 143–144 | 143–144 | 0.894 ± 0.014 (0.875–0.924) | 1.0070 ± 0.0031 (1.0026–1.0106) | ±0.006 | 5 / 7 / 7 |
+| | on | 0–7 | 152–153 / 143–145 | 143–145 | 0.898 ± 0.033 (0.832–0.930) | 0.9998 ± 0.0032 (0.9953–1.0032) | ±0.006 | 0 / 2 / 2 |
+| convective, $h$ to $h$ + 150 m | off | 0–7 | 178–180 / 159–163 | 159–163 | 0.950 ± 0.028 (0.894–0.987) | 0.9998 ± 0.0037 (0.9953–1.0061) | ±0.008 | 0 / 1 / 1 |
+| | on | 0–7 | 178–180 / 159–163 | 159–163 | 0.929 ± 0.044 (0.837–0.975) | 0.9982 ± 0.0044 (0.9942–1.0071) | ±0.008 | 0 / 1 / 1 |
+| stable, 0–40 m | off | 0–7 | 116–117 / 105–108 | 105–108 | 0.897 ± 0.034 (0.849–0.926) | 0.9880 ± 0.0028 (0.9827–0.9921) | ±0.008 | 7 / 3 / 8 |
+| | on | 0–7 | 116–117 / 105–109 | 105–109 | 0.914 ± 0.043 (0.826–0.953) | 0.9994 ± 0.0034 (0.9929–1.0036) | ±0.008 | 0 / 2 / 2 |
+| stable, $h$ − 40 m to $h$ | off | 0–7 | 159 / 140–143 | 140–143 | 0.915 ± 0.026 (0.886–0.965) | 1.0068 ± 0.0062 (0.9982–1.0150) | ±0.011 | 3 / 3 / 5 |
+| | on | 0–7 | 159 / 140–144 | 140–144 | 0.936 ± 0.029 (0.901–0.993) | 1.0017 ± 0.0063 (0.9924–1.0098) | ±0.011 | 0 / 0 / 0 |
+| stable, $h$ to $h$ + 40 m | off | 0–7 | 104–109 / 64–69 | 64–69 | 0.924 ± 0.080 (0.750–1.000) | 1.0005 ± 0.0068 (0.9915–1.0103) | ±0.009 | 1 / 2 / 2 |
+| | on | 0–7 | 105–108 / 66–69 | 66–69 | 0.947 ± 0.044 (0.882–1.000) | 0.9999 ± 0.0061 (0.9927–1.0096) | ±0.009 | 1 / 2 / 2 |
+| **all five** | off | | | | | | | **16 / 16 / 23** of 40 |
+| | on | | | | | | | **1 / 7 / 7** of 40 |
+
+Agreement and verdict by seed (0–7; "f" a fail, "·" a pass; seed 0 is the slow test's):
+
+| Case | Option | Agreement, seeds 0–7 | Verdicts |
+| --- | --- | --- | --- |
+| convective, 0–150 m | off | 0.896 0.889 0.896 0.895 0.875 0.924 0.896 0.882 | f f f f f · f f |
+| | on | 0.903 0.832 0.930 0.902 0.868 0.924 0.910 0.917 | · f · · f · · · |
+| convective, $h$ to $h$ + 150 m | off | 0.894 0.944 0.951 0.987 0.956 0.932 0.969 0.963 | f · · · · · · · |
+| | on | 0.906 0.944 0.951 0.937 0.837 0.963 0.975 0.919 | · · · · f · · · |
+| stable, 0–40 m | off | 0.916 0.917 0.860 0.925 0.861 0.926 0.849 0.924 | f f f f f f f f |
+| | on | 0.953 0.925 0.880 0.935 0.826 0.944 0.906 0.943 | · · f · f · · · |
+| stable, $h$ − 40 m to $h$ | off | 0.922 0.965 0.921 0.929 0.894 0.886 0.915 0.888 | · · f · f f f f |
+| | on | 0.937 0.993 0.943 0.901 0.951 0.929 0.924 0.908 | · · · · · · · · |
+| stable, $h$ to $h$ + 40 m | off | 0.985 0.884 0.922 0.923 1.000 0.969 0.750 0.955 | · f · · · · f · |
+| | on | 0.971 0.897 0.913 0.955 1.000 0.970 0.882 0.985 | · f · · · · f · |
+
+- **The near-surface sum error is the systematic failure at current physics,
+  and the half kick removes it.** Off, the sum misses its range in
+  16 of 40 runs: the convective surface sum is +0.7% high, the stable
+  surface sum 1.2% low and the stable just below $h$ sum +0.7% high, every seed
+  on the same side (means over seeds in the table; the per-run 95% range is
+  ±0.6–1.1%). On, it misses in 1 of 40 (stable above $h$, seed 6, 1.0096 against +0.009, the seed whose forward run fails it off too). Paired by seed (same random
+  numbers), the change in the sum ratio is −0.0071 ± 0.0001 at the convective surface, +0.0114 ± 0.0003 at the stable surface, −0.0051 ± 0.0003 just below the stable $h$, and −0.0016 ± 0.0005 and −0.0006 ± 0.0004 for the two receptors above $h$ (mean ± s.e. of 8 pairs; `tables_paired.md`), as the sub-step's
+  first-order error predicts in sign and size (the prediction was written
+  before the runs, `dev/agent/progress/A6TABLE.md`: −0.005 to −0.010, +0.008 to
+  +0.012, −0.003 to −0.007, and under 0.005 for the two above $h$ receptors).
+  At half the outer step (30 s, 16 sub-steps of the same 1.875 s) the surface
+  sums are unchanged (convective 1.0069, stable 0.9894, 3 seeds), so this error
+  is set by the sub-step, not the outer step.
+- **The agreement fraction does not improve where the prediction said it
+  would.** Paired by seed, it changes by +0.004 ± 0.010 at the convective surface, +0.017 ± 0.009 at the stable surface, +0.021 ± 0.009 just below the stable $h$, −0.021 ± 0.017 and +0.023 ± 0.017 above $h$ (8 pairs): a gain of about 0.02 in the two stable boundary-layer cases (2.3 s.e. below $h$, 1.8 at the surface), none at the convective surface, where the prediction expected one: within its
+  scatter in every case, including the two surface cases. The cells that fail
+  are not the ones the sum error moves (below).
+- **The agreement fraction scatters by 0.02–0.05 from seed to seed** (sd
+  0.014–0.080 per case). A difference of 0.01 is 1.1–1.6 cells of 64–161; one
+  run's fraction has a standard deviation of about 0.03, the difference of two
+  independent runs about 0.045, and a mean over $n$ seeds about $0.03/\sqrt{n}$.
+  So the gate's 0.894 off and 0.906 on at seed 0 is noise: off it fails at
+  1 of 8 seeds, on at 1 of 8 (seed 4, 0.837).
+
+**How often a correct model fails the criterion as coded.** Derived, if the
+cells were independent and each fell outside its 95% range with probability
+0.05: the cell rule (at least 90% inside) fails with probability 0.003 at 160
+cells, 0.006 at 144, 0.02 at 107 and 0.05 at 68 (binomial), and with the sum's
+5% each run fails 5–10% of the time; the moving $h$ docstring's 10–14% is for
+its 33–49 cells and does not carry over to these counts. The cells are not
+independent (the cells of one source row share its 10,000 forward particles,
+the backward cells share trajectories), so the rate was measured with an
+exact null through the same selection, bootstrap and verdict
+(`run_cases.py --null fwd bwd`, seeds 0–3 of every case): the same direction
+against itself, a second forward map with its own seeds, or a second backward
+map. Measured (`outputs/agents/A6TABLE/null/`, `tables_null.md`):
+
+| Case | Null forward, mean ± sd (range) | Null backward, mean ± sd (range) | Production off, mean ± s.e. | Production on, mean ± s.e. | On minus null (Welch $p$) |
 | --- | --- | --- | --- | --- | --- |
-| convective, 0–150 m | 153 / 144 | 144 | 0.882 | 1.0162 (−0.007, +0.006) | fail |
-| convective, $h$ to $h$ + 150 m | 179 / 160 | 160 | 0.938 | 0.9977 (−0.007, +0.008) | pass |
-| stable, 0–40 m | 116 / 108 | 108 | 0.769 | 0.9778 (±0.009) | fail |
-| stable, $h$ − 40 m to $h$ | 158 / 142 | 142 | 0.852 | 1.0113 (±0.010) | fail |
-| stable, $h$ to $h$ + 40 m | 113 / 64 | 64 | 0.922 | 1.0038 (±0.009) | pass, but blind to the boundary layer (below) |
-| companion: no backward sign flip (convective, 0–150 m) | 155 / 144 | 144 | 0.042 | 0.9947 | fail, as it must |
-| companion: no interface rule (convective, above $h$) | 171 / 185 | 171 | 0.175 | 0.2423 | fail, as it must |
-| companion: stencil straddling $h$ (convective, above $h$) | 182 / 32 | 32 | 0.844 | 0.9968 | fail, but only just (below) |
+| convective, 0–150 m | 0.951 ± 0.017 (0.931–0.972) | 0.946 ± 0.045 (0.882–0.986) | 0.894 ± 0.005 | 0.898 ± 0.012 | −0.050 (0.007) |
+| convective, $h$ to $h$ + 150 m | 0.957 ± 0.033 (0.914–0.994) | 0.933 ± 0.032 (0.906–0.969) | 0.950 ± 0.010 | 0.929 ± 0.015 | −0.016 (0.42) |
+| stable, 0–40 m | 0.958 ± 0.009 (0.953–0.972) | 0.928 ± 0.012 (0.916–0.944) | 0.897 ± 0.012 | 0.914 ± 0.015 | −0.029 (0.11) |
+| stable, $h$ − 40 m to $h$ | 0.926 ± 0.017 (0.908–0.943) | 0.927 ± 0.051 (0.864–0.986) | 0.915 ± 0.009 | 0.936 ± 0.010 | +0.009 (0.57) |
+| stable, $h$ to $h$ + 40 m | 0.963 ± 0.018 (0.941–0.985) | 0.933 ± 0.019 (0.912–0.953) | 0.924 ± 0.028 | 0.947 ± 0.015 | −0.001 (0.95) |
 
-With PR #75 merged in (decision 0030, the analytic drift gradient at the
-$\sigma_w$ floor; since merged into main; at the time a scratch merge of
-`agent/SF-sigma-floor-gradient` 505177c with this branch, same seeds, outputs
-in `outputs/agents/A6/revise/pr75/`, measured). The last column repeats each
-case's agreement over the cells the backward selection alone keeps (the
-procedure before the forward rule), main → PR #75.
+So under an exact null the mean agreement is 0.93–0.96 and 2 of 40 runs fail
+the cell rule (both backward-against-backward, 0.882 and 0.864); none fails the
+sum rule (the backward null's sum range is degenerate, since the backward
+sums are nearly conserved, and is not counted). That is a chance rate of about
+5% per run (2 of 40; with 40 runs, 95% interval 0.6–17%). With the half kick
+7 of 40 runs fail the cell rule. Against 2 of 40 that is not resolved
+by the counts alone (Fisher $p$ = 0.15; off, 16 of 40 is, $p$ = 0.0003), but the
+agreement fractions resolve it by case (the table, null forward and backward
+pooled, 8 runs each side): the two receptors above $h$ and the one just below a
+stable $h$ agree as often as the exact null, so their failures are chance (the
+gate's at seed 0 among them); the convective surface receptor agrees 0.05 less
+than the null with the option off and on ($p$ = 0.001 and 0.007), and the stable
+surface receptor 0.03–0.05 less ($p$ = 0.007 off, 0.11 on). So "6 of 27 is
+about the chance rate" (the review's reading, from the moving $h$ docstring's
+10–14%) holds for the above $h$ and below $h$ cases and not for the two surface
+receptors, whose cell failures are partly systematic.
 
-| Case (receptor row) | Selected bwd / fwd | Tested | Agree | Sum | Plan criteria | Agree, backward-selected cells |
-| --- | --- | --- | --- | --- | --- | --- |
-| convective, 0–150 m | 153 / 144 | 144 | 0.882 | 1.0162 (−0.007, +0.006) | fail | 0.876 → 0.876 |
-| convective, $h$ to $h$ + 150 m | 179 / 160 | 160 | 0.938 | 0.9977 (−0.007, +0.008) | pass | 0.927 → 0.927 |
-| stable, 0–40 m | 116 / 108 | 108 | 0.769 | 0.9778 (±0.009) | fail | 0.776 → 0.776 |
-| stable, $h$ − 40 m to $h$ | 159 / 141 | 141 | 0.894 | 1.0131 (±0.010) | fail | 0.861 → 0.899 |
-| stable, $h$ to $h$ + 40 m | 107 / 66 | 66 | 0.924 | 1.0013 (±0.009) | pass, blind to the boundary layer | 0.673 → 0.897 |
-| companions (no sign flip; no interface rule; straddling stencil) | as at main | | 0.042; 0.175; 0.844 | 0.9947; 0.2423; 0.9968 | fail, as they must | |
+**What the remaining cell failures have in common.** Pooled over seeds, the
+outside cells of the two surface receptors are not scattered: they lie
+mostly above their range near the receptor and below it far upwind, and
+backward over forward summed by along-wind column k (k columns of 3 km
+upwind) has the same shape off and on, while both exact nulls are flat within
+about 0.5% (`run_cases.py --by-column`; ± is the seed-to-seed standard error):
 
-The other three cases change only in the fifth digit of the sum. Near the stable
-top the fix moves the cells the defect touched towards agreement: for the
-receptor above $h$ the boundary-layer rows 7–8 go from backward/forward 1.31
-and 1.69 to 1.03 and 1.43, and for the receptor below $h$ the row above $h$
-from 0.86 to 0.95 (measured, the two `stable_*_h.npz`). With PR #75, three of
-the five cases still fail the plan's criteria; the stable just-below-$h$ case
-by a small margin (0.894 against 0.90, and its sum 1.3% high against a ±1.0%
-range). Its remaining disagreements are away from $h$: 9 of the 15 failing
-cells are in row 5 (200–240 m; backward/forward 1.10 there at both main and
-PR #75), whose cause is not identified (measured, `pr75/stable_below_h.npz`).
+| Receptor | Run | k = 0 | 1 | 2 | 6 | 9 | 10 | 11 | 12 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| convective, 0–150 m | off, 60 s (6 seeds) | 1.021 ± 0.004 | 1.016 ± 0.003 | 1.014 ± 0.004 | 1.006 ± 0.003 | 0.999 ± 0.006 | 0.991 ± 0.004 | 0.986 ± 0.006 | 0.970 ± 0.011 |
+| | on, 60 s (5 seeds) | 1.017 ± 0.004 | 1.012 ± 0.003 | 1.006 ± 0.005 | 0.996 ± 0.004 | 0.993 ± 0.008 | 0.983 ± 0.005 | 0.975 ± 0.007 | 0.955 ± 0.013 |
+| | off, 30 s (3 seeds) | 1.018 ± 0.003 | 1.014 ± 0.006 | 1.010 ± 0.008 | 1.005 ± 0.004 | 0.996 ± 0.007 | 0.996 ± 0.004 | 0.994 ± 0.010 | 0.979 ± 0.005 |
+| | null forward / backward | 0.997 / 1.003 | 0.997 / 1.000 | 1.003 / 1.001 | 0.999 / 0.998 | 1.009 / 1.000 | 1.004 / 1.006 | 0.996 / 1.008 | 0.998 / 1.003 |
+| stable, 0–40 m | off, 60 s (6 seeds) | 1.004 ± 0.002 | 1.000 ± 0.002 | 0.996 ± 0.004 | 0.986 ± 0.004 | 0.967 ± 0.006 | 0.948 ± 0.009 | 0.922 ± 0.006 | 0.871 ± 0.012 |
+| | on, 60 s (5 seeds) | 1.009 ± 0.003 | 1.004 ± 0.003 | 1.003 ± 0.004 | 0.998 ± 0.005 | 0.982 ± 0.006 | 0.966 ± 0.006 | 0.951 ± 0.006 | 0.901 ± 0.015 |
+| | off, 30 s (3 seeds) | 1.003 ± 0.004 | 1.001 ± 0.002 | 0.997 ± 0.005 | 0.983 ± 0.002 | 0.973 ± 0.007 | 0.961 ± 0.019 | 0.941 ± 0.011 | 0.903 ± 0.011 |
+| | null forward / backward | 1.000 / 1.002 | 0.994 / 1.000 | 0.993 / 1.000 | 0.998 / 0.999 | 0.987 / 1.004 | 0.997 / 1.006 | 1.015 / 1.003 | 1.053 / 1.024 |
 
-What the failures are:
+The cell criterion fails when that shape pushes enough cells out; the sum
+over the tested cells hides it, because the near and far parts cancel. A
+hypothesis, stated before its test: an along-wind error of the outer step,
+first order in $\Delta t$ (each step advects with the wind at the height before
+the vertical move, which in physical time is the step's start going forward
+and its end going backward, so the scheme is not its own time reverse). Test:
+half the outer step (30 s, 16 sub-steps, the same sub-step), seeds 0–2.
+Prediction: the near-receptor excess and the far-upwind deficit roughly halve;
+refuted if they stay. Result (measured, `outputs/agents/A6TABLE/dt30/`): they
+do not halve. The near-receptor excess is unchanged within noise (convective
+k = 0: +2.1% ± 0.4% at 60 s, +1.8% ± 0.3% at 30 s), so for it the hypothesis
+is refuted; the far-upwind deficit falls by about a quarter (convective k = 12
+−3.0% ± 1.1% to −2.1% ± 0.5%; stable k = 11 −7.8% ± 0.6% to −5.9% ± 1.1%,
+k = 12 −12.9% ± 1.2% to −9.7% ± 1.1%, 1.5–2 s.e.), not by half. The half kick
+reduces the stable far-upwind deficit a little (k = 11 to −4.9% ± 0.6%), the
+convective one not. So the pattern is not mainly an outer-step error, and its
+cause is not identified. The far columns are reached only near the end of the
+2 h, so a test over a longer duration, or with the shear removed, would be
+the next to run (not done).
+
+**The companions** (planted faults; seeds 0–2 off and on, this task):
+
+| Companion (receptor) | Option | Seeds | Selected bwd / fwd | Tested | Agree | Sum ratio | Verdicts |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| no backward sign flip (convective, 0–150 m) | off | 0–2 | 152–155 / 144 | 144 | 0.042–0.049 | 0.983–0.988 | fail × 3 |
+| | on | 0–2, 4 | 152–154 / 143–145 | 143–145 | 0.028–0.056 | 0.976–0.983 | fail × 4 |
+| no interface rule (convective, $h$ to $h$ + 150 m) | off | 0–2 | 170–172 / 185–186 | 170–172 | 0.180–0.188 | 0.245–0.246 | fail × 3 |
+| | on | 0–2 | 170–171 / 185–186 | 170–171 | 0.181–0.188 | 0.245–0.246 | fail × 3 |
+| stencil straddling $h$ (convective, $h$ to $h$ + 150 m) | off | 0–2 | 180–181 / 32 | 32 | 1.000, 0.969, 0.875 | 0.992, 1.008, 0.991 | insufficient, insufficient, fail |
+| | on | 0–2 | 32 / 160–163 | 32 | 1.000, 1.000, 0.969 | 1.000, 1.004, 0.996 | pass × 3 |
+
+- The sign-flip and interface faults are detected in every run, with and without
+  the option (agreement 0.03–0.05 and 0.18–0.19).
+- **The straddling-stencil companion detects nothing as coded, with or without
+  the option, but not because its fault is shared.** It is applied to both
+  directions (`reciprocity` uses the backward variant for the forward runs too,
+  except for the sign flip). In this steady column that keeps the sign
+  construction (backward is the mirrored mutant), but reciprocity also needs the
+  shared scheme to keep $\rho$ well mixed, and this one does not: the drift
+  stencil straddling $h$ makes $h$ a one-way valve. Off, backward particles from
+  the receptor reach the boundary-layer rows 0–9, but forward particles from
+  them almost never reach the receptor (backward over forward 600–1,600 in every
+  boundary-layer row, seed 0); with the half kick the valve turns the other way
+  (backward footprint zero in rows 0–9). On every cell that either selection run
+  keeps, 0.18 (off) and 0.20 (on) of the cells agree, with sums 1.12 and 0.86
+  (measured, the seed-0 `teeth_straddling_stencil_*` maps). The joint
+  ≥ 50-particle selection keeps only rows 10–11 (32 cells, which agree), so the
+  evidence is removed before scoring. Off, the forward rule removes it, the
+  coverage cap sees 11.5% of the backward sensitivity excluded, and the verdict
+  is "insufficient" (seed 2 is a "fail" on 32 cells by chance); on, the
+  *backward* rule removes it, which the cap does not measure (it counts only
+  backward sensitivity lost to the forward rule), and the verdict is "pass" at
+  0.97–1.00. The interface companion is shared too and is detected. So the
+  fault is gross, the procedure cannot see it, and the coverage verdict has a
+  gap: it does not measure forward sensitivity lost to the backward rule. The
+  slow test of this companion fails off and on, for these reasons. Not changed
+  here (the coverage rule and the companion are gates): for the human.
+
+**What moved `convective_above_h` from 0.938 to 0.894.** Nothing that is
+resolved. The 26 Nov value reproduces exactly at dfc4dae, 16 sub-steps, seed 0
+(0.9375, sum 0.99772, 179 / 160 cells). At 16 sub-steps 50c97d7 gives 0.925
+(sum 0.9964), identical to main 4f1cfc9; at 32 both give 0.8938. Over seeds
+0–5 (this task's runs at 16; the review's at 32):
+
+| Code, sub-steps | Seeds | Agree mean ± sd (range) | Sum ratio mean ± sd | Fails |
+| --- | --- | --- | --- | --- |
+| dfc4dae (26 Nov), 16 | 0–5 | 0.958 ± 0.024 (0.933–1.000) | 1.0004 ± 0.0021 | 0 / 6 |
+| main 4f1cfc9, 16 | 0–5 | 0.951 ± 0.030 (0.906–0.982) | 0.9996 ± 0.0047 | 0 / 6 |
+| main 4f1cfc9, 32 | 0–7 | 0.950 ± 0.028 (0.894–0.987) | 0.9998 ± 0.0037 | 1 / 8 |
+
+The three means differ by less than about one standard error of a difference
+(0.016), and the sums agree to 0.001. The step from 0.938 to 0.894 at seed 0 is
+one seed's scatter (one standard deviation of the difference of two runs is
+about 0.045), the change from 16 to 32 sub-steps having redrawn every random
+number. No intermediate commit was bisected: there is no shift to locate.
+
+**The boundary-layer height read at the end of a step going forward and at its
+start going backward** (the 19 Dec asymmetry, of order
+$U \Delta t \partial h / \partial x$): it is zero in every case here. Advection
+moves a particle before the turbulence step reads $h$ at its new position, the
+step's later physical end going forward and its earlier end going backward; but
+in the steady column and in the moving $h$ column $h$ is the same at every
+horizontal position (both are horizontally uniform) and both directions read it
+at the same time weight (the step's midpoint), so the two readings are equal
+(derived, from `reciprocity_met` and `moving_h_windows`). Only a case with $h$
+varying along the wind (the hx case) exercises it.
+
+**The 26 Nov table, kept as a dated note.** Made at the A6 branch dfc4dae (its
+backward steps bit-identical to main d19755d), 16 sub-steps (the default then),
+seed 0, before decisions 0030, 0032, 0035, 0036, 0037 and the move to 32
+sub-steps (`outputs/agents/A6/revise/main/`): convective 0–150 m 0.882 / sum
+1.0162, fail; convective $h$ to $h$ + 150 m 0.938 / 0.9977, pass; stable 0–40 m
+0.769 / 0.9778, fail; stable $h$ − 40 m to $h$ 0.852 / 1.0113, fail; stable $h$ to
+$h$ + 40 m 0.922 / 1.0038, pass but blind to the boundary layer; companions
+0.042, 0.175 (sum 0.242) and 0.844 on 32 cells, all fail. With PR #75 (decision
+0030) in a scratch merge, stable just below $h$ became 0.894 / 1.0131 and the
+other cases changed only in the fifth digit (`outputs/agents/A6/revise/pr75/`).
+Single seeds at another sub-step count: the tables above replace them.
+
+What the failures were on 26 Nov (16 sub-steps, seed 0; the mechanisms stand,
+the numbers are those of that table, and the tables above supersede the
+verdicts):
 
 - **Near the ground: the scheme's near-surface well-mixed error.** The
   backward footprint summed over the tested cells is the total residence
@@ -338,7 +527,9 @@ What the failures are:
   agree (measured, `teeth_straddling_stencil_convective_above_h.npz`;
   0.148 and sum 1.126 before the forward rule, `outputs/agents/A6/cases/`).
   Restoring coverage needs more forward particles from the boundary-layer
-  rows; that is a follow-up, not done here.
+  rows; that is a follow-up, not done here. At 32 sub-steps the fault is a
+  one-way valve at $h$ and the companion detects nothing as coded, with or
+  without the half kick (above, task A6TABLE).
 - **The 90% criterion is tight for this procedure.** Comparing two
   independent runs of the *same* direction (an exact null) through the same
   backward selection and bootstrap gave 92.2% and 95.0% (forward) and 92.7% and
@@ -347,7 +538,8 @@ What the failures are:
   cells of a row share their forward particles, so the fraction varies by
   several points between repeats, and the bootstrap may under-cover a little.
   A correct model therefore fails the 90% criterion now and then at these
-  counts.
+  counts. Remeasured at 32 sub-steps on every case with both selection runs
+  (task A6TABLE, above): 0.93–0.96 on average, 2 of 40 null runs failing.
 
 #### Row-level reciprocity across a stable $h$
 
@@ -1141,6 +1333,38 @@ different draws, the same code gives at 32: surface seed 0 fail on its cells
 and 2 pass (0.970 / 1.012, 0.943 / 0.999). One seed's verdict near the 0.9 line
 is chance, so the surface case keeps its expected-failure marker
 (`outputs/agents/fx_A6/`; FX-A6 in dev/agent/progress/).
+
+**Moving $h$ at main 4f1cfc9, with and without the half kick (task A6TABLE,
+19 Dec 2026)** (`run_moving_h.py --production-start`, 32 sub-steps, seeds 0–2;
+the half kick at `agent/HALFKICK` 910d4ce, as in the steady section; `rerun_tables.py a6 outputs/agents/A6TABLE/moving_main
+outputs/agents/A6TABLE/moving_halfkick`, `tables_moving.md`; measured). Off
+reproduces the RERUN runs above exactly (the same agreement, sums and
+verdicts at every seed), so nothing merged since the candidate changed this
+case; the review of #105 had run the surface receptor, which these runs
+reproduce.
+
+| Run | Option | Agree, seeds 0 / 1 / 2 | Sum, seeds 0 / 1 / 2 (95% range ±0.017–0.022) | Fails |
+| --- | --- | --- | --- | --- |
+| surface receptor | off | 0.943 / 0.939 / 0.943 | 1.007 / 1.013 / 0.999 | 0 / 3 |
+| | on | 0.971 / 0.971 / 0.943 | 0.997 / 1.006 / 0.997 | 0 / 3 |
+| entrained receptor | off | 0.912 / 0.941 / 0.909 | 1.002 / 1.000 / 0.990 | 0 / 3 |
+| | on | 0.909 / 0.938 / 0.939 | 1.002 / 1.007 / 0.996 | 0 / 3 |
+| control, met held steady: surface | off | 0.918 / 0.959 / 0.980 | 1.010 / 1.012 / 0.998 | 0 / 3 |
+| | on | 0.860 / 0.939 / 0.958 | 1.000 / 1.007 / 0.990 | 1 / 3 (cells) |
+| control, met held steady: entrained | off | 0.929 / 0.954 / 0.881 | 1.012 / 0.993 / 1.015 | 1 / 3 (cells) |
+| | on | 0.881 / 0.977 / 0.907 | 0.998 / 1.002 / 1.007 | 1 / 3 (cells) |
+
+- The moving receptors pass in all 12 runs, off and on. The surface sum
+  excess, pooled over the moving and steady surface runs, is +0.68% ± 0.39%
+  off and −0.04% ± 0.38% on; paired by seed the change is −0.72% ± 0.13%
+  (moving −0.64% ± 0.23%, steady control −0.79% ± 0.15%; mean ± s.e. of 3
+  pairs each), the same removal of the near-surface sub-step error as in the
+  steady cases. The entrained sum does not move beyond noise.
+- The three control failures are on their cells (42–50 cells; 0.860–0.881),
+  one off and two on; at those counts a correct model fails one run in
+  10–25 by the cell rule alone (derived, independent cells), and the entrained
+  control's seed 2 fails off, its seed 0 on. Three seeds cannot separate this
+  from chance.
 
 **Tall inlet downwind of a change in $h$ (HXREC near case)**
 (`rerun_tables.py hx outputs/agents/RERUN/hx --old outputs/agents/HXREC/gpu
@@ -2521,7 +2745,10 @@ comparison is paired on):
   fails on `main` at its own seed (agreement 0.894 against 0.90): a seed
   fluctuation that fails at 1 of 6 seeds with the option off and on, not a
   defect the option fixes; its companion `[straddling_stencil]` has no power
-  for its fault (applied to the forward runs too)
+  for its fault as coded: the fault breaks reciprocity grossly (a one-way
+  valve at $h$), but the joint selection removes every cell where it shows
+  (§3, task A6TABLE; that the fault is applied to the forward runs too is not
+  the reason)
   ([validation/substep-error.md](validation/substep-error.md)).
 - *Vertical grid.* Not shown to be converged: the 40-level default is +0.2% to
   +1.0% from 240 levels (a grid added afterwards), and at Mace Head the steps

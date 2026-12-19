@@ -194,6 +194,9 @@ def _load(paths: list[Path], jsonl_substeps: int | None = None) -> list[dict]:
             r = json.loads(p.read_text())
             if "frac_agree" not in r or "case" not in r:
                 continue
+            # Records made before the coverage verdict (26 Nov 2026) carry "passes" only.
+            r.setdefault("verdict", "pass" if r.get("passes") else "fail")
+            r.setdefault("excluded_fraction", float("nan"))
             m = _RUN_NAME.match(p.stem)
             r["_name"] = m.group("case") if m else p.stem
             r["_seed"] = int(r["case"].get("seed", 0))
