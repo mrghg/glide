@@ -31,6 +31,10 @@ import test_reciprocity_meander as mnd
 CASES = dict(mnd.CASES)
 CASES["near_uniform"] = replace(mnd.MND_NEAR, h_mid=1000.0, h_amp=0.0)
 CASES["low_uniform"] = replace(mnd.MND_LOW, h_mid=1000.0, h_amp=0.0)
+# The elevated inlet at other heights in the uniform 1,000 m layer (does the common
+# offset of ``near_uniform`` depend on the inlet's distance from h?).
+CASES["mid_uniform"] = replace(CASES["near_uniform"], receptor_z=(300.0, 400.0))
+CASES["top_uniform"] = replace(CASES["near_uniform"], receptor_z=(900.0, 1000.0))
 
 
 def _check_lpdm() -> str:
