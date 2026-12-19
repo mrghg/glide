@@ -126,10 +126,16 @@
   "the rest is noise": not refuted at the 3-SE line, not confirmed either. The forward run still
   moves +3.2% ± 1.2% from 32 to 128 (backward +0.7% ± 1.0%), so the remaining dependence is in the
   forward run (surface source, receptor 17 m above h).
-- **Slow gates with the option**: `test_reciprocity_fails_when_the_physics_is_broken[straddling_stencil]`
-  FAILS with the option on — and **also with it off** (`gates/pytest_straddling_off.log`: verdict
-  "insufficient", 32 cells tested, none in rows 0–3): a pre-existing failure of that planted-fault
-  test at this code (option off is bit-identical to main), not caused by the option.
+- **Slow gates (GLIDE_SLOW_TESTS=1, 4 threads)**, option forced on (`gates/pytest_slow_on.log`,
+  1 h 48 min, option active in all 17): 16 passed, 1 failed,
+  `test_reciprocity_fails_when_the_physics_is_broken[straddling_stencil]` (the planted fault gives
+  verdict "pass": not detected). Option off, the same test and its case
+  (`gates/pytest_straddling_off.log`): **both fail on the code as on main** — the fault test with
+  verdict "insufficient" (32 cells tested), and the gate itself,
+  `test_backward_footprint_equals_forward_concentration[convective_above_h]`, with verdict "fail"
+  (frac_agree 0.894; with the option 0.906, "pass"). A pre-existing failure of an existing
+  gate at this code (option off is bit-identical to main), borderline on its agreement fraction;
+  not investigated further (STOP RULE: recorded, no physics change). For the human.
 - **17 Jan night**: option runs at 32 and 128 reproduce A5A-SUB's plugin records bit for bit.
 
 ## Not done / incidents / regenerate
