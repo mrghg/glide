@@ -54,3 +54,21 @@ Compiled CUDA path (`GLIDE_COMPILE=1`), inductor cache under `/scratch/u6za/chxm
 Expect the option's step-phase cost to be within run-to-run scatter (one multiply-subtract per
 particle and sub-step). Against: a difference above 2× the scatter, or a graph break / extra
 compile with the option only.
+
+## A, hold A1 result and A2 pre-statement (21:15 UTC)
+
+A1 (measured, `outputs/agents/HKLOOSE/a1`): TAC 10 m δ = ln F64 − ln F32 at the four new seeds
++0.05 ± 0.10, −0.00 ± 0.08, −0.02 ± 0.11, +0.15 ± 0.15 (%); with seed 43, pooled −0.03% ± 0.03%,
+against seed 42's −0.15% ± 0.03% (± 0.054% with the same-seed correlation). Not refuted by the
+pre-stated rule (it needed ≤ −0.08% at |z| > 2); an offset of −0.15% persisting at new seeds is
+3.4 SE from what they give.
+
+A2 pre-statement (written before the hold): the same four seeds crossed over to the other night
+(100042, 200042 on 29 Jan; 300042, 400042 on 19 Jan), 32 and 64, option on. H1 predicts (i) the
+member correlation of F between the two nights at the same seed and count is about 0.3–0.5 (seed
+42 gives 0.45 at TAC 10 m), and about 0 between different seeds; (ii) the TAC 10 m δ pooled over
+the eight new-seed runs within 2 SE of zero. **Against H1:** same-seed cross-night r below 0.15
+at TAC 10 m, or the pooled δ ≤ −0.08% at |z| > 2.
+GPU neighbour counts (48–96) on real meteorology dropped (decided before A2): at one seed and
+one night each entry's SE (≈ 0.08%) is as large as the offset, so they could not tell a
+count-specific path from a per-(seed, count) realisation; the seed test already answers that.
