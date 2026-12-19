@@ -11,7 +11,7 @@ come from ``analysis.py`` beside it.
         [run_realmet options: --dt, --hours, --members, --n-particles, --device ...] \
         [--maps DIR] [--own-cache DIR]
     PYTHONPATH=src python scripts/validation/step_splitting/runner.py gpu OUT LOG \
-        -- <realmet arguments>
+        case:split:dt:hours [case:split:dt:hours ...]
 
 ``recip``: the steady reciprocity cases of ``tests/test_reciprocity.py`` through the
 test's own procedure (``tr.reciprocity``: selection runs, bootstrap, verdict), with the
@@ -34,8 +34,9 @@ Besides the record it saves each member's 0-40 m footprint summed over ages, ``[
 lat, lon]``, to ``--maps`` (scratch). Met windows are read from the read-only caches in
 ``READ_CACHES`` when there, else from the store into ``--own-cache``.
 
-``gpu``: one run under the shared GPU lock (``flock`` + ``timeout``, under 25 minutes),
-with the hold's start and end appended to LOG.
+``gpu``: several realmet runs one after another in one hold of the shared GPU lock
+(``flock`` + ``timeout``, the hold under 25 minutes), each run's start and end appended
+to LOG.
 """
 
 from __future__ import annotations
@@ -249,14 +250,16 @@ def realmet(argv: list[str]) -> int:
         ds = xr.open_zarr(store)
         fp = ds["footprint"].transpose("release", "time_ago", "z_bin", "latitude", "longitude")
         k0 = int(np.flatnonzero(ds["z_bottom_m"].values == 0.0)[0])
-        sfc = fp.isel(z_bin=k0).sum("time_ago").values.astype(np.float64)
+        bins = fp.isel(z_bin=k0).values.astype(np.float32)  # [release, time_ago, lat, lon]
+        sfc = bins.astype(np.float64).sum(axis=1)
         names = [str(n) for n in ds["site"].values]
         out = orig_observables(store)
         out["lpdm"] = lpdm_path
         out["step_splitting"] = split
         stem = store.parent.name.removeprefix("run_")
         np.savez_compressed(
-            a.maps / f"{stem}.npz", sfc=sfc.astype(np.float32), names=np.asarray(names),
+            a.maps / f"{stem}.npz", sfc=sfc.astype(np.float32), sfc_bins=bins,
+            time_ago_start_h=ds["time_ago_start_hours"].values, names=np.asarray(names),
             lon=ds["longitude"].values, lat=ds["latitude"].values,
         )  # fmt: skip
         return out
@@ -270,39 +273,50 @@ def realmet(argv: list[str]) -> int:
 
 
 def gpu(argv: list[str]) -> int:
-    """One realmet run under the shared GPU lock, the hold logged."""
+    """Several realmet runs, one after another, in ONE hold of the shared GPU lock
+    (``flock`` + ``timeout -k 30 1440``: the whole hold under 25 minutes), each run's
+    start and end appended to LOG. A spec is ``case:split:dt:hours``."""
 
-    if "--" not in argv:
-        raise SystemExit("usage: runner.py gpu OUT LOG -- <realmet arguments>")
-    i = argv.index("--")
-    out, log = Path(argv[0]), Path(argv[1])
+    if len(argv) < 3:
+        raise SystemExit("usage: runner.py gpu OUT LOG case:split:dt:hours [...]")
+    out, log, specs = Path(argv[0]), Path(argv[1]), argv[2:]
     log.parent.mkdir(parents=True, exist_ok=True)
-    cmd = [
-        "flock", str(GPU_LOCK), "timeout", "-k", "30", "1440", sys.executable, __file__,
-        "realmet", str(out), *argv[i + 1:], "--device", "cuda",
-    ]  # fmt: skip
     env = dict(os.environ)
     env.pop("CUDA_VISIBLE_DEVICES", None)
-    t_req = datetime.now(UTC).isoformat(timespec="seconds")
     with log.open("a") as fh:
-        fh.write(f"{t_req} requested: {' '.join(argv[i + 1 :])}\n")
-    # The hold starts when flock returns; the child logs its own start below.
-    wrapped = ["bash", "-c", 'echo "$(date -u +%FT%TZ) hold start" >> "$0"; exec "$@"', str(log)]
-    t0 = time.time()
-    rc = subprocess.run([*cmd[:2], *wrapped, *cmd[2:]], env=env).returncode
+        fh.write(f"{datetime.now(UTC).isoformat(timespec='seconds')} requested: {specs}\n")
+    cmd = ["flock", str(GPU_LOCK), "timeout", "-k", "30", "1440", sys.executable, __file__,
+           "hold-inner", str(out), str(log), *specs]  # fmt: skip
+    rc = subprocess.run(cmd, env=env).returncode
     with log.open("a") as fh:
-        fh.write(
-            f"{datetime.now(UTC).isoformat(timespec='seconds')} hold end rc={rc} "
-            f"(wait+run {time.time() - t0:.0f} s): {' '.join(argv[i + 1 :])}\n"
-        )
+        fh.write(f"{datetime.now(UTC).isoformat(timespec='seconds')} hold end rc={rc}: {specs}\n")
     return rc
 
 
+def hold_inner(argv: list[str]) -> int:
+    out, log, specs = Path(argv[0]), Path(argv[1]), argv[2:]
+    with log.open("a") as fh:
+        fh.write(f"{datetime.now(UTC).isoformat(timespec='seconds')} hold start\n")
+    rc_all = 0
+    for spec in specs:
+        case, split, dt, hours = spec.split(":")
+        t0 = time.time()
+        rc = subprocess.run([sys.executable, __file__, "realmet", str(out), "--case", case,
+                             "--split", split, "--dt", dt, "--hours", hours,
+                             "--device", "cuda"]).returncode  # fmt: skip
+        rc_all = rc_all or rc
+        with log.open("a") as fh:
+            fh.write(f"{datetime.now(UTC).isoformat(timespec='seconds')}   run {spec} rc={rc} "
+                     f"{time.time() - t0:.0f} s\n")  # fmt: skip
+    return rc_all
+
+
 def main() -> int:
-    if len(sys.argv) < 2 or sys.argv[1] not in ("recip", "realmet", "gpu"):
+    cmds = {"recip": recip, "realmet": realmet, "gpu": gpu, "hold-inner": hold_inner}
+    if len(sys.argv) < 2 or sys.argv[1] not in cmds:
         print(__doc__)
         return 2
-    return {"recip": recip, "realmet": realmet, "gpu": gpu}[sys.argv[1]](sys.argv[2:])
+    return cmds[sys.argv[1]](sys.argv[2:])
 
 
 if __name__ == "__main__":
