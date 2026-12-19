@@ -1,6 +1,6 @@
 # HALFKICK — correct the drift displacement in the turbulence sub-step (A5b candidate 1)
 
-- status: IN PROGRESS
+- status: DONE (draft PR #105; decisions for the human in decision 0039 and the PR)
 - queue: A (A5b, first candidate)   model: claude-opus-5-5   branch: agent/HALFKICK (from origin/main 0d98143)
 - started: 2026-12-19 12:21 UTC   **final report due 22:21 UTC** (10 h); draft PR due 14:21 UTC
 - limits: 24 CPU threads, 40 GB, 4 GPU-hours (shared lock, holds < 25 min, `item4/gpu_holds.log`)
@@ -105,21 +105,17 @@
 - **Interface: FAILS, 2 of 24 entries** (`interface/table.md`): at 16, stable h…h+50 (+0.009 ±
   0.002) and neutral h−50…h (+0.013 ± 0.003) further from 1 than production beyond 2 paired SE.
   STOP RULE: no physics change. Post hoc 20 seeds: stable 0.982 vs 0.992; neutral 1.000 vs 1.007.
-- **Gate values** (`gates/gate_values.md`): near-surface within 0.013 of 1 at 8–32; σ-floor ratio
-  1.161 → 1.068 at 16. **Fast gates, option forced on** (`gates/pytest_fast_on.log`): 79 passed,
-  option active in 42. **Slow gates** (`gates/pytest_slow_on.log`): 16 of 17 passed;
-  `[straddling_stencil]` fails. Off (`gates/pytest_straddling_off.log`,
-  `gates/pytest_convabove_off_8threads.log`): it fails too, and so does the gate
-  `test_backward_footprint_equals_forward_concentration[convective_above_h]` (frac_agree 0.894 <
-  0.90 at 4 and 8 threads; option on 0.906): **an existing gate fails on main's code** — recorded,
-  not investigated (STOP RULE). For the human.
-- **CPU smoke golden, option off: PASS bit-identical** (`golden_cpu_off_7711f49.txt`; src
-  unchanged since). `resolved_config_sha256` 02d73850… → 0f03dc5d0675d45c3a4a43c78c83635b92c5b545db1a4ec93506501a5b2c4696.
+- **Gates** (`gates/`): values near-surface within 0.013 of 1 at 8–32, σ-floor 1.161 → 1.068 at 16.
+  Option forced on: fast 79 passed (active in 42); slow 16 of 17, `[straddling_stencil]` fails.
+  Off, it fails too, and so does the gate `test_backward_footprint_equals_forward_concentration
+  [convective_above_h]` (frac_agree 0.894 < 0.90, 4 and 8 threads; on 0.906): **an existing gate
+  fails on main's code** — recorded, not investigated (STOP RULE). For the human.
+- **CPU smoke golden, option off: PASS bit-identical** (`golden_cpu_off_7711f49.txt`; again at d758aa2,
+  `golden_cpu_off_d758aa2.txt`). `resolved_config_sha256` 02d73850… → 0f03dc5d0675d45c3a4a43c78c83635b92c5b545db1a4ec93506501a5b2c4696.
 - **Transient** (`transient/*.md`): option errors smaller everywhere (trs185 mean z at 32: −0.006
   against −0.18 m at 3 min; −0.04 against −2.0 m at 3 h) except the convective release's sd at
   3 min (n = 8: +0.092 ± 0.020 against −0.076 ± 0.021 m): pre-stated "against" holds there.
-  Order per halving 2.3–3.6 with the option, 2.1–2.3 off. (Releases were 175–195 m and 0–10 m,
-  not the "0–40 m layer" of the statement.)
+  Order per halving 2.3–3.6 on, 2.1–2.3 off. (Releases 175–195 m and 0–10 m, not "0–40 m".)
 - **Steady reciprocity** (`recip/recip.md`): 1.048 ± 0.014 (32), 1.025 ± 0.013 (128, 1.9 SE:
   item-2 PASS, weak), 1.015 ± 0.019 (256); pooled with A5A-SUB 1.026 ± 0.011 (2.4 SE: noise
   hypothesis neither refuted nor confirmed). Coupled (`recip_coupled/table.md`): forward
