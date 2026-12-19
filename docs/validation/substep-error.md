@@ -292,6 +292,71 @@ compile had not finished after 13 minutes and was stopped. The option adds one
 multiply-subtract per particle and sub-step inside the compiled body (argued:
 negligible there too).
 
+**Real meteorology** (A5's real-met harness: Tacolneston 185 m and 10 m, Mace
+Head 10 m; one-hour release, 12 h back, 16 members × 20,000, seed 42, the
+option on at every count; 0–40 m footprint against the option at 128,
+member-paired, jackknife SE; GH200, the five counts of a case run together in
+one GPU hold; measured). The nights are A5A-SUB's six (rule A: inlet above
+$h$; B: near $h$; C: well inside). The two convective days were chosen before
+any daytime field was looked at: the two January 2024 days with the most
+negative $h/L$ at Tacolneston at 12 UTC, classified as A5A-SUB classified the
+nights (27 Jan, $h/L$ −2.5; 17 Jan, −2.3), released at 12 UTC. Tacolneston
+185 m:
+
+| case | 8 | 16 | 32 | 64 |
+|---|---|---|---|---|
+| 25 Jan (A) | +1.09% ± 0.60% | +0.59% ± 0.68% | −0.86% ± 0.77% | −0.72% ± 0.80% |
+| 29 Jan (B) | +0.01% ± 0.14% | −0.08% ± 0.15% | +0.27% ± 0.11% | +0.03% ± 0.10% |
+| 19 Jan (B) | +0.27% ± 0.16% | +0.03% ± 0.13% | +0.30% ± 0.10% | +0.08% ± 0.12% |
+| 17 Jan (B) | +0.97% ± 0.24% | +0.73% ± 0.27% | +0.42% ± 0.18% | +0.32% ± 0.24% |
+| 4 Jan (C) | +0.03% ± 0.14% | −0.02% ± 0.13% | +0.07% ± 0.10% | −0.07% ± 0.10% |
+| 2 Jan (C) | +0.11% ± 0.13% | +0.06% ± 0.16% | +0.21% ± 0.11% | +0.05% ± 0.14% |
+| 27 Jan, 12 UTC | +0.22% ± 0.63% | −0.53% ± 0.61% | −0.23% ± 0.59% | −0.17% ± 0.48% |
+| 17 Jan, 12 UTC | +0.04% ± 0.14% | +0.10% ± 0.12% | +0.04% ± 0.10% | −0.17% ± 0.14% |
+| pooled, 8 cases | +0.15% ± 0.06% | +0.06% ± 0.06% | +0.18% ± 0.04% | −0.00% ± 0.05% |
+
+Tacolneston 10 m and Mace Head pool to within 0.07% of zero at 8, 16 and 32
+(largest entries with an SE under 0.3%: +0.35% ± 0.11% at 8 on 17 Jan, TAC
+10 m; −0.25% ± 0.12% at 32 on 2 Jan, MHD); at 64 TAC 10 m pools to −0.13% ± 0.04%. The full
+table, with every site, the 185 − 10 m differences and the 95% bounds, is
+`outputs/agents/HALFKICK/item4/realmet_table.md`. For comparison, production at 32
+against production at 128 was +1.0% to +2.7% at the Tacolneston inlets on the
+five nights in the table above.
+
+The tolerance each count would meet, as the largest |error| + 2 SE over all
+24 entries (8 cases × 3 sites), is 2.3%, 2.0%, 2.4% and 2.3% at 8, 16, 32 and
+64, all set by the 25 Jan 185 m entry, whose SE (0.6–0.8%) is five times the
+others'. Without that entry: 1.5%, 1.3%, 1.0% and 1.5%. The largest |error|
+itself is 1.1%, 0.7%, 0.9% and 0.7%. With the option, these runs do not
+resolve a sub-step dependence between 8 and 64 except a few tenths of a percent
+at 185 m. They do not tell whether 128 is itself converged: the closed columns
+say it is (the option's error changes by at most 0.003 from 8 to 128 there), but on 17 Jan 64
+against 128 at 185 m is +0.32% ± 0.24%, as large as 32's. So the reference
+passes the pre-stated credibility condition (a) and is borderline on (b).
+Wall times (five counts at once on one GPU, so contended; they include the met
+reads) were 133–139, 206–211, 318–325, 491–503 and 770–863 s at 8, 16, 32,
+64 and 128.
+
+**The 185 m residual (item 3)**, hypotheses stated before the GPU runs
+(`dev/agent/progress/HALFKICK.md`):
+
+- *Noise* (H0) is refuted by the pre-stated rule: over the six nights,
+  185 m − 10 m at 32 pools to +0.23% ± 0.07% (3.3 SE; 185 m alone +0.22% ±
+  0.05%). But the residual does not behave like a sub-step error. A first-order
+  error against 128 would give 8 : 16 : 32 in the ratio 15 : 7 : 3; the pooled
+  185 m values are +0.17%, +0.05% and +0.22% (six nights), and on three of
+  the four nights where 32 shows +0.27–0.42%, 16 shows less.
+- *The interface rule* (H1) is refuted: with the rule switched off on 19 Jan
+  (the `free_interface` diagnostic set on the production class in the run's
+  process; 32 and 128, member-paired with the rule-on runs), the 185 m
+  32-vs-128 residual is +0.35% ± 0.08% against +0.30% ± 0.10% with it, a
+  change of +0.05% ± 0.07%. The switch acts (it moves the 128 footprint by
+  +8.7% at 185 m and −21.7% at Mace Head), but not on the residual.
+- *Inlet position against $h$* (H2) is refuted: 185 m − 10 m at 32 is +0.24%
+  ± 0.09% on the A/B nights and +0.21% ± 0.12% on the C nights.
+- *Horizontal inhomogeneity* (H3) is what the pre-statement left if H0, H1 and
+  H2 were refuted; it was not tested (argued only).
+
 <!-- more HALFKICK results -->
 
 ## Reproducing
@@ -308,7 +373,11 @@ and the old commands they replace (`scripts/validation/substep/runner.py`,
   `more_forward`, `more_steady`, `rz010` (regenerated identical to the old spec
   scripts); HALFKICK's `wm`, `wm_pilot`, `transient`, `recip`, `recip_coupled`.
 - Real meteorology (GPU, under the shared lock):
-  `python scripts/validation/substep/runner.py gpu $O DAY HOUR COUNT ... [--drift-displacement half]`.
+  `python scripts/validation/substep/runner.py gpu $O DAY HOUR COUNT ... [--drift-displacement half] [--switch NAME] [--seed S]`;
+  tables: `python scripts/validation/substep/analysis.py realmet $O TAG ...` (HALFKICK's tags
+  `night<YYYYMMDD>hk`, `day<YYYYMMDD>h12hk`) and
+  `python scripts/validation/substep/analysis.py realmet-switch $O TAG TAG_SWITCH`.
+- Steady reciprocity, coupled: `python scripts/validation/substep/analysis.py recip-coupled $O/recip_coupled $P/recip_coupled`.
 - Gate values: `python scripts/validation/substep/runner.py gate-values OUT.jsonl GATE REGIME N off|on SEED`;
   the existing gates with the option forced on, counted per test:
   `python scripts/validation/substep/runner.py pytest <tests>`.
