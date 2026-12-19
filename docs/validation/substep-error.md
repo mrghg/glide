@@ -173,7 +173,75 @@ The existing gates are weak evidence either way: their tolerances (±0.09
 near-surface, ±0.08 to ±0.20 at the boundary-layer top) are 4–10 times the
 effect at 32 sub-steps, and production passes the near-surface gate even at 8.
 
-<!-- HALFKICK results follow -->
+## The option in the model (task HALFKICK, 19 Dec 2026)
+
+`turbulence.drift_displacement: half` implements the diagnostic above in
+`HannaScheme._integrate_vertical_substeps` (the kick passed explicitly, all
+four paths: dynamic, static, compiled CUDA graph, forward). With the option off
+the CPU smoke golden fixture is reproduced bit for bit (only
+`resolved_config_sha256` changes, because the key is new); with it on, the
+17 Jan real-night runs at 32 and 128 sub-steps reproduce A5A-SUB's diagnostic
+records bit for bit (measured). Tolerances and hypotheses below were written in
+`dev/agent/progress/HALFKICK.md` before the runs they judge.
+
+**Closed columns** (stable: the 00 UTC TAC profile with $h$ 376.6 m; neutral:
+$h$ 800 m, u\* 0.4; convective: $h$ 1000 m, u\* 0.3, $H$ +100 W m⁻²; lid at $h$,
+well-mixed start, 6 h, 4 × 25,000, coupled to 128; 0–40 m residence per metre
+over the column mean, SE about 0.002; measured):
+
+| column | option | 4 | 8 | 16 | 32 | 64 | 128 |
+|---|---|---|---|---|---|---|---|
+| stable | off | 1.249 | 1.122 | 1.060 | 1.030 | 1.015 | 1.008 |
+| stable | on | 1.002 | 1.000 | 1.000 | 1.001 | 1.001 | 1.001 |
+| neutral | off | 1.035 | 1.017 | 1.008 | 1.003 | 1.001 | 1.000 |
+| neutral | on | 0.998 | 0.999 | 0.998 | 0.998 | 0.998 | 0.999 |
+| convective | off | 0.862 | 0.937 | 0.967 | 0.981 | 0.987 | 0.991 |
+| convective | on | 0.984 | 0.997 | 0.996 | 0.995 | 0.995 | 0.994 |
+
+All three pre-stated tests pass: with the option every count from 8 to 64 is
+within 0.010 of 1 (worst 0.0055); paired against 128 within 0.005 at 16–64
+(worst +0.0023 ± 0.0006); at 32 the option's error against 128 is 0.0001
+(stable) and 0.0013 (convective) against 0.0217 and 0.0097 off. The convective
+column's lowest 10 m tends to about 0.988 at 128 from both sides, so that
+deficit is not a sub-step error.
+
+**The interface** (decision 0028's open column: uniform in $[0, 2h]$, the
+interface at $h$, a lid at $2h$, exact answer 1 in every band; 5 seeds ×
+20,000, paired by seed; measured). With the option every band is within 0.05 of
+1 at 8, 16 and 32 sub-steps, and it removes production's stable deficit just
+below $h$ (h−50…h at 16: 0.975 → 0.998; at 8: 0.967 → 1.008). **The pre-stated
+test fails** in 2 of 24 entries: it also required the option not to be further
+from 1 than production by more than 2 SE of the paired difference, and at 16
+sub-steps it is, in the stable h…h+50 band (production 1.002 ± 0.013, option
+1.011 ± 0.013, paired +0.009 ± 0.002) and the neutral h−50…h band (1.000 ±
+0.015 against 1.013 ± 0.013, paired +0.013 ± 0.003). The option's change at
+$h$ falls with the sub-step (stable h…h+50: +0.019, +0.009, +0.003 at 8, 16,
+32): a first-order change at the interface, as derived (the crossing moves by
+$O(A\Delta^2)$). Post hoc, 15 more seeds at 16 sub-steps put the stable band at
+0.982 ± 0.006 (production) and 0.992 ± 0.007 (option), and the neutral band at
+1.000 ± 0.005 and 1.007 ± 0.004.
+
+**The existing gates with the option forced on** (`runner.py pytest`, every
+`HannaScheme` built with `half`, loops counted per test; measured): 79 passed
+of the fast selection, the option active in 42 of them (near-surface 3/3,
+boundary-layer top 6/6, σ-floor 3/33, the reciprocity families 30/46); the other
+37 never run a turbulence loop. Gate values (the gates' own harnesses, three
+seeds, off → on):
+
+| gate (limit) | count | off | on |
+|---|---|---|---|
+| near-surface, stable, lowest 5% / 0–40 m (±0.09) | 8 | 1.081 / 1.071 | 1.000 / 0.997 |
+| | 16 | 1.038 / 1.035 | 0.999 / 0.998 |
+| | 32 | 1.032 / 1.026 | 1.013 / 1.007 |
+| near-surface, convective | 8 | 0.943 / 0.917 | 1.000 / 1.005 |
+| | 16 | 0.977 / 0.968 | 1.006 / 1.008 |
+| | 32 | 0.989 / 0.990 | 1.003 / 1.012 |
+| near-surface, neutral | 8 | 1.014 / 1.017 | 0.997 / 0.995 |
+| σ-floor exchange ratio across a stable top (0.98–1.32; 1 in the limit) | 16 | 1.161 ± 0.022 | 1.068 ± 0.018 |
+| | 32 | 1.096 ± 0.025 | 1.055 ± 0.020 |
+| | 64 | 1.072 ± 0.012 | 1.030 ± 0.011 |
+
+<!-- more HALFKICK results -->
 
 ## Reproducing
 

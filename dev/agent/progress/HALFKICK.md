@@ -82,73 +82,26 @@
   where the configuration is identical. Refuted if the ratio at 128 departs from 1 by more than
   3 SE; also reported: the forward run's 32-vs-128 move (A5A-SUB +3.1% ± 2%).
 
-## Results (measured unless marked)
+## Results (measured unless marked; tables and detail in docs/validation/substep-error.md)
 
-- **Closed columns: PASS all pre-stated tests** (`wm/wm_<regime>_<off|on>.md`; 4 x 25,000, coupled
-  to 128, seed 11; `analysis.py wm`, A5A-SUB's estimator with the well-mixed start weights). 0–40 m
-  residence per metre over the column mean at 4 / 8 / 16 / 32 / 64 / 128 (SE about 0.002):
-  stable off 1.249 / 1.122 / 1.060 / 1.030 / 1.015 / 1.008, on 1.002 / 1.000 / 1.000 / 1.001 /
-  1.001 / 1.001; neutral off 1.035 / 1.017 / 1.008 / 1.003 / 1.001 / 1.000, on 0.998 / 0.999 /
-  0.998 / 0.998 / 0.998 / 0.999; convective off 0.862 / 0.937 / 0.967 / 0.981 / 0.987 / 0.991, on
-  0.984 / 0.997 / 0.996 / 0.995 / 0.995 / 0.994. (A) |r − 1| ≤ 0.010 at 8–64 with the option:
-  worst 0.0055 (convective 64). (B) paired |r(n) − r(128)| ≤ 0.005 at 16–64: worst +0.0023 ±
-  0.0006 (convective 16). (C) at 32 the option's paired change is opposite to the off error
-  (stable −0.030, convective +0.014) and its error against 128 is 0.0001 (stable) and 0.0013
-  (convective) against off's 0.0217 and 0.0097. Reported, not tested: n = 4 with the option is
-  +0.0010 (stable), −0.0097 (convective) against 128. Note: the convective column's 0–10 m
-  approaches about 0.988 at 128 from both sides (off from below, on from above: on 8 − 128
-  +0.012 ± 0.001, 32 − 128 +0.004 ± 0.001), so a deficit of about 1% there is not a sub-step
-  error of either option (A5A-SUB saw the same +0.004 residual).
-- **Interface test: FAILS as pre-stated (2 of 24 tested entries)** (`outputs/agents/HALFKICK/
-  interface/table.md`, 5 seeds x 20,000, paired by seed). Every band is within ±0.05 of 1 with the
-  option (worst 1.029, neutral h+50…h+200, the same in production: 1.030). The second clause
-  fails at n = 16 in two bands where production happens to sit at 1: stable h…h+50 production
-  1.002 ± 0.013, option 1.011 ± 0.013, paired +0.009 ± 0.002; neutral h−50…h 1.000 ± 0.015 against
-  1.013 ± 0.013, paired +0.013 ± 0.003. The option's paired shift there falls with the sub-step
-  (stable h…h+50: +0.019, +0.009, +0.003 at 8, 16, 32): a first-order change at h, as derived
-  (the crossing moves by O(AΔ²)); its absolute error is not resolved by 5 seeds (seed SE 0.013).
-  Elsewhere the option removes production's stable deficit below h (h−50…h at 16: 0.975 → 0.998;
-  at 8: 0.967 → 1.008). STOP RULE applied: no physics change follows (none was planned); the
-  failure is reported as found.
-  - Post hoc (labelled so; does not change the verdict): 15 more seeds (6–20) at n = 16 in the
-    two columns (`interface/more_open2h_*`). With 20 seeds, stable h…h+50: production
-    0.982 ± 0.006, option 0.992 ± 0.007 (paired +0.010 ± 0.002): the first five seeds had put
-    production at 1.002 by chance, and the option is the nearer to 1. Neutral h−50…h: production
-    1.000 ± 0.005, option 1.007 ± 0.004 (paired +0.008 ± 0.002): the option is further from 1, by
-    less than 2 of its SEs.
-
-- **Gate values** (`gates/gate_values.md`; the gates' own harnesses imported unchanged, seeds
-  1, 2 and the test's own; the option's loop count is 360 (near-surface) or 120 (σ-floor) in
-  every option-on run and 0 in every option-off run). Near-surface, lowest 5% / 0–40 m, off → on,
-  mean of 3 seeds: stable 8: 1.081/1.071 → 1.000/0.997; 16: 1.038/1.035 → 0.999/0.998; 32:
-  1.032/1.026 → 1.013/1.007; convective 8: 0.943/0.917 → 1.000/1.005; 16: 0.977/0.968 →
-  1.006/1.008; neutral 8: 1.014/1.017 → 0.997/0.995 (tolerance ±0.09: all pass either way). The
-  test's own seed reproduces the reviewer's A5A-SUB values to the last digit. σ-floor exchange
-  ratio across a stable top (band 0.98–1.32; 1 in the short-sub-step limit), seeds 0–2, off → on:
-  16: 1.161 ± 0.022 → 1.068 ± 0.018; 32: 1.096 → 1.055; 64: 1.072 → 1.030.
-
-- **Existing turbulence gates with the option forced on** (`gates/pytest_fast_on.log`, 13:16-13:37
-  UTC; `runner.py pytest`, per-test counts): 79 passed, 17 skipped (slow release checks, run
-  separately), 11 deselected; 5,462 option-on sub-step loops, 2.83e9 particle-sub-steps. The option
-  was exercised in 42 of the 79 passing tests: near-surface 3/3, BL-top 6/6 (3 slow skipped),
-  σ-floor 3/33, reciprocity 19/21 (+ moving h 5/8, pulse 3/6, meander 2/5, hx 1/6); 0 in the 30
-  σ-floor gradient-function checks, the reciprocity bookkeeping tests (`test_reciprocity_tools`,
-  verdict and empty-selection tests) and both `test_physics.py` well-mixed tests (they do not
-  build a `HannaScheme` loop).
-
-- **CPU smoke golden, option off** (`golden_cpu_off_7711f49.txt`; `compare_golden.py
-  tests/golden/smoke_mhd_single_release/cpu`, 8 threads, fresh run on /scratch): PASS,
-  bit-identical footprint and endpoint particles. NOTE as expected: `resolved_config_sha256`
-  fixture 02d73850d768f24ad781fe3a73d35696e318c2b7b60041b47f4728d41d0fff75 → new
-  0f03dc5d0675d45c3a4a43c78c83635b92c5b545db1a4ec93506501a5b2c4696 (the smoke config, shared by
-  the CPU and CUDA fixtures); dropping `turbulence.drift_displacement` from the fresh run's
-  resolved config gives the fixture's hash back. The `ab_multisite_perf/cuda` fixture's hash
-  changes the same way; its new value needs a run and was not measured. Fixtures not edited.
-
-- **Real meteorology, 17 Jan night with the option** (one GPU hold, 14:02:55-14:15:54 UTC, all five
-  counts together): the 32 and 128 runs reproduce A5A-SUB's plugin records bit for bit (every
-  member's 0-40 m footprint identical), so the option in the model is the diagnostic that was
-  measured.
+- **Closed columns: PASS** all three pre-stated tests (`wm/wm_*.md`); worst option-on error 0.0055
+  (convective 64), worst paired step to 128 +0.0023 ± 0.0006; at 32 the option's error against 128
+  is 0.0001 (stable) and 0.0013 (convective) against 0.0217 and 0.0097 off.
+- **Interface: FAILS as pre-stated, 2 of 24 entries** (`interface/table.md`): all bands within
+  ±0.05, but at 16 the option is further from 1 than production by more than 2 paired SEs in the
+  stable h…h+50 (+0.009 ± 0.002) and neutral h−50…h (+0.013 ± 0.003) bands. STOP RULE applied:
+  no physics change (none planned). Post hoc 20 seeds: stable band production 0.982, option 0.992;
+  neutral 1.000 and 1.007 (`interface/more_open2h_*`).
+- **Gate values** (`gates/gate_values.md`): the option brings every near-surface value to within
+  0.013 of 1 at 8–32 and the σ-floor exchange ratio from 1.161 to 1.068 at 16; loop counts > 0 in
+  every option-on run, 0 off; the test's own seed reproduces the reviewer's A5A-SUB values.
+- **Existing gates, option forced on** (`gates/pytest_fast_on.log`): 79 passed, option active in 42
+  (the other 37 run no turbulence loop); slow release checks in `gates/pytest_slow_on.log`.
+- **CPU smoke golden, option off: PASS bit-identical** (`golden_cpu_off_7711f49.txt`).
+  `resolved_config_sha256` 02d73850… → 0f03dc5d0675d45c3a4a43c78c83635b92c5b545db1a4ec93506501a5b2c4696
+  (smoke config; dropping the new key restores the fixture's). `ab_multisite_perf` changes too
+  (not measured). Fixtures not edited.
+- **17 Jan night**: option runs at 32 and 128 reproduce A5A-SUB's plugin records bit for bit.
 
 ## Not done / incidents / regenerate
 
