@@ -70,19 +70,19 @@ def _substep_analysis():
 jackknife = _substep_analysis().jackknife
 
 AG = Path("/home/u6za/chxmr.u6za/code/glide/outputs/agents")
-GRID = "realmet_L{L}_dt060_n032_p20000x16_h48_cuda_s42{tag}.json"
+GRID = "realmet_L{L}_dt060_n032_p20000x16_h48_cuda_s{seed}{tag}.json"
 NIGHT = "realmet_L40_dt060_n{n:03d}_p20000x16_h12_cuda_s42_{tag}.json"
 # Earlier records reused (``confighash`` checks each against this head's runners).
 REUSED = {
-    ("grid", "off", "40", "jan17"): AG / "A5A-GRID/records" / GRID.format(L=40, tag=""),
-    ("grid", "conv", "40", "jan17"): AG / "CONVFIX/records" / GRID.format(L=40, tag="_convfix"),
-    ("grid", "conv", "240", "jan17"): AG / "CONVFIX/records" / GRID.format(L=240, tag="_convfix"),
-    ("grid", "off", "240", "jan17"): AG / "A5/records/realmet" / GRID.format(L=240, tag=""),
-    ("grid", "off", "40", "jan19"): AG / "CONVFIX/records" / GRID.format(L=40, tag="_jan19"),
-    ("grid", "off", "240", "jan19"): AG / "CONVFIX/records" / GRID.format(L=240, tag="_jan19"),
-    ("grid", "conv", "40", "jan19"): AG / "CONVFIX/records" / GRID.format(L=40, tag="_convfix_jan19"),
+    ("grid", "off", "40", "jan17"): AG / "A5A-GRID/records" / GRID.format(L=40, tag="", seed=42),
+    ("grid", "conv", "40", "jan17"): AG / "CONVFIX/records" / GRID.format(L=40, tag="_convfix", seed=42),
+    ("grid", "conv", "240", "jan17"): AG / "CONVFIX/records" / GRID.format(L=240, tag="_convfix", seed=42),
+    ("grid", "off", "240", "jan17"): AG / "A5/records/realmet" / GRID.format(L=240, tag="", seed=42),
+    ("grid", "off", "40", "jan19"): AG / "CONVFIX/records" / GRID.format(L=40, tag="_jan19", seed=42),
+    ("grid", "off", "240", "jan19"): AG / "CONVFIX/records" / GRID.format(L=240, tag="_jan19", seed=42),
+    ("grid", "conv", "40", "jan19"): AG / "CONVFIX/records" / GRID.format(L=40, tag="_convfix_jan19", seed=42),
     ("grid", "conv", "240", "jan19"): AG / "CONVFIX/records"
-    / GRID.format(L=240, tag="_convfix_jan19"),
+    / GRID.format(L=240, tag="_convfix_jan19", seed=42),
 }  # fmt: skip
 NIGHT_CASES = {  # case -> (day, hour, HALFKICK tag, production records dir, production tag)
     "night0117": ("2024-01-17", 6, "night20240117hk", AG / "A5A-SUB/review/item4", "night20240117"),
@@ -355,11 +355,15 @@ def cmd_reuse(a: Path, b: Path) -> dict:
     return out
 
 
-def grid_path(real: Path, arm: str, levels: str = "40", case: str = "jan17") -> Path | None:
+def grid_path(
+    real: Path, arm: str, levels: str = "40", case: str = "jan17", seed: int = 42
+) -> Path | None:
     tag = f"_allon_{arm}" + ("" if case == "jan17" else f"_{case}")
-    p = real / GRID.format(L=levels, tag=tag)
+    p = real / GRID.format(L=levels, tag=tag, seed=seed)
     if p.exists():
         return p
+    if seed != 42:
+        return None
     r = REUSED.get(("grid", arm, levels, case))
     return r if r is not None and r.exists() else None
 
@@ -466,6 +470,54 @@ def cmd_combos(real: Path) -> dict:
                     - sum(mu[o] / mu["off"] - 1 for o in parts))  # fmt: skip
         out["sites"][s] = {"rows": rows, "cells": cells}
     return out
+
+
+def cmd_replicate(real: Path, seed: int) -> dict:
+    """The two-option interactions I[half+meander] and I[half+conv] (`cmd_combos`) at a second
+    seed, and pooled with seed 42 by inverse variance (the seeds share no random numbers)."""
+
+    pairs = ("half+meander", "half+conv")
+    arms = ("off", "half", "meander", "conv", *pairs)
+    out = {"seed": seed, "sites": {}}
+    paths = {(a, sd): grid_path(real, a, seed=sd) for a in arms for sd in (42, seed)}
+    if any(p is None for p in paths.values()):
+        return {"missing": [f"{a} s{sd}" for (a, sd), p in paths.items() if p is None]}
+    R = {k: load(p) for k, p in paths.items()}
+    out["paths"] = {f"{a} s{sd}": str(p) for (a, sd), p in paths.items()}
+    for s in R[("off", 42)]["sites"]:
+        rows = {}
+        for q in (*QUANTS, "cell", "british_isles"):
+            row = {}
+            for c in pairs:
+                parts = c.split("+")
+                est = []
+                for sd in (42, seed):
+                    x = {a: R[(a, sd)]["sites"][s][q] for a in ("off", c, *parts)}
+                    est.append(jackknife(
+                        lambda sel, x=x, c=c, parts=parts: x[c][sel].mean() / x["off"][sel].mean()
+                        - 1 - sum(x[o][sel].mean() / x["off"][sel].mean() - 1 for o in parts),
+                        x["off"].size))  # fmt: skip
+                w = [1 / e[1] ** 2 if e[1] > 0 else 0.0 for e in est]
+                pooled = ((est[0][0] * w[0] + est[1][0] * w[1]) / sum(w), sum(w) ** -0.5) if sum(
+                    w) > 0 else (0.0, 0.0)  # fmt: skip
+                row[c] = {"s42": est[0], f"s{seed}": est[1], "pooled": pooled}
+            rows[q] = row
+        out["sites"][s] = rows
+    return out
+
+
+def md_replicate(t: dict) -> str:
+    if "missing" in t:
+        return f"missing: {t['missing']}\n"
+    sd = t["seed"]
+    lines = [f"| receptor | quantity | interaction | seed 42 | seed {sd} | pooled | pooled/SE |",
+             "|" + "---|" * 7]  # fmt: skip
+    for s, rows in t["sites"].items():
+        for q, r in rows.items():
+            for c, v in r.items():
+                lines.append(f"| {s} | {q} | {c} | {pct(v['s42'])} | {pct(v[f's{sd}'])} | "
+                             f"{pct(v['pooled'])} | {z(v['pooled']):+.1f} |")  # fmt: skip
+    return "\n".join(lines) + "\n"
 
 
 def md_combos(t: dict) -> str:
@@ -690,6 +742,8 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(cmd_confighash(rest), indent=1))
     elif cmd == "reuse":
         print(json.dumps(cmd_reuse(Path(rest[0]), Path(rest[1])), indent=1))
+    elif cmd == "replicate":
+        print(md_replicate(cmd_replicate(Path(rest[0]), int(rest[1]))))
     elif cmd in ("additivity", "combos", "substep", "grid", "total"):
         fn = {"additivity": (cmd_additivity, md_additivity), "combos": (cmd_combos, md_combos),
               "substep": (cmd_substep, md_substep),

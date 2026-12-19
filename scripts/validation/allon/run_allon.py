@@ -24,7 +24,7 @@ Arms (``ARMS``): ``off`` (today's defaults), ``on`` (all four), and one option a
   Head 10 m released for an hour from ``--hour`` UTC, 16 × 20,000, 12 h back.
 - ``hold``: one hold of the shared GPU lock (``flock`` + ``timeout``); the jobs run
   together, eager, each in its own process; start and end appended to
-  ``OUT/gpu_holds.log``. A job is ``grid:ARM:LEVELS:CASE`` or
+  ``OUT/gpu_holds.log``. A job is ``grid:ARM:LEVELS:CASE[:SEED]`` or
   ``night:ARM:DAY:HOUR:N``; a job whose record exists is skipped.
 
 Each record is the earlier runner's record (same observables) plus ``allon``: the arm,
@@ -331,9 +331,10 @@ def _stamp(out: Path, tag: str, stats: dict, extra: dict) -> None:
 def record_path(out: Path, job: str) -> Path:
     kind, arm, *rest = job.split(":")
     if kind == "grid":
-        levels, case = rest
+        levels, case, *seed = rest  # an optional seed (a replicate), default 42
         tag = f"allon_{arm}" + ("" if case == "jan17" else f"_{case}")
-        return out / f"realmet_L{levels}_dt060_n032_p20000x16_h48_cuda_s42_{tag}.json"
+        s = seed[0] if seed else "42"
+        return out / f"realmet_L{levels}_dt060_n032_p20000x16_h48_cuda_s{s}_{tag}.json"
     day, hour, n = rest
     tag = f"allon_{arm}_{day.replace('-', '')}h{int(hour):02d}"
     return out / f"realmet_L40_dt060_n{int(n):03d}_p20000x16_h12_cuda_s42_{tag}.json"
@@ -361,6 +362,8 @@ def hold_main(argv: list[str]) -> int:
         kind, arm, *rest = j.split(":")
         if kind == "grid":
             args = f"grid {a.out} --arm {arm} --levels {rest[0]} --case {rest[1]}"
+            if len(rest) > 2:
+                args += f" --seed {rest[2]}"
         else:
             args = (f"night {a.out} --arm {arm} --day {rest[0]} --hour {rest[1]} "
                     f"--n-substeps {rest[2]}")  # fmt: skip

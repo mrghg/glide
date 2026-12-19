@@ -124,4 +124,228 @@ The 30 failures (`tests/failure_classification.json`), none of them a fault in t
 Scratch copies of tests live under `/scratch/u6za/chxmr.u6za/ALLON/testcopy/` (not
 tracked); nothing under `tests/` was edited.
 
-TBD
+## Gates: well-mixed and reciprocity
+
+The slow tier (`GLIDE_SLOW_TESTS=1`, the seven node IDs HALFKICK ran, CPU, 8 threads)
+ran with all four as defaults through the plugin (`tests/slow_allon.log`, `.xml`,
+`slow_allon_counts.jsonl`).
+
+**Which options these gates exercise** (measured, the plugin's per-test counts): TBD-SLOWCOUNTS
+
+**Values** (measured; agreement = share of tested cells within the gate's band; sum =
+backward over forward total, with its 95% range):
+
+| Gate | all four on (seed 0) | half alone, seed 0 (HALFKICK, A6TABLE) |
+| --- | --- | --- |
+| steady, convective, surface | 0.9034; 1.00195 (−0.0056, +0.0063); pass | 0.9034; 1.00195; pass |
+| steady, convective, above h | 0.9062; 0.99425 (−0.0078, +0.0085); pass | 0.9062; 0.99425; pass |
+| steady, stable, surface | 0.9528; 0.99937; pass | 0.9528; 0.99937; pass |
+| steady, stable, below h | 0.9366; 1.00579; pass | 0.9366; 1.00579; pass |
+| steady, stable, above h | 0.9706; 0.99965; pass | 0.9706; 0.99965; pass |
+| planted fault: no backward sign flip | 0.0345; 0.98212; fails the gate (as it should) | the same |
+| planted fault: no interface | 0.1871; 0.24467; fails the gate (as it should) | the same |
+| planted fault: straddling stencil | 1.0; 0.99976; passes the gate (the test fails: the known lack of power) | the same |
+| moving h, surface | 0.9714; 0.99695; pass | 0.971; 0.997; pass |
+| moving h, entrained | 0.9091; 1.00243; pass | 0.909; 1.002; pass |
+TBD-SLOWREST
+
+Every steady and moving-h value is identical to half alone at the same seed. These
+harnesses build their particles and scheme without the config's release streams, the
+meander or convection, so with all four on they run half alone, and A6TABLE's three-seed
+half-alone tables (`outputs/agents/A6TABLE/`, PR #109) are also the all-on tables. For
+the same reason the near-ground well-mixed gates (`test_near_surface_well_mixed.py`, in
+the default suite) and the boundary-layer-top gate are half alone (counts: only half's
+sub-step loops ran), so HALFKICK's values stand for them. `[convective_above_h]` passes at
+seed 0 with 0.906, as with half alone. It fails on `main` at that seed (0.894) by seed
+noise (HALFKICK's reviewer: seeds 0–5 fail once each way); all four on do not change
+that.
+
+**Meander reciprocity** (measured; `meander_recip/`). The meander gate has no slow test:
+it is task MEANDER's harness, `scripts/validation/meander_start/run_synthetic.py`, which
+runs the backward prediction twice from one seed (zero and stationary meander start) and
+the forward tracer. It was run through the plugin with rng and half as defaults
+(`allon_plugin.py run`; the script sets the meander start itself, and the synthetic cases
+have no convection, so this is all four on). CPU, σ_m = 0.45 m s⁻¹, 32 sub-steps,
+8 × 25,000 backward and 200,000 forward particles, seeds 101 and 7001 (a tenth of
+MEANDER's GPU sizes, so SEs about three times theirs). The plugin's counts confirm half
+(Hanna steps), rng (independent release streams) and the stationary start (start draws)
+in each run. Upwind rows, (B − F)/F, two seeds:
+
+| case | row | stationary start, all on | zero start, all on | stationary start, half and rng off (VALIDATION.md, MEANDERFIX, seed 3) |
+| --- | --- | --- | --- | --- |
+| near | wide | −0.95% ± 0.97%; −0.71% ± 0.89% | −0.79%; −0.25% | −0.84% ± 0.24% |
+| near | axis | −0.16% ± 1.20%; −0.47% ± 1.15% | +8.34%; +8.94% | −0.84% ± 0.30% |
+| near | flank | −2.97% ± 1.46%; −1.22% ± 1.35% | −22.70%; −22.16% | −0.86% ± 0.48% |
+| stable_low | wide | +1.14% ± 0.67%; +0.30% ± 0.63% | +1.28%; +0.39% | −0.39% ± 0.22% (no meander) |
+| stable_low | axis | +1.76% ± 0.77%; +0.11% ± 0.71% | +12.60%; +10.66% | — |
+| stable_low | flank | −1.45% ± 1.59%; +1.28% ± 1.58% | −47.84%; −46.17% | — |
+
+With all four on, the stationary start still puts every upwind row within its noise of
+the forward answer, where the zero start misses the axis by 8–13% and the flank by
+22–48%. That is the check 0040 rests on, and it holds with half and rng on (measured).
+The paired change (B_s − B_z)/B_z, the start's own effect, is −7.8% ± 0.6% and
+−8.6% ± 0.3% (near axis) and −9.6% ± 0.1% and −9.5% ± 0.1% (stable_low axis), against
+−8.4% ± 0.1% and −9.6% ± 0.0% with half and rng off (MEANDER's table): the same within
+noise. Two things are not settled at this size. In stable_low the all-on rows sit at
++0.7% ± 0.5% (wide, pooled), against −0.4% ± 0.2% without the options: 2 SE. In `near`
+the downwind rows are +2.0% to +3.6% (± 1.4–1.6%) for both starts, against about −2%
+without the options. The two forward runs differ from each other there by 2.4 of their
+stated SEs, so the forward's SE may be low. Either difference would come from half or
+rng, not from the start, since both starts show it. A GPU run at MEANDER's sizes would
+settle them; not done.
+
+## CUDA: graph breaks, compiles, parity and cost
+
+**One graph, no recompiles** (measured).
+
+- *CPU guards.* With the four as defaults, `test_step_core_traces_as_one_graph_no_breaks`
+  (`fullgraph=True`) and `test_step_core_does_not_recompile_per_step`
+  (`error_on_recompile`) pass in every parametrisation, the latter after the plugin's own
+  counter was moved out of the traced code (above).
+- *Compiled CUDA smoke.* The smoke configuration (`configs/smoke_mhd_single_release.yaml`'s
+  physics, Hanna with the meander, Emanuel convection, the January 2024 store) ran with
+  all four on, `GLIDE_COMPILE=1` and `TORCH_LOGS=graph_breaks,recompiles` (seed 42, then
+  TBD-SEEDS): `compiles=2` at the end of the batch, the same count as the default
+  configuration's compiled runs in MEANDERFIX's records, and no graph-break or
+  recompile line in the log.
+- *Compile time.* The first compiled step took 16.7 min (22:24:45 to 22:41:27 UTC) with a
+  cold Inductor cache. With the cache warm, the next seed compiled in under a minute. This
+  node's cache was empty (it is not the node of the earlier studies), and MEANDERFIX's
+  compiled runs on another node took 37 s, probably from a warm cache. The default
+  graph's cold compile was not timed on this node: the hold that would have done it ran
+  out of time, and I stopped that run myself (see the progress file). So whether the
+  options lengthen the cold compile is open. TBD-PROBE
+- *CUDA-gated tests with all four on.* `test_convection_mass_layers.py::test_cpu_and_cuda_agree_with_the_option`
+  and `test_footprint_subsets.py::test_cuda_static_path_matches_and_assignment_is_device_independent`
+  pass (2 of 2; rng and conv active by the counts).
+- *Default path unchanged.* All off on the CPU reproduces the CPU golden fixture
+  bit for bit (`cuda/golden_cpu_off_s42.txt`). My all-off rerun of the 17 January grid
+  case on CUDA (eager) reproduces A5A-GRID's record exactly (largest relative difference
+  0.0 on every observable).
+
+**CPU/CUDA parity with all four on** (measured; `scripts/validation/cpu_gpu_parity.py`,
+CPU eager against CUDA compiled, smoke configuration, seeds 42, 1042 and 2042 on each):
+TBD-PARITY
+
+**Cost** (measured; `scripts/agent/benchmark.py`, HALFKICK's configuration, eager, phase
+timers synchronised, off, on, off, on in one hold): TBD-BENCH
+
+## Real meteorology: are the changes additive?
+
+**Case** (task A5A-GRID's real-meteorology case, `run_realmet` through `run_grid`): 17
+January 2024, three receptor-times released together (Mace Head 10 m at 13 UTC, *MHD*;
+Tacolneston 185 m at 13 UTC, *TACd*, and at 06 UTC, *TACn*), 48 h backward, 40 levels,
+32 sub-steps, 16 members × 20,000 particles, seed 42, CUDA eager. Arms: off, each option
+alone, all on, and (to locate an interaction) half+meander+conv, half+meander and
+half+conv. Every record carries the options as resolved in the run's config
+(`observables.allon.config_options`). The all-off arm reproduces A5A-GRID's production
+record exactly, and the conv arm reproduces CONVFIX's exactly (largest relative
+difference 0.0 on every layer and receptor; both measured), so the reused records for the
+grid comparison below are this case's arms to the bit. Quantities: the
+footprint summed over the grid in three layers (0–40 m, 40–1,000 m, 1–5 km), a
+concentration-like number (`conc`: the 0–40 m footprint times a fixed synthetic emission
+map, a background and six Gaussian sources), the near-receptor 9 × 9 box of 0–40 m cells
+time-summed, and regional 0–40 m sums. Records: `real/`; tables: `tables/additivity.md`,
+`tables/combos.md`.
+
+**0–40 m, relative to off (measured):**
+
+| | rng | meander | conv | half | sum of the four | all on |
+| --- | --- | --- | --- | --- | --- | --- |
+| TACn (night) | +0.12% ± 0.10% | +0.18% ± 0.09% | −1.61% ± 0.03% | −2.90% ± 0.09% | −4.21% ± 0.22% | −4.57% ± 0.09% |
+| MHD (day) | +0.04% ± 0.07% | +0.03% ± 0.05% | −4.79% ± 0.04% | +1.02% ± 0.05% | −3.70% ± 0.15% | −3.91% ± 0.08% |
+| TACd (day) | −0.04% ± 0.05% | −0.00% ± 0.03% | −3.09% ± 0.06% | +1.03% ± 0.07% | −2.11% ± 0.17% | −2.10% ± 0.05% |
+
+**Interaction terms** (measured; I_C = (C − off) − Σ over the options in C of
+(single − off), every term exactly paired with off; the first column is the
+pre-registered statistic, I = (on − rng) − Σ over half, meander, conv, whose first term
+pairs with rng's release times instead):
+
+| receptor | quantity | I (pre-registered) | I[half+meander+conv] | I[half+meander] | I[half+conv] |
+| --- | --- | --- | --- | --- | --- |
+| TACn | 0–40 m | −0.35% ± 0.18% (−2.0) | −0.17% ± 0.12% (−1.4) | −0.24% ± 0.13% (−1.8) | +0.02% ± 0.04% |
+| TACn | conc | **−0.70% ± 0.17% (−4.1)** | −0.32% ± 0.14% (−2.4) | −0.34% ± 0.14% (−2.4) | +0.01% ± 0.01% |
+| TACn | 1–5 km | +0.22% ± 0.33% | +0.23% ± 0.21% | +0.28% ± 0.17% | −0.13% ± 0.10% |
+| MHD | 0–40 m | −0.21% ± 0.11% (−2.0) | −0.09% ± 0.08% | +0.02% ± 0.07% | **−0.13% ± 0.04% (−3.5)** |
+| MHD | 1–5 km | −0.31% ± 0.30% | −0.36% ± 0.21% (−1.7) | −0.05% ± 0.15% | −0.06% ± 0.13% |
+| TACd | 0–40 m | +0.01% ± 0.13% | −0.09% ± 0.12% | −0.04% ± 0.06% | −0.08% ± 0.09% |
+| TACd | 1–5 km | −0.07% ± 0.28% | +0.11% ± 0.21% | +0.10% ± 0.15% | +0.05% ± 0.16% |
+
+(the 40–1,000 m rows, the receptor cell, the 3 × 3 block and the regional sums are in the
+tables; none is beyond 3 SE.)
+
+**Reading.**
+
+- *Additive to a few tenths of a per cent.* On every layer total at every receptor, the
+  all-on change is the sum of the four single changes to within 0.36% (measured). The
+  changes themselves are 2–5% at 0–40 m and 6–14% at 1–5 km. Per cell, no interaction is
+  beyond noise anywhere in the boxes: the rms of I beyond noise is negative (that is,
+  inside the noise) or under 1.2%, and one cell in 10 is beyond 3 SE at TACd
+  (`tables/combos.md`).
+- *The one pre-registered entry beyond 3 SE, TACn `conc` at −4.1 SE, does not survive
+  the decomposition.* Its physics part, I[half+meander+conv], is −0.32% ± 0.14%
+  (−2.4 SE). The rest is "all on against half+meander+conv" (rng added to the three:
+  −0.18% ± 0.13%) minus rng alone against off (+0.22% ± 0.11%). That is −0.40% ± 0.17%,
+  a difference between two loosely paired realisations of the release times. rng changes
+  no expected value on CUDA (decision 0039, where its only effect is a CPU-only coupling
+  and this case ran on CUDA), so that part is noise, and the physics part is under 3 SE.
+  The candidate is half × meander at the night receptor (−0.34% ± 0.14%, against a
+  product of the single changes of about −0.01%).
+- *One clean entry beyond 3 SE: half × conv at MHD, 0–40 m, −0.13% ± 0.04%* (the same
+  in `conc`, which at MHD equals 0–40 m). It is one of about 70 entries, and the product
+  of the single changes (−4.79% × +1.02%) is −0.05%, so a real second-order term of this
+  size is plausible. Either way it is a tenth of a per cent.
+- A replicate at a second seed was queued for the two candidates:
+  TBD-REPLICATE
+
+The pre-registered expectation (additive within a few tenths of a per cent) held. Its
+numbers held for TACn and TACd within 0.5%, and MHD came out at −3.9% where −4.5% had
+been expected, because half moves the daytime receptors by +1.0% rather than about 0
+(below).
+
+## Sub-steps and grid with all four on
+
+TBD-SUBGRID
+
+## How far default footprints move
+
+TBD-TOTAL
+
+## What this study does not cover
+
+- January 2024 only (the development store), three receptor-times for the additivity
+  test, two stable nights and one convective day for the sub-step test, two days for the
+  grid test, one seed per configuration on real meteorology (16 members). No other
+  month, season or site; no tracer experiment.
+- Real-meteorology arms that include rng pair only loosely with arms without it
+  (different release times), so rng's own effect is tested only for a zero mean.
+- The meander reciprocity harness ran at a tenth of MEANDER's sizes on CPU.
+- CUDA was run eager for every real-meteorology record (as the earlier studies did) and
+  compiled only for the smoke configuration; the compiled benchmark was not run.
+- No default, golden fixture, test, tolerance or shipped config was changed; the test
+  suite ran with the defaults changed in the test process only (the plugin), which is
+  close to, but not the same as, editing the defaults (a test helper that builds its own
+  objects without the config, or a module that copies a default at import before the
+  plugin loads, would not see it; the plugin's self-check and per-test counts bound this).
+
+## Reproducing
+
+Records are under `outputs/agents/ALLON/` of the main checkout (maps and caches under
+`/scratch/u6za/chxmr.u6za/ALLON/`).
+
+- Test suite with the four as defaults (CPU):
+  `ALLON_OPTIONS=all ALLON_COUNTS=counts.jsonl PYTHONPATH=src:scripts/validation/allon
+  python -m pytest -p allon_plugin --deselect tests/test_shipped_configs_preflight.py`
+  (`ALLON_OPTIONS` also takes a comma list of `rng,meander,conv,half`). The slow tier adds
+  `GLIDE_SLOW_TESTS=1` (set in the shell, not here) and the node IDs in
+  `tests/slow_tier.sh`.
+- Any validation script with the options as defaults:
+  `python scripts/validation/allon/allon_plugin.py run SCRIPT ARGS`.
+- Real meteorology (GPU, under the shared lock):
+  `python scripts/validation/allon/run_allon.py hold OUT JOB ...`, jobs
+  `grid:ARM:LEVELS:jan17|jan19` and `night:ARM:DAY:HOUR:N`; arms `off`, `on`, one option,
+  or options joined by `+`.
+- Tables: `python scripts/validation/allon/analysis.py all outputs/agents/ALLON/real
+  outputs/agents/ALLON/tables`; `analysis.py tests COUNTS JUNIT`; `analysis.py
+  confighash RECORD` (reproduces a reused record's `config_hash` with the four keys and
+  A7's key dropped).
