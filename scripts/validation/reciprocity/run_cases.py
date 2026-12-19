@@ -277,12 +277,18 @@ def by_column(dirs: list[Path]) -> None:
             b = sum(np.where(x["tested"], x["backward"], 0.0).sum(axis) for x in maps)
             f = sum(np.where(x["tested"], x["forward"], 0.0).sum(axis) for x in maps)
             k0 = -int(tr.CASES["convective_surface"].k_min) if axis == 0 else 0
+            # Seed-to-seed standard error of the per-run ratio (NaN with one run).
+            with np.errstate(invalid="ignore", divide="ignore"):
+                per = np.array([np.where(x["tested"], x["backward"], 0.0).sum(axis)
+                                / np.where(x["tested"], x["forward"], 0.0).sum(axis) for x in maps])  # fmt: skip
+                se = np.nanstd(per, axis=0, ddof=1) / np.sqrt(np.isfinite(per).sum(0))
             out[label] = " ".join(
-                f"{i - k0}: +{plus[i]} −{minus[i]} /{n[i]} {b[i] / f[i]:.3f}" for i in range(n.size) if n[i]
+                f"{i - k0}: +{plus[i]} −{minus[i]} /{n[i]} {b[i] / f[i]:.3f}±{se[i]:.3f}"
+                for i in range(n.size) if n[i]
             )  # fmt: skip
         tot = sum(int(x["tested"].sum()) for x in maps)
         print(f"{name} ({len(maps)} runs, {tot} tested cells)")
-        print(f"  by k (outside + −, tested, b/f): {out['k']}")
+        print(f"  by k (outside + −, tested, b/f ± seed s.e.): {out['k']}")
         print(f"  by source row: {out['row']}")
 
 
