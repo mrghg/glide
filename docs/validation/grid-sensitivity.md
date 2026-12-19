@@ -410,7 +410,7 @@ All sizes are for this case.
 Task CONVFIX corrected both defects of §3 behind one option,
 `convection.emanuel.mass_consistent_layers` (off by default; design in
 [convection.md §6](../convection.md), decision
-[0039](../../dev/decisions/0039-convection-mass-consistent-layers.md),
+[0041](../../dev/decisions/0041-convection-mass-consistent-layers.md),
 proposed). With it on, the layers are the particles' host cells with their true
 air masses (pressure below the lowest model level rebuilt from the surface
 pressure), and movers are placed uniformly in air mass within their cell. The

@@ -61,7 +61,7 @@
   ERA5's native levels (A5's cache holds only regridded windows; and measured unnecessary);
   separating the cloud-top and detrainment parts of the remainder; a particle run with a
   fixed cloud; a particle run with both convection defects corrected (done since by task
-  CONVFIX, behind an option that is off by default; decision 0039 proposed).
+  CONVFIX, behind an option that is off by default; decision 0041 proposed).
 - The FLEXPART-style grid was built from the store's geopotential, not FLEXPART's hypsometric
   integration; its met windows are cached in `/scratch/u6za/chxmr.u6za/glide-A5A-GRID-cache`
   (deletable; rebuilt by `run_grid.py --prefetch`).
@@ -75,12 +75,12 @@
   the matrix, not of particle positions after placement. Caught by reading the code.
   Every production footprint with `convection.scheme: emanuel_reduced` is affected
   qualitatively (derived from the code); the magnitude is measured for one winter case
-  only. Corrected by task CONVFIX behind an option that is off by default (decision 0039,
+  only. Corrected by task CONVFIX behind an option that is off by default (decision 0041,
   proposed): production still has the defect.
 - (GLIDE, convection; review B1) the bottom-layer mass, as above. Not caught because no
   test checked well-mixedness below 10 m and the study's own probe used the same flawed
   pressure as its reference. Corrected by task CONVFIX behind the same option, off by
-  default (decision 0039, proposed).
+  default (decision 0041, proposed).
 - (this task) the first version overstated "the closure's fields converge", "cloud-base
   flux unchanged" and the offline placement sizes (+3.9% to +4.8%, against a flawed
   reference; +2.6% to +3.4% against the true air mass). Corrected after the review.

@@ -6,7 +6,7 @@
 - limits: 20 CPU threads, 35 GB host memory, 3.5 GPU-hours (GPU only under the shared lock, holds < 25 min)
 - rules: `outputs/agents/RULES-2026-12-19.md` (main checkout)
 
-## Design (decided before any run; full text in decision record 0039 and convection.md §6)
+## Design (decided before any run; full text in decision record 0041 and convection.md §6)
 
 - One option, `convection.emanuel.mass_consistent_layers` (default `false`): layers = host
   cells (height midpoints), masses = the cells' air masses with pressure below the lowest
@@ -138,7 +138,7 @@
   may need re-measuring on other CPUs. Tolerance of the old cell-mass test unchanged.
 - S2: I corrected the label (not a new fixture): "true air mass" now only for the synthetic
   hydrostatic truth; real-column evidence against the true air mass cited as the reviewer's.
-- S3: cause of the remainder now "argued" in physics.md, page §6, 0039; ± described as
+- S3: cause of the remainder now "argued" in physics.md, page §6, 0041; ± described as
   within-day spreads; E3's wording above is the pre-stated text, kept as written.
 - S4: restored in A5A-GRID.md (scope, incident scope, "off by default, proposed", golden
   command/coverage, not-done items, FLEXPART caveat, follow-up, labels, SE, date) and the
@@ -150,7 +150,7 @@
   key so a run states its setting (the brief asked for it in run metadata). Docs say
   "physics outputs bit-identical; run metadata gains a key". M2, M9 in page §6. M6: E1's
   option-off part was missed: 0–10 m forward −2.5% to −2.9% (reviewer: −2.4% to −4.2%), not
-  near 0. M7 in 0039. M8 in page §6. I agree with all minor items.
+  near 0. M7 in 0041. M8 in page §6. I agree with all minor items.
 - E4 result (noconv 19 Jan, 40 vs 240, 0–40 m): MHD +0.18% ± 0.17%, TACd +0.18% ± 0.18%
   (both as expected), TACn −0.01% ± 0.03% (missed: expected +0.2% to +0.5%). "Against"
   not met (MHD within ±0.5%). GPU holds 17:52:50–18:05:22 and 18:19:11–18:31:40 (1,501 s;

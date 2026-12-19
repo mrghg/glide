@@ -483,7 +483,7 @@ mover lands, and which masses the layers have, depends on one option
   `tests/test_convection_mass_layers.py`, `analysis.py wellmixed`) use the
   hydrostatic truth on synthetic columns, but on real columns a reference that
   above 20 m is the option's own pressure model. Decision record
-  [0039](../dev/decisions/0039-convection-mass-consistent-layers.md) (proposed)
+  [0041](../dev/decisions/0041-convection-mass-consistent-layers.md) (proposed)
   sets out what turning it on changes.
 
 Only

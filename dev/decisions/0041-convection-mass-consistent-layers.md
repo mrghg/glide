@@ -1,4 +1,4 @@
-# 0039 — Convection: layers as the particles' host cells, with their cells' air masses, and movers placed in their cell by mass (option, default off; proposed)
+# 0041 — Convection: layers as the particles' host cells, with their cells' air masses, and movers placed in their cell by mass (option, default off; proposed)
 
 **Context.** Task A5A-GRID and its review found two defects in the reduced
 Emanuel scheme's particle redistribution
