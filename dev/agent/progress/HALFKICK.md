@@ -121,6 +121,15 @@
   verdict and empty-selection tests) and both `test_physics.py` well-mixed tests (they do not
   build a `HannaScheme` loop).
 
+- **CPU smoke golden, option off** (`golden_cpu_off_7711f49.txt`; `compare_golden.py
+  tests/golden/smoke_mhd_single_release/cpu`, 8 threads, fresh run on /scratch): PASS,
+  bit-identical footprint and endpoint particles. NOTE as expected: `resolved_config_sha256`
+  fixture 02d73850d768f24ad781fe3a73d35696e318c2b7b60041b47f4728d41d0fff75 → new
+  0f03dc5d0675d45c3a4a43c78c83635b92c5b545db1a4ec93506501a5b2c4696 (the smoke config, shared by
+  the CPU and CUDA fixtures); dropping `turbulence.drift_displacement` from the fresh run's
+  resolved config gives the fixture's hash back. The `ab_multisite_perf/cuda` fixture's hash
+  changes the same way; its new value needs a run and was not measured. Fixtures not edited.
+
 ## Not done / incidents / regenerate
 
 - incidents (own):
