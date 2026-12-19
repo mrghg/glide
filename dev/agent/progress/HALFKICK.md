@@ -141,7 +141,9 @@
 6. Steep column (old A5A-SUB.md 393–397) restored in decision 0042 and physics §8; lost prose in
    the page. Minor: 4σ exceedance noted; non-Hanna schemes now log a warning (`main.py`,
    default-neutral, tested); convective transient noted as immaterial.
-7–8. Decision renumbered 0042; `origin/main` 4f1cfc9 merged (two conflicts resolved).
+7–8. Decision renumbered 0042; `origin/main` 4f1cfc9 merged (two conflicts resolved). At the merge
+   (`merge/`): targeted tests 311 passed, 3 skipped; CPU golden at defaults PASS bit-identical
+   (NOTE: `resolved_config_sha256` only); full suite (deselect preflight) 1136 passed, 32 skipped.
 
 ## Not done / incidents
 
