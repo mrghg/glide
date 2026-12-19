@@ -560,6 +560,17 @@ def _fetch(reader, t0):
     )
 
 
+def release_slots(day: int, hour: int) -> list:
+    """The four 6-hourly window starts (00, 06, 12, 18 UTC) in (release - 24 h, release],
+    the release slot first."""
+
+    from datetime import UTC, datetime, timedelta
+
+    rel = datetime(2024, 1, day, hour, tzinfo=UTC)
+    first = rel.replace(hour=(hour // 6) * 6)
+    return [first - timedelta(hours=6 * k) for k in range(4)]
+
+
 def upwind_sector(window, site: tuple[float, float]) -> tuple[np.ndarray, float]:
     """Columns (flat index iy * n_lon + ix) 50-1,000 km from ``site`` whose bearing from it
     is within 45 degrees of the direction the mean 0-1,500 m wind comes from (wind at
@@ -613,7 +624,7 @@ def cmd_pick_days(args) -> int:
     smallest I_max; 4 W I_max closest to the median of I_max over all candidates; 5 S2
     largest I_max; 6 N2 smallest I_max. 17 and 19 January are reported for context."""
 
-    from datetime import UTC, datetime, timedelta
+    from datetime import datetime
 
     from lpdm.convection.emanuel import EmanuelReducedConvection
 
@@ -622,10 +633,7 @@ def cmd_pick_days(args) -> int:
     days = list(range(3, 32))
     candidates = [d for d in days if d not in (17, 19)]
 
-    def slots(day: int, hour: int) -> list[datetime]:
-        rel = datetime(2024, 1, day, hour, tzinfo=UTC)
-        first = rel.replace(hour=(hour // 6) * 6)
-        return [first - timedelta(hours=6 * k) for k in range(4)]
+    slots = release_slots
 
     need = sorted({t for d in days for (_, _, h) in RECEPTORS.values() for t in slots(d, h)})
     m_b: dict[datetime, np.ndarray] = {}
@@ -684,6 +692,143 @@ def cmd_pick_days(args) -> int:
     Path(args.out).write_text(json.dumps(out, indent=1))
     for p in out["picks"]:
         print(f"pick {p['label']}: {p['day']}  I_M {p['I_M']:.5f}  I_T {p['I_T']:.5f}", flush=True)
+    return 0
+
+
+def _cached_window(caches: list[Path], levels: int, t, readers: dict):
+    stamp = f"{t:%Y%m%dT%H%M}"
+    for d in caches:
+        hits = sorted(Path(d).glob(f"L{levels}_{stamp}_*.pt"))
+        if len(hits) == 1:
+            return torch.load(hits[0], weights_only=False), str(hits[0].parent)
+    if levels not in readers:
+        readers[levels] = _jan_reader(levels)
+    return _fetch(readers[levels], t), "store"
+
+
+def surface_ventilation(heights, prob, layer_pressure, top_m: float = 40.0, n_quad: int = 1000):
+    """Fraction of the air in 0-``top_m`` (distributed by the option's own air mass) that
+    one backward event takes above ``top_m``: the exact operator of ``column_test``
+    (host cells, stayers, movers placed in their cell by mass)."""
+
+    bins = ((0.0, top_m), (top_m, float(heights[-1])))
+    edges = sub_bin_edges(heights, bins)
+    centre = 0.5 * (edges[:-1] + edges[1:])
+    low = centre < top_m
+    m0 = true_sub_bin_mass(edges, heights, layer_pressure) * low
+    place = placement_matrix(heights, layer_pressure, edges, n_quad)
+    m1 = evolve(m0, edges, heights, prob, place, 1)[0]
+    return 1.0 - m1[low].sum() / m0.sum()
+
+
+def cmd_ventilation(args) -> int:
+    """Task CONVDAYS item 4, offline, option on: how the cloud diagnosis and the
+    ventilation of the lowest 40 m differ between 40 and 240 levels in the upwind sector
+    of each receptor-time (``upwind_sector``, from the 40-level window at the release
+    slot), over the four 6-hourly windows of the 24 h before release (``release_slots``;
+    t_alpha 0.5). Per window and grid: firing share, sector-mean m_b (non-firing 0),
+    median cloud base and top heights of firing columns, and the sector-mean
+    ventilation V (``surface_ventilation``; 0 for non-firing columns), from up to
+    ``--max-columns`` columns firing on either grid (seeded subsample, the same columns
+    on both grids). The prediction tested is in dev/agent/progress/CONVDAYS.md."""
+
+    from lpdm.convection.emanuel import EmanuelReducedConvection
+
+    torch.set_grad_enabled(False)
+    cpu = torch.device("cpu")
+    caches = [Path(c) for c in args.cache_dirs.split(",")]
+    readers: dict = {}
+    conv = EmanuelReducedConvection(mass_consistent_layers=True)
+    res: dict = {"method": cmd_ventilation.__doc__, "days": {}}
+    if args.out.exists():
+        res = json.loads(args.out.read_text())
+    for day in [int(d) for d in args.days.split(",")]:
+        key = f"2024-01-{day:02d}"
+        if key in res["days"]:
+            continue
+        # Latest first: each receptor's release slot (its sector) comes before its other windows.
+        times = sorted(
+            {t for (_, _, h) in RECEPTORS.values() for t in release_slots(day, h)}, reverse=True
+        )
+        slot = {r: release_slots(day, h) for r, (_, _, h) in RECEPTORS.items()}
+        sectors = {}
+        per: dict = {r: [] for r in RECEPTORS}
+        for t in times:
+            cols, src = {}, {}
+            for g in (40, 240):
+                w, src[g] = _cached_window(caches, g, t, readers)
+                cols[g] = conv.column_state(w, t_alpha=0.5, device=cpu, dtype=torch.float32)
+                for r in RECEPTORS:
+                    if g == 40 and slot[r][0] == t:
+                        sectors[r] = upwind_sector(w, RECEPTORS[r][:2])
+                del w
+            for r in RECEPTORS:
+                if t not in slot[r]:
+                    continue
+                idx, from_deg = sectors[r]
+                row: dict = {"when": f"{t:%Y%m%dT%H%M}", "sources": src, "n_sector": int(idx.size)}
+                fires = {g: cols[g].fires.numpy()[idx] for g in cols}
+                union = idx[fires[40] | fires[240]]
+                rng = np.random.default_rng(day * 1000 + t.hour * 10 + list(RECEPTORS).index(r))
+                pick = (
+                    np.sort(rng.choice(union, args.max_columns, replace=False))
+                    if union.size > args.max_columns
+                    else union
+                )
+                for g, c in cols.items():
+                    f = fires[g]
+                    h = c.height_m.numpy()
+                    fi = idx[f]
+                    v = np.zeros(pick.size)
+                    on = c.fires.numpy()[pick]
+                    if on.any():
+                        use = torch.as_tensor(pick[on])
+                        prob = conv.transition_matrices(c, use, backward=True).double().numpy()
+                        hp = c.height_m[use].double().numpy()
+                        lp = c.layer_pressure_pa[use].double().numpy()
+                        v[on] = [
+                            surface_ventilation(hp[k], prob[k], lp[k]) for k in range(use.numel())
+                        ]
+                    row[str(g)] = {
+                        "fire_share": float(f.mean()),
+                        "m_b_sector_mean": float(c.m_b.numpy()[idx].mean()),
+                        "z_lcl_median_m": float(np.median(h[fi, c.i_lcl.numpy()[fi]])) if fi.size else None,
+                        "z_lnb_median_m": float(np.median(h[fi, c.i_lnb.numpy()[fi]])) if fi.size else None,
+                        "ventilation_sector_mean": float(union.size / max(1, idx.size) * v.mean()) if pick.size else 0.0,
+                        "n_ventilation_columns": int(pick.size),
+                    }  # fmt: skip
+                per[r].append(row)
+                print(
+                    f"{key} {r} {row['when']}: V40 {row['40']['ventilation_sector_mean']:.5f} "
+                    f"V240 {row['240']['ventilation_sector_mean']:.5f}  m_b {row['40']['m_b_sector_mean']:.5f}"
+                    f"/{row['240']['m_b_sector_mean']:.5f}  LNB {row['40']['z_lnb_median_m']}/"
+                    f"{row['240']['z_lnb_median_m']}",
+                    flush=True,
+                )  # fmt: skip
+            del cols
+        out_day = {}
+        for r, rows in per.items():
+            v40 = np.array([x["40"]["ventilation_sector_mean"] for x in rows])
+            v240 = np.array([x["240"]["ventilation_sector_mean"] for x in rows])
+            d = v40 - v240
+            summ = {"wind_from_deg": sectors[r][1], "windows": rows,
+                    "V40": float(v40.mean()), "V240": float(v240.mean()),
+                    "V40_minus_V240": float(d.mean()),
+                    "V40_minus_V240_se": float(d.std(ddof=1) / np.sqrt(d.size))}  # fmt: skip
+            for q in ("m_b_sector_mean", "fire_share"):
+                a = np.mean([x["40"][q] for x in rows])
+                b = np.mean([x["240"][q] for x in rows])
+                summ[f"{q}_40_240"] = [float(a), float(b)]
+            for q in ("z_lcl_median_m", "z_lnb_median_m"):
+                a = [x["40"][q] for x in rows if x["40"][q] is not None]
+                b = [x["240"][q] for x in rows if x["240"][q] is not None]
+                summ[f"{q}_40_240"] = [
+                    float(np.mean(a)) if a else None,
+                    float(np.mean(b)) if b else None,
+                ]
+            out_day[r] = summ
+        res["days"][key] = out_day
+        args.out.write_text(json.dumps(res, indent=1))
     return 0
 
 
@@ -1724,6 +1869,11 @@ def main(argv: list[str] | None = None) -> int:
     add("diagnosis", cmd_diagnosis, grids="40,240", every=6)
     add("pick-case", cmd_pick_case, cache=False)
     add("pick-days", cmd_pick_days, cache=False)
+    p = add("ventilation", cmd_ventilation, cache=False)
+    p.add_argument("--days", required=True, help="comma-separated January days, e.g. 17,19")
+    p.add_argument("--cache-dirs", default=A5_CACHE,
+                   help="comma-separated met caches searched in order; misses read the store")  # fmt: skip
+    p.add_argument("--max-columns", type=int, default=30)
     add("hanna-density", cmd_hanna_density, grids="40,240", every=6)
     p = sub.add_parser("convfix-tables", help=cmd_convfix_tables.__doc__.split("\n")[0])
     p.add_argument("--records", type=Path, default=Path(CONVFIX_RECORDS))

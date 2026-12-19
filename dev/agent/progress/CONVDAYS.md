@@ -49,3 +49,43 @@ agents tonight, so fewer may be reached. Order (most informative first):
 
 Dropped first: convection off on N; then convection off on W; then day W; then S2/N2 are
 never started.
+
+## Expectations, written before any particle run of a new day (and what would count against)
+
+R = 0–40 m footprint, 40 against 240 levels, paired over 16 members (member-based SE);
+R_prod, R_on, R_off for production, option on, convection off; Δ_on = option on against
+production on 40 levels.
+
+- X1 convective days (S_M, S_T): R_prod > 0 at Mace Head and Tacolneston by day, between
+  +0.5% and +5%; R_off within ±0.4%; R_on of either sign, |R_on| < |R_prod| at Mace Head
+  unless the day is shallow like 17 January; Δ_on at Mace Head −3% to −7%.
+- X2 non-convective day (N): |Δ_on| < 1.5% and |R_prod|, |R_on| < 0.5% at all three
+  receptor-times; R_off within ±0.4%.
+- X3 weakly convective (W): between X1 and X2.
+- X4 Tacolneston at 06 UTC: R_off within ±0.4% on every day; R_prod and R_on smaller in
+  magnitude than at 13 UTC.
+- X5 seed: the second seed's R differs from the first by less than 2 combined
+  member-based SEs in at least 5 of 6 entries (if the member SEs are realistic).
+- **Against the current reading** ("convection carries most of the grid error; the
+  option changes it, does not remove it, and can reverse its sign"):
+  (a) on a convective day |R_off| at least half of |R_prod| at Mace Head or Tacolneston
+  by day (convection would not carry most); (b) |R_on| < 0.2% at all three
+  receptor-times on every convective day (the option would remove it); (c) R_prod not
+  larger on the convective days than on N.
+
+## Offline prediction for item 4 (written before any new particle run)
+
+Measure (`analysis.py ventilation`, option on, offline, no particle run): V_g = the
+sector-mean fraction of the 0–40 m air that one backward event lifts above 40 m (exact
+operator, non-firing columns 0), in the upwind sector of each receptor-time, over the four
+6-hourly windows of the 24 h before release; D = V40 − V240 (paired by window, the same
+columns on both grids). Argued mechanism: a grid that ventilates the lowest 40 m more
+leaves fewer backward particles there, so R_on < 0 where D > 0.
+
+- **Prediction:** over all receptor-times of all days (17 and 19 January included),
+  (i) sign(R_on) = −sign(D) in at least 3 of 4 entries where |R_on| > 3 SE and
+  |D| > 2 SE(D); (ii) Spearman ρ(R_on, −D/V240) ≥ 0.5.
+- **Against:** sign agreement at or below one half, or ρ < 0.3: then the offline
+  ventilation measure does not predict the remainder, and I will say so. Between the two:
+  inconclusive. Cloud base, top, m_b and firing share are reported per entry as
+  diagnostics; they are not the test.
