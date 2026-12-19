@@ -75,3 +75,20 @@
   `resolved_config_sha256` differs: new smoke hash 2c7a82c35e42301b474a673dde232280b01b2c4b48ee7f13194f887b90f69c3c;
   deleting the new key from the run's config gives the fixture's 02d73850… exactly.
 - 12:50 analytic displacement runs (CPU, 200,000 per release, 32 sub-steps) started.
+- 13:01 targeted CPU tests (test_main_config, test_random_start, test_hanna,
+  test_reciprocity_meander): 142 passed, 1 failed: `test_scheme_kwargs_forwards_meander_only_for_hanna`
+  compares `_scheme_kwargs` with an exact dict, which lacked the new key; the key added
+  to the expected dict (the test checks the plumbing, no tolerance involved); 51/51 pass.
+- 13:00 GPU: both my jobs waiting for the shared lock since 12:35 / 12:45 (other agents' holds).
+- Inversion quantities from MEANDER's kept stores (5 Jan, shipped grid; 15 Jan, fine grid):
+  `outputs/agents/MEANDERFIX/real/inversion_MEANDER_records.md`.
+- 13:04–13:28 GPU hold 1 (24 min): CUDA smoke golden, compiled, option off: PASS (0 cells
+  differing, endpoints identical, `compiles=2`, no "WON'T CONVERT";
+  `outputs/agents/MEANDERFIX/golden/smoke_cuda_compiled.log`). Cold compile took most of the
+  hold, so the compiled option-on smoke run in the same hold was cut by the hold's timeout
+  (no output; my misestimate). Real-meteorology pairs switched to eager (as MEANDER's) and the
+  waiting 5 Jan job restarted eager (it had not got the lock).
+- Analytic displacement (CPU, 200,000 per release): option on −0.07%/+0.07%, off −0.11%/−0.20%
+  from each start's discrete OU variance (s.e. 0.22%); the other start's formula 21–27% away.
+  `outputs/agents/MEANDERFIX/synthetic/analytic_*.json`. The two cases give identical
+  variances (same draws; one check, not two).

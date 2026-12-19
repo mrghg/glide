@@ -1596,6 +1596,42 @@ made wider:
 - By default the meander starts at zero. Whether to turn the option on is set
   out in the proposed decision 0040.
 
+**The option, measured (task MEANDERFIX, 19 Dec 2026).**
+
+*The displacement against its analytic value, through the production run path*
+(`test_meander_start.paired_meander_displacements`; `run_synthetic.py OUT
+--analytic CASE --sigma 0.3 --n-back 200000 --seed 5 --n-substeps 32`, CPU;
+records `outputs/agents/MEANDERFIX/synthetic/analytic_*.json`). In horizontally
+uniform steady meteorology nothing a particle does depends on x or y, and the
+meander noise is drawn whether $\sigma_m$ is 0 or not, so a run with a prescribed
+uniform $\sigma_m$ and the same seed's run with $\sigma_m = 0$ differ per
+particle by exactly the meander displacement. After the 90 steps that every
+particle takes, its variance (pooled over x and y) is compared with the discrete
+OU value of each start, $\Delta t^2\sum_{i,j}\mathrm{Cov}(u_i, u_j)$ with
+$\mathrm{Cov} = \sigma_m^2 a^{|i-j|}$ from $N(0, \sigma_m^2)$ and
+$\sigma_m^2 a^{|i-j|}(1 - a^{2\min(i,j)})$ from rest. Release 0 starts at the
+run's first node; release 1 waits 10 steps inactive. 200,000 particles per
+release, so one standard error of the pooled variance is 0.22%:
+
+| start (option) | release | variance (km²) | analytic, this start | analytic, the other start | measured / analytic − 1 |
+|---|---|---|---|---|---|
+| stationary (on) | 0 | 1.1948 | 1.1956 | 0.9410 | −0.07% |
+| stationary (on) | 1 | 1.1965 | 1.1956 | 0.9410 | +0.07% |
+| zero (off) | 0 | 0.9400 | 0.9410 | 1.1956 | −0.11% |
+| zero (off) | 1 | 0.9391 | 0.9410 | 1.1956 | −0.20% |
+
+Each start matches its own formula within one standard error and is 21–27%
+(about 100 standard errors) from the other's. The meander displacement is
+uncorrelated with the rest of the motion (|r| ≤ 0.003 with the σ_m = 0 run's
+cross-wind displacement) and moves nothing vertically (heights equal to 0.4 mm
+at the 99th percentile). The stable case (`stable_low`) and a horizontally
+uniform unstable one give the same variances to the digits shown: the
+displacement is the meander's alone, from the same draws, whatever the
+small-scale turbulence does, so the two cases are one check, not two. This
+test is not limited by the forward/backward harness's residual. The default
+suite runs it at 20,000 particles (`test_run_meander_displacement_is_the_analytic_ou_one`,
+tolerance 4 standard errors).
+
 Reproduce: `run_synthetic.py OUT --case C --sigma S --seed N --n-back 250000
 --members 8 --n-fwd 2000000 --device cuda` and `--table OUT`;
 `run_real_pairs.py OUT --date D --seed N --members 5 --start zero|stationary
