@@ -62,7 +62,7 @@ inlets today, column and satellite releases on the roadmap.
 | **Transport** | First-order Lagrangian stochastic model (Thomson 1987). RK2 midpoint advection; exact-OU turbulent velocity update with the full well-mixed drift and the Stohl–Thomson density correction, sign-flipped for backward integration. |
 | **Vertical coordinate** | Geometric metres above ground, on a fixed terrain-following grid. Meteorology is resampled onto it once per hour and the vertical velocity is transformed into that frame. |
 | **Turbulence** | Hanna (1982) in three stability regimes, aligned to FLEXPART v11; gradient-Richardson closure above the boundary layer; optional Maryon (1998) unresolved-mesoscale meander. |
-| **Convection** | Reduced Emanuel & Živković-Rothman mass-flux scheme, in each meteorology column, once per meteorology window, with a non-divergent flux matrix sampled by its transpose in backward mode. Cloud-base mass flux from FLEXPART's steady-state buoyancy closure, applied as the exact exponential of the rate matrix over the window (decision 0033; `convection.emanuel.closure` / `application`, the previous scheme selectable). FLEXPART's cloud-base trigger without memory (decision 0034; `convection.emanuel.trigger: flexpart_cloud_base`, the default; `glide`, the previous trigger, selectable with its `trigger_dtv_k`, `min_cape_j_kg` and `min_cloud_depth_m`, which are warned and ignored under the default). Option `convection.emanuel.mass_consistent_layers` (off by default; task CONVFIX, decision 0039 proposed) makes the layers the particles' host cells with their air masses and places movers in their cell by mass. |
+| **Convection** | Reduced Emanuel & Živković-Rothman mass-flux scheme, in each meteorology column, once per meteorology window, with a non-divergent flux matrix sampled by its transpose in backward mode. Cloud-base mass flux from FLEXPART's steady-state buoyancy closure, applied as the exact exponential of the rate matrix over the window (decision 0033; `convection.emanuel.closure` / `application`, the previous scheme selectable). FLEXPART's cloud-base trigger without memory (decision 0034; `convection.emanuel.trigger: flexpart_cloud_base`, the default; `glide`, the previous trigger, selectable with its `trigger_dtv_k`, `min_cape_j_kg` and `min_cloud_depth_m`, which are warned and ignored under the default). Option `convection.emanuel.mass_consistent_layers` (off by default; task CONVFIX, decision 0041 proposed) makes the layers the particles' host cells with their air masses and places movers in their cell by mass. |
 | **Boundaries** | Smooth-wall ground reflection flipping both position and vertical velocity; constant-statistics basal layer; drop-and-count at the domain edge. |
 | **Output** | Streaming 5-D Zarr footprint store `(release × time_ago × z × lat × lon)`, plus endpoint particles, diagnostics, and run metadata. |
 
@@ -208,6 +208,13 @@ runs compared with FLEXPART and NAME set 100 and 4500, as those models do
 ([docs/turbulence.md](docs/turbulence.md) §2). An unset
 `turbulence.meander.timescale_seconds` is half the store's met interval.
 
+**`turbulence.meander.stationary_start`** (default `false`) starts each released
+particle's meander velocities from $N(0, \sigma_m^2)$ at its first step, as its
+turbulent velocities start (decision 0037), instead of at zero. It needs
+`meander.enabled: true`. With the default every output is unchanged. Whether to
+turn it on is set out in the proposed decision 0040
+([docs/turbulence.md](docs/turbulence.md) §7).
+
 **`turbulence.horizontal_frame`** (`grid` or `wind`) sets which way the Hanna
 scheme's along-wind and cross-wind turbulence statistics point. `wind`, the
 default since 28 Nov 2026, applies them along and across the local mean wind, as
@@ -228,6 +235,40 @@ advection's trilinear gather; the weights and the sum stay in float32 (task A4,
 [docs/architecture.md](docs/architecture.md) §5). Particle positions are held in
 metres from the met domain's centre and written out in degrees
 ([docs/physics.md](docs/physics.md) §2).
+
+`simulation.rng_streams` (`legacy`, the default, or `independent`; task
+RNGSTREAM, [decision 0039](dev/decisions/0039-independent-release-streams.md),
+proposed) chooses where a seeded run's release draws come from. Under `legacy`
+release i draws its release times (and, for `kind: samples` with a height range,
+its heights) from a CPU torch generator seeded `seed + i`. On the CPU, release
+0's generator is then the same stream as torch's default generator, so Hanna's
+random starting velocities reuse release 0's uniforms: a particle's starting u'
+depends on its own release time and on that of particle j ± 8 (and its v' on the
+heights). Releases with nearby seeds also share streams across runs (release i
+of seed s is release 0 of seed s + i). Measured, in a synthetic case built so
+that the wind turns during the release: the coupling biases cells every run
+reaches by about 2% rms (2.5% on 80 seeds; 2.2% on 60 fresh seeds in the PR
+#104 review), moves at most about 1% of the footprint's mass between cells,
+changes no total or centroid, and has no detectable effect in the receptor's
+own cell (within ±0.4%); large relative changes appear only in near-empty cells.
+The pre-registered per-cell test did not show it; a global statistic chosen
+after seeing the data did, and the review replicated it on fresh seeds. It was
+not resolved in a January 2024 smoke ensemble. Who is affected: only seeded CPU
+runs, only the first batch, only release 0 (and, for `samples`, the particles
+whose starting velocity reuses release 0's height draws); CUDA runs, including
+production GPU runs, do not have the coupling (measured). On CUDA the option
+changes only which release times are drawn, and removes the sharing between
+seeds s and s + i (which would let consecutive-seed ensemble members share
+release times; argued, not measured). A production-scale CPU measurement (real
+meteorology, production release duration, several receptors) is a follow-up,
+not done. Under `independent` each release's times
+and heights come from separate numpy PCG64 streams derived from (seed, purpose,
+release index) by `SeedSequence` (`lpdm.rng_streams`); torch's default
+generators are seeded as before, so the turbulence, meander and convection noise
+and the starting velocities are drawn as under `legacy`. Turning it on changes
+the release times (and heights) of every seeded run, on CPU and CUDA, so seeded
+output moves by sampling noise and the golden fixtures would need regenerating.
+It has no effect on a run without a seed.
 
 Memory controls live under `memory:` — `met_cache_max_hours` (set it above
 `simulation.length_seconds/3600 + batch_advance_hours` or consecutive batches
@@ -290,15 +331,20 @@ standard error itself uncertain by about 24% (one standard deviation,
 sqrt(1 / (2 (K - 1)))); K = 20, about 16%.
 
 Limits of the standard error. (1) It assumes independent particles. On a seeded
-CPU run the first release's particles j and j + 8 share random numbers: the
-release generator and torch's default generator get the same seed, and the
-starting turbulent velocities reuse the uniforms that set the release times
-(pre-existing; review S1 of A7). With K = 2, 4 or 8 each such pair is in one
-subset and the subsets stay independent; with other K the subsets are weakly
-correlated, which would bias the standard error low. The effect was not detected
-in 30 runs at K = 3 or 10 (Hanna scheme) and is argued small, as the starting
-velocity is forgotten within the Lagrangian time scale; CUDA runs and the other
-releases are argued not to be affected. Choose K = 8 on CPU until this is fixed.
+CPU run with `simulation.rng_streams: legacy` (the default) the first release's
+particles j and j + 8 share random numbers: the starting turbulent velocities
+reuse the uniforms that set the release times (pre-existing; review S1 of A7;
+[decision 0039](dev/decisions/0039-independent-release-streams.md)). With K = 2,
+4 or 8 each such pair is in one subset and the subsets stay independent; with
+other K they are correlated. Measured (task RNGSTREAM, a synthetic case built to
+make release time matter, 80 seeds): the correlation of the pair's contributions
+is about -0.014 ± 0.005 for an x-weighted sum and consistent with zero for the
+others, which changes the K = 10 standard error by about 1% (at most 1.6% at
+three standard errors). That x-weighted value may not come from the coupling at
+all: unpaired neighbours (j, j + 1) in the same runs give -0.009. CUDA runs are not
+affected (measured). With `rng_streams: independent` the coupling is gone
+(measured), so any K is fine; under `legacy` on CPU, K = 8 avoids even the small
+effect.
 (2) The t interval assumes close-to-normal subset estimates; it undercovers for
 quantities that few particles per subset reach or that are dominated by a few
 large contributions (a single cell, a short time bin), and a cell no particle
