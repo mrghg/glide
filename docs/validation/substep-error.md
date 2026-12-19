@@ -641,9 +641,34 @@ correlation allowed for. It did not reproduce at seed 43.
 widely separated seeds, distinct per night; δ = ln F64 − ln F32, because the
 option leaves 32 against 128 flat, pooled +0.02% ± 0.04% at TAC 10 m):
 
-HKLOOSE_SEEDS_TABLE
+| seed | night | TAC 10 m | TAC 185 m | MHD 10 m |
+|---|---|---|---|---|
+| 42, eight cases pooled (same-seed correlation allowed for) | all | −0.15% ± 0.054% | −0.18% ± 0.10% | +0.05% ± 0.11% |
+| 43 (HALFKICK) | 19 Jan | −0.07% ± 0.05% | +0.24% ± 0.12% | +0.12% ± 0.12% |
+| 100042 | 19 Jan | +0.05% ± 0.10% | −0.22% ± 0.12% | −0.07% ± 0.14% |
+| 200042 | 19 Jan | −0.00% ± 0.08% | +0.04% ± 0.13% | +0.17% ± 0.13% |
+| 300042 | 29 Jan | −0.02% ± 0.11% | −0.16% ± 0.13% | −0.09% ± 0.15% |
+| 400042 | 29 Jan | +0.15% ± 0.15% | −0.04% ± 0.18% | +0.15% ± 0.14% |
+| seeds other than 42, pooled | | −0.03% ± 0.035% | −0.02% ± 0.06% | +0.06% ± 0.06% |
 
-HKLOOSE_SECHECK
+The pre-stated test (`dev/agent/progress/HKLOOSE.md`) was this: H1 is refuted if
+the pooled TAC 10 m δ at the new seeds is −0.08% or below at |z| > 2. It is not
+refuted. An offset of −0.15% that persisted at other seeds would lie 3.4 SE from
+what they give. Seed 43 shares 47 of its 48 release streams with seed 42, shifted
+by one, but none of the turbulence noise (a different generator seed).
+
+HKLOOSE_A2
+
+*Production at independent seeds* comes from task SECHECK's replicates (PR #110,
+`outputs/agents/SECHECK/records`; not duplicated here). By this report's time
+only 29 Jan had all three counts there. With δ against the line through 32 and
+128, TAC 10 m gives +0.05% ± 0.07% (seed 129100) and +0.17% ± 0.07% (seed
+129200); seed 42 on that night gave −0.06% ± 0.07%. TAC 185 m gives −0.04% and
++0.01% (± 0.12–0.15%), and MHD 10 m −0.12% and −0.14% (± 0.10–0.11%). That is
+no offset at 64 in production either, with only two seeds (measured). The
+production error itself reproduces at those seeds: 32 against 128 at TAC 10 m
+is +1.75% to +1.92% at seeds 119100–129200 (19 and 29 Jan), against +1.93% and
++1.97% at seed 42.
 
 **CPU closed column** (the dynamic path; known answer 1; measured). Two designs
 were used.
