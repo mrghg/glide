@@ -20,7 +20,13 @@ to every variant, in both directions (for an option that is off by default, e.g.
 to run unless ``lpdm`` is imported from under DIR (the shared venv is an editable
 install of another checkout).
 
-``--table`` reads the JSONs of one or more output directories and prints one row
+``--null fwd bwd`` also scores, for each case, the same direction against itself
+(an independent forward map, or an independent backward map) through the same
+selection, bootstrap and verdict: the chance behaviour of the criterion as coded.
+
+``--table`` reads the JSONs of one or more output directories (or ``.jsonl``
+files of summaries, with ``--jsonl-substeps``; a run found twice is kept once and
+the two compared, printed to stderr) and prints one row
 per run (selected cells, tested, agree, sum with its 95% range, verdict) and, per
 case, the seed-to-seed mean, standard deviation and range of the agreement
 fraction and the sum ratio, and how many seeds pass. ``--paired`` matches the runs
@@ -70,6 +76,60 @@ def _save(out: Path, name: str, res: tr.Result, extra: dict) -> None:
           flush=True)  # fmt: skip
 
 
+def null_reciprocity(case: tr.Case, kind: str, n_boot: int = 400) -> tr.Result:
+    """An exact null through the test's procedure: the same direction against
+    itself. ``kind`` "fwd" compares the forward map of the case's seed with an
+    independent forward map (its seeds offset by 500); "bwd" the backward map with
+    an independent backward map (seed offset 1000). The tested cells are chosen
+    as in ``tr.reciprocity`` (the backward and forward selection runs of the
+    case's seed), each map is bootstrapped over its own particles, and the result
+    is scored with the same verdict. Reciprocity holds exactly, so every
+    disagreement is particle noise: the agreement fraction and verdict this
+    gives are the chance behaviour of the criterion as coded (production
+    variant only)."""
+
+    grid = case.grid
+    met = tr.reciprocity_met(*tr.REGIMES[case.regime])
+    rr = case.receptor_row
+
+    def backward_run(seed: int):
+        gen = torch.Generator().manual_seed(2000 + seed)
+        z0 = tr._release_heights(grid.z_edges, range(rr, rr + 1), case.n_back, gen)
+        return tr.run_particles(
+            tr.VARIANTS["production"](n_substeps=case.n_substeps, static_substeps=False),
+            met, z0, forward=False, grid=grid, n_steps=case.n_steps, dt=case.dt, seed=seed,
+        )  # fmt: skip
+
+    _, visited = backward_run(31 + case.seed)
+    tested_backward = (visited.sum(0) >= 50).numpy()
+    del visited
+    tested_forward = tr.forward_selection(case, "production")[:, rr, :] >= 50
+    tested = tested_backward & tested_forward
+    scale = (grid.dz / grid.dz[rr])[:, None]
+    rng = np.random.default_rng(7 + case.seed)
+    if kind == "fwd":
+        ca = tr.forward_contributions(case, "production")[:, :, rr, :]
+        other = dataclasses.replace(case, seed=case.seed + 500)
+        cb = tr.forward_contributions(other, "production")[:, :, rr, :]
+        a = ca.double().mean(1).numpy() * scale
+        b = cb.double().mean(1).numpy() * scale
+        dev = np.zeros((n_boot, grid.n_rows, grid.n_k))
+        for r in range(grid.n_rows):
+            dev[:, r] = (tr._bootstrap_deviation(ca[r], n_boot, rng)
+                         - tr._bootstrap_deviation(cb[r], n_boot, rng)) * scale[r]  # fmt: skip
+    elif kind == "bwd":
+        ca, _ = backward_run(21 + case.seed)
+        cb, _ = backward_run(1021 + case.seed)
+        a, b = ca.mean(0).numpy(), cb.mean(0).numpy()
+        dev = tr._bootstrap_deviation(ca, n_boot, rng) - tr._bootstrap_deviation(cb, n_boot, rng)
+    else:
+        raise ValueError(f"null kind {kind!r}")
+    lo, hi = np.percentile(dev, [2.5, 97.5], axis=0)
+    sum_lo, sum_hi = np.percentile(dev[:, tested].sum(axis=1), [2.5, 97.5])
+    return tr.Result(case, a, b, tested, lo, hi, float(sum_lo), float(sum_hi), n_boot,
+                     tested_backward, tested_forward)  # fmt: skip
+
+
 def _parse_options(items: list[str]) -> dict[str, object]:
     opts: dict[str, object] = {}
     for item in items:
@@ -83,13 +143,44 @@ def _parse_options(items: list[str]) -> dict[str, object]:
     return opts
 
 
-def _load(dirs: list[Path]) -> list[dict]:
-    """Run records (``<name>.json``) of the directories, each with its case name,
-    sub-step count and seed (read from the record) and its directory."""
+_COMPARED = ("n_tested", "n_selected_backward", "n_selected_forward", "frac_agree", "sum_ratio",
+             "sum_range_rel", "verdict")  # fmt: skip
 
-    out = []
-    for d in dirs:
-        for p in sorted(d.glob("*.json")):
+
+def _load(paths: list[Path], jsonl_substeps: int | None = None) -> list[dict]:
+    """Run records, each with its case name, sub-step count, seed and source: the
+    ``<name>.json`` files of a directory, or the lines of a ``.jsonl`` file (one
+    summary per line with ``name`` and ``seed``, as an external review wrote them;
+    its sub-step count is ``jsonl_substeps``). The same run (case, sub-steps,
+    seed) found twice is kept once, and the duplicates are compared on the
+    summary fields: the check that a rerun reproduces a record."""
+
+    out: dict[tuple, dict] = {}
+    same, differ = [], []
+
+    def add(r: dict) -> None:
+        key = (r["_name"], r["_n"], r["_seed"])
+        if key not in out:
+            out[key] = r
+            return
+        o = out[key]
+        diffs = [f for f in _COMPARED if o.get(f) != r.get(f)]
+        (differ if diffs else same).append((key, o["_src"], r["_src"], diffs))
+
+    for path in paths:
+        if path.suffix == ".jsonl":
+            if jsonl_substeps is None:
+                raise SystemExit(f"{path}: give --jsonl-substeps for .jsonl records")
+            for line in path.read_text().splitlines():
+                r = json.loads(line)
+                if "frac_agree" not in r or ":" in r["name"]:
+                    continue
+                r.update(_name=r["name"], _seed=int(r["seed"]), _n=jsonl_substeps, _src=str(path))
+                if isinstance(r.get("sum_range_rel"), list):
+                    r["sum_range_rel"] = list(r["sum_range_rel"])
+                add(r)
+            continue
+        for p in sorted(path.glob("*.json")):
             r = json.loads(p.read_text())
             if "frac_agree" not in r or "case" not in r:
                 continue
@@ -97,9 +188,13 @@ def _load(dirs: list[Path]) -> list[dict]:
             r["_name"] = m.group("case") if m else p.stem
             r["_seed"] = int(r["case"].get("seed", 0))
             r["_n"] = int(r["case"].get("n_substeps", 0))
-            r["_dir"] = str(d)
-            out.append(r)
-    return out
+            r["_src"] = str(p)
+            add(r)
+    for key, a, b, _ in same:
+        print(f"reproduced: {key} ({a} = {b})", file=sys.stderr)
+    for key, a, b, diffs in differ:
+        print(f"DIFFERS: {key} ({a} vs {b}) in {diffs}", file=sys.stderr)
+    return list(out.values())
 
 
 def _fmt_sum(r: dict) -> str:
@@ -107,8 +202,8 @@ def _fmt_sum(r: dict) -> str:
     return f"{r['sum_ratio']:.4f} ({lo:+.3f}, {hi:+.3f})"
 
 
-def table(dirs: list[Path]) -> None:
-    runs = _load(dirs)
+def table(dirs: list[Path], jsonl_substeps: int | None = None) -> None:
+    runs = _load(dirs, jsonl_substeps)
     print("| Case | Sub-steps | Seed | Selected bwd / fwd | Tested | Agree | Sum (95% range) "
           "| Excluded | Verdict |")  # fmt: skip
     print("| --- | --- | --- | --- | --- | --- | --- | --- | --- |")
@@ -135,11 +230,11 @@ def table(dirs: list[Path]) -> None:
               f"±{half:.4f} | {npass}/{len(rs)} |")  # fmt: skip
 
 
-def paired(base: Path, other: Path) -> None:
-    b = {(r["_name"], r["_n"], r["_seed"]): r for r in _load([base])}
-    o = {(r["_name"], r["_n"], r["_seed"]): r for r in _load([other])}
+def paired(base: list[Path], other: list[Path], jsonl_substeps: int | None = None) -> None:
+    b = {(r["_name"], r["_n"], r["_seed"]): r for r in _load(base, jsonl_substeps)}
+    o = {(r["_name"], r["_n"], r["_seed"]): r for r in _load(other, jsonl_substeps)}
     keys = sorted(set(b) & set(o))
-    print(f"paired: {other} minus {base}")
+    print(f"paired: {', '.join(map(str, other))} minus {', '.join(map(str, base))}")
     print("| Case | Sub-steps | Seed | Agree base → other | Sum base → other | Δ agree | Δ sum |")
     print("| --- | --- | --- | --- | --- | --- | --- |")
     groups: dict[tuple, list[tuple[float, float]]] = {}
@@ -174,19 +269,26 @@ def main(argv: list[str] | None = None) -> int:
                     help="extra HannaScheme keyword for every variant (both directions)")  # fmt: skip
     ap.add_argument("--expect-src", type=Path, default=None,
                     help="refuse to run unless lpdm is imported from under this directory")  # fmt: skip
+    ap.add_argument("--null", nargs="*", default=[], choices=["fwd", "bwd"],
+                    help="also run the exact null (same direction against itself) of each "
+                    "case: null_<kind>_<case>.json (production variant)")  # fmt: skip
     ap.add_argument("--table", nargs="+", type=Path, default=None,
                     help="tabulate the run records of these directories (no particles run)")  # fmt: skip
-    ap.add_argument("--paired", nargs=2, type=Path, default=None, metavar=("BASE", "OTHER"),
-                    help="paired differences OTHER − BASE by case and seed (no particles run)")  # fmt: skip
+    ap.add_argument("--paired", nargs=2, default=None, metavar=("BASE", "OTHER"),
+                    help="paired differences OTHER − BASE by case and seed (no particles run); "
+                    "each a comma-separated list of directories or .jsonl files")  # fmt: skip
+    ap.add_argument("--jsonl-substeps", type=int, default=None,
+                    help="sub-step count of .jsonl records (they do not carry it)")  # fmt: skip
     ap.add_argument("--figure", type=Path, default=None,
                     help="also draw the Tier 0 reciprocity figure into this directory "
                     "(reuses this process's runs; default counts and seed only)")  # fmt: skip
     a = ap.parse_args(argv)
     if a.table is not None:
-        table(a.table)
+        table(a.table, a.jsonl_substeps)
         return 0
     if a.paired is not None:
-        paired(*a.paired)
+        base, other = ([Path(p) for p in x.split(",")] for x in a.paired)
+        paired(base, other, a.jsonl_substeps)
         return 0
     if a.out is None:
         ap.error("OUT_DIR is required to run cases")
@@ -220,6 +322,12 @@ def main(argv: list[str] | None = None) -> int:
         t0 = time.perf_counter()
         res = tr.reciprocity(case(name))
         _save(a.out, name + suffix, res, {"seconds": time.perf_counter() - t0, **record})
+    for kind in a.null:
+        for name in a.cases:
+            t0 = time.perf_counter()
+            res = null_reciprocity(case(name), kind)
+            _save(a.out, f"null_{kind}_{name}{suffix}", res,
+                  {"seconds": time.perf_counter() - t0, "null": kind, **record})  # fmt: skip
     for variant in a.teeth:
         name = tr.TEETH_CASES[variant]
         t0 = time.perf_counter()
