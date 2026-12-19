@@ -1399,9 +1399,12 @@ Three parts, each measured with σ_m = 0 at 32 sub-steps (records in
   0.40% at that size.
 - **What is left: about −1% to −2% for the 650–750 m inlet,** with $h$ uniform
   too (`near_uniform` −1.65% ± 0.23% upwind, −2.35% ± 0.60% downwind), the
-  same in every row. It is HXREC's open issue (3) plus, downwind, the 32
-  sub-step error of decision 0027 (32 against 64 moves the backward
-  prediction for this band by about +1%, RERUN above). It does not grow
+  same in every row. It is HXREC's open issue (3). It is not a sub-step
+  error upwind: at 64 sub-steps (seed 2, fixed harness) `near` is −0.98% ±
+  0.30% (wide) and the backward prediction changes from 32 by +0.14% ±
+  0.40% (same seed, by member); downwind −1.48% ± 0.57%, a change of
+  +0.55% ± 0.47%, not resolved (RERUN above found +1.07% ± 0.05% over two
+  seeds). It does not grow
   toward $h$, so the boundary-layer top is not implicated at this resolution:
   with the inlet at 300–400 m, −1.6% ± 0.6% upwind and −2.3% ± 0.5% downwind;
   at 900–1,000 m, −0.9% ± 0.8% upwind (CPU, $h$ uniform, 8 × 25,000 backward
@@ -1430,7 +1433,13 @@ not pool with the earlier ones). With both, per case:
 band; the seed-2 runs share no random numbers with the earlier ones. Without the
 shift, seed 2 gives `near` flank −6.21% ± 1.01% and `low` upwind wide
 +2.38% ± 0.53%, reproducing the earlier seed.) The rows of each case now agree
-with one another within their noise; what remains is a common offset, about
+with one another within their noise in every run but one: `near` at 64
+sub-steps has the flank 2.4 points below the wide source (−3.40% ± 0.95%),
+and over the three `near` runs after the shift the flank sits 1.4, 0.4 and
+2.4 points below, so a remainder of a point or so in the flank of the case
+with $h$ varying is possible and not resolved (the shift reverses only the mean
+advection's offset, not the step's own turbulent displacement). Otherwise what
+remains is a common offset, about
 −0.9% upwind and −2% downwind for the 650–750 m inlet and −0.3 to −0.4% for
 `stable_low`. With the meander on, the same harness gives, for `near` at
 σ_m = 0.45 m s⁻¹ (seed 3), stationary start against the forward: −0.84% ±
