@@ -65,6 +65,7 @@ def synthetic_columns(n_col: int, n_lev: int, device: str, dtype: torch.dtype) -
         interval_s=3600.0,
         ascending=True,
         dtmin_k=None,
+        layer_pressure_pa=None,  # option mass_consistent_layers off (task CONVFIX)
     )
     names = ColumnConvection._fields
     return ColumnConvection(**{k: fields.get(k, zeros) for k in names})
