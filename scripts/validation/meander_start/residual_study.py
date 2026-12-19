@@ -49,6 +49,8 @@ def paired_rel(a_new: np.ndarray, a_ref: np.ndarray) -> tuple[float, float]:
 
 def _case(args):
     case = CASES[args.case]
+    if args.dt:
+        case = replace(case, dt_s=args.dt)
     return replace(case, box_m=args.box_m) if args.box_m else case
 
 
@@ -133,6 +135,7 @@ def main(argv=None) -> int:
     ap.add_argument("--save-dir", default=None)
     ap.add_argument("--keep-store", action="store_true")
     ap.add_argument("--box-m", type=float, default=None, help="forward box along x (m)")
+    ap.add_argument("--dt", type=int, default=None, help="outer step (s); default the case's")
     ap.add_argument(
         "--release-width", type=float, default=0.0, help="backward release spread along x (m)"
     )
