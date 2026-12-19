@@ -134,5 +134,10 @@
   (MHD 0.10%, TAC 0.00% rms beyond noise; inversion quantities ≤ 0.10%).
   Four-night table and expectation check in VALIDATION.md ("Real meteorology, four nights");
   two expectations missed (22 Jan MHD 0.27% not ~2%; 5 Jan TAC box +0.32% > 0.2%, < 0.5%).
-- 15:45 residual_table.py folded into `residual_study.py table` (output identical, checked).
+- 15:35 residual_table.py folded into `residual_study.py table` (output identical, checked).
   0040, turbulence.md §7 filled.
+- 15:55 CPU smoke golden at the final src head 37a6852, `--exact`: PASS (bit-identical, endpoints
+  identical; NOTE config hash) — `outputs/agents/MEANDERFIX/golden/smoke_cpu_37a6852.log`.
+- 16:29 full CPU suite at 37a6852 (6 threads, `--deselect tests/test_shipped_configs_preflight.py`):
+  1060 passed, 31 skipped, 16 deselected, 0 failed (`outputs/agents/MEANDERFIX/logs/cpu_suite_37a6852.log`).
+  GPU total: mine 64.6 min, sub-agent 18.0 min, 82.6 of 90.
