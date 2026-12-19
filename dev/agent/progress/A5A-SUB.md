@@ -83,7 +83,7 @@
        128 only if both schemes converge to the same limit and the half kick's own error at 128
        is small (assumed; its 32-vs-128 residual says it is at most a few tenths at 185 m).
     5. Steady-case reciprocity (receptor 17 m above a held stable h): backward/forward
-       **1.101 ± 0.021 at 128** and 1.215 ± 0.023 at 32 in production, a 5σ departure from the
+       **1.101 ± 0.021 at 128** and 1.215 ± 0.023 at 32 in production, a 4.8σ departure from the
        reciprocity theorem at the finest count run; 1.029 ± 0.019 with the half kick. The forward
        run carries most of it (−8.7% from 32 to 128 against −0.8% backward). Not explained.
     6. Order: p = 1.06 (1.02-1.10) on the synthetic night (16-256, coupled). On real
@@ -312,7 +312,15 @@
     (`fixcheck/gate_check_stable8.jsonl`): production 1.0753 / 1.0681 and half kick 0.9969 /
     0.9944, identical to the reviewer's values (2,880 adjusted calls = 360 × 8).
   - The 41 selected gate tests rerun with the committed plugin and a per-test call counter
-    (`fixcheck/pytest_halfkick_counted.log`): GATES41_RESULT. The first 41-test run (22:35,
+    (`fixcheck/pytest_halfkick_counted.log`, 02:35-02:56 UTC): 41 passed, 3 skipped (the slow
+    `_full` variants), 57,920 adjusted calls in all. The patch was active in only 9 of the 41:
+    the three near-surface gates (11,520 each = 360 steps × 32), the three fast BL-top gates
+    (stable 11,520; neutral and convective 3,840), the two static/dynamic bit-identity tests
+    (160 each) and the stable-top exchange test (3,840). The other 32 (σ-floor gradient
+    function checks, the two `test_physics.py` well-mixed tests) made 0 adjusted calls: they do
+    not exercise the half kick at all. (The counter also printed 11,520 against the three
+    skipped `_full` tests; that is a stale value from the preceding test, since the skip is raised
+    in setup; those tests did not run.) The first 41-test run (22:35,
     `pytest_halfkick.log`) predates the counter and does not by itself show the patch was active;
     the 2-test check (15,360 calls, `pytest_halfkick_verify.log`) and the slow run did. The three
     slow `_full` BL-top variants (GLIDE_SLOW_TESTS=1) pass with the patch, 22.5 min
