@@ -35,9 +35,15 @@ model as an option and tested it
   sub-step dependence is resolved between 8 and 64 sub-steps with the option
   (pooled differences against 128 within 0.2% at every inlet and count), where
   production at 32 is +1% to +2.7% at Tacolneston (measured). Differences of
-  about 0.2% or less between counts at one seed are not resolved: the
-  64-sub-step runs sit about 0.1–0.15% low at Tacolneston 10 m against both 32
-  and 128 in 9 of 9 cases, cause unknown (reviewer's finding, rechecked).
+  about 0.15% or less between counts are not resolved when every case uses
+  one seed. The 64-sub-step runs sit about 0.1–0.15% low at Tacolneston 10 m
+  against both 32 and 128 in 9 of 9 cases (reviewer's finding, rechecked).
+  Task HKLOOSE (20 Dec 2026) traced this to the noise: at one seed and count
+  every case draws the same normals particle for particle, so the seed-42 cases
+  share one realisation per count. Member values correlate across nights at
+  0.45, and the option and production runs at 0.94. At independent seeds the
+  offset is absent. It is not a property of 64 sub-steps (measured; the
+  validation page, "The 64-sub-step offset").
 - Its cost is not measurable (step phase −1.2% ± 1.9%, eager GPU; measured);
   the compiled path was not benchmarked.
 - Its gate values sit closer to their limits (near-surface within 0.013 of 1
@@ -92,7 +98,9 @@ model as an option and tested it
   seed 43), and is of the size the 64-sub-step offset shows to be unresolved;
   it is not established as a sub-step error. (The member-jackknife SEs are
   sound against seed-to-seed spread: the reviewer's 24 comparisons give
-  $\chi^2$/dof 28.0/24.)
+  $\chi^2$/dof 28.0/24. They are not sound for a pool over cases that share
+  a seed. HKLOOSE reads this residual as the same shared realisation, at seed 42
+  and 32 sub-steps: z +2.2 once the correlation is allowed for.)
 - Found on the way, not caused by the option: the slow gate
   `test_backward_footprint_equals_forward_concentration[convective_above_h]`
   fails on `main` at its own seed (agreement 0.894 against 0.90). That is a
