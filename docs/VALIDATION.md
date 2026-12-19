@@ -2267,7 +2267,7 @@ records; what they mean for the v1 defaults is in
 [decision 0038](../dev/decisions/0038-v1-numerical-defaults.md) (proposed; no
 default was changed). The order of the stepping scheme was written down from
 the code before any time-step sweep was run
-([dev/agent/progress/A5.md](../dev/agent/progress/A5.md)).
+([docs/validation/convergence-design.md](validation/convergence-design.md)).
 
 Task A5A-GRID (A5a item 5) followed up the vertical-grid sensitivity:
 **[validation/grid-sensitivity.md](validation/grid-sensitivity.md)**. The

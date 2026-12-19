@@ -1,7 +1,7 @@
 """The convergence grades of docs/validation-plan.md §3 (Tier 0), made computable.
 
 The plan's rules are not changed here. Its terms are given one meaning each,
-fixed before the sweeps were run (dev/agent/progress/A5.md, "Grading"):
+fixed before the sweeps were run (docs/validation/convergence-design.md, "Grading"):
 
 - the *error* at a setting is the relative difference from the reference;
 - the *particle noise* of an error is its standard error, and an error is

@@ -6,7 +6,7 @@ otherwise, and comes from the records named in "Provenance" at the end. What
 the numbers mean for the v1 defaults is in
 [decision 0038](../../dev/decisions/0038-v1-numerical-defaults.md); the
 design, the order of the stepping scheme stated before the sweeps and the
-grading terms are in [dev/agent/progress/A5.md](../../dev/agent/progress/A5.md).
+grading terms are in [convergence-design.md](convergence-design.md).
 
 Reading the tables:
 
