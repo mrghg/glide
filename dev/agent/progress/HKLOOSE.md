@@ -72,3 +72,6 @@ at TAC 10 m, or the pooled δ ≤ −0.08% at |z| > 2.
 GPU neighbour counts (48–96) on real meteorology dropped (decided before A2): at one seed and
 one night each entry's SE (≈ 0.08%) is as large as the offset, so they could not tell a
 count-specific path from a per-(seed, count) realisation; the seed test already answers that.
+A2 changed at 22:27 UTC, before it ran (the lock had not come back in 75 min): cut to two seeds
+crossed over (100042 on 29 Jan, 300042 on 19 Jan; 32 and 64), run inside hold B1 while the
+compile is CPU-bound, two at a time. Same predictions and same criteria against H1.

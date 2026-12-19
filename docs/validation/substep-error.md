@@ -669,9 +669,38 @@ were used.
 Nothing departs at 64 or at the counts beside it. The column cannot see a
 CUDA-only path; the independent seeds above can, and they show no offset either.
 
-**What it means for choosing a sub-step count.**
+**What it means for choosing a sub-step count** (derived from the above, except
+where marked):
 
-HKLOOSE_MEANING
+- *A difference between counts at one seed has two parts.* One is member noise,
+  which each case's jackknife SE measures correctly (the reviewer's seed-to-seed
+  χ² confirms it). The other is the offset of that (seed, count) realisation,
+  which every case run with the seed shares. Pooling cases at one seed averages
+  the first part and not the second.
+- *Corrected pooled SEs.* With the measured same-seed correlation (about 0.35), the
+  pooled per-count SEs of HALFKICK's real-meteorology table, ±0.04–0.06%, become
+  ±0.06–0.12% (measured with `count-offset --lo 128 --mid n --hi 0`). The largest
+  entries become TAC 185 m at 32, +0.18% ± 0.07% (z 2.6), and TAC 10 m at 64,
+  −0.13% ± 0.06% (z −2.1). They are the two largest |z| of twelve, about what
+  chance gives (a 0.1 chance that the largest of twelve reaches 2.6). With these
+  runs, no count from 8 to 64 is resolved from 128 with the option on.
+- *Not a reason to avoid 64, nor to prefer any other count.* The offset belongs to
+  the noise, and with the option the sub-step dependence on real meteorology is
+  below what one seed can resolve. That is about 0.15% (2–3 times the shared
+  component's SD of about 0.05% per count) however many cases share the seed.
+- *Production is unaffected.* Its sub-step error at 32 (+1% to +2.7% against 128
+  at TAC) is ten times that floor and reproduces across independent seeds (A5
+  review; SECHECK).
+- *A5A-SUB's pooled order.* Its order fit over ten TAC rows of seed-42 nights
+  (p = 1.16, 1.04–1.28) treats the rows as independent, so that interval is too
+  narrow by roughly the same factor of 1.9 (argued; not recomputed).
+- *How to compare counts in future.* Use a different, widely separated seed for
+  every case, and pool across the seeds. Using the same seed at different counts
+  within one case buys no pairing (member r 0.14). Comparisons that need pairing
+  belong in the column harness, whose coupled noise pairs the counts particle by
+  particle. The model has no such coupling.
+
+HKLOOSE_COST
 
 ## Reproducing
 
