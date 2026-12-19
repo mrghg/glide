@@ -591,15 +591,19 @@ def surface_layer_sigma_w(z: torch.Tensor, ustar: torch.Tensor, L: torch.Tensor)
 PURPOSE_MEANDER_START = 101
 
 
-def meander_start_normals(run_seed: int, batch: int, n: int) -> np.ndarray:
-    """[2, n] float64 standard normals for the stationary meander start of one batch.
+def meander_start_normals(run_seed: int, release_idx: int, n: int) -> np.ndarray:
+    """[2, n] float64 standard normals for the stationary meander start of the
+    ``n`` particles of one release.
 
-    From their own stream, ``PCG64(SeedSequence(entropy=run_seed,
-    spawn_key=(PURPOSE_MEANDER_START, batch)))``: SeedSequence hashes the whole
+    From the release's own stream, ``PCG64(SeedSequence(entropy=run_seed,
+    spawn_key=(PURPOSE_MEANDER_START, release_idx)))`` (the layout of
+    ``(purpose, release_idx)`` streams proposed by task RNGSTREAM): a release's
+    draws depend on the run seed, its index and its particle count only, not on the
+    batch it is in, its companions or the scheme object. SeedSequence hashes the whole
     input into PCG64's 128-bit state, so the stream is unrelated to torch's default
     generators (MT19937 / Philox, seeded with the run seed), to the release-time
     generators (MT19937 seeded with ``seed + release_idx``) and to the streams of
-    other batches or seeds. (torch's CPU ``manual_seed`` keeps only 32 bits of a
+    other releases or seeds. (torch's CPU ``manual_seed`` keeps only 32 bits of a
     seed, so a torch generator with a hashed seed could still meet one of those.)
     The pair (u, v) of particle j is the Box–Muller pair of the 53-bit uniforms
     ``raw[j]`` (radius) and ``raw[n + j]`` (angle), made from the raw 64-bit
@@ -607,7 +611,7 @@ def meander_start_normals(run_seed: int, batch: int, n: int) -> np.ndarray:
     fixed across versions, and are the same on every device."""
 
     ss = np.random.SeedSequence(
-        entropy=int(run_seed), spawn_key=(PURPOSE_MEANDER_START, int(batch))
+        entropy=int(run_seed), spawn_key=(PURPOSE_MEANDER_START, int(release_idx))
     )
     raw = np.random.PCG64(ss).random_raw(2 * int(n))
     u = ((raw >> np.uint64(11)).astype(np.float64) + 0.5) * 2.0**-53  # in (0, 1)
@@ -735,7 +739,6 @@ class HannaScheme(TurbulenceScheme):
         # A construction-time constant: with it off no draw and no operation is added.
         self.meander_stationary_start = bool(meander_stationary_start)
         # Batches started so far: the stationary start's stream key (`_meander_start_draws`).
-        self._meander_start_batches = 0
         # Unset (None) => half the meteorology interval, bound by the runtime from
         # the store before the first step (`bind_met_interval`); until then the
         # hourly-ERA5 value. Explicit values are never overridden. Docs §7.
@@ -839,6 +842,7 @@ class HannaScheme(TurbulenceScheme):
         *,
         device: torch.device,
         dtype: torch.dtype,
+        release_idx: torch.Tensor | None = None,
     ) -> TurbulenceState:
         """Per-particle turbulence state for ``n_particles`` not yet released.
 
@@ -866,8 +870,11 @@ class HannaScheme(TurbulenceScheme):
         (True until the particle's first active step); that step replaces ξ by ξ·σ_m,
         with the σ_m it interpolates at the particle for the meander's own update
         (`_meander_started`), before the update, so the first displacement already
-        uses N(0, σ_m²). The ξ come from the scheme's own generator
-        (`_meander_start_draws`), not the default one.
+        uses N(0, σ_m²). The ξ come from a stream of each release's own
+        (`_meander_start_draws`), not the default generator: ``release_idx`` is the
+        run's (global) release index of each particle, as the runtime generates them;
+        None (direct callers, tests) counts every particle as release 0. Only the
+        option reads it.
         """
 
         if self._zero_start:
@@ -890,7 +897,7 @@ class HannaScheme(TurbulenceScheme):
             state["u_meander"] = torch.zeros(n_particles, device=device, dtype=dtype)
             state["v_meander"] = torch.zeros(n_particles, device=device, dtype=dtype)
             if self.meander_stationary_start:
-                xi = self._meander_start_draws(n_particles, device=device, dtype=dtype)
+                xi = self._meander_start_draws(n_particles, release_idx, device=device, dtype=dtype)
                 state["u_meander"], state["v_meander"] = xi[0].contiguous(), xi[1].contiguous()
                 state["meander_unstarted"] = torch.ones(
                     n_particles, device=device, dtype=torch.bool
@@ -902,21 +909,37 @@ class HannaScheme(TurbulenceScheme):
     _zero_start: bool = False
 
     def _meander_start_draws(
-        self, n_particles: int, *, device: torch.device, dtype: torch.dtype
+        self,
+        n_particles: int,
+        release_idx: torch.Tensor | None,
+        *,
+        device: torch.device,
+        dtype: torch.dtype,
     ) -> torch.Tensor:
         """[2, N] standard normals for the stationary meander start (option
-        ``meander_stationary_start``), for the next batch of this scheme.
+        ``meander_stationary_start``).
 
-        `meander_start_normals` of the default CPU generator's seed (the run's seed,
-        decision 0021) and the count of batches this scheme has started: reproducible
-        per run seed, different for each batch, the same on every device, and no draw
+        Each release's particles take `meander_start_normals` of the run seed (the
+        default CPU generator's, decision 0021), the release's index and its particle
+        count, in generation order: reproducible per run seed whatever the batching
+        and however often the scheme is reused, the same on every device, and no draw
         is taken from any default generator, so the release velocities and the step
-        noise are the same draws with the option on or off."""
+        noise are the same draws with the option on or off. Computed on the host,
+        once per batch, outside the step."""
 
-        batch = self._meander_start_batches
-        self._meander_start_batches += 1
-        xi = meander_start_normals(torch.initial_seed(), batch, n_particles)
-        return torch.from_numpy(xi).to(device=device, dtype=dtype)
+        seed = torch.initial_seed()
+        if release_idx is None:
+            xi = meander_start_normals(seed, 0, n_particles)
+        else:
+            rel = release_idx.detach().to("cpu").numpy()
+            if rel.shape != (n_particles,):
+                raise ValueError(f"release_idx has shape {rel.shape}, expected ({n_particles},)")
+            xi = np.empty((2, n_particles), dtype=np.float64)
+            for r in dict.fromkeys(rel.tolist()):  # releases in order of first appearance
+                where = np.flatnonzero(rel == r)
+                xi[:, where] = meander_start_normals(seed, int(r), where.size)
+        # Cast on the host (IEEE round-to-nearest, as on any device), then copy.
+        return torch.from_numpy(xi).to(dtype=dtype).to(device=device)
 
     @staticmethod
     def _meander_started(

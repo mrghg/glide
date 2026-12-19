@@ -539,3 +539,153 @@ def test_the_start_reads_sigma_m_where_the_update_does_after_advection() -> None
         xb = at_adv[band == b]
         assert abs(float(xb.mean())) < 0.05 and abs(float(xb.var()) - 1.0) < 0.07, (b, xb.var())
         assert float(at_start[band == b].var()) < 0.8, (b, float(at_start[band == b].var()))
+
+
+# --- The start's stream is the release's own (review of PR #106, S1 and S2) ---
+
+
+def _hanna_run_config(tmp_path, name: str, *, stationary: bool, release: dict | None = None,
+                      max_per_batch: int | None = None):  # fmt: skip
+    """A short synthetic Hanna run with the meander on (σ_m prescribed by the caller)."""
+
+    from test_main_runtime import _make_run_config
+
+    cfg = _make_run_config(
+        output_uri=str(tmp_path / name),
+        turbulence_scheme="hanna_1982",
+        start_time=datetime(2024, 1, 1, 12, 40, tzinfo=UTC),
+        release_duration_seconds=60,
+        simulation_length_seconds=1800,
+        n_time_bins=1,
+        n_particles=256,
+    )
+    d = cfg.model_dump()
+    d["turbulence"]["meander"] = d["turbulence"]["meander"] | {
+        "enabled": True,
+        "stationary_start": stationary,
+    }
+    if release is not None:
+        d["release"] = release
+    if max_per_batch is not None:
+        d["batch"] = d["batch"] | {"max_releases_per_batch": max_per_batch}
+    return type(cfg).model_validate(d)
+
+
+def _run_hanna(cfg, scheme=None) -> dict:
+    from test_main_runtime import _make_hanna_reader
+    from test_reciprocity_meander import prescribed_meander
+
+    from lpdm.main import _run
+
+    # A uniform wind has σ_m = 0 (no wind variance over the stencil): prescribe it.
+    with prescribed_meander(0.3):
+        return _run(
+            cfg, reader=_make_hanna_reader(cfg, wind_fn=lambda _: (5.0, 0.0, 0.0)), scheme=scheme
+        )
+
+
+@pytest.mark.parametrize("stationary", [False, True], ids=["off", "on"])
+def test_a_scheme_reused_for_a_second_run_gives_what_a_fresh_one_gives(
+    tmp_path, stationary: bool
+) -> None:
+    """`_run(scheme=...)` with one scheme twice and the same seed: both runs equal a
+    fresh scheme's run, particle by particle (the reviewer's case: keyed by a batch
+    counter on the scheme, the second run drew other starts)."""
+
+    import pandas as pd
+
+    def endpoints(name, scheme):
+        cfg = _hanna_run_config(tmp_path, name, stationary=stationary)
+        _run_hanna(cfg, scheme)
+        return pd.read_parquet(tmp_path / name / "endpoint_particles.parquet")[
+            ["lon", "lat", "alt"]
+        ].to_numpy()
+
+    kw = {"meander_enabled": True, "meander_stationary_start": stationary}
+    fresh = endpoints("fresh", HannaScheme(**kw))
+    scheme = HannaScheme(**kw)
+    np.testing.assert_array_equal(endpoints("first", scheme), fresh)
+    np.testing.assert_array_equal(endpoints("second", scheme), fresh)
+    # The meander moved the particles (σ_m 0.3 m/s over 30 min: about 0.5 km).
+    assert float(fresh[:, 1].std()) > 1e-3
+
+
+def _starts_by_release(tmp_path, name, release, max_per_batch) -> dict[int, np.ndarray]:
+    """Each release's stored start ξ (u, v), as `_run` initialises its batches."""
+
+    starts: dict[int, np.ndarray] = {}
+    init = HannaScheme.initialize_state
+
+    def recording(self, n_particles, *, device, dtype, release_idx=None):
+        state = init(self, n_particles, device=device, dtype=dtype, release_idx=release_idx)
+        assert release_idx is not None, "the runtime passes the release indices"
+        rel = release_idx.cpu().numpy()
+        xi = torch.stack([state["u_meander"], state["v_meander"]]).cpu().numpy()
+        for r in np.unique(rel):
+            starts[int(r)] = xi[:, rel == r]
+        return state
+
+    cfg = _hanna_run_config(
+        tmp_path, name, stationary=True, release=release, max_per_batch=max_per_batch
+    )
+    HannaScheme.initialize_state = recording
+    try:
+        _run_hanna(cfg)
+    finally:
+        HannaScheme.initialize_state = init
+    return starts
+
+
+SAMPLES_RELEASE = {
+    "kind": "samples",
+    "n_particles_per_release": 200,
+    "seed": 42,
+    "samples": [
+        {
+            "name": f"s{i}",
+            "lon": 0.0,
+            "lat": 0.0,
+            "start_time": datetime(2024, 1, 1, 12, 40 - 10 * (2 - i), tzinfo=UTC),
+            "duration_seconds": 60,
+            "alt_min_agl_m": 100.0,
+            "alt_max_agl_m": 400.0,
+        }
+        for i in range(3)
+    ],
+}
+
+
+def test_a_releases_start_does_not_depend_on_its_batch(tmp_path) -> None:
+    """Three `samples` releases 10 min apart, run in one batch (the first two start
+    late in it) and one per batch: each release's stored ξ are identical, and they
+    are `meander_start_normals` of (run seed, release index, its particle count)."""
+
+    from lpdm.turbulence.hanna import meander_start_normals
+
+    together = _starts_by_release(tmp_path, "together", SAMPLES_RELEASE, 3)
+    apart = _starts_by_release(tmp_path, "apart", SAMPLES_RELEASE, 1)
+    assert sorted(together) == sorted(apart) == [0, 1, 2]
+    for r in range(3):
+        np.testing.assert_array_equal(together[r], apart[r])
+        expected = meander_start_normals(42, r, 200).astype(np.float32)
+        np.testing.assert_array_equal(together[r], expected)
+    assert not np.array_equal(together[0], together[1])
+
+
+def test_the_start_of_a_release_alone_and_among_others_is_the_same() -> None:
+    """`initialize_state` with release indices: a release's ξ do not depend on its
+    companions, its place in the batch or the batch size."""
+
+    scheme = HannaScheme(meander_enabled=True, meander_stationary_start=True)
+    torch.manual_seed(5)
+
+    def xi(rel: list[int]) -> np.ndarray:
+        idx = torch.as_tensor(rel, dtype=torch.int64)
+        s = scheme.initialize_state(len(rel), device="cpu", dtype=torch.float64, release_idx=idx)
+        return torch.stack([s["u_meander"], s["v_meander"]]).numpy()
+
+    alone = xi([7] * 300)
+    among = xi([3] * 100 + [7] * 300 + [9] * 50)
+    np.testing.assert_array_equal(among[:, 100:400], alone)
+    np.testing.assert_array_equal(xi([7] * 300), alone)  # and again: nothing kept on the scheme
+    assert not np.array_equal(among[:, :100], alone[:, :100])
