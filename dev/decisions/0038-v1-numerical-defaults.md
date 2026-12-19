@@ -233,23 +233,33 @@ follow-ups of [dev/agent/progress/A5.md](../agent/progress/A5.md)); (2) whether 
 free-troposphere closure (one run with that closure's diffusivity held fixed
 across grids would tell).
 
-**Superseded in part, 19 Dec 2026 (task A5a, PRs #102 and #103).** Both open
-questions above were answered, and neither as this record guessed.
+**Qualified, 19 Dec 2026 (task A5a, PRs #102 and #103).** Both open questions
+above were studied. What was found, and what was not:
 
-- *Sub-step count.* The stable-night error is a first-order error of the
-  sub-step itself (the drift kick is counted twice in the displacement), not an
-  effect of the boundary-layer top. It appears on every stable night tested, and
-  128 sub-steps is not a converged reference: it sits 0.6% to 1.2% above a
-  corrected step on two real nights. The numbers here that take 128 as the
-  reference therefore understate the error at 32. See
-  [dev/agent/progress/A5A-SUB.md](../agent/progress/A5A-SUB.md).
-- *Vertical grid.* The grid dependence does not come from the free-troposphere
-  closure. In the one case studied it comes from the convection scheme, which
-  also has two defects (placement of moved particles, and the mass of the bottom
-  layer). See
+- *Sub-step count.* On the nights studied the dominant mechanism is a
+  first-order error of the sub-step itself: the drift kick is counted twice in
+  the displacement. Changing that displacement removed 88% to 89% of the
+  32-versus-128 difference at the 185 m Tacolneston inlet on two nights
+  (measured, paired). A residual of 0.3% to 0.4% remained there and not at 10 m;
+  its cause is open, and the boundary-layer-top interface is a candidate, shown
+  small in one synthetic case and not excluded. The stable-night sensitivity
+  appeared on every stable Tacolneston night tested (+1.0% to +2.7% at 32
+  against 128, five further nights).
+- *128 sub-steps is a finite reference, not the converged answer.* The modified
+  step and production differ by 0.6% to 1.2% at 128 on those two nights. That is
+  the difference between the two schemes at that count; reading it as
+  production's error needs evidence that they share a limit, which does not yet
+  exist. See [dev/agent/progress/A5A-SUB.md](../agent/progress/A5A-SUB.md).
+- *Vertical grid.* The free-troposphere closure does not explain the grid
+  dependence. In the one case studied (17 Jan 2024) the convection scheme
+  explains it at Mace Head and most of it at Tacolneston by day; at Tacolneston
+  at 06 UTC it persists with convection off, and that cause is open. The study
+  also found two defects in the convection scheme (placement of moved particles,
+  and the mass of the bottom layer). See
   [docs/validation/grid-sensitivity.md](../../docs/validation/grid-sensitivity.md).
 
-The proposals to keep the 60 s outer step and 20,000 particles are unaffected.
-The proposals on the sub-step count and the 40-level grid should not be acted on
-until the turbulence step and the convection scheme have been corrected and the
+The proposal to retain 32 sub-steps for now stands, with the stable-night
+sensitivity above documented; so do the 60 s outer step and 20,000 particles.
+Whether the sub-step count or the 40-level grid should change is to be decided
+after the turbulence step and the convection scheme have been corrected and the
 two studies repeated. The two linked files arrive with PRs #103 and #102.
