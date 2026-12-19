@@ -1420,7 +1420,7 @@ not pool with the earlier ones). With both, per case:
 |---|---|---|---|---|
 | near | upwind/wide | −1.96% ± 0.25% | −0.89% ± 0.32% | −0.84% ± 0.25% |
 | | upwind/axis | −1.57% ± 0.26% | −0.86% ± 0.32% | −0.72% ± 0.26% |
-| | upwind/flank | −6.43% ± 0.82% | −1.30% ± 1.07% | −2.20% ± 0.87% |
+| | upwind/flank | −6.43% ± 0.82% | −1.30% ± 1.07% (seed 3: −2.64% ± 0.99%) | −2.20% ± 0.87% |
 | | downwind/wide | −2.33% ± 0.60% | −1.95% ± 0.43% | −2.29% ± 0.60% |
 | low | upwind/wide | +2.61% ± 0.55% | +0.26% ± 0.52% | +0.45% ± 0.53% |
 | | upwind/axis | +2.96% ± 0.58% | +0.17% ± 0.53% | +0.33% ± 0.56% |
@@ -1433,13 +1433,15 @@ not pool with the earlier ones). With both, per case:
 band; the seed-2 runs share no random numbers with the earlier ones. Without the
 shift, seed 2 gives `near` flank −6.21% ± 1.01% and `low` upwind wide
 +2.38% ± 0.53%, reproducing the earlier seed.) The rows of each case now agree
-with one another within their noise in every run but one: `near` at 64
-sub-steps has the flank 2.4 points below the wide source (−3.40% ± 0.95%),
-and over the three `near` runs after the shift the flank sits 1.4, 0.4 and
-2.4 points below, so a remainder of a point or so in the flank of the case
-with $h$ varying is possible and not resolved (the shift reverses only the mean
-advection's offset, not the step's own turbulent displacement). Otherwise what
-remains is a common offset, about
+with one another within their noise, except perhaps the `near` flank: its
+share of the wide source, backward over forward, is −1.37% ± 0.85%,
+−0.41% ± 0.96% and −1.85% ± 0.92% in three independent runs after the shift
+(seeds 1–3; −1.24% ± 0.52% pooled) and −2.44% ± 0.90% at 64 sub-steps, against
+about −4.5% before it. So the column read explains about 70% of the flank
+residual; a remainder of a point or so in the case with $h$ varying is
+probably real and is not explained (the shift reverses only the mean
+advection's offset, not the step's own turbulent displacement, about 60 m;
+argued, not tested). Otherwise what remains is a common offset, about
 −0.9% upwind and −2% downwind for the 650–750 m inlet and −0.3 to −0.4% for
 `stable_low`. With the meander on, the same harness gives, for `near` at
 σ_m = 0.45 m s⁻¹ (seed 3), stationary start against the forward: −0.84% ±
