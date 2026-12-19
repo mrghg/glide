@@ -54,15 +54,19 @@
 - Grid with all on (40 vs 240): as conv alone (17 Jan −1.2, −0.9, −0.4%;
   19 Jan +0.7, −0.5, −0.4%); an interaction is a difference > 3 SE.
 
-## Status (22:20 UTC)
+## Status (23:52 UTC)
 
-- CPU suite all on (plugin): 30 fail / 1106 pass / 32 skip; all 30 classified, none a model
-  fault (`tests/failure_classification.json`; checks with scratch copies of 5 tests).
-- 17 Jan grid, six arms: additive within 0.35% on 0–40 m (I/SE −2.0, −2.0, +0.1);
-  TACn `conc` I = −0.70% ± 0.17% (−4.1 SE). Combination arms queued to locate it.
-- Missed expectation: half in the day is +1.0% (MHD, TACd), not within ±0.7%.
-- Running: slow tier (CPU 8 thr), CPU smoke (2), meander reciprocity rng+half (4);
-  GPU queue: compiled smoke + CUDA tests, combos, nights, L240, day, bench.
+- CPU suite all on: 30 fail / 1106 pass / 32 skip; all classified, none a model fault.
+- Slow tier all on: 16 pass, 1 fail ([straddling_stencil], no power, known). Steady and
+  moving-h identical to half alone; hx/pulse pass at 3 seeds; meander harness passes (2 seeds).
+- 17 Jan grid: additive within 0.36%; clean interaction terms: one entry > 3 SE (half×conv,
+  MHD 0–40 m, −0.13% ± 0.04%); the pre-registered TACn conc −4.1 SE splits into a physics
+  part −0.32% ± 0.14% and an rng-pairing part (noise). Replicate seed 90001 queued.
+- CUDA: compiles=2, no breaks, 3 compiled seeds; CPU/CUDA parity within noise. Cold compile
+  16.7 min (default not timed).
+- Night 17 Jan sub-steps: all on = half alone within noise.
+- GPU used ~91 min. Queue: grid (L240 ×2, L40 jan19), bench, day17+night19, replicate ×2.
+- Coordinator notes (SECHECK pooling; PR #109 splitting asymmetry) addressed in the docs.
 
 ## Incidents
 
@@ -71,6 +75,9 @@
   with 1 thread per job.
 - 21:47 stopped my CPU smoke (own PID) during a test rerun to stay within threads; restarted
   21:59 at 2 threads.
+- 22:44 stopped my compiled off_s42 run (own PID) in the compiled hold: a cold compile would
+  not fit; the hold then timed out during on_s1042 (rerun in a later hold).
+- CPU compile probes (2 threads) ran to their 25-min timeout without result.
 - My plugin's sub-step counter, inside the compiled region, caused the 12 recompile failures of
   the first suite run (42 → 30 after the fix). Not an options issue.
 

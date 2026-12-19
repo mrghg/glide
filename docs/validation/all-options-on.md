@@ -19,7 +19,11 @@ Each number is labelled **measured**, **derived** or **argued**; ± is one stand
 error, over the 16 members (releases) of a run by the jackknife unless stated (the
 convention of tasks A5A-SUB, HALFKICK and CONVFIX; the HALFKICK review found it sound
 for seed-to-seed spread, χ²/dof 28.0/24). Records are under `outputs/agents/ALLON/` of
-the main checkout; commands under "Reproducing".
+the main checkout; commands under "Reproducing". Nothing here pools over cases that share
+a seed. Each receptor-time is analysed on its own: the three receptors of the grid case
+share one run and one seed, so their members correlate (task SECHECK, PR #110), and they
+are never averaged. The only pooled numbers (the replicate below and the meander harness)
+combine runs with different seeds.
 
 ## Summary
 
@@ -130,7 +134,12 @@ The slow tier (`GLIDE_SLOW_TESTS=1`, the seven node IDs HALFKICK ran, CPU, 8 thr
 ran with all four as defaults through the plugin (`tests/slow_allon.log`, `.xml`,
 `slow_allon_counts.jsonl`).
 
-**Which options these gates exercise** (measured, the plugin's per-test counts): TBD-SLOWCOUNTS
+**Which options these gates exercise** (measured, the plugin's per-test counts): 16 passed,
+1 failed (`[straddling_stencil]`, below), 1 h 35 min. half ran in all 17; the meander's
+stationary start and the independent release streams ran only in the hx and pulse
+tests (their backward runs go through `lpdm.main._run` with a config: 1.14 million and
+0.40 million start draws, 32 and 16 stream draws); conv in none (these synthetic cases
+have no convection).
 
 **Values** (measured; agreement = share of tested cells within the gate's band; sum =
 backward over forward total, with its 95% range):
@@ -147,16 +156,42 @@ backward over forward total, with its 95% range):
 | planted fault: straddling stencil | 1.0; 0.99976; passes the gate (the test fails: the known lack of power) | the same |
 | moving h, surface | 0.9714; 0.99695; pass | 0.971; 0.997; pass |
 | moving h, entrained | 0.9091; 1.00243; pass | 0.909; 1.002; pass |
-TBD-SLOWREST
+| hx, upwind patch | ratio 1.0074 (+0.74% ± 0.86%); pass | 0.9976 (−0.24% ± 0.90%); pass |
+| hx, downwind patch | ratio 0.9689 (−3.11% ± 1.27%); pass | 0.9807 (−1.93%); pass |
+| hx planted fault: h frozen at the receptor | upwind ratio 1.116; fails the gate (as it should) | fails |
+| pulse | ratio 0.9946 (−0.54% ± 0.76%); pass | 0.9927 (−0.73% ± 0.67%); pass |
+| pulse planted faults: age bin off by one; density twice | ratios 0.817 and 0.815; both fail the gate | both fail |
+| boundary-layer top, full (convective, neutral, stable) | pass, pass, pass | pass |
 
-Every steady and moving-h value is identical to half alone at the same seed. These
+(half alone: `HALFKICK/gates/pytest_slow_on.log`; hx and pulse at seed 0.) At two more
+seeds (the slow tests' counts with only the seed changed, no planted faults,
+`scripts/validation/allon/recip_seeds.py` through the plugin, all four on, CPU;
+`recip_seeds/`), every comparison passes: hx upwind +0.47% ± 0.87% (seed 1009) and
+−0.19% ± 0.80% (7919); hx downwind −1.25% ± 1.28% and −1.10% ± 1.47%; pulse
+−0.86% ± 0.55% and −0.39% ± 0.54%. Over the three seeds the means are +0.34% (hx
+upwind), −1.82% (hx downwind) and −0.60% (pulse); each seed is within its noise of
+those means.
+
+Every steady and moving-h value is identical to half alone at the same seed. In hx and
+pulse, rng and the meander start do run, so the backward runs differ from half alone
+(the forward runs, which use neither, are identical: the same forward values to every
+digit). The differences, +0.98% (hx upwind), −1.2% (hx downwind) and +0.2% (pulse) in
+the backward/forward ratio, are 1.4, 0.9 and 0.3 of their combined SE. These
 harnesses build their particles and scheme without the config's release streams, the
 meander or convection, so with all four on they run half alone, and A6TABLE's three-seed
 half-alone tables (`outputs/agents/A6TABLE/`, PR #109) are also the all-on tables. For
 the same reason the near-ground well-mixed gates (`test_near_surface_well_mixed.py`, in
 the default suite) and the boundary-layer-top gate are half alone (counts: only half's
 sub-step loops ran), so HALFKICK's values stand for them. `[convective_above_h]` passes at
-seed 0 with 0.906, as with half alone. It fails on `main` at that seed (0.894) by seed
+seed 0 with 0.906, as with half alone. The surface reciprocity cases that fail on cells at
+some seeds with half (A6TABLE's tables, for example the moving-h steady control at seed
+0) have a known cause that none of the four options touches: each outer step advects at
+the height before the turbulence step in both directions, so the backward run is not the
+time reverse of the forward one (the review of PR #109,
+`outputs/agents/A6TABLE/review/REVIEW.md`; reversing the forward order raises agreement
+from 0.886 to 0.935). At seed 0 with all four on, no surface case failed. Where such
+failures appear with all on they are that asymmetry, the same as with half alone, not
+an interaction of the options. It fails on `main` at that seed (0.894) by seed
 noise (HALFKICK's reviewer: seeds 0–5 fail once each way); all four on do not change
 that.
 
@@ -205,7 +240,7 @@ settle them; not done.
 - *Compiled CUDA smoke.* The smoke configuration (`configs/smoke_mhd_single_release.yaml`'s
   physics, Hanna with the meander, Emanuel convection, the January 2024 store) ran with
   all four on, `GLIDE_COMPILE=1` and `TORCH_LOGS=graph_breaks,recompiles` (seed 42, then
-  TBD-SEEDS): `compiles=2` at the end of the batch, the same count as the default
+  1042 and 2042): `compiles=2` at the end of the batch, the same count as the default
   configuration's compiled runs in MEANDERFIX's records, and no graph-break or
   recompile line in the log.
 - *Compile time.* The first compiled step took 16.7 min (22:24:45 to 22:41:27 UTC) with a
@@ -213,8 +248,12 @@ settle them; not done.
   node's cache was empty (it is not the node of the earlier studies), and MEANDERFIX's
   compiled runs on another node took 37 s, probably from a warm cache. The default
   graph's cold compile was not timed on this node: the hold that would have done it ran
-  out of time, and I stopped that run myself (see the progress file). So whether the
-  options lengthen the cold compile is open. TBD-PROBE
+  out of time, and I stopped that run myself (see the progress file). A CPU probe, Inductor
+  compiling `_step_core` at 32 sub-steps with a fresh cache per run
+  (`/scratch/u6za/chxmr.u6za/ALLON/compile_probe/probe.py`, one thread), did not finish
+  within its 25-minute limit with either `full` or `half`, so it could not separate them
+  either. Whether the options lengthen the cold compile is open. It matters only for
+  the first run on a node with an empty cache.
 - *CUDA-gated tests with all four on.* `test_convection_mass_layers.py::test_cpu_and_cuda_agree_with_the_option`
   and `test_footprint_subsets.py::test_cuda_static_path_matches_and_assignment_is_device_independent`
   pass (2 of 2; rng and conv active by the counts).
@@ -224,8 +263,21 @@ settle them; not done.
   0.0 on every observable).
 
 **CPU/CUDA parity with all four on** (measured; `scripts/validation/cpu_gpu_parity.py`,
-CPU eager against CUDA compiled, smoke configuration, seeds 42, 1042 and 2042 on each):
-TBD-PARITY
+CPU eager against CUDA compiled, smoke configuration, seeds 42, 1042 and 2042 on each;
+`cuda/parity_allon.md`):
+
+| summary | CUDA − CPU | SE of difference | z |
+| --- | ---: | ---: | ---: |
+| total | −0.011% | 0.033% | −0.3 |
+| lowest layer | −0.139% | 0.339% | −0.4 |
+| 40–1,000 m layer | +0.342% | 0.274% | +1.2 |
+| upper layer | −0.372% | 0.355% | −1.0 |
+| receptor cell | +0.030% | 0.460% | +0.1 |
+| ring around it | −1.563% | 0.949% | −1.6 |
+
+Cell-wise, the lowest layer differs between a CPU and a CUDA run by 0.0415 of its total
+(L1, 9 pairs), the same as between two seeds on one device (0.0416, 6 pairs). With all
+four on, CPU eager and CUDA compiled give the same footprints within seed noise.
 
 **Cost** (measured; `scripts/agent/benchmark.py`, HALFKICK's configuration, eager, phase
 timers synchronised, off, on, off, on in one hold): TBD-BENCH
@@ -274,6 +326,16 @@ pairs with rng's release times instead):
 (the 40–1,000 m rows, the receptor cell, the 3 × 3 block and the regional sums are in the
 tables; none is beyond 3 SE.)
 
+**Pairing actually obtained** (measured, correlation over the 16 members of the 0–40 m
+total, `tables/member_correlation.json`): an option alone against off, 0.74–0.98; rng
+against off, 0.76 (TACn), 0.65 (MHD) and 0.85 (TACd); all on against off, 0.77, 0.43 and
+0.86; all on against rng, 0.85, 0.71 and 0.92. With rng on, only the release times are
+drawn differently; the starting velocities and the step noise still come from the
+default generators seeded with the same seed. So the arms with rng stay well paired with
+the others, though less than arms without it, and all on pairs better with rng alone
+than with off, as the pre-registered statistic assumed. The jackknife over members gives
+each comparison the error of the pairing it actually has.
+
 **Reading.**
 
 - *Additive to a few tenths of a per cent.* On every layer total at every receptor, the
@@ -305,7 +367,29 @@ been expected, because half moves the daytime receptors by +1.0% rather than abo
 
 ## Sub-steps and grid with all four on
 
-TBD-SUBGRID
+**Sub-steps** (measured; task A5A-SUB's night case through `substep/runner.py`: 12 h
+backward from 06 UTC (nights) or 12 UTC (day), receptors Tacolneston 185 m and 10 m and
+Mace Head 10 m, 40 levels, 16 members × 20,000, seed 42, CUDA eager; 0–40 m at n
+sub-steps against 128, member-paired; `tables/substep.md`). Half alone is HALFKICK's
+records (`HALFKICK/item4`); production (all off) is A5A-SUB's (config hashes reproduced).
+
+*17 January, 06 UTC (stable night):*
+
+| receptor | n | all on | half alone | all on − half alone | production (all off) |
+| --- | --- | --- | --- | --- | --- |
+| TAC 185 m | 8 | +0.69% ± 0.31% | +0.97% ± 0.24% | −0.27% ± 0.39% | |
+| | 16 | +0.08% ± 0.28% | +0.73% ± 0.27% | −0.65% ± 0.39% | |
+| | 32 | +0.14% ± 0.23% | +0.42% ± 0.18% | −0.29% ± 0.29% | +3.74% ± 0.25% |
+| TAC 10 m | 8 | +0.35% ± 0.12% | +0.35% ± 0.11% | +0.00% ± 0.16% | |
+| | 16 | +0.04% ± 0.11% | −0.01% ± 0.11% | +0.05% ± 0.15% | |
+| | 32 | +0.27% ± 0.09% | +0.13% ± 0.09% | +0.14% ± 0.13% | +2.55% ± 0.10% |
+| MHD 10 m | 8 | +0.16% ± 0.15% | −0.00% ± 0.21% | +0.17% ± 0.26% | |
+| | 16 | +0.02% ± 0.14% | −0.15% ± 0.15% | +0.18% ± 0.20% | |
+| | 32 | −0.11% ± 0.18% | +0.04% ± 0.14% | −0.14% ± 0.23% | −0.04% ± 0.14% |
+
+TBD-SUBMORE
+
+**Grid** TBD-GRIDTAB
 
 ## How far default footprints move
 

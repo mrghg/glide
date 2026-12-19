@@ -8,11 +8,11 @@ each tested and reviewed with the others off:
 | [0039](0039-independent-release-streams.md) | `simulation.rng_streams: independent` | a release's times and heights from their own PCG64 streams (removes a CPU-only coupling with the starting velocities, and the sharing of release streams between consecutive seeds) |
 | [0040](0040-stationary-meander-start.md) | `turbulence.meander.stationary_start: true` | meander velocities start from N(0, σ_m²), not 0 |
 | [0041](0041-convection-mass-consistent-layers.md) | `convection.emanuel.mass_consistent_layers: true` | convective layers are the host cells with their air masses; movers placed by mass |
-| [0042](0042-half-kick-drift-displacement.md) | `turbulence.drift_displacement: half` | each sub-step displaces with w′ − ½Δ·a (removes the first-order well-mixed error) |
+| [0042](0042-half-kick-drift-displacement.md) | `turbulence.drift_displacement: half` | each sub-step displaces with $w' - A\Delta/2$ instead of $w'$ (removes a first-order well-mixed error) |
 
 Task ALLON ran them together
 ([docs/validation/all-options-on.md](../../docs/validation/all-options-on.md)). This
-record is the checklist for turning them on by default before the `v0-physics` tag. It
+record is the checklist for turning them on by default before the physics freeze for v1. It
 changes nothing itself: the decision is the human's. Labels: measured (M), derived
 (D), argued (A).
 
@@ -94,7 +94,7 @@ What each decision said it still needed, what ALLON added, and what is still ope
   (A). The static path freezes inactive particles exactly with it on (M, scratch copy).
   The compiled CUDA run with all four has `compiles=2` and no graph break (M). The meander
   reciprocity harness passes with half and rng on (M, CPU, two seeds). CPU/CUDA parity:
-  TBD-PARITY. *Open:* the golden fixtures; a GPU-size rerun of the meander harness with
+  with all four on, CPU eager and CUDA compiled agree within seed noise (three seeds each, every summary within 1.7 SE, cell-wise L1 across devices equal to that between seeds; M). *Open:* the golden fixtures; a GPU-size rerun of the meander harness with
   all on (the stable_low and downwind differences in the validation page are 2 SE and
   unresolved).
 - **conv (0041).** *Open:* the `sp` dependence (§1.3); the remaining grid dependence
@@ -109,7 +109,9 @@ What each decision said it still needed, what ALLON added, and what is still ope
 - **All four together (new).** The compiled CUDA core with all four took 16.7 min to
   compile with a cold Inductor cache on the GPU node (M), and about 1 min warm. The
   default graph's cold compile time on the same node was not measured, so whether the
-  options lengthen the compile is not known (TBD-COMPILE).
+  options lengthen the compile is not known (a CPU probe of the core did not finish
+  within 25 minutes with `full` or with `half`). Timing the default graph's cold compile
+  on a node with an empty cache would settle it; one GPU hold.
 
 ## 4. For and against adopting some but not others
 
@@ -135,12 +137,22 @@ What each decision said it still needed, what ALLON added, and what is still ope
 - **Doing nothing has a cost too (A).** Each option fixes a defect found and measured in
   its own task (CPU-only coupling of release times and starting velocities; a meander
   start that biases the near-receptor rows; layer masses inconsistent with the host cells;
-  a first-order well-mixed error). A `v0-physics` tag without them freezes those defects
+  a first-order well-mixed error). A physics freeze without them keeps those defects
   into the baseline that later work compares against.
 
 ## Decisions for the human
 
-TBD-DECISIONS
+1. Adopt all four for the physics freeze, a subset, or none (§4). If a subset, include
+   rng in it (§4, second point).
+2. The form of the meander default (§1.1): `None` meaning "as `enabled`", or the
+   validator relaxed to explicit settings only.
+3. `sp` (§1.3): add it to the trigger fixture, or fall back to the old masses with a
+   warning when a window lacks it.
+4. The "no effect" warning (§1.2): explicit settings only, or compare with the default.
+5. Carried over from 0042 and unchanged by ALLON: `[convective_above_h]` (seed noise
+   on `main`) and `[straddling_stencil]` (no power).
+6. Whether to spend one GPU hold on the default graph's cold compile time (§3, last
+   point) before the flip.
 
 **Status.** Proposed, 20 Dec 2026 (task ALLON). Number 0043 was the next free one on
 `main` and on the open pull requests when written; renumber if another record takes it
