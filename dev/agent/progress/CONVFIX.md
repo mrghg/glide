@@ -1,6 +1,6 @@
 # CONVFIX — convection placement and bottom-layer mass, behind an option (default off)
 
-- status: IN PROGRESS
+- status: IN PROGRESS (draft PR #107)
 - queue: run of 19 Dec 2026   model: claude-opus-5-5   branch: agent/CONVFIX (from origin/main 0d98143)
 - started: 2026-12-19 12:21 UTC   **final report due 2026-12-19 21:21 UTC** (9 h); draft PR due by 14:21 UTC
 - limits: 20 CPU threads, 35 GB host memory, 3.5 GPU-hours (GPU only under the shared lock, holds < 25 min)
@@ -98,3 +98,22 @@
   1% because the reader regrids pressure linearly in height (not the option). Tight check
   kept below 50 m, 1.5e-2 elsewhere, reason in the docstring. A wrong expectation in a
   test written today, not a loosened existing test.
+
+## Checks
+
+- Full CPU suite, 13:01–13:46 UTC, src as at the final head (`--deselect tests/test_shipped_configs_preflight.py`, data
+  visible): 1059 passed, 2 failed, 32 skipped. The 2 failures were
+  `tests/test_convmem_scripts.py`: `scripts/agent/convmem_micro.py` builds a
+  `ColumnConvection` by filling every unnamed field with zeros, so the new
+  `layer_pressure_pa` field was a tensor and the option looked on. Fixed at ceeb6f2 (the
+  field named None); that file then 5 passed.
+- CPU smoke golden at ceeb6f2: **PASS, bit-identical** (0 cells differ; endpoints
+  identical; 10:53 wall, 7.6 GiB). Log
+  `golden-compare/smoke_mhd_single_release-cpu-2026-12-19T135038Z.log`.
+- `resolved_config_sha256` with the new key (fixtures NOT edited): smoke
+  (cpu and cuda manifests) `02d73850…` → `ca8042f8b195eea172b0526d08641088b0eecaff51b67eec75d33412d0600b06`
+  (fresh run; without the key the fresh config hashes to the fixture's value);
+  ab_multisite_perf/cuda `f82bc4bf…` → `ee2b97ee1ff385c755ad4c45509d7124baa83477c224fb3e885284dd8d5165ad`
+  (derived from the YAML the way the run builds it; reproduces the old value without the key).
+- `scripts/check_docs_math.py` (venv) on touched docs: 7 problems, all in
+  docs/convection.md and all present on main (same 7); none added.
