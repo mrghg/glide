@@ -54,6 +54,18 @@ range in most seeds) with the option on; a paired sum change of the wrong sign o
 full-kick error at 32 in the surface cases; a paired agreement change in the failing cases within the
 seed scatter (that is not a fix); or a planted fault that is detected without the option and not with it.
 
+## Course change (20:00 UTC, coordinator)
+
+The independent review of PR #105 (outputs/agents/HALFKICK/review/REVIEW.md, `recip/`) had already run the
+five steady cases at seeds 0-5 (stable above h 0-2) with the option off and on at HALFKICK 910d4ce (the
+commit used here), and the moving-h surface receptor at seeds 0-2. Instruction: verify a sample bit for bit,
+reuse them labelled as the reviewer's, and spend the time on what is missing. Done: the duplicate queue was
+stopped; seeds 0-1 (off) and seed 0 (on) were left to finish as the verification sample. Added instead:
+moving-h entrained and steady control (off/on), teeth off/on, stable above h seeds 3-5, an exact-null
+calibration of the criterion as coded (`run_cases.py --null`), half-kick reruns of the failing seeds (for
+their maps), seeds 6-9 off/on, moving-h seeds 3-5. hx and pulse have no slow test variants (study scripts at
+millions of particles, GPU-scale): not run.
+
 ## Done
 (in progress)
 
