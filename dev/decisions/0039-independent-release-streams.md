@@ -100,7 +100,9 @@ times and 2 for heights (`lpdm.rng_streams`):
   layout. `run_metadata.json` echoes the option.
 
 With the option off, the CPU smoke golden output is bit-identical to `main`
-(measured at the branch head, `golden-cpu-off-<rev>.compare.txt`).
+(measured at 4247dc7, `golden-cpu-off-4247dc7.compare.txt`: 0 cells differing,
+endpoints identical; the harness notes that `resolved_config_sha256` differs, as
+it does for every new config field).
 
 **Evidence that it removes the couplings and changes nothing else.**
 
@@ -110,7 +112,30 @@ With the option off, the CPU smoke golden output is bit-identical to `main`
   correlation of 0.02 would show at 3.6 SE. The same holds on CUDA.
   `tests/test_rng_streams.py` asserts both sides at n = 1024: legacy coupling
   present, independent within 4 SE of zero.
-- *Footprints equivalent (M), synthetic.* RESULTS-SYNTH
+- *Footprints, synthetic case (M).* The case is built to make release time
+  matter (`scripts/ens_synth.py`):
+  - analytic met, Hanna convective (H 150 W m⁻², h 1200 m);
+  - wind 6 m s⁻¹ turning 60° per hour;
+  - one 1-h release of 1,024 particles at 50 m, 3 h back;
+  - a ±1° grid of 50 × 50 cells and four layers.
+
+  Seeds 5001–5040 were pre-registered, and 5041–5080 were added after the
+  first block was seen, as a replication; both schemes, paired by seed.
+  - *Run-level functionals* (lowest-layer total, the same in the first age
+    bin, x and y centroids): pooled over 80 seeds every |z| ≤ 1.33. The lowest
+    layer +0.11% ± 0.35%; the first age bin +0.11% ± 0.51%; centroids within
+    0.0002° ± 0.0002°. The smallest differences detectable at 80% power are
+    1.2%, 1.7%, 0.0004° and 0.0007°. One entry, the first age bin, was at
+    z = −2.66 in block 1 and +3.01 in block 2: opposite signs, not a
+    replicated difference.
+  - *Per cell: a real redistribution (M, replicated).* The global test is
+    Q = mean over cells of the paired t², with its null from sign flips of
+    whole runs. Block 1 gives Q = 1.37 (p = 0.001), block 2 Q = 1.46
+    (p = 0.0005), and the pooled 80 seeds Q = 1.78 against a null mean of
+    1.02. In the pooled set, 11 cells have sign-flip p < 0.001 (0.7 expected).
+    In cells that every run reaches the differences are 3–5%, in both
+    directions, with no net change in the totals or centroids
+    (`ens_synth_arms_legacy_independent.txt`, `ens_synth_percell_signflip.txt`).
 - *Footprints equivalent (M), January 2024 smoke.* The shipped smoke physics
   (Hanna, meander, Emanuel convection, 60 s step) at Mace Head 10 m,
   2024-01-01 00 UTC, but 12 h back (not 1 day, for time) and 2,000 particles.
@@ -127,8 +152,56 @@ With the option off, the CPU smoke golden output is bit-identical to `main`
   |t| > 3.66, and the global sign-flip test gives Q = 1.31, p = 0.07
   (`ens_smoke_analysis.txt`, `ens_smoke_arms.txt`). One receptor and one date:
   this covers a winter night release at a coastal site, nothing more.
-- *Did the old coupling bias the ordinary footprint?* RESULTS-BIAS
-- *A7 subset standard error at K = 10.* RESULTS-A7
+- *Did the old coupling bias the ordinary footprint? Yes, cell by cell, in the
+  synthetic case (M).* A third arm tests the mechanism (added after the
+  per-cell excess was seen, prediction written first). It keeps the legacy
+  draws but shuffles each release's times with a permutation from a separate
+  generator. That keeps the same set of times, the same starting velocities
+  and the same noise stream, and breaks only the pairing of a particle's time
+  with its starting velocity. Over seeds 5001–5040 (`ens_synth_arms_C.txt`):
+  - legacy against shuffled: Q = 1.62 (p = 0.0005), 6 cells at p < 0.001;
+  - shuffled against independent: Q = 0.98 (p = 0.79), none.
+
+  So the cell differences come from the coupling, and `independent` is
+  equivalent to legacy without it. The mechanism (D): for the second particle
+  of each pair the sign of the starting u' follows its release time (corr
+  −0.69). Release times early and late in the window then start with opposite
+  mean offsets of order σ_u T_L. Where the wind turns over the release window,
+  those offsets move the footprint between neighbouring cells, without moving
+  totals or centroids.
+
+  The January 2024 smoke ensemble does not resolve this per cell: Q = 1.31,
+  p = 0.07, with 2,000 particles and only 105 visited cells in the 0–40 m
+  layer. How large it is in production, at 20,000 particles in real
+  meteorology, is not measured. In the synthetic case it is about 0.14 of one
+  1,024-particle run's cell noise (derived: (Q − 1)/M ≈ (δ/σ_d)² with
+  Q − 1 ≈ 0.75 at M = 80, and σ_d ≈ √2 σ_run because the pairing correlation
+  is small), so about 0.6 of the cell noise of a 20,000-particle run in the
+  same case.
+  Only the first batch of a seeded CPU run is affected: release 0, and for
+  `samples` also the particles whose starting u' or v' reuses release 0's
+  height uniforms. CUDA runs are not affected.
+- *A7 subset standard error at K = 10 (M, D).* Pair correlation ρ of the
+  per-particle contributions of particles j and j + 8, from each particle's own
+  footprint (`footprint_subsets = n`), pooled over 80 runs (40,960 pairs,
+  SE 0.005):
+  - legacy: −0.014 ± 0.005 for the x-weighted sum; −0.003 for the lowest-layer
+    total, −0.002 for the y-weighted sum and +0.002 for the lowest layer in the
+    first age bin;
+  - independent: all within 1.2 SE of zero.
+
+  With K not dividing 8 (pairs split), E[SE²]/Var = (1 − ρ/(K − 1))/(1 + ρ)
+  (D). At K = 10 this moves the standard error by about 1% (at most 1.5% at
+  three standard errors), and on the conservative side for the negative ρ
+  measured. The direct variance-ratio check has less power and agrees: 1.02
+  (legacy) and 0.73 (independent) for the lowest-layer total over 80 runs,
+  inside the 0.1% bounds 0.55–1.66. The low independent value is probably
+  chance in this set of seeds (A): its release-time means are themselves
+  under-dispersed, at 0.73 of their expected variance against 1.01 over 5,000
+  seeds (M).
+
+  The README's advice to use K = 8 on CPU can go once `independent` is on.
+  Under `legacy` the bias in the standard error is about 1% in this case.
 
 **Rationale.** A per-purpose, per-release stream is the smallest change that
 removes every same-state pair found. It keeps a release's draws independent of

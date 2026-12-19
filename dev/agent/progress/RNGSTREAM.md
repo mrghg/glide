@@ -1,6 +1,6 @@
 # RNGSTREAM — independent random streams for release draws (option, default off)
 
-- status: IN PROGRESS
+- status: DRAFT PR #104 (not to be merged before the human decides on decision 0039)
 - model: claude-opus-5-5   branch: agent/RNGSTREAM (from origin/main 0d98143)
 - started: 2026-12-19 12:21 UTC   final report due: 2026-12-19 17:21 UTC (draft PR due 13:51 UTC)
 - limits: 10 CPU threads, 20 GB, 30 GPU-minutes
@@ -63,3 +63,57 @@
   causes the per-cell differences: legacy - C shows the excess (mean t^2 well above 1.03, sign-flip
   count above the bound) and C - independent does not. Anything else means the cell differences
   have another cause, which would count against "equivalent apart from the coupling".
+- Arm C result (measured, `ens_synth_arms_C.txt`): legacy - C Q = 1.62 (p = 0.0005, 6 cells at
+  p < 0.001); C - independent Q = 0.98 (p = 0.79, none). As predicted: the per-cell differences come
+  from the coupling, and `independent` matches legacy without it.
+- Smoke result (measured, `ens_smoke_analysis.txt`, `ens_smoke_arms.txt`): all six |z| <= 1.01 (pass);
+  MDD80 1.3% (0-40 m), 0.85%, 1.3%, 1.8% (near field); per cell no excess resolved (Q = 1.31, p = 0.07).
+
+## Findings (detail and numbers in decision 0039)
+
+- Audit table and every dependence: decision 0039, "Context" and "Dependences found". Exact couplings on
+  seeded CPU runs only, first batch only: release 0 times -> Hanna start u' (corr(U,|u'|) 0.33; sign
+  of u' for the second particle of each pair -0.69 with its time); `samples` heights -> v' (or the next
+  release's u'). Consecutive seeds share release streams (CPU and CUDA). torch CPU seeds use 32 bits.
+  CUDA: no coupling (measured).
+- Option on: couplings gone (measured, CPU and CUDA); footprints equivalent in totals and centroids
+  (synthetic 80 seeds, smoke 30 seeds); the legacy coupling did bias the synthetic footprint cell by
+  cell (3-5% in well-visited cells, zero-sum; replicated; mechanism confirmed by arm C). A7: K = 10 SE
+  moved by about 1% under legacy; the K = 8 advice can go once `independent` is on.
+- Against my expectations (written first): I expected no detectable footprint bias; the per-cell
+  bias was detected. The A7 expectation (|rho| < 0.02) held.
+
+## Not done
+
+- Production-size effect of the per-cell bias (20,000 particles, real meteorology, several receptors
+  and seasons): not measured; the smoke ensemble (2,000 particles, 12 h, one receptor, one night) does
+  not resolve it per cell.
+- Smoke ensemble on CUDA, and the pair correlation in real meteorology (needs per-particle footprints
+  on the full grid).
+- Per-release starting-velocity streams (would make the starting velocities batch-independent);
+  recorded as a rejected alternative / follow-up in 0039.
+- Float64 engine dtype: CPU `randn` in float64 uses 64-bit uniforms and does not show the identity
+  (measured, `torch_level_cpu.log`), but still reuses the same words; production is float32.
+
+## Incidents
+
+- Timestamps in my pre-registration notes were first written a few minutes ahead of the clock
+  (12:40, 12:56, 13:16 for 12:34, 12:54, 13:14); corrected from `date -u` before any result they
+  could precede. No result was seen before the note it follows.
+- My mistake: the first golden command passed `--output` (compare an existing run) instead of
+  `--run-dir`; it failed at once on a missing file and was rerun.
+- A timing trial of the smoke case (seed 6000) was stopped by PID at step 600; its run directory was
+  deleted.
+
+## Regenerate
+
+From the worktree, GPU hidden, `PYTHONPATH=<worktree>/src`; scripts in
+`outputs/agents/RNGSTREAM/scripts/` of the main checkout:
+
+- `run_coupling.py <wt> cpu 4096 43 44 45 46 47 48 49 50`, then `summarise_coupling.py <logs>`
+  (CUDA: same with `cuda`, under the GPU lock); `torch_level.py`.
+- `ens_synth.py <wt> 1024 <dir> <seeds>` (both arms; `ENS_MODES=permuted` for arm C), then
+  `analyse_synth.py <dir> 5001 5080`, `analyse_arms.py <dir> legacy independent 5001 5080`,
+  `percell_signflip.py <dir> 5001 5080 synth`.
+- `SMOKE_LENGTH_S=43200 ens_smoke.py <wt> 2000 <dir> <seeds>`, then `analyse_smoke.py <dir> 6001 6030`
+  and `analyse_arms.py <dir> legacy independent 6001 6030 smoke` (needs the EUROPE stores only).

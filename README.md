@@ -238,7 +238,10 @@ its heights) from a CPU torch generator seeded `seed + i`. On the CPU, release
 random starting velocities reuse release 0's uniforms: a particle's starting u'
 depends on its own release time and on that of particle j ± 8 (and its v' on the
 heights). Releases with nearby seeds also share streams across runs (release i
-of seed s is release 0 of seed s + i). Under `independent` each release's times
+of seed s is release 0 of seed s + i). Measured: in a synthetic case where the
+wind turns during the release, the coupling moves 3-5% of the footprint between
+neighbouring cells (no change in totals or centroids); it was not resolved in a
+January 2024 smoke ensemble. Under `independent` each release's times
 and heights come from separate numpy PCG64 streams derived from (seed, purpose,
 release index) by `SeedSequence` (`lpdm.rng_streams`); torch's default
 generators are seeded as before, so the turbulence, meander and convection noise
