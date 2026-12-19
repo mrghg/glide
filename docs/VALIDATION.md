@@ -1369,8 +1369,8 @@ meander):
 
 **Where the no-meander residual came from (task MEANDERFIX, 19 Dec 2026).**
 Three parts, each measured with σ_m = 0 at 32 sub-steps (records in
-`outputs/agents/MEANDERFIX/residual/`, not in git; `residual_study.py` and
-`residual_table.py` in `scripts/validation/meander_start/`).
+`outputs/agents/MEANDERFIX/residual/`, not in git; `residual_study.py fwd|bwd|table` in
+`scripts/validation/meander_start/`).
 
 - **Most of the flank residual, and `low`'s +3%: the forward read the column
   300 m downwind of where the backward reads it.** A step reads $h$ after its
