@@ -1832,7 +1832,9 @@ In the one case measured (17 January 2024, three receptor-times), the
 free-troposphere closure does not explain it (measured with the closure held
 fixed and replaced by a constant). The convection scheme carries it at Mace
 Head (with convection off the sensitivity is −0.02% ± 0.04%) and most of it at
-Tacolneston (residual +0.24% by day, +0.38% at night). It does so mostly
+Tacolneston by day (+0.67% falls to +0.24%). At Tacolneston at night it does
+not: the sensitivity persists with convection off (+0.38% ± 0.08% against
++0.23% ± 0.12%), and that cause is open. Where convection carries it, it does so mostly
 through where it places moved particles, which is inconsistent with its own
 layer masses and raises the default Mace Head 0–40 m footprint by about 5%.
 Under that sits a second error, a near-zero bottom-layer mass. A fix needs

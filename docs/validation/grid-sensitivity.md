@@ -42,10 +42,14 @@ rows) carry no conclusion here.
   The closure's fields themselves still depend on the grid at 160–240 levels
   (§1); the conclusion rests on the particle runs, not on that.
 - **In this case the convection scheme carries it at Mace Head and most of
-  it at Tacolneston** (measured). With convection off, the Mace Head
-  difference is −0.02% ± 0.04%. Tacolneston keeps a residual that is not
-  convection: +0.24% ± 0.04% by day (production +0.67%) and +0.38% ± 0.08%
-  at night.
+  it at Tacolneston by day; at Tacolneston at night it does not** (measured).
+  With convection off, the Mace Head difference is −0.02% ± 0.04% and the
+  daytime Tacolneston one falls from +0.67% ± 0.05% to +0.24% ± 0.04%. At
+  Tacolneston at 06 UTC the sensitivity persists with convection off, and its
+  point estimate is larger (+0.38% ± 0.08% against +0.23% ± 0.12% in
+  production). The cause of the night-time sensitivity, and of the daytime
+  residual, is open; these runs give no reason to expect a convection fix to
+  remove it.
 - **Inside the scheme, the placement of convective movers is a defect, and
   the largest grid-dependent part** (measured). Movers are placed between
   levels `dest − 1` and `dest` rather than in the cell their layer mass
