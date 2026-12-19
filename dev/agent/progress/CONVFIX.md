@@ -134,3 +134,11 @@
 - 80-level runs with the option; more seeds or cases.
 - The general pressure fix in the reader (measured, argued small, left for a decision).
 - A grid-independent cloud diagnosis (option 4 of the page): the remaining step.
+
+## Review response (review of fadc703, `outputs/agents/CONVFIX/review/REVIEW.md`), from 17:36 UTC
+
+- E4, written 17:40 UTC before launching, convection off on 19 Jan, 40 vs 240, 0–40 m:
+  MHD within ±0.3% (on 17 Jan convection carried all of MHD's sensitivity); TACd +0.1% to
+  +0.4%, TACn +0.2% to +0.5% (17 Jan: +0.24%, +0.38%). **Against** the attribution of the
+  option-on residual to convection: MHD convection-off beyond ±0.5%, i.e. comparable to the
+  option-on +0.70%. The same 16 releases and seed as the other 19 Jan arms.
