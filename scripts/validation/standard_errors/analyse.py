@@ -334,8 +334,126 @@ def pooled_order(recs: dict[tuple, Path]) -> dict:
             "se_joint": se_joint}  # fmt: skip
 
 
+def hk_pooled_claims(recs: dict[tuple, Path]) -> dict:
+    """HALFKICK's pooled real-meteorology statements, recomputed: per site and count, the
+    inverse-variance mean over the option-on cases at seed 42 of ``F(n)/F(128) − 1`` (jackknife
+    SE per case, as `analysis.py realmet`), and over the six nights of TAC 185 m minus TAC 10 m
+    at 32 (H0 of its item 3). SE as the study (cases independent) and with the joint jackknife
+    (member k deleted from every run at once)."""
+
+    cases = sorted({k[1] for k in recs if k[0] == "hk" and k[2] == 42})
+    f = {}
+    for night in cases:
+        got = {n: recs.get(("hk", night, 42, n)) for n in (8, 16, 32, 64, 128)}
+        if all(got.values()):
+            f[night] = {n: load_members(p) for n, p in got.items()}
+
+    def stat(night, site, n, sel):
+        g = f[night]
+        return g[n][site][sel].mean() / g[128][site][sel].mean() - 1
+
+    out = {}
+    for n in (8, 16, 32, 64):
+        for site in SITES:
+            per = [
+                (nt, *jackknife(lambda sel, nt=nt, s=site, c=n: stat(nt, s, c, sel))) for nt in f
+            ]
+            w = np.array([1 / se**2 for *_, se in per])
+            w = w / w.sum()
+
+            def pooled(sel, per=per, w=w, site=site, n=n):
+                return sum(wi * stat(nt, site, n, sel) for wi, (nt, *_) in zip(w, per, strict=True))
+
+            m, se_joint = jackknife(pooled)
+            se_ind = 1 / math.sqrt(sum(1 / se**2 for *_, se in per))
+            out[f"{site} {n} vs 128"] = {"mean": m, "se_indep": se_ind, "se_joint": se_joint,
+                                         "cases": len(per)}  # fmt: skip
+    nights = [nt for nt in f if not nt.endswith("d")]
+
+    def diff(nt, sel):
+        return stat(nt, "TAC185", 32, sel) - stat(nt, "TAC10", 32, sel)
+
+    per = [(nt, *jackknife(lambda sel, nt=nt: diff(nt, sel))) for nt in nights]
+    w = np.array([1 / se**2 for *_, se in per])
+    w = w / w.sum()
+    m, se_joint = jackknife(lambda sel: sum(wi * diff(nt, sel) for wi, (nt, *_) in
+                                            zip(w, per, strict=True)))  # fmt: skip
+    out["TAC185 − TAC10 at 32, nights"] = {"mean": m, "cases": len(per), "se_joint": se_joint,
+                                           "se_indep": 1 / math.sqrt(sum(1 / se**2 for *_, se in per))}  # fmt: skip
+    return out
+
+
+def offset64(recs: dict[tuple, Path]) -> dict:
+    """The 64-sub-step offset: δ = F(64) / [F(128) + (F(32) − F(128))/3] − 1, the 64 run against
+    the first-order (error ∝ Δ) line through the 32 and 128 runs of the same seed; 0 for a
+    first-order error with no offset, whatever its size. Per (scheme, night, site, seed) with its
+    jackknife SE; pooled (inverse variance) per (scheme, site) over the seed-42 cases with the
+    joint jackknife (they share member streams) and over the new-seed cases (independent)."""
+
+    per: dict[tuple, dict] = {}
+    fns: dict[tuple, object] = {}
+    for (scheme, night, seed, n), _ in sorted(recs.items()):
+        if n != 64 or not all((scheme, night, seed, c) in recs for c in (32, 128)):
+            continue
+        f = {c: load_members(recs[(scheme, night, seed, c)]) for c in (32, 64, 128)}
+        for site in sorted(f[64]):
+
+            def d(sel, f=f, site=site):
+                a, b, c = (f[k][site][sel].mean() for k in (32, 64, 128))
+                return b / (c + (a - c) / 3) - 1
+
+            m, se = jackknife(d)
+            per[(scheme, night, site, seed)] = {"rel": m, "se": se}
+            fns[(scheme, night, site, seed)] = d
+    pooled_out = {}
+    for scheme in ("prod", "hk"):
+        for site in ("TAC185", "TAC10", "MHD10", "TACn"):
+            for label, pick in (
+                ("seed 42", lambda s: s == 42),
+                ("new seeds", lambda s: s >= 100_000),
+            ):
+                keys = [k for k in per if k[0] == scheme and k[2] == site and pick(k[3])]
+                if not keys:
+                    continue
+                w = np.array([1 / per[k]["se"] ** 2 for k in keys])
+                wn = w / w.sum()
+                mean = float(sum(wi * per[k]["rel"] for wi, k in zip(wn, keys, strict=True)))
+                if label == "seed 42":
+                    _, se = jackknife(lambda sel, keys=keys, wn=wn: sum(
+                        wi * fns[k](sel) for wi, k in zip(wn, keys, strict=True)))  # fmt: skip
+                else:
+                    se = float(1 / math.sqrt(w.sum()))
+                pooled_out[f"{scheme} {site} {label}"] = {
+                    "mean": mean, "se": se, "cases": len(keys),
+                    "se_indep": float(1 / math.sqrt(w.sum())),
+                    "z": [per[k]["rel"] / per[k]["se"] for k in keys]}  # fmt: skip
+    return {"per_case": per, "pooled": pooled_out}
+
+
 def fmt_pct(r: dict) -> str:
     return f"{100 * r['rel']:+.2f}% ± {100 * r['se']:.2f}%"
+
+
+def grid_block() -> dict:
+    """40 against 240 levels in A5's case at the new seeds (``run_seeds.py`` ``a5:`` jobs)."""
+
+    d = SOURCES["SECHECK"]
+    runs = defaultdict(dict)
+    for p in sorted(d.glob("realmet_L*_dt060_n032_p20000x16_h12_cuda_s*_a5dev.json")):
+        m = re.search(r"realmet_L(\d+)_.*_s(\d+)_a5dev", p.name)
+        runs[int(m[2])][int(m[1])] = p
+    table: dict[str, dict] = defaultdict(dict)
+    for seed, by_l in runs.items():
+        if 40 in by_l and 240 in by_l:
+            a, b = load_members(by_l[40]), load_members(by_l[240])
+            for site in a:
+                r = grading.paired_ratio(a[site], b[site])
+                r["infl"] = influence(a[site], b[site])
+                r["source"] = "SECHECK"
+                table[site][seed] = r
+    if not table:
+        return {}
+    return {"table": table, "table_keyed": {("grid", "17 Jan A5", s): v for s, v in table.items()}}
 
 
 def render(res: dict) -> str:
@@ -378,6 +496,35 @@ def render(res: dict) -> str:
             se = f"{row['se_mean']:.3f}" if row["se_mean"] is not None else "—"
             L.append(f"| {label} | {row['key'][0]} | {row['key'][1]} | {row['pairs']} | "
                      f"{row['mean_r']:+.3f} ± {se} |")  # fmt: skip
+    L += ["", "## 4. Pooled statements over nights run at one seed", "",
+          "SE as the studies formed it (cases independent) and with the joint jackknife (member k "
+          "deleted from every run at once).", "",
+          "| statement | cases | value | SE (indep) | z | SE (joint) | ratio | z |",
+          "|---|---|---|---|---|---|---|---|"]  # fmt: skip
+    for k, v in res["hk_pooled"].items():
+        L.append(f"| half kick, {k} | {v['cases']} | {100 * v['mean']:+.3f}% | "
+                 f"{100 * v['se_indep']:.3f}% | {v['mean'] / v['se_indep']:+.1f} | "
+                 f"{100 * v['se_joint']:.3f}% | {v['se_joint'] / v['se_indep']:.2f} | "
+                 f"{v['mean'] / v['se_joint']:+.1f} |")  # fmt: skip
+    po = res["pooled_order"]
+    L.append(f"| production, order R = (e32 − e128)/(e64 − e128), TAC rows | {len(po['rows'])} | "
+             f"{po['R']:.2f} | {po['se_indep']:.2f} | — | {po['se_joint']:.2f} | "
+             f"{po['se_joint'] / po['se_indep']:.2f} | — |")  # fmt: skip
+    L += ["", "## 5. The 64-sub-step offset", "",
+          "δ = F(64) / [F(128) + (F(32) − F(128))/3] − 1 (0 for a first-order error); pooled "
+          "inverse-variance. Seed 42: joint jackknife (shared streams); new seeds: independent.",
+          "", "| scheme, site, seeds | cases | δ ± SE | z | per-case z |", "|---|---|---|---|---|"]  # fmt: skip
+    for k, v in res["offset64"]["pooled"].items():
+        zs = " ".join(f"{z:+.1f}" for z in v["z"])
+        L.append(f"| {k} | {v['cases']} | {100 * v['mean']:+.3f}% ± {100 * v['se']:.3f}% | "
+                 f"{v['mean'] / v['se']:+.1f} | {zs} |")  # fmt: skip
+    if res.get("grid"):
+        L += ["", "## 6. Vertical grid, 40 against 240 levels (A5's case, 12 h, 32 sub-steps)", "",
+              "| site | seed: ratio ± member SE (pair r) |", "|---|---|"]  # fmt: skip
+        for site, by_seed in sorted(res["grid"]["table"].items()):
+            cells = "; ".join(f"{sd}: {fmt_pct(r)} (r {r['corr']:.2f})"
+                              for sd, r in sorted(by_seed.items()))  # fmt: skip
+            L.append(f"| {site} | {cells} |")
     return "\n".join(L) + "\n"
 
 
@@ -403,12 +550,17 @@ def build() -> dict:
     tests["run means at one count, TAC 185 m"] = seed_test(mt, lambda k: k[2] in ("TAC185", "TACn"))
     tests["run means at one count, TAC 10 m"] = seed_test(mt, lambda k: k[2] == "TAC10")
     tests["run means at one count, new seeds only"] = seed_test(mt, seeds=new)
+    grid = grid_block()
+    if grid:
+        tests["vertical grid 40 vs 240 (new seeds)"] = seed_test(grid["table_keyed"])
     cm = cross_case(recs)
     ci = influence_corr(table)
     return {"records": {"/".join(map(str, k)): str(v) for k, v in sorted(recs.items())},
             "table": table, "tests": tests,
             "cross_members": {k: summarise_corr(v) for k, v in cm.items()},
-            "cross_influence": {k: summarise_corr(v) for k, v in ci.items()}}  # fmt: skip
+            "cross_influence": {k: summarise_corr(v) for k, v in ci.items()},
+            "hk_pooled": hk_pooled_claims(recs), "pooled_order": pooled_order(recs),
+            "offset64": offset64(recs), "grid": grid}  # fmt: skip
 
 
 def main(argv: list[str] | None = None) -> int:
