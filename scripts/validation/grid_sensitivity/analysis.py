@@ -1430,7 +1430,11 @@ def cmd_convfix_tables(args) -> int:
             "placement only (A5A-GRID)": ("a5a", "_cellconv"),
             "option on": ("cf", "_convfix"),
         },
-        "jan19": {"production": ("cf", "_jan19"), "option on": ("cf", "_convfix_jan19")},
+        "jan19": {
+            "production": ("cf", "_jan19"),
+            "no convection": ("cf", "_noconv_jan19"),
+            "option on": ("cf", "_convfix_jan19"),
+        },
     }
     sites = ("MHD", "TACd", "TACn")
     names = ("0–40 m", "concentration", "1–5 km")

@@ -93,7 +93,8 @@ in `runtime.convection` of run_metadata.json). With it on:
 - **What the uncertainties cover.** Every ± is a paired standard error over the
   16 hourly releases of one day with one seed: within-case precision, not case
   uncertainty. With two cases nothing can be said about whether the option
-  typically shrinks or grows the grid sensitivity. NOCONV19_PLACEHOLDER
+  typically shrinks or grows the grid sensitivity. Convection off on 19 Jan, 40 vs 240: +0.18% ± 0.17% (Mace
+  Head), +0.18% ± 0.18%, −0.01% ± 0.03% (Tacolneston day, night).
 - Runtime: the same operations plus a few gathers per mover. Wall time of the
   48 h runs (GH200, shared node): 723, 784 and 787 s on 40, 160 and 240 levels,
   against 724, 734 and 749 s for placement only (measured once each; the

@@ -110,7 +110,6 @@
 
 ## Not done
 
-- A convection-off run for 19 January (its non-convective grid sensitivity is not separated).
 - 80-level runs with the option; more seeds or cases.
 - The general pressure fix in the reader (measured, argued small, left for a decision).
 - A grid-independent cloud diagnosis (option 4 of the page): the remaining step.
@@ -145,9 +144,14 @@
   command/coverage, not-done items, FLEXPART caveat, follow-up, labels, SE, date) and the
   prediction's qualifier in the page appendix. I agree with every S4 item.
 - S5: reviewer's full suite at fadc703 (theirs, measured): 1062 passed, 32 skipped, 0
-  failed. Mine at fcb7486: FULLSUITE_PLACEHOLDER
+  failed. Mine at fcb7486 (later commits docs/analysis only): 1077 passed, 32 skipped, 16
+  deselected, 0 failed (44:26; `logs/full_suite_final.log`).
 - M1: `runtime.convection` did not need to change with the option off; I always write the
   key so a run states its setting (the brief asked for it in run metadata). Docs say
   "physics outputs bit-identical; run metadata gains a key". M2, M9 in page §6. M6: E1's
   option-off part was missed: 0–10 m forward −2.5% to −2.9% (reviewer: −2.4% to −4.2%), not
   near 0. M7 in 0039. M8 in page §6. I agree with all minor items.
+- E4 result (noconv 19 Jan, 40 vs 240, 0–40 m): MHD +0.18% ± 0.17%, TACd +0.18% ± 0.18%
+  (both as expected), TACn −0.01% ± 0.03% (missed: expected +0.2% to +0.5%). "Against"
+  not met (MHD within ±0.5%). GPU holds 17:52:50–18:05:22 and 18:19:11–18:31:40 (1,501 s;
+  task total 6,988 s = 1.94 h). Data link now per store (Jan 2024, Dec 2023 EUROPE only).

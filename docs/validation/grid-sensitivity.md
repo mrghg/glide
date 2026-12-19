@@ -506,7 +506,13 @@ sign at a smaller magnitude. So the remaining sensitivity's sign and size depend
 on the case: on 17 January the option made it larger in magnitude, on 19
 January smaller, at all three receptor-times. Two cases, one seed each; every ±
 is a paired standard error over the 16 releases of one day, within-case
-precision, not case uncertainty. NOCONV19_PAGE_PLACEHOLDER
+precision, not case uncertainty. With convection off on 19 January (run after the
+review; expectation written beforehand), 40 vs 240 levels is +0.18% ± 0.17% at
+Mace Head, +0.18% ± 0.18% at Tacolneston by day and −0.01% ± 0.03% at night: the
+grid sensitivity without convection is small, so most of production's +4.39% and
+of the option's +0.70% at Mace Head is convective (measured for this day; which
+part of the convection scheme carries the option's remainder is argued, as
+above).
 
 **Limits of the rebuild** (from the independent review of PR #107).
 - *Time interpolation* (measured by the reviewer on a synthetic column): the
