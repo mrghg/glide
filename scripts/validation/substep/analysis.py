@@ -49,7 +49,10 @@ HALFKICK's subcommands (19 Dec 2026):
   production against ``drift_displacement: half``, with the criterion stated before the runs.
 - ``gate-values JSONL [JSONL ...]``: the near-surface and sigma-floor gate values by count,
   option and seed (``runner.py gate-values`` records), with the option's loop counts.
-- closed columns, transients and reciprocity use ``wm``, ``analyse`` and ``steady-recip``.
+- ``transient RECORD_DIR PARTICLE_DIR CASE [--ref 256]``: the spread of a release (mean and
+  sd of height, fraction below 40 m) at each snapshot age, each count against the reference,
+  option off and on, paired by particle.
+- closed columns and reciprocity use ``wm``, ``analyse`` and ``steady-recip``.
 
 Old commands (A5A-SUB, 18-19 Dec 2026, run from ``scripts/validation/substep/``) and their
 replacements; arguments, defaults and output are unchanged:
@@ -1110,6 +1113,66 @@ def cmd_gate_values(argv: list[str]) -> int:
     return 0
 
 
+def block_jackknife(fn, n: int, blocks: int = 50) -> tuple[float, float]:
+    """``fn(index array)`` on all particles and its delete-a-block jackknife SE."""
+
+    idx = np.arange(n)
+    full = fn(idx)
+    parts = np.array_split(idx, blocks)
+    loo = np.array([fn(np.concatenate([p for j, p in enumerate(parts) if j != i]))
+                    for i in range(blocks)])  # fmt: skip
+    return float(full), float(math.sqrt((blocks - 1) / blocks * ((loo - loo.mean()) ** 2).sum()))
+
+
+def cmd_transient(argv: list[str]) -> int:
+    """HALFKICK item 2: the time-dependent spread of a release against a fine-sub-step reference.
+
+    ``transient RECORD_DIR PARTICLE_DIR CASE [--ref 256]``: for ``CASE_<off|on>_n<count>_c<k>``
+    (coupled to the reference, so counts are paired by particle), at each snapshot age: the mean
+    and standard deviation of the particles' heights and the fraction below 40 m, each count's
+    difference from the reference count of the same option (paired; SE by a 50-block
+    jackknife over particles), and |on error| − |off error| at each count."""
+
+    ap = argparse.ArgumentParser(prog="analysis.py transient")
+    ap.add_argument("rec_dir", type=Path)
+    ap.add_argument("part_dir", type=Path)
+    ap.add_argument("case")
+    ap.add_argument("--ref", type=int, default=256)
+    a = ap.parse_args(argv)
+    fams = {o: load_family(a.rec_dir, a.part_dir, f"{a.case}_{o}") for o in ("off", "on")}
+    stats = {
+        "mean z (m)": lambda z, i: z[i].mean(),
+        "sd z (m)": lambda z, i: z[i].std(),
+        "frac < 40 m": lambda z, i: (z[i] < 40.0).mean(),
+    }
+    counts = sorted(set(fams["off"]) & set(fams["on"]) - {a.ref})
+    print(f"{a.case}: counts {counts} against {a.ref} (paired by particle), option off / on")
+    for name, fn in stats.items():
+        print(f"\n| age (h) | {name} at {a.ref} off / on | "
+              + " | ".join(f"n={n} off − ref | n={n} on − ref" for n in counts) + " |")  # fmt: skip
+        print("|---|---|" + "---|---|" * len(counts))
+        ages = sorted(next(iter(fams["off"][a.ref].values()))["snap_z"])
+        for age in ages:
+
+            def z(o, n, age=age):
+                f = fams[o][n]
+                return np.concatenate([f[c]["snap_z"][age].double().numpy() for c in sorted(f)])
+
+            ref = {o: z(o, a.ref) for o in ("off", "on")}
+            cells = []
+            for n in counts:
+                for o in ("off", "on"):
+                    zn, zr = z(o, n), ref[o]
+                    v, se = block_jackknife(
+                        lambda i, zn=zn, zr=zr, fn=fn: fn(zn, i) - fn(zr, i), zn.size
+                    )
+                    cells.append(f"{v:+.4g} ± {se:.2g}")
+            r_off = fn(ref["off"], np.arange(ref["off"].size))
+            r_on = fn(ref["on"], np.arange(ref["on"].size))
+            print(f"| {age} | {r_off:.4g} / {r_on:.4g} | " + " | ".join(cells) + " |")
+    return 0
+
+
 def cmd_interface(argv: list[str]) -> int:
     """HALFKICK item 2: decision 0028's open interface harness, production against the option.
 
@@ -1177,6 +1240,7 @@ def main(argv=None) -> int:
         "realmet-switch": cmd_realmet_switch,
         "interface": cmd_interface,
         "gate-values": cmd_gate_values,
+        "transient": cmd_transient,
     }
     argv = list(sys.argv[1:] if argv is None else argv)
     if not argv or argv[0] in ("-h", "--help"):

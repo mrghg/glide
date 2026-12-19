@@ -96,6 +96,16 @@
   at 8: 0.967 → 1.008). STOP RULE applied: no physics change follows (none was planned); the
   failure is reported as found.
 
+- **Gate values** (`gates/gate_values.md`; the gates' own harnesses imported unchanged, seeds
+  1, 2 and the test's own; the option's loop count is 360 (near-surface) or 120 (σ-floor) in
+  every option-on run and 0 in every option-off run). Near-surface, lowest 5% / 0–40 m, off → on,
+  mean of 3 seeds: stable 8: 1.081/1.071 → 1.000/0.997; 16: 1.038/1.035 → 0.999/0.998; 32:
+  1.032/1.026 → 1.013/1.007; convective 8: 0.943/0.917 → 1.000/1.005; 16: 0.977/0.968 →
+  1.006/1.008; neutral 8: 1.014/1.017 → 0.997/0.995 (tolerance ±0.09: all pass either way). The
+  test's own seed reproduces the reviewer's A5A-SUB values to the last digit. σ-floor exchange
+  ratio across a stable top (band 0.98–1.32; 1 in the short-sub-step limit), seeds 0–2, off → on:
+  16: 1.161 ± 0.022 → 1.068 ± 0.018; 32: 1.096 → 1.055; 64: 1.072 → 1.030.
+
 ## Not done / incidents / regenerate
 
 - incidents (own):
