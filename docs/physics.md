@@ -243,7 +243,9 @@ velocity, is what makes this a first-order model.
 GLIDE integrates this by **operator splitting**: within one step, the resolved
 advection is applied first, then the turbulent velocity is updated and its
 displacement applied, then (once per meteorology window) convection. Each piece
-is described below.
+is described below. (The order of the first two is first order in $\Delta t$
+under vertical wind shear; `simulation.step_splitting` offers the reverse and a
+symmetric split, off by default: §6, "The order of advection and turbulence".)
 
 ### 3.1 Resolved advection
 
@@ -1176,6 +1178,52 @@ option does, each chosen from the derivation:
 
 The measured effect, the tests and the cost are in
 [validation/substep-error.md](validation/substep-error.md).
+
+**The order of advection and turbulence** (`simulation.step_splitting`, task
+SPLITORDER; off by default, proposed in
+[decision 0044](../dev/decisions/0044-step-splitting-order.md)). Each outer
+step splits the resolved advection $A$ from the turbulence step $T$. GLIDE does
+$A$ then $T$ (`advect_first`) on every path and in both directions: the wind is
+taken at the height the particle starts the step at (both RK2 stages at the
+step's midpoint time; the RK2 probe moves $z$ by the resolved $w$ only), and the
+turbulence column ($h$, $u_\ast$, $\sigma$, the wind axes) is read at the
+advected position. Time is symmetric under reversal (the midpoint); the height
+of the advection wind and the column of the turbulence step are not. Where $U$
+depends on $z$ only, the backward position at node $n$ is
+$x_0 - \Delta t \sum_{j<n} U(z_j)$, the left Riemann sum over the step heights,
+and the sum telescopes against the trapezoid rule (the continuous path to
+$O(\Delta t^2)$ per step):
+
+$$
+x_n^{A\ T} - x_n = +\tfrac12\ \Delta t\ \big[U(z_n) - U(z_0)\big],
+\qquad
+x_n^{T\ A} - x_n = -\tfrac12\ \Delta t\ \big[U(z_n) - U(z_0)\big]
+$$
+
+(derived; $x$ measured along the direction of integration's displacement, so
+$A$ then $T$ falls short upwind when the particle has risen into faster wind
+and over-travels when it has come down). The error is first order in
+$\Delta t$, of opposite sign for the two orders, and a boundary term: it does
+not grow with travel time, and at a node it depends only on the current height
+and the release height. Neither order is the more accurate. `symmetric` (half
+the advection, $T$, the other half: Strang splitting) gives the trapezoid,
+$O(\Delta t^2)$; its half legs take the wind at their own midpoint times
+($t - \Delta t/4$, $t - 3\Delta t/4$) and the turbulence column at the
+half-advected position, which also makes the column read second order (it is
+read at the step's end by `advect_first` and at its start by
+`turbulence_first`, first order where $h$ varies along the wind, the HXREC
+effect of §4). `turbulence_first` is the exact time reverse of `advect_first`
+(forward $T$ then $A$ retraces backward $A$ then $T$ when the vertical moves are
+replayed in reverse; `symmetric` is its own reverse). Cost: `symmetric` takes
+two RK2 legs, four wind evaluations per step against two; `turbulence_first`
+none extra. Every path applies the order: the dynamic path's runtime legs, the
+static path's fold in `_step_core` (a construction-time constant, one graph),
+the runtime's legs for a scheme that does not fold advection, and the forward
+reciprocity harness. The reciprocity test's forward run used the same order as
+the backward run, so the two differed by $\Delta t\ [U(z_S) - U(z_R)]$, which
+produced most of its along-wind pattern (A6TABLE review). Measured effects, on
+the reciprocity cases and on real footprints, are in
+[validation/step-splitting.md](validation/step-splitting.md).
 
 ---
 

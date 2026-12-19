@@ -61,6 +61,9 @@ READ_CACHES = (
     Path("/scratch/u6za/chxmr.u6za/CONVDAYS/metcache"),
 )
 OWN_CACHE = Path("/scratch/u6za/chxmr.u6za/SPLITORDER/metcache")
+JAN_STORE = (
+    "/home/u6za/chxmr.u6za/code/glide/data/era5-arco/EUROPE_20240101-20240131_ERA5-ARCO.zarr"
+)
 
 
 def _assert_worktree_lpdm() -> str:
@@ -220,6 +223,9 @@ def realmet(argv: list[str]) -> int:
     sys.path.insert(0, str(REPO / "scripts" / "validation" / "convergence"))
     import run_realmet as rm
 
+    rm.STORE = (
+        JAN_STORE  # the January 2024 store only (absolute: the data are in the main checkout)
+    )
     if a.case == "jan25n":
         rm.CASE = CASE_JAN25N
     split = a.split
@@ -256,7 +262,7 @@ def realmet(argv: list[str]) -> int:
         return out
 
     rm.observables = observables
-    if "--met-cache" not in rest and "--prefetch" not in rest:
+    if "--met-cache" not in rest:
         rest += ["--met-cache", str(a.own_cache)]
     if "--tag" not in rest:
         rest += ["--tag", tag]
