@@ -4,9 +4,11 @@ Hand-written; task A5a item 5, stacked on task A5
 ([convergence.md](convergence.md) §2, which this page extends). Every number
 is labelled **measured** (with the record), **derived** (with how) or
 **argued**. Records are under `$GLIDE_AGENT_OUTPUTS/A5A-GRID/` (`records/`,
-`offline/`, `logs/`); the commands that regenerate them are at the end. The
-full working, in the order it was done, is in
-[dev/agent/progress/A5A-GRID.md](../../dev/agent/progress/A5A-GRID.md).
+`offline/`, `logs/`); the commands that regenerate them are at the end. A
+summary is in [dev/agent/progress/A5A-GRID.md](../../dev/agent/progress/A5A-GRID.md);
+the working details are in the appendix below, and the chronological record in
+git history. Task CONVFIX (§6) corrected both convection defects behind an option
+and re-measured.
 
 ## The question
 
@@ -403,25 +405,281 @@ All sizes are for this case.
 7. **The closure on native levels** is not indicated by this case: holding
    the closure fixed did not change the sensitivity.
 
+## 6. Both convection defects corrected (task CONVFIX)
+
+Task CONVFIX corrected both defects of §3 behind one option,
+`convection.emanuel.mass_consistent_layers` (off by default; design in
+[convection.md §6](../convection.md), decision
+[0041](../../dev/decisions/0041-convection-mass-consistent-layers.md),
+proposed). With it on, the layers are the particles' host cells with their true
+air masses (pressure below the lowest model level rebuilt from the surface
+pressure), and movers are placed uniformly in air mass within their cell. The
+cloud diagnosis is unchanged. Records: `$GLIDE_AGENT_OUTPUTS/CONVFIX/`
+(`records/`, `offline/`, `tables.md`); expectations were written before any run
+in [dev/agent/progress/CONVFIX.md](../../dev/agent/progress/CONVFIX.md).
+
+**Offline, the exact well-mixed test** (measured; `analysis.py wellmixed`,
+50 firing columns in each of 9 windows, 15–17 Jan, change in each bin's share of
+a reference air mass after one event, mean over windows; the reference is not the
+true air mass, see below):
+
+| grid | option | 0–10 m | 10–40 m | 40–100 m | worst bin, worst column |
+|---|---|---|---|---|---|
+| 40, backward | off | +0.38% | +4.27% | +2.83% | |
+| 40, backward | on | −0.007% | +0.002% | +0.001% | 0.044% |
+| 40, forward | off | −2.54% | +3.18% | +2.88% | |
+| 40, forward | on | −0.003% | −0.003% | 0.000% | 0.044% |
+| 240, backward | off | −0.04% | +3.48% | +2.02% | |
+| 240, backward | on | −0.008% | +0.002% | 0.000% | 0.054% |
+| 240, forward | off | −2.86% | +2.39% | +2.06% | |
+| 240, forward | on | −0.004% | −0.004% | 0.000% | 0.042% |
+
+80 and 160 levels lie between (record `offline/wellmixed_real.json`). After five
+events, the worst column and bin with the option on is 0.092%. The same test runs
+in the suite on synthetic columns and on 8 real columns
+(`tests/test_convection_mass_layers.py`; it asserts the option on only and
+prints the option-off numbers). The reference pressure in 0–20 m is an ln-p
+extrapolation of the two lowest levels above 20 m, independent of the surface
+pressure (the rebuilt surface pressure differs from it by −0.3 Pa, median); above
+20 m it is the column's own pressure on the height grid, ln-p interpolated, which
+is the model the option uses, so above 20 m this check is not independent of the
+option. The evidence against the true air mass is the independent review's
+(review of PR #107, measured by the reviewer, `review/wm_true.py`): a truth built
+from the raw 137 model levels and the surface pressure, never the height grid,
+for 3 windows × 4 grids × 30 columns (firing, Alpine and random, the last two
+with a forced cloud) × 2 directions. With the option on, the worst column and
+bin is 0.018% after one event, 0.031% after five, and 0.05% in the long-run
+limit; with it off, 7–18% and 22–44%. On the synthetic columns of the suite the
+reference is the hydrostatic truth on a fine grid, and the long-run limit is
+within 0.055% in every bin (test `test_synthetic_column_is_well_mixed_in_the_long_run`).
+
+**The default footprint changes** (measured, 17 Jan 2024, 40 levels, option on
+against production, paired over 16 members): Mace Head 0–40 m **−4.79% ±
+0.04%**, Tacolneston by day **−3.09% ± 0.06%**, at night **−1.61% ± 0.03%**
+(concentration −4.79%, −3.01%, −0.48%; 1–5 km +13.5%, +6.4%, +6.8%). On 240
+levels: −2.60%, −1.54%, −0.99%. Against task A5A-GRID's placement-only run (same
+seeds) the 0–40 m footprints agree within 0.05% at all three receptor-times: the
+footprint change is the placement's, and the bottom-layer mass matters for
+well-mixedness in 0–10 m, not for these totals. As expected before the run (E2).
+
+**What stays grid-dependent** (measured, each grid against 240 levels, same
+variant, paired):
+
+| receptor, 0–40 m | production 40 | option on 40 | option on 160 | placement only 40 | no convection 40 |
+|---|---|---|---|---|---|
+| Mace Head 13 UTC | +1.04% ± 0.05% | **−1.23% ± 0.07%** | +0.24% ± 0.06% | −1.27% ± 0.08% | −0.02% ± 0.04% |
+| Tacolneston 13 UTC | +0.67% ± 0.05% | **−0.92% ± 0.04%** | +0.13% ± 0.05% | −0.88% ± 0.05% | +0.24% ± 0.04% |
+| Tacolneston 06 UTC | +0.23% ± 0.12% | **−0.39% ± 0.11%** | −0.15% ± 0.07% | −0.42% ± 0.10% | +0.38% ± 0.08% |
+
+The option leaves the grid sensitivity of placement only: reversed, and larger
+in magnitude than production's at all three receptor-times on 40 levels; 160
+levels are within 0.25% of 240 (placement only: +0.20%, +0.10%, −0.20%). The
+option's own effect shrinks with refinement but does not vanish: on 160 and 240
+levels it still lowers the Mace Head 0–40 m footprint by 2.74% and 2.60%. This was expected
+(E3). The cause is argued, not shown: the cloud base, top and flux are still
+diagnosed on grid levels, and task A5A-GRID's offline fixed-cloud test (with
+index-linear detrainment still active) puts most of the reversed residual there;
+no particle run with a fixed cloud exists. The 17 January production arm comes
+from task A5's records (builds dfdc2e1 and 3f33ddc), the option arm from
+b8ef5f8; main's src changed in between only by private switches, subset outputs
+and a test hook, and A5A-GRID reproduced A5's 40-level record exactly, so the
+pairing is argued valid, not re-shown at the CONVFIX base. Without convection the sensitivity
+is −0.02% at Mace Head, +0.24% at Tacolneston by day and +0.38% at night. A
+grid-independent cloud diagnosis (option 4 of §5) is the remaining step.
+
+**The extra convective case, 19 January 2024** (chosen by a rule: the day of
+19–30 January with the largest box-mean cloud-base mass flux in its 12–13 UTC
+window; `analysis.py pick-case`. The rule was recorded with the scan, 12:41 UTC,
+as the docstring of the code that ran, and committed at 12:49; the particle runs
+came after. Same receptors, hours and members; one build and seed for both arms;
+measured, paired):
+
+| receptor, 0–40 m | option vs production, 40 levels | 240 levels | 40 vs 240, production | 40 vs 240, option on |
+|---|---|---|---|---|
+| Mace Head 13 UTC | **−6.09% ± 0.18%** | −2.64% ± 0.15% | **+4.39% ± 0.21%** | **+0.70% ± 0.19%** |
+| Tacolneston 13 UTC | **−2.33% ± 0.04%** | −1.04% ± 0.07% | +0.79% ± 0.15% | −0.53% ± 0.14% |
+| Tacolneston 06 UTC | **−1.75% ± 0.03%** | −0.96% ± 0.02% | +0.44% ± 0.04% | −0.36% ± 0.04% |
+
+On this day the production grid sensitivity at Mace Head is four times that of
+17 January, and the option shrinks it to +0.70%; at Tacolneston it reverses
+sign at a smaller magnitude. So the remaining sensitivity's sign and size depend
+on the case: on 17 January the option made it larger in magnitude, on 19
+January smaller, at all three receptor-times. Two cases, one seed each; every ±
+is a paired standard error over the 16 releases of one day, within-case
+precision, not case uncertainty. With convection off on 19 January (run after the
+review; expectation written beforehand), 40 vs 240 levels is +0.18% ± 0.17% at
+Mace Head, +0.18% ± 0.18% at Tacolneston by day and −0.01% ± 0.03% at night: the
+grid sensitivity without convection is small, so most of production's +4.39% and
+of the option's +0.70% at Mace Head is convective (measured for this day; which
+part of the convection scheme carries the option's remainder is argued, as
+above).
+
+**Limits of the rebuild** (from the independent review of PR #107).
+- *Time interpolation* (measured by the reviewer on a synthetic column): the
+  rebuild is applied to the window's time-interpolated fields, so where the lowest
+  model level crosses a grid level within the hour (z_ml1 from 9.8 to 10.2 m, a
+  6 K/h change, a grid level at exactly 10 m, which every stretched grid with a
+  10 m first layer has) the rebuilt pressure there is off by 1.2 Pa at t_alpha
+  0.5, about 1% of that cell's mass at 240 levels, for that window. Real z_ml1
+  spans 9.07–10.03 m (reviewer's measurement); argued rare in winter, more
+  frequent on summer days, and negligible in height bins.
+- *Pressure-level stores*: "exactly the reader's own first segment" holds for
+  model-level stores only. On pressure-level stores the rebuild is an isothermal
+  approximation below the lowest above-ground pressure level. Not tested.
+- *Exactly z = 0*: a mover to level 0 lands at exactly the ground only if its
+  uniform number is exactly 0 (probability 2⁻²⁴ with float32; derived, harmless).
+
+**The general pressure field is not changed.** Hanna's density and θ
+(decision 0025) still use the constant-extrapolated pressure below the lowest
+model level. Measured (`analysis.py hanna-density`, every column, 9 windows):
+ρ is 0.119% low at the ground level in every column and window (the same to
+four digits; argued: ERA5's lowest model level sits at a fixed fraction of the
+surface pressure, about 0.99881 from its hybrid coefficients) and right from
+about 10 m; ∂ln ρ/∂z misses its hydrostatic
+part (−1.2 × 10⁻⁴ m⁻¹) at the ground level and about half of it at 10 m. Argued:
+the density drift term keeps particles in proportion to ρ, so losing it over
+the lowest 10 m changes the well-mixed share there by at most the density change
+across that layer, about 0.12%. The footprint's dry-air density comes from the
+surface pressure (`lpdm.air_density`) and is not affected.
+
+**The cloud diagnosis on the rebuilt pressure** (the alternative the option does
+not take; measured offline, `analysis.py diagnosis`, 9 windows, receptor box):
+the box-mean cloud-base mass flux falls 11–15% (mean 13%) on 40 and 240 levels,
+the firing share by about one point, and 98% of firing columns agree. The
+diagnosis' level-0 parcel is the lowest model level's air, as FLEXPART's is; the
+rebuilt pressure would pair 10 m temperature with surface pressure.
+
+## Appendix: working details of task A5A-GRID
+
+Moved here from `dev/agent/progress/A5A-GRID.md` when that file was cut to a
+summary (task CONVFIX); nothing below is new.
+
+**The prediction for the closure, written before any particle run (argued;** written
+about 20:15 UTC on 18 Dec, after a 3-window test of the offline script at 40 levels had
+shown mean K in every band above 2 km within 3% of the floor). With
+l ≈ 100 m, l²S is about 10–50 m² s⁻¹ for any realistic shear, so K sits at the
+0.1 m² s⁻¹ floor wherever Ri ≥ 0.25 and jumps to O(1–50) m² s⁻¹ in thin layers
+where Ri < 0.25. A coarser grid takes the gradients over a wider span, which
+smooths the shear and N² maxima that set Ri < 0.25, so it should have fewer
+sub-critical points and less mean K. On a grid finer than ERA5 the centred
+difference returns the native segment's gradient except within one grid spacing
+of an ERA5 level, so the fields should converge. ERA5's spacing below 5 km is
+reached at about 80 levels; above 5 km (278 m at 5 km) 80 levels are still
+coarser, so some change was expected up to about 160 levels aloft. A particle
+above h takes σ_w and T_Lw interpolated separately, so the K it sees between
+levels is (lerp σ_w)² · lerp T_Lw.
+
+**Two more columns of the closure table of §1** (mean K in m² s⁻¹, share of
+points more than 5% above the floor in brackets; `offline/ft_closure_grids.json`):
+
+| grid | 9–14 km | h+300 m to h+1 km |
+|---|---|---|
+| 40 | 0.101 (4.3%) | 0.155 (1.3%) |
+| 80 | 0.108 (1.4%) | 0.189 (0.9%) |
+| 160 | 0.138 (0.5%) | 0.212 (0.7%) |
+| 240 | 0.150 (0.4%) | 0.220 (0.7%) |
+
+**The harness check (measured).** `run_grid.py --variant closure --levels 40`
+reproduced A5's record `realmet_L40_dt060_n032_p20000x16_h48_cuda_s42` member by
+member: every per-member observable (layers, rings, age bands, concentration;
+3 receptors × 16 members) identical, largest relative difference 0.0 (tolerance
+stated before the run: 10⁻⁶). It used the January 2024 store only, where A5's
+script globbed both EUROPE stores, and 57 of 57 met windows from A5's cache.
+
+**GPU holds of A5A-GRID** (one run per hold of the shared lock, `timeout -k 30
+1500` inside; `logs/holds.log`; no run stopped, no hold above 25 min, host memory
+below 35 GB):
+
+| run | hold (s) | wall (s) | peak host RSS (GiB) |
+|---|---|---|---|
+| closure 40 (reproduction) | 800 | 792 | 6.4 |
+| const 40 / 240 | 727 / 748 | 717 / 739 | 6.5 / 28.8 |
+| ref40 240 | 718 | 710 | 28.5 |
+| noconv 40 / 160 / 240 | 807 / 741 / 756 | 797 / 732 / 747 | 6.2 / 20.6 / 28.2 |
+| FLEXPART-style (74) | 796 | 787 | 10.4 |
+| cellconv 40 / 160 / 240 | 734 / 742 / 758 | 724 / 734 / 749 | 6.5 / 20.3 / 30.0 |
+| total | 8,327 (2.31 h) | | |
+
+*Provenance note.* The convection switch (commit f9777f1, default off) landed
+while the `const` 40-level run was in flight, so that record names f9777f1's
+tree although its process imported 625e5e4's code; the two differ only by the
+default-off switch.
+
+**More measured pairs (16 members, paired).**
+- Variant (b) minus production, of the two 40-vs-240 ratios (jackknife over
+  members): MHD 0–40 m +0.09% ± 0.05%, 1–5 km −0.13% ± 0.11%; TACd 0–40 m
+  +0.04% ± 0.06%; TACn 0–40 m +0.15% ± 0.13%, concentration +0.29% ± 0.09%.
+- Variant (b) against production at the same grid, TACn 0–40 m: −0.52% ± 0.10%
+  (40 levels) and −0.67% ± 0.10% (240).
+- TACn 1–5 km, 40 vs 240: production −2.30% ± 0.14%, (a) −1.84% ± 0.16%, (b)
+  −2.12% ± 0.16%, no convection −1.03% ± 0.11%.
+- No convection against production at the same grid, 0–40 m: TACd −0.12% ±
+  0.09% (40) and +0.30% ± 0.09% (240); TACn −0.59% ± 0.18% and −0.74% ± 0.24%.
+- Placement only against production at the same grid, MHD 1–5 km: +13.6% ±
+  0.1% (40) and +6.9% ± 0.1% (240).
+- Placement only, 40 vs 160 levels: MHD 0–40 m −1.47% ± 0.08% (production
+  +0.64% ± 0.04%); TACd −0.98% ± 0.06% (production +0.50% ± 0.05%); TACn
+  −0.22% ± 0.10%.
+- FLEXPART-style grid against 40 / 80 / 160 / 240 levels, concentration: TACd
+  −0.16% / +0.14% / +0.30% / +0.47%; TACn +0.22% / +0.01% / +0.10% / −0.03%.
+- The first offline probe (`conv-offline`, superseded) also counted 40–200 m
+  (+2.48%, +1.82%, +1.55%, +1.44% per event on 40, 80, 160, 240 levels) and the
+  share of particles moved per event (3.2%, 5.1%, 7.4%, 8.7%).
+
+**The default-path check of A5A-GRID (measured).** CPU smoke golden comparison
+at b545c84 (both private switches present and off): bit-identical, 0 footprint
+cells differ, endpoints identical (log
+`golden-compare/smoke_mhd_single_release-cpu-2026-12-18T232249Z.log`; 10:27 wall,
+8.4 GB). Full CPU suite at f9777f1: 971 passed, 35 skipped.
+
 ## Regenerating
 
 From the worktree root, with `PYTHONPATH=src` and the project venv;
-`$O = $GLIDE_AGENT_OUTPUTS/A5A-GRID`:
+`$O = $GLIDE_AGENT_OUTPUTS/A5A-GRID`, `$C = $GLIDE_AGENT_OUTPUTS/CONVFIX`. Task
+CONVFIX consolidated the scripts into one runner, `run_grid.py`, and one
+analysis module, `analysis.py` (each with `--help`). Every old command maps to a
+new one with the same arguments and output (checked: `tables` byte-identical;
+`conv-columns`, `conv-offline`, `conv-wellmixed-true`, `conv-profile` and
+`flexpart-grid` identical on the windows rerun; `ft-closure` identical to the old
+script at the same code and within 10⁻¹² of the 18 December record):
+
+| A5A-GRID command | now |
+|---|---|
+| `ft_offline.py OUT …` | `analysis.py ft-closure OUT …` |
+| `conv_offline.py OUT …` (superseded probe) | `analysis.py conv-offline OUT …` |
+| `conv_wellmixed_true.py OUT …` | `analysis.py conv-wellmixed-true OUT …` |
+| `conv_columns.py [OUT]` | `analysis.py conv-columns [OUT]` |
+| `conv_profile.py OUT …` | `analysis.py conv-profile OUT …` |
+| `flexpart_grid.py OUT` | `analysis.py flexpart-grid OUT` |
+| `tables.py RECORDS A5_RECORDS …` | `analysis.py tables RECORDS A5_RECORDS [--extra $C/records] …` |
+| `run_grid.py OUT --variant V …` | unchanged (`ft_variants.py` folded in) |
+| `sweep.sh OUT LOG V:L …` | `run_grid.py sweep OUT LOG V:L …` |
 
 ```
-python scripts/validation/grid_sensitivity/ft_offline.py $O/offline/ft_closure_grids.json --every-hours 6
-python scripts/validation/grid_sensitivity/conv_offline.py $O/offline/conv_grids.json --every-hours 6   # superseded reference
-python scripts/validation/grid_sensitivity/conv_wellmixed_true.py $O/offline/conv_wellmixed_true.json
-python scripts/validation/grid_sensitivity/conv_columns.py $O/offline/conv_columns.json
+G=scripts/validation/grid_sensitivity
+python $G/analysis.py ft-closure $O/offline/ft_closure_grids.json --every-hours 6
+python $G/analysis.py conv-offline $O/offline/conv_grids.json --every-hours 6   # superseded reference
+python $G/analysis.py conv-wellmixed-true $O/offline/conv_wellmixed_true.json
+python $G/analysis.py conv-columns $O/offline/conv_columns.json
 PYTHONPATH=src:$O/review python $O/review/bl_retention.py 20240117T1200 [fix]   # the review's script
-python scripts/validation/grid_sensitivity/flexpart_grid.py $O/grids/flexpart.json
+python $G/analysis.py flexpart-grid $O/grids/flexpart.json
 # GPU, one run per hold of the shared lock (each 12-14 min):
-scripts/validation/grid_sensitivity/sweep.sh $O/records $O/logs closure:40 const:40 const:240 \
-    ref40:240 noconv:40 noconv:240 closure:file=$O/grids/flexpart.json cellconv:40 cellconv:240 \
-    cellconv:160 noconv:160
-python scripts/validation/grid_sensitivity/tables.py $O/records $GLIDE_AGENT_OUTPUTS/A5/records/realmet \
+python $G/run_grid.py sweep $O/records $O/logs closure:40 const:40 const:240 \
+    ref40:240 noconv:40 noconv:240 closure:file=$O/grids/flexpart.json noconv:160
+python $G/analysis.py tables $O/records $GLIDE_AGENT_OUTPUTS/A5/records/realmet \
     --out-json $O/tables.json --out-md $O/tables.md
+# Task CONVFIX (§6):
+python $G/analysis.py wellmixed $C/offline/wellmixed_real.json --max-columns 50
+python $G/analysis.py diagnosis $C/offline/diagnosis_on_rebuilt_pressure.json
+python $G/analysis.py pick-case $C/offline/pick_case.json
+python $G/run_grid.py sweep $C/records $C/logs convfix:40 convfix:240 convfix:160
+python $G/run_grid.py OUT --variant closure --case jan19 --levels 40 --prefetch --own-cache DIR  # met, CPU
+python $G/run_grid.py sweep $C/records $C/logs --case jan19 --own-cache DIR closure:40 convfix:40 closure:240 convfix:240
+python $G/analysis.py convfix-tables --records $C/records --out-json $C/tables.json --out-md $C/tables.md
 ```
 
-The met windows come from A5's cache (read only); the FLEXPART-style grid's
-windows are read from the January 2024 store once.
+The `cellconv` runs (placement only) need task A5A-GRID's private switch, which
+task CONVFIX removed: rerun them from main at 0d98143. Their records stay and
+enter every table. The met windows come from A5's cache (read only); the
+FLEXPART-style grid's and the 19 January case's windows are read from the January
+2024 store once.

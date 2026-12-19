@@ -1,6 +1,6 @@
 # HALFKICK — correct the drift displacement in the turbulence sub-step (A5b candidate 1)
 
-- status: DONE (draft PR #105; decisions for the human in decision 0039 and the PR)
+- status: DONE (draft PR #105; decisions for the human in decision 0042 and the PR)
 - queue: A (A5b, first candidate)   model: claude-opus-5-5   branch: agent/HALFKICK (from origin/main 0d98143)
 - started: 2026-12-19 12:21 UTC   **final report due 22:21 UTC** (10 h); draft PR due 14:21 UTC
 - limits: 24 CPU threads, 40 GB, 4 GPU-hours (shared lock, holds < 25 min, `item4/gpu_holds.log`)

@@ -53,7 +53,7 @@ Counts in the table are the tests collected on `main` at ee2e7a1 (18 Dec 2026), 
 | --- | --- | --- |
 | `test_met_reader.py` | Reader mechanics: units, ω→w, heat-flux sign, longitude conventions, multi-store stitching, model-level detection, terrain-following wiring | 76 |
 | `test_main_config.py` | Config schema, release expansion, batching | 51 |
-| `test_main_runtime.py` | End-to-end on synthetic met: trajectories, well-mixed through the production scheme, static/dynamic parity, graph guards, outputs, memory-guard aborts | 102 |
+| `test_main_runtime.py` | End-to-end on synthetic met: trajectories, well-mixed through the production scheme, static/dynamic parity, graph guards (with and without the stationary meander start), outputs, memory-guard aborts | 114 |
 | `test_hanna.py` | Regime formulae, stability classification, meander, sub-step machinery, per-window caches, compile gating, static/dynamic equivalence | 73 |
 | `test_window_cache.py` | Per-window caches keyed by the window, not its start time alone: a reused `HannaScheme` (both step paths, and through `_run`) and `ParticleDryAirDensity` match fresh instances on a second met source with the same times; static buffer addresses unchanged | 6 |
 | `test_vertical_grid.py` | Terrain-following resample kernels: AGL regrid, sub-surface exclusion, slope correction, hydrostatic model-level pressure | 24 |
@@ -88,11 +88,12 @@ Counts in the table are the tests collected on `main` at ee2e7a1 (18 Dec 2026), 
 | `test_model_level_pressure_ab.py` | The hydrostatic model-level pressure against ECMWF's L137 a/b definition (task A01) | 3 |
 | `test_reciprocity_pulse.py` | A written footprint times an emission pulse against a forward tracer, through the production run path (task PULSE); planted unit and age-bin faults; the release check is slow, at the default sub-step count | 6 |
 | `test_reciprocity_hx.py` | Reciprocity across a horizontal change in boundary-layer depth, for an elevated inlet (task HXREC); the cases are slow | 6 |
-| `test_meander_start.py` | The test-only stationary start of the meander velocities: $N(0, \sigma_m^2)$ at a particle's first step on both paths, late releases, the stationary displacement variance, and the default state and random stream untouched with the option off (task MEANDER) | 9 |
-| `test_reciprocity_meander.py` | The forward/backward harness with a prescribed uniform $\sigma_m$: the checked start, sources split into rows across the wind, the forward tracer with a stationary meander (task MEANDER; the study itself is a script) | 5 |
+| `test_meander_start.py` | The option `turbulence.meander.stationary_start`: $N(0, \sigma_m^2)$ at a particle's first step on both paths and in forward mode, with $\sigma_m$ read at the advected position; late releases; the stationary displacement variance; the default state and random stream untouched with the option off; the configuration key; no correlation with the turbulent start or the release-time draws; the analytic OU displacement through `_run`, option on and off (tasks MEANDER, MEANDERFIX) | 16 |
+| `test_reciprocity_meander.py` | The forward/backward harness with a prescribed uniform $\sigma_m$: the checked start, sources split into rows across the wind, the forward tracer with a stationary meander (task MEANDER; the study itself is a script); the mirrored column read and the receptor segment (task MEANDERFIX) | 7 |
 | `test_reciprocity_tools.py` | The reciprocity study tools: forward-record summaries, and the checks before run records are pooled | 6 |
 | `test_pulse_coverage.py` | The pulse coverage script on the trapezoid runtime: a known hit, a genuine zero, and a hook that was never called | 1 |
 | `test_sample_release.py` | The `samples` release kind (task B12): one backward release per measured sample | 14 |
+| `test_rng_streams.py` | `simulation.rng_streams` (task RNGSTREAM, decision 0039): default `legacy` leaves the draws unchanged and its values are pinned; the `independent` derivation pinned to fixed values, reproducible, dependent on seed, release and purpose, independent of batch companions, not touching torch's default generator, uniform (KS at n = 20,000); seeds s and s + 1 share streams only under `legacy`; in real CPU runs the release-time / starting-velocity coupling (and `samples` height / v') present under `legacy` (Box-Muller identity, correlations 0.33 and -0.69) and gone under `independent` (identity residual O(1), correlations within 4 standard errors of 0) | 11 |
 | `test_tracer_benchmark.py` | The tracer benchmark (task B12): footprint to concentration against hand calculations and the exact forward solution in a uniform wind; OKC80 tests skip without `$GLIDE_DATEM` | 30 |
 | `test_tracer_scoring.py` | Tracer readers and DATEM / ATMES-II scoring (task B10); tests that reproduce DATEM's posted statistics skip without `$GLIDE_DATEM` or `$GLIDE_ETEX` | 36 |
 | `test_shipped_configs_preflight.py` | Every shipped and validation config passes the spatial preflight against the store it reads (skipped where the store is absent) | 16 |
@@ -1174,12 +1175,15 @@ at zero and reach $N(0, \sigma_m^2)$ over $\tau_m$ (1,800 s on hourly
 meteorology). The reciprocity theorem assumes the backward release is drawn from
 the stationary distribution of every velocity the particle carries, so the zero
 start is an approximation. This subsection (task MEANDER, 18 Dec 2026) measures
-what it costs. **Nothing in production changed.** The comparison uses a
-test-only class attribute, `HannaScheme._meander_stationary_start` (default
-False, no configuration key): the meander velocities start from
-$N(0, \sigma_m^2)$ with $\sigma_m$ at the particle at its first step, from a
-generator of their own, so a zero-start run and a stationary-start run of the
-same seed share every other random draw and are compared pairwise.
+what it costs. The comparison used a test-only class attribute, which task
+MEANDERFIX (19 Dec 2026) made the option `turbulence.meander.stationary_start`
+(default false, so nothing changes unless it is set; proposed decision 0040):
+the meander velocities start from $N(0, \sigma_m^2)$ with $\sigma_m$ at the
+particle at its first step, from a random stream of their own, so a zero-start
+run and a stationary-start run of the same seed share every other random draw
+and are compared pairwise. (MEANDER's own runs drew the start from a torch CPU
+generator; MEANDERFIX's from a PCG64 stream: the same distribution, other
+draws.)
 
 **The size of $\sigma_m$.** In the January 2024 EUROPE store
 (`scripts/validation/meander_start/sigma_m_stats.py`; 248 three-hourly windows,
@@ -1316,9 +1320,9 @@ meander):
   0.45 m s⁻¹ the zero start puts 7–11% too much in the axis row 11–19 km upwind
   and 21–47% too little in the rows either side, against the forward; the
   stationary start is within −3 to +2% of the forward. That is as far as this
-  harness can test it: with no meander at all the same rows differ from the
-  forward by up to 6% (the table above), and those residuals are not
-  explained (one seed each). At 0.1 m s⁻¹ the stationary start
+  harness could test it: with no meander at all the same rows differed from the
+  forward by up to 6% (the table above); task MEANDERFIX found where those
+  residuals came from and removed them from the harness (below). At 0.1 m s⁻¹ the stationary start
   lowers the axis row by 0.5–0.7% and raises the flank rows by 6% in the two
   unstable cases; in the stable case the plume is narrower than the row at this
   $\sigma_m$ and nothing changes.
@@ -1363,6 +1367,94 @@ meander):
   `stable_low`'s −2.5% downwind residual are this aliasing, a property of the
   synthetic case (steady uniform wind, weak turbulence, one point receptor), not
   of the meander start.
+
+**Where the no-meander residual came from (task MEANDERFIX, 19 Dec 2026).**
+Three parts, each measured with σ_m = 0 at 32 sub-steps (records in
+`outputs/agents/MEANDERFIX/residual/`, not in git; `residual_study.py fwd|bwd|table` in
+`scripts/validation/meander_start/`).
+
+- **Most of the flank residual, and `low`'s +3%: the forward read the column
+  300 m downwind of where the backward reads it.** A step reads $h$ after its
+  advection: forward in time that is the step's end, backward its start
+  (HXREC's point (i) above). Unshifted, the forward plume meets the change in
+  $h$ of `near` and `low` $U\Delta t$ early, so it grows wider across the wind
+  (more of it in the deep layer's larger $\sigma_v T_{Lv}$) and, at the 5–15 m
+  inlet, is diluted earlier. Moving the forward read back by $U\Delta t$ (the
+  same random numbers, so paired particle by particle; 2 million per band)
+  changes the forward by, upwind: `near` wide −1.13% ± 0.13%, axis −0.85% ±
+  0.14%, flank −4.33% ± 0.48%; `low` wide +2.14% ± 0.41%, axis +2.62% ± 0.43%,
+  flank −3.46% ± 1.42%; downwind under 0.05%. Against the same backward runs
+  the upwind residuals become `near` −0.84% ± 0.25% (wide), −0.72% ± 0.26%
+  (axis), −2.20% ± 0.87% (flank), and `low` +0.45% ± 0.53%, +0.33% ± 0.56%,
+  +1.98% ± 2.04%. With $h$ = 1,000 m everywhere (`near_uniform`,
+  `low_uniform`) the flank is within noise of the wide source with no shift
+  at all: −2.36% ± 0.62% against −1.65% ± 0.23%, and +0.17% ± 1.51% against
+  +0.77% ± 0.59%. The shift removes the offset between the two directions, not
+  the model's own error: if the continuous answer lies between the two reads,
+  the backward model is about half the old residual from it (argued, as in
+  HXREC; the column is read once per outer step, an $O(U\Delta t \cdot \partial h/\partial x)$
+  splitting error, HXREC open issue (2)).
+- **`stable_low` downwind: the point release's lattice.** Spreading each
+  backward release uniformly along $x$ over 600 m ($2U\Delta t$; the forward's
+  box made the same width) changes the backward prediction by +1.93% ± 0.01%
+  downwind and +0.02% ± 0.01% upwind (same seed, paired by member; CPU, 8 ×
+  25,000), and the forward by −0.23% ± 0.17% (box 600 m against 500 m, same
+  particles). The downwind residual goes from −2.27% ± 0.40% to −0.39% ±
+  0.40% at that size.
+- **What is left: about −1% to −2% for the 650–750 m inlet,** with $h$ uniform
+  too (`near_uniform` −1.65% ± 0.23% upwind, −2.35% ± 0.60% downwind), the
+  same in every row. It is HXREC's open issue (3). It is not a sub-step
+  error upwind: at 64 sub-steps (seed 2, fixed harness) `near` is −0.98% ±
+  0.30% (wide) and the backward prediction changes from 32 by +0.14% ±
+  0.40% (same seed, by member); downwind −1.48% ± 0.57%, a change of
+  +0.55% ± 0.47%, not resolved (RERUN above found +1.07% ± 0.05% over two
+  seeds). It does not grow
+  toward $h$, so the boundary-layer top is not implicated at this resolution:
+  with the inlet at 300–400 m, −1.6% ± 0.6% upwind and −2.3% ± 0.5% downwind;
+  at 900–1,000 m, −0.9% ± 0.8% upwind (CPU, $h$ uniform, 8 × 25,000 backward
+  and 200,000–400,000 forward particles per band, one to three seeds). Not
+  resolved here.
+
+The harness now does both (`forward_rows` reads $h$ $U\Delta t$ upwind by
+default; `backward_run` spreads the releases over the forward's 600 m box,
+`SEGMENT_M`; `run_synthetic.py` records both as conventions, so its records do
+not pool with the earlier ones). With both, per case:
+
+| case | source | before (the table above) | after, seed 2 | seed 1: forward shift only, point release |
+|---|---|---|---|---|
+| near | upwind/wide | −1.96% ± 0.25% | −0.89% ± 0.32% | −0.84% ± 0.25% |
+| | upwind/axis | −1.57% ± 0.26% | −0.86% ± 0.32% | −0.72% ± 0.26% |
+| | upwind/flank | −6.43% ± 0.82% | −1.30% ± 1.07% (seed 3: −2.64% ± 0.99%) | −2.20% ± 0.87% |
+| | downwind/wide | −2.33% ± 0.60% | −1.95% ± 0.43% | −2.29% ± 0.60% |
+| low | upwind/wide | +2.61% ± 0.55% | +0.26% ± 0.52% | +0.45% ± 0.53% |
+| | upwind/axis | +2.96% ± 0.58% | +0.17% ± 0.53% | +0.33% ± 0.56% |
+| | upwind/flank | −1.54% ± 1.93% | +1.34% ± 1.91% | +1.98% ± 2.04% |
+| | downwind/wide | −0.17% ± 0.31% | +0.39% ± 0.30% | −0.18% ± 0.31% |
+| stable_low | upwind/wide | −0.53% ± 0.21% | −0.39% ± 0.22% (seeds 1–2: −0.44% ± 0.15%) | — |
+| | downwind/wide | −2.49% ± 0.13% | −0.30% ± 0.13% (seeds 1–2: −0.27% ± 0.09%) | — |
+
+(GPU, 32 sub-steps, 8 × 250,000 backward and 2,000,000 forward particles per
+band; the seed-2 runs share no random numbers with the earlier ones. Without the
+shift, seed 2 gives `near` flank −6.21% ± 1.01% and `low` upwind wide
++2.38% ± 0.53%, reproducing the earlier seed.) The rows of each case now agree
+with one another within their noise, except perhaps the `near` flank: its
+share of the wide source, backward over forward, is −1.37% ± 0.85%,
+−0.41% ± 0.96% and −1.85% ± 0.92% in three independent runs after the shift
+(seeds 1–3; −1.24% ± 0.52% pooled) and −2.44% ± 0.90% at 64 sub-steps, against
+about −4.5% before it. So the column read explains about 70% of the flank
+residual; a remainder of a point or so in the case with $h$ varying is
+probably real and is not explained (the shift reverses only the mean
+advection's offset, not the step's own turbulent displacement, about 60 m;
+argued, not tested). Otherwise what remains is a common offset, about
+−0.9% upwind and −2% downwind for the 650–750 m inlet and −0.3 to −0.4% for
+`stable_low`. With the meander on, the same harness gives, for `near` at
+σ_m = 0.45 m s⁻¹ (seed 3), stationary start against the forward: −0.84% ±
+0.24% (wide), −0.84% ± 0.30% (axis), −0.86% ± 0.48% (flank) upwind; zero
+start +8.30% ± 0.32% (axis) and −22.82% ± 0.36% (flank). The earlier table had
+−1.64% and −2.97% for the stationary start in those rows, against a
+no-meander residual that differed between them by 5 points; here the
+stationary start puts each row at the case's common offset within half a per
+cent, which is the check the earlier table could not make.
 
 **Real meteorology, paired (measured).**
 `scripts/validation/meander_start/run_real_pairs.py`: the smoke configuration
@@ -1586,13 +1678,95 @@ made wider:
   with the summary's 57 hourly cells, gets 1.85. The cells are correlated, so
   this is weak evidence, of at most a factor of about 1.2 in the standard
   errors.
-- **Limits of the tests of the test-only start.** It is not tested under
-  `torch.compile` (every paired run here was eager). The unit tests have no
-  wind, so they cannot tell whether $\sigma_m$ is read at the particle before
-  or after the step's advection.
-- Production starts the meander at zero. Whether to start it from
-  $N(0, \sigma_m^2)$ is a decision for the physics freeze; the options are in
-  `dev/agent/progress/MEANDER.md`.
+- **Limits of MEANDER's tests of the start**, both closed by MEANDERFIX: the
+  start was not tested under `torch.compile` (every paired run here was eager),
+  and the unit tests had no wind, so they could not tell whether $\sigma_m$ is
+  read at the particle before or after the step's advection.
+- By default the meander starts at zero. Whether to turn the option on is set
+  out in the proposed decision 0040.
+
+**The option, measured (task MEANDERFIX, 19 Dec 2026).**
+
+*The displacement against its analytic value, through the production run path*
+(`test_meander_start.paired_meander_displacements`; `run_synthetic.py OUT
+--analytic CASE --sigma 0.3 --n-back 200000 --seed 5 --n-substeps 32`, CPU;
+records `outputs/agents/MEANDERFIX/synthetic/analytic_*.json`). In horizontally
+uniform steady meteorology nothing a particle does depends on x or y, and the
+meander noise is drawn whether $\sigma_m$ is 0 or not, so a run with a prescribed
+uniform $\sigma_m$ and the same seed's run with $\sigma_m = 0$ differ per
+particle by exactly the meander displacement. After the 90 steps that every
+particle takes, its variance (pooled over x and y) is compared with the discrete
+OU value of each start, $\Delta t^2\sum_{i,j}\mathrm{Cov}(u_i, u_j)$ with
+$\mathrm{Cov} = \sigma_m^2 a^{|i-j|}$ from $N(0, \sigma_m^2)$ and
+$\sigma_m^2 a^{|i-j|}(1 - a^{2\min(i,j)})$ from rest. Release 0 starts at the
+run's first node; release 1 waits 10 steps inactive. 200,000 particles per
+release, so one standard error of the pooled variance is 0.22%:
+
+| start (option) | release | variance (km²) | analytic, this start | analytic, the other start | measured / analytic − 1 |
+|---|---|---|---|---|---|
+| stationary (on) | 0 | 1.1948 | 1.1956 | 0.9410 | −0.07% |
+| stationary (on) | 1 | 1.1965 | 1.1956 | 0.9410 | +0.07% |
+| zero (off) | 0 | 0.9400 | 0.9410 | 1.1956 | −0.11% |
+| zero (off) | 1 | 0.9391 | 0.9410 | 1.1956 | −0.20% |
+
+Each start matches its own formula within one standard error and is 21–27%
+(about 100 standard errors) from the other's. The meander displacement is
+uncorrelated with the rest of the motion (|r| ≤ 0.003 with the σ_m = 0 run's
+cross-wind displacement) and moves nothing vertically (heights equal to 0.4 mm
+at the 99th percentile). The stable case (`stable_low`) and a horizontally
+uniform unstable one give the same variances to the digits shown: the
+displacement is the meander's alone, from the same draws, whatever the
+small-scale turbulence does, so the two cases are one check, not two. This
+test is not limited by the forward/backward harness's residual. The default
+suite runs it at 20,000 particles (`test_run_meander_displacement_is_the_analytic_ou_one`,
+tolerance 4 standard errors).
+
+*Real meteorology, four nights (task MEANDERFIX).* The nights were chosen by a
+rule fixed before any run, from the meteorology alone: the nights of highest $\sigma_m$
+(5 Jan, highest at Tacolneston, and 22 Jan, highest at Mace Head 10 m, from the
+earlier $\sigma_m$ record), then at least as many others from the fixed list 15,
+27, 9, 21 Jan. The setup is MEANDER's: the smoke configuration, night releases
+02:00–03:00 UTC at MHD 10 m and TAC 185 m, 24 h back, the shipped 0.25° grid, and
+5 members per release. Each night is a pair with the option off and on, using the
+same seed (21) and the new random stream (keyed by batch at the time; the start
+is now keyed by release, which leaves its distribution unchanged, so these
+records were not rerun). Members have 100,000 particles per
+release on the GPU (eager). 27 Jan ran on the CPU with 20,000 particles, because
+the GPU budget was spent. Its pair is still paired; it is just noisier.
+
+The cell columns count the 0.25° cells holding at least 0.5% of the release's
+0–40 m footprint, and $d$ is (on − off)/off. The inversion-quantity columns cover
+five quantities: the domain total, a British Isles box, footprint × a 100 km
+Gaussian about London, × a 50 km Gaussian about the receptor, and × a smooth
+random field. For each night they give the largest $|d|$ among the five with its
+standard error. Standard errors are from the 5 members (4 degrees of freedom:
+3 s.e. has p ≈ 0.04, so 1–3 of 50–60 cells beyond 3 s.e. is chance).
+
+| night | release | receptor cell | cells | rms d beyond noise | beyond 3 s.e. | largest cell | largest inversion-quantity d |
+|---|---|---|---|---|---|---|---|
+| 5 Jan (H) | MHD | −0.01% ± 0.02% | 61 | 0.00% | 3 | +1.24% ± 0.71% | −0.088% ± 0.012% (box) |
+| 5 Jan (H) | TAC | +0.42% ± 0.10% | 12 | 1.93% | 9 | +5.93% ± 0.28% | +0.319% ± 0.036% (box) |
+| 22 Jan (H) | MHD | +0.01% ± 0.01% | 50 | 0.27% | 3 | −2.51% ± 0.62% | +0.01% |
+| 22 Jan (H) | TAC | +0.07% ± 0.05% | 6 | 0.05% | 0 | −0.20% ± 0.13% | −0.07% (total) |
+| 15 Jan | MHD | +0.02% ± 0.00% | 54 | 0.19% | 3 | −1.14% ± 0.23% | +0.018% ± 0.022% |
+| 15 Jan | TAC | −0.00% ± 0.01% | 56 | 0.00% | 1 | −1.34% ± 0.45% | +0.016% ± 0.017% |
+| 27 Jan (CPU) | MHD | −0.04% ± 0.02% | 58 | 0.10% | 2 | −2.12% ± 0.81% | −0.015% ± 0.074% (total) |
+| 27 Jan (CPU) | TAC | +0.23% ± 0.77% | 37 | 0.00% | 1 | −1.63% ± 0.56% | +0.098% ± 0.034% (London) |
+
+What was expected beforehand, and how it came out:
+
+- **Ordinary nights: per-cell changes ≤ 0.3% rms beyond noise, ring sums within 0.2%.** Met.
+- **Nights of high $\sigma_m$: about 2% rms beyond noise, with single cells up to about 6%.**
+  - Met on 5 Jan at TAC: it repeats MEANDER's seed-1 result (+0.49%, 2.00%, +6.18%) with draws that share nothing with it.
+  - Not met on 22 Jan at MHD, which gave 0.27%. The zero start's deficit scales as $\sigma_m^2$, and that night's $\sigma_m$ (0.29 m s⁻¹) is half of 5 Jan's at TAC (0.57), so about 0.5% was the better expectation (*derived*); the expectation was mis-calibrated, since the rule's night of highest $\sigma_m$ at MHD is only 1.5 times MHD's median. The rest of the gap (strong winds, a plume wide compared with $\sigma_m\tau_m$) is *argued*, with no wind or plume-width number.
+- **Regional sums and smooth-field quantities: change ≤ 0.2%.** Met everywhere except one case: the British Isles box for TAC on 5 Jan, at +0.319% ± 0.036%.
+  - The box's east edge (2° E) is 60 km from Tacolneston, so it cuts the plume as a cell edge does.
+  - Some of the changes are systematic: on 5 Jan the box at TAC (+0.319% ± 0.036%) and at MHD (−0.088% ± 0.012%), and MHD's 50 km Gaussian (−0.085% ± 0.020%). Their signs differ by site and night, so they are not one bias. They are shifts of the mean, which an inversion's many releases do not average away, so they are stated as such and not compared with one release's particle noise.
+  - The pre-stated threshold for "not small for an inversion" was 0.5% beyond noise. No quantity reached it.
+
+Records: `outputs/agents/MEANDERFIX/real/<date>/` (not in git), with
+`run_real_pairs.py --nights DIR ...` for the table and `--summary`, `--cells`,
+`--inversion` for each night's detail.
 
 Reproduce: `run_synthetic.py OUT --case C --sigma S --seed N --n-back 250000
 --members 8 --n-fwd 2000000 --device cuda` and `--table OUT`;
@@ -1652,6 +1826,9 @@ slowdown with no error message. Both are caught without a GPU (see
 - `test_step_core_does_not_recompile_per_step` — sets
   `torch._dynamo.config.error_on_recompile` and steps through changing $\alpha$,
   meteorology values and level arrays, raising on any **recompile**.
+
+Both run with the meander on, in both horizontal frames, and with and without
+`turbulence.meander.stationary_start` (whose marker is one more input of the core).
 
 Plus `test_compiled_hot_paths_match_eager_and_never_hard_fail`, which enforces
 that the compiled path agrees with the eager reference and that a compile failure
@@ -2267,7 +2444,7 @@ records; what they mean for the v1 defaults is in
 [decision 0038](../dev/decisions/0038-v1-numerical-defaults.md) (proposed; no
 default was changed). The order of the stepping scheme was written down from
 the code before any time-step sweep was run
-([dev/agent/progress/A5.md](../dev/agent/progress/A5.md)).
+([docs/validation/convergence-design.md](validation/convergence-design.md)).
 
 Task A5A-GRID (A5a item 5) followed up the vertical-grid sensitivity:
 **[validation/grid-sensitivity.md](validation/grid-sensitivity.md)**. The
@@ -2329,7 +2506,7 @@ comparison is paired on):
   [dev/agent/progress/A5A-SUB.md](../dev/agent/progress/A5A-SUB.md)).
   Task HALFKICK put the half kick in the model as
   `turbulence.drift_displacement: half` (off by default; proposed decision
-  0039) and tested it: closed columns within 0.006 of well mixed from 8 to 64
+  0042) and tested it: closed columns within 0.006 of well mixed from 8 to 64
   sub-steps, the near-surface and σ-floor gate values closer to their limits,
   the existing gates passing with it forced on, the steady reciprocity ratio
   1.025 ± 0.013 at 128; its pre-stated interface test failed in 2 of 24

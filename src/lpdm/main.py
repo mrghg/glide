@@ -1687,12 +1687,21 @@ def _scheme_kwargs(cfg: RunConfig) -> dict[str, object]:
     """
 
     if cfg.turbulence.scheme != "hanna_1982":
+        if cfg.turbulence.drift_displacement != "full":
+            # Hanna-only option (task HALFKICK): say so rather than let it look active.
+            LOGGER.warning(
+                "turbulence.drift_displacement=%r has no effect: only hanna_1982 uses it "
+                "(scheme %r)",
+                cfg.turbulence.drift_displacement,
+                cfg.turbulence.scheme,
+            )
         return {}
     m = cfg.turbulence.meander
     kwargs: dict[str, object] = {
         "meander_enabled": m.enabled,
         "meander_coefficient": m.coefficient,
         "meander_stencil_radius": m.stencil_radius,
+        "meander_stationary_start": m.stationary_start,
         "n_substeps": cfg.turbulence.n_substeps,
         "flexpart_tl_floors": cfg.turbulence.flexpart_tl_floors,
         "surface_layer_override": cfg.turbulence.surface_layer_override,
@@ -1730,6 +1739,7 @@ def _convection_scheme_kwargs(cfg: RunConfig) -> dict[str, object]:
         "updraft_w_max_m_s": e.updraft_w_max_m_s,
         "trigger_height_above_lcl_m": e.trigger_height_above_lcl_m,
         "trigger": e.trigger,
+        "mass_consistent_layers": e.mass_consistent_layers,
     }
 
 
@@ -1843,6 +1853,10 @@ def _seed_global_generators(cfg: RunConfig) -> int | None:
         return None
     torch.manual_seed(int(seed))  # seeds the CPU and all CUDA default generators
     LOGGER.info("rng: torch default generators seeded with %d", int(seed))
+    LOGGER.info(
+        "rng: release draws from %s streams (simulation.rng_streams)",
+        "independent per-release" if cfg.simulation.rng_streams == "independent" else "legacy",
+    )
     return int(seed)
 
 
@@ -2254,11 +2268,12 @@ def _run(
     scheme.bind_met_interval(met_interval_s)
     if getattr(scheme, "meander_enabled", False):
         LOGGER.info(
-            "meander: timescale %.0f s (%s)",
+            "meander: timescale %.0f s (%s); velocities start %s",
             scheme.meander_timescale_seconds,
             "configured"
             if cfg.turbulence.meander.timescale_seconds is not None
             else "half the met interval",
+            "from N(0, sigma_m^2)" if scheme.meander_stationary_start else "at 0",
         )
     if met_interval_s > 3600:
         LOGGER.warning(
@@ -2328,7 +2343,13 @@ def _run(
         _reset_device_peak(device)
         _log_device_memory(f"batch {batch.batch_idx} start", device)
         with phase_timer.phase("particle_generation"):
-            particle_batch = generate_batch_particles(batch, device=device_str, n_subsets=n_subsets)
+            particle_batch = generate_batch_particles(
+                batch,
+                device=device_str,
+                n_subsets=n_subsets,
+                rng_streams=sim.rng_streams,
+                run_seed=getattr(cfg.release, "seed", None),
+            )
         # Released at (lon, lat); held in the engine's frame from here on.
         particles = engine.frame.to_frame(particle_batch.particles)
         # release_idx from the batch is global; remap to batch-local for the
@@ -2435,8 +2456,15 @@ def _run(
 
         # Turbulence state is re-initialised per batch because the particle count
         # varies between batches (last batch may be smaller than the others).
+        # The stationary meander start draws each release's own stream, so it needs
+        # the particles' release indices; no other scheme or option takes them.
+        init_kw = (
+            {"release_idx": particle_batch.release_idx}
+            if getattr(scheme, "meander_stationary_start", False)
+            else {}
+        )
         turbulence_state = scheme.initialize_state(
-            particles.shape[0], device=device, dtype=particles.dtype
+            particles.shape[0], device=device, dtype=particles.dtype, **init_kw
         )
         convection_state = convection_scheme.initialize_state(
             particles.shape[0], device=device, dtype=particles.dtype

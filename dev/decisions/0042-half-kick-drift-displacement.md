@@ -1,4 +1,4 @@
-# 0039 — Hanna turbulence: the drift kick in the displacement of its own sub-step (proposed; option added, default unchanged)
+# 0042 — Hanna turbulence: the drift kick in the displacement of its own sub-step (proposed; option added, default unchanged)
 
 **Context.** Each vertical sub-step of `HannaScheme` adds the drift kick
 $A\Delta$ to $w'$ and then moves the particle with the new $w'$, so the drift

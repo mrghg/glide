@@ -3,7 +3,7 @@
 Where the vertical turbulence sub-step's error comes from, the evidence for it,
 and the option that removes its leading term
 (`turbulence.drift_displacement: half`, off by default;
-[decision 0039](../../dev/decisions/0039-half-kick-drift-displacement.md),
+[decision 0042](../../dev/decisions/0042-half-kick-drift-displacement.md),
 proposed). The derivation is in
 [physics.md §6, "The drift in the displacement"](../physics.md). Each number is
 labelled **measured**, **derived** or **argued**; ± is one standard error;

@@ -705,6 +705,52 @@ def test_half_kick_ground_reflection_mirrors_the_half_kick_position() -> None:
     assert torch.allclose(res["half"][0][:, 2], -z_half_unreflected, rtol=1e-12, atol=1e-12)
 
 
+@pytest.mark.parametrize("r_w", [1.5, 1e-9], ids=["transmit", "reflect"])
+def test_half_kick_at_the_boundary_layer_top_moves_the_crossing_position(r_w: float) -> None:
+    """A particle just below h whose sub-step crosses h (task HALFKICK; decision 0028's
+    rule): the rule acts on the position the half-kick displacement reached and on
+    the stored (end-of-sub-step) w', the same w' as "full" stores. Transmitted
+    (σ_w ratio r_w > 1, always transmitted), the part beyond h is scaled by r_w, so
+    "half" ends r_w·D from "full", D the unconstrained half-kick difference;
+    reflected (r_w ≈ 0), z → 2h − z, so it ends −D from "full". The stored w' is
+    bit-identical between the options in both cases."""
+
+    from lpdm.gpu_engine import GPUEngine
+
+    engine = GPUEngine(device="cpu", dtype=torch.float64)
+    n, dt, half_drift, h, w0 = 8, 6.0, -2e-3, 500.0, -1.0
+    res = {}
+    for mode in ("full", "half"):
+        scheme = HannaScheme(n_substeps=1, drift_displacement=mode)
+        inp = _substep_inputs(n, T_Lw=1.0e6, seed=1, half_drift=half_drift)
+        inp = {k: (v.double() if isinstance(v, torch.Tensor) else v) for k, v in inp.items()}
+        inp["active_xyz"][:, 2] = h - 1.0
+        inp["w_prime_in"] = torch.full((n,), w0, dtype=torch.float64)  # backward: moves up
+        inp["half_dsig2_dz_backward"] = torch.full((n,), half_drift, dtype=torch.float64)
+        inp["dt_seconds"] = dt
+        sig = torch.full((2, 3, n), 0.6, dtype=torch.float64)
+        sig[1] = 0.6 * r_w  # free-troposphere side: σ_B/σ_A = r_w going up
+        torch.manual_seed(3)
+        res[mode] = scheme._integrate_vertical_substeps(
+            engine=engine,
+            blh=torch.full((n,), h, dtype=torch.float64),
+            interface_sigmas=sig,
+            **inp,
+        )
+    z_full, z_half = res["full"][0][:, 2], res["half"][0][:, 2]
+    assert torch.equal(res["half"][3], res["full"][3])
+    s2 = torch.full((n,), 0.6, dtype=torch.float32).pow(2).double()  # σ_w² as passed
+    a = (1.0 + w0**2 / s2) * half_drift
+    d_free = -1.0 * (-0.5 * a * dt) * dt  # backward: d = −1
+    if r_w > 1:
+        assert (z_full > h).all() and (z_half > h).all()  # crossed and transmitted
+        expected = r_w * d_free
+    else:
+        assert (z_full < h).all() and (z_half < h).all()  # crossed and reflected
+        expected = -d_free
+    assert torch.allclose(z_half - z_full, expected, rtol=1e-9, atol=1e-9)
+
+
 def test_n_substeps_validated() -> None:
     HannaScheme(n_substeps=1)
     for bad in (0, -1, 2.5):

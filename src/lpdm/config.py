@@ -80,6 +80,19 @@ class SimulationConfig(_Frozen):
             "float32 weights and accumulation (task A4). Off (float32) by default."
         ),
     )
+    rng_streams: Literal["legacy", "independent"] = Field(
+        "legacy",
+        description=(
+            "Random streams for a seeded run's release draws (task RNGSTREAM, decision "
+            "0039, proposed). 'legacy' (default, unchanged): release i draws its times "
+            "and heights from a CPU torch generator seeded with seed + i, which on the "
+            "CPU is the same stream as torch's default generator for release 0. "
+            "'independent': each release's times and heights come from their own "
+            "numpy PCG64 stream derived from (seed, purpose, release index) by "
+            "SeedSequence (lpdm.rng_streams). Changes seeded output; no effect "
+            "without a seed."
+        ),
+    )
 
     @field_validator("start_time", mode="before")
     @classmethod
@@ -352,6 +365,18 @@ class MeanderConfig(_Frozen):
         gt=0,
         description="Lagrangian timescale of the meander process. None → half the interval between the store's meteorological fields (1800 s on hourly ERA5), measured from the store at run start.",
     )
+    stationary_start: bool = Field(
+        False,
+        description="Start each released particle's meander velocities from N(0, σ_m²), with σ_m at the particle at its first step, as the turbulent velocities start (decision 0037), instead of at 0. Needs enabled: true. Default false (the behaviour before this key).",
+    )
+
+    @model_validator(mode="after")
+    def _stationary_start_needs_meander(self) -> MeanderConfig:
+        if self.stationary_start and not self.enabled:
+            raise ValueError(
+                "turbulence.meander.stationary_start: true needs turbulence.meander.enabled: true"
+            )
+        return self
 
 
 # Hanna turbulence sub-steps per outer step (decision 0027); the same value as
@@ -400,7 +425,7 @@ class TurbulenceConfig(_Frozen):
         description="Frame of the horizontal turbulent velocities: 'wind' (default) applies the along-wind statistics (σ_u, T_Lu) along the local mean wind and the cross-wind ones (σ_v, T_Lv) across it, as FLEXPART does; 'grid' applies them eastward and northward, as GLIDE did before decision 0032 (to reproduce earlier runs).",
     )
     # How much of each sub-step's own drift kick its displacement carries (task
-    # HALFKICK; proposed decision 0039, docs/physics.md §6). "full" (default, GLIDE's
+    # HALFKICK; proposed decision 0042, docs/physics.md §6). "full" (default, GLIDE's
     # behaviour) moves the particle with the updated w', so the kick displaces it by
     # a·Δ², twice a constant acceleration's a·Δ²/2: a first-order well-mixed error
     # (a near-ground surplus in a stable boundary layer, a deficit in a convective
@@ -532,6 +557,23 @@ class EmanuelConvectionConfig(_Frozen):
             "level above the LCL, DTMIN > 0, and FLEXPART's other skip conditions); no CAPE "
             "floor and no depth check. Needs closure 'buoyancy'. 'glide' (before 0034): "
             "ΔT_v ≥ trigger_dtv_k at LCL+1, CAPE ≥ min_cape_j_kg, depth ≥ min_cloud_depth_m."
+        ),
+    )
+
+    # Task CONVFIX (off by default: the behaviour before it, bit for bit).
+    mass_consistent_layers: bool = Field(
+        False,
+        strict=True,
+        description=(
+            "Off (default): the convective layer masses are centred half-brackets of the "
+            "per-column pressure on the height grid, which the reader holds constant below "
+            "ERA5's lowest model level (so the bottom layer is nearly massless), and a mover "
+            "is placed between levels dest-1 and dest. On: the layers are the particles' "
+            "host cells (between height midpoints), their masses come from the pressure with "
+            "the levels below the lowest model level rebuilt from the surface pressure, and "
+            "a mover is placed uniformly in air mass within its destination cell. Changes "
+            "only the convective transport; the cloud diagnosis is unchanged "
+            "(docs/convection.md §6)."
         ),
     )
 
