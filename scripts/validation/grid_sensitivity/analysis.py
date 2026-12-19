@@ -1878,8 +1878,9 @@ def cmd_convdays_tables(args) -> int:
         s = f"{100 * r['rel']:+.2f} ± {100 * r['se']:.2f}"
         return f"**{s}**" if abs(r["rel"]) > 3 * r["se"] else s
 
+    all_obs: dict = {}
     for day in days:
-        obs = {}
+        obs = all_obs.setdefault(day, {})
         for v in CONVDAYS_VARIANTS:
             for g in ("40", "240"):
                 o, f = load(day, v, g)
@@ -2020,6 +2021,51 @@ def cmd_convdays_tables(args) -> int:
         res["distribution"][v] = {"values_pct": x.tolist(), "n_above_3se": int(sig)}
         md.append(f"| {v} | {x.size} | " + " | ".join(f"{t:+.2f}" for t in q)
                   + f" | {x.mean():+.2f} | {np.abs(x).mean():.2f} | {sig} |")  # fmt: skip
+    # Members share random numbers across cases with the same seed (task SECHECK): the
+    # cross-case correlation of the member residuals of R, and the mean over entries with
+    # three errors: naive (independent entries), jackknife over the member index deleting
+    # member k in every entry at once, and the spread between entries (entries as the unit).
+    res["pooled"] = {}
+    md.append("\n## Mean of R over entries, and the cross-case member correlation (seed 42)\n")
+    md.append(
+        "| variant | n | mean R % | naive SE | member-jackknife SE | SD between entries / √n | r, different days | r, same day |"
+    )
+    md.append("|---|---|---|---|---|---|---|---|")
+    for v in CONVDAYS_VARIANTS:
+        ent = [
+            (d, s_)
+            for d in days
+            for s_ in SITES
+            if (v, "40") in all_obs[d] and (v, "240") in all_obs[d]
+        ]
+        if len(ent) < 2:
+            continue
+        a = np.array([all_obs[d][(v, "40")][s_]["0–40 m"] for d, s_ in ent])  # [entry, member]
+        b = np.array([all_obs[d][(v, "240")][s_]["0–40 m"] for d, s_ in ent])
+        e = a / a.mean(axis=1, keepdims=True) - b / b.mean(axis=1, keepdims=True)
+        c = np.corrcoef(e)
+        same = [c[i, j] for i in range(len(ent)) for j in range(i) if ent[i][0] == ent[j][0]]
+        diff = [c[i, j] for i in range(len(ent)) for j in range(i) if ent[i][0] != ent[j][0]]
+        cl = np.corrcoef(a)  # the 40-level footprint itself, member by member
+        diff_level = [cl[i, j] for i in range(len(ent)) for j in range(i) if ent[i][0] != ent[j][0]]
+        mean_r = lambda aa, bb: float(np.mean(aa.mean(axis=1) / bb.mean(axis=1) - 1.0))  # noqa: E731
+        full = mean_r(a, b)
+        m = a.shape[1]
+        loo = np.array([mean_r(np.delete(a, k, 1), np.delete(b, k, 1)) for k in range(m)])
+        jk = float(np.sqrt((m - 1) / m * ((loo - loo.mean()) ** 2).sum()))
+        ses = np.array([res["days"][str(d)][s_][f"R {v} / 0–40 m"]["se"] for d, s_ in ent])
+        naive = float(np.sqrt((ses**2).sum()) / len(ent))
+        rel = np.array([res["days"][str(d)][s_][f"R {v} / 0–40 m"]["rel"] for d, s_ in ent])
+        between = float(rel.std(ddof=1) / np.sqrt(len(ent)))
+        res["pooled"][v] = {"n": len(ent), "mean": full, "naive_se": naive, "jackknife_se": jk,
+                            "between_se": between, "r_different_days": float(np.mean(diff)) if diff else None,
+                            "r_same_day": float(np.mean(same)) if same else None,
+                            "r_level40_different_days": float(np.mean(diff_level)) if diff_level else None}  # fmt: skip
+        md.append(
+            f"| {v} | {len(ent)} | {100 * full:+.2f} | {100 * naive:.2f} | {100 * jk:.2f} | {100 * between:.2f} | "
+            f"{np.mean(diff) if diff else float('nan'):+.2f} | {np.mean(same) if same else float('nan'):+.2f} | "
+            f"{np.mean(diff_level) if diff_level else float('nan'):+.2f} |"
+        )  # fmt: skip
     # The ventilation prediction.
     if args.ventilation and Path(args.ventilation).exists():
         vent = json.loads(Path(args.ventilation).read_text())["days"]
