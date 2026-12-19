@@ -494,3 +494,48 @@ def test_the_option_starts_the_meander_in_forward_mode_too(static: bool) -> None
     _check_standard_normal_by_band(state["v_meander"] / _sigma_v(lon0), lon0, "v forward")
     dx = (p1[:, 0] - p0[:, 0]).double() * M_PER_DEG_LON
     np.testing.assert_allclose(dx, state["u_meander"].double() * DT_S, atol=0.15)
+
+
+def test_the_start_reads_sigma_m_where_the_update_does_after_advection() -> None:
+    """Static path (advection folded into the step): with a 50 m/s wind the step
+    moves a particle 3 km (0.027°) before the turbulence, and σ_m is made to vary
+    steeply along it (0.05 + 3 (lon + 2) m/s, so 0.20–0.50 m/s where the particles
+    start and about 0.08 m/s less after the advection). The start must use the σ_m
+    the meander update uses, at the advected position: u_m/σ_m(advected) is N(0, 1)
+    in each band, and u_m/σ_m(start position) is not (σ_m falls westward, so its
+    variance is (σ_m(advected)/σ_m(start))², 0.4–0.7 by band). Tolerances as in the
+    other band tests. (As first written this test expected the second variance
+    above 1, the sign of the gradient taken the wrong way round; corrected after
+    its first run, the N(0, 1) check unchanged.)"""
+
+    n = 40_000
+    met = _window_with(T0, u=50.0, v=0.0, w=0.0)
+    scheme, _ = _scheme(static=True, stationary=True)
+    lon = torch.as_tensor(np.asarray(met.metadata.lon), dtype=torch.float32)
+    shape = met.hour_start.shape[1:]
+
+    def steep(x: torch.Tensor) -> torch.Tensor:
+        return 0.05 + 3.0 * (x + 2.0)
+
+    fields = torch.stack([steep(lon).view(1, 1, -1).expand(shape)] * 2).contiguous()
+    scheme._meander_sigma_fields = lambda met_window, device, dtype, frame=DEGREES: (
+        fields,
+        HannaScheme._grid_bounds(met_window, frame),
+    )
+    gen = torch.Generator().manual_seed(4)
+    p0 = torch.zeros(n, 4, dtype=torch.float32)
+    p0[:, 0] = -1.95 + 0.1 * torch.rand(n, generator=gen)
+    p0[:, 2] = 500.0
+    p0[:, 3] = 1.0 / n
+    state = _init(scheme, n)
+    p1, state = _step(scheme, met, p0.clone(), state, torch.ones(n, dtype=torch.bool))
+    # Undo the meander's own displacement (backward: −u_m Δt) to get the advected position.
+    lon_adv = p1[:, 0].double() + state["u_meander"].double() * DT_S / M_PER_DEG_LON
+    assert float((lon_adv - p0[:, 0]).mean()) < -0.02  # moved west by about 0.027°
+    band = ((p0[:, 0] + 1.95) / 0.1 * 4).floor().clamp(0, 3).long()
+    at_adv = state["u_meander"].double() / steep(lon_adv)
+    at_start = state["u_meander"].double() / steep(p0[:, 0].double())
+    for b in range(4):
+        xb = at_adv[band == b]
+        assert abs(float(xb.mean())) < 0.05 and abs(float(xb.var()) - 1.0) < 0.07, (b, xb.var())
+        assert float(at_start[band == b].var()) < 0.8, (b, float(at_start[band == b].var()))

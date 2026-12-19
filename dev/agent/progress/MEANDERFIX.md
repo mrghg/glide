@@ -55,3 +55,17 @@
 5. Decision record (proposed), docs, tidy of `MEANDER.md` and the scripts.
 
 ## Log
+- 12:21 start. 12:27 sub-agent (Opus, own worktree) launched on the no-meander harness residual.
+- 12:30 night selection applied from the met record only (`outputs/agents/MEANDERFIX/real/night_selection.txt`):
+  highest MHD σ_m night 22 Jan (0.29 m/s; TAC's highest is 5 Jan, 0.57). H = {5, 22 Jan};
+  O = {15, 27, 9, 21 Jan} (none in H).
+- 12:33 option and tests committed (dcf590c); draft PR #106 opened 12:34.
+- 12:40 stream changed (740c38c) after reading RNGSTREAM's branch: torch's CPU `manual_seed`
+  keeps 32 bits of a seed, so the meander start now draws from numpy PCG64 seeded by
+  `SeedSequence(run seed, spawn_key=(101, batch))` (Box–Muller on raw outputs), the same
+  construction as RNGSTREAM's `lpdm.rng_streams` (their purposes 1, 2).
+- 12:50 my mistake: the new test of where σ_m is read (static path, 50 m/s wind) first
+  expected u_m/σ_m(start position) to have variance above 1; σ_m falls in the direction of
+  the backward advection, so it is below 1 (0.43 in band 0). The test's criterion,
+  N(0, 1) at the advected position, passed on the first run; only the wrong-way check was
+  corrected (now < 0.8), and the test docstring says so.
