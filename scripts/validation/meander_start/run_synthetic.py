@@ -54,6 +54,10 @@ CONVENTIONS = {
     "backward_meander_start": "zero and stationary, same seed (test_reciprocity_meander)",
     "forward_start": "Eulerian Gaussian; meander from N(0, sigma_m^2) (forward_rows)",
     "sigma_m": "prescribed, uniform, both directions",
+    # Task MEANDERFIX: the two directions read the column at the same place and see
+    # the same receptor (records before it hold neither key and do not pool with these).
+    "forward_column_read": "moved back by U*dt, where the backward step reads it",
+    "receptor": "segment 2*U*dt along x: forward box, backward releases spread over it",
 }
 
 

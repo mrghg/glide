@@ -103,3 +103,30 @@
   beyond noise. Inversion quantities ≤ 0.09% except the British Isles box for TAC, +0.32% ±
   0.04% (0.86 of a production release's noise): the box's east edge (2° E) is 60 km from
   Tacolneston, so the box sum cuts the plume like a cell edge. `outputs/agents/MEANDERFIX/real/2024-01-05/`.
+- 14:28 22 Jan pair done (MHD's highest-σ_m night; Storm Isha's strong winds): MHD night
+  0.27% rms beyond noise over 50 cells (largest −2.5% ± 0.6%), TAC night nothing beyond noise;
+  inversion quantities ≤ 0.07%. High σ_m at the receptor alone does not make the effect: in a
+  strong wind the plume is long and wide compared with σ_m τ_m (*argued*).
+- 14:28–14:32 GPU hold 4 (4 min): compiled smoke (CUDA graph, 4 sub-steps, 6 h) option on and
+  off: both `compiles=2`, no "WON'T CONVERT"; metadata echoes `stationary_start` true/false;
+  footprints finite, totals within 0.006%, 120 cells differ (the start changes the draws'
+  use, as expected). `outputs/agents/MEANDERFIX/golden/smoke_cuda_compiled_c4_{on,off}.log`.
+- 14:35 GPU budget: mine 52 min so far (24 + 12.4 + 12.0 + 3.9) + 15 Jan (~12) + the
+  sub-agent's ≤ 19 → ≤ 84 of 90. The queue stops after 15 Jan; 27 Jan (second O night, needed by
+  the night rule) runs with 30,000 particles per release (above a production release's
+  20,000) under a 330 s cap, so the total stays ≤ 90.
+- 14:44 15 Jan pair done (O night 1; shipped grid): MHD night 0.19% rms beyond noise over 54
+  cells, TAC night none; inversion quantities ≤ 0.02% (≤ 0.03 of production noise). GPU queue
+  stopped by plan (my GPU total 64.6 min: 24.0 + 12.4 + 12.0 + 3.9 + 12.3).
+- 14:32 27 Jan pair (O night 2) started on the CPU instead (6 threads, 5 members × 20,000
+  particles per release, the production size; about 40 min per run). The eager GPU step is
+  launch-bound, so fewer particles would not have saved GPU time.
+- 15:30 sub-agent's residual report: the no-meander residual was mostly the harness (forward read
+  h 300 m downwind of the backward's read; the point release aliased on the step lattice);
+  both removed in the harness (tests only, no src). Left: about −1% to −2% common offset for the
+  650–750 m inlet (h uniform too; HXREC open issue 3) and a possible 1-point flank remainder
+  (2.4 s.e.). With the new harness, near at σ_m 0.45: stationary start every row −0.84 to
+  −0.86% (the case's common offset); zero start axis +8.3%, flank −22.8%. Its +1.93% ± 0.01%
+  release-width change reproduced from its records by me. Sub-agent GPU 18.0 min. Merged its
+  branch (conflict in `backward_run` resolved: both the config key and the release spread).
+  After the merge: reciprocity_meander/hx/pulse + meander_start 33 passed, 2 skipped (slow tier).

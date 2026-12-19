@@ -49,11 +49,13 @@ present state).
   101 is kept clear of them, and on merging the helper can move into that module.
 - *Paths, batches, directions.* Both execution paths (the static, compiled path
   gets the marker as one more input; one graph, no recompile with the option on,
-  tested on CPU; compiled CUDA run below) and the scheme's forward mode. Each
+  tested on CPU; *measured* on CUDA: compiled smoke runs with the option on and off
+  each compile twice, as the default does, with no graph break) and the scheme's forward mode. Each
   particle has its own draw, so members of a batch stay independent; the draws
   depend on the batch's position in the run, as the default generator's do.
 - With the option off no draw and no operation is added: CPU smoke golden
-  bit-identical; `resolved_config_sha256` changes because the key is new (smoke:
+  bit-identical; CUDA compiled smoke golden PASS with 0 cells differing and identical
+  endpoints; `resolved_config_sha256` changes because the key is new (smoke:
   2c7a82c3…; with the key removed the fixture's 02d73850… is reproduced).
 
 **Evidence.**
@@ -62,7 +64,12 @@ present state).
   particle does depends on x or y and the meander noise is drawn whether σ_m is 0
   or not, so a run with σ_m and the same seed's run with σ_m = 0 differ per particle
   by exactly the meander displacement. Its variance matches the discrete OU value of
-  the configured start, option on and off (table: RESULTS-ANALYTIC).
+  the configured start, option on and off. *Measured* (200,000 particles per
+  release, σ_m = 0.3 m s⁻¹, 90 steps; one s.e. 0.22%): on, −0.07% and +0.07%
+  from the stationary formula; off, −0.11% and −0.20% from the zero-start formula;
+  each 21–27% from the other start's formula (docs/VALIDATION.md, "The option,
+  measured"). A late release (10 steps inactive) gives the same result as one at
+  the first node. In the default suite at 20,000 particles, tolerance 4 s.e.
 - *Synthetic forward/backward* (MEANDER; docs/VALIDATION.md §3): with a uniform
   σ_m of 0.45 m s⁻¹ the zero start is 7–11% too high on the row of cells under the
   plume axis and 21–47% too low beside it; the stationary start returns every row to

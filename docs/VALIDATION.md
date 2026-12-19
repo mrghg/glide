@@ -1319,9 +1319,9 @@ meander):
   0.45 m s⁻¹ the zero start puts 7–11% too much in the axis row 11–19 km upwind
   and 21–47% too little in the rows either side, against the forward; the
   stationary start is within −3 to +2% of the forward. That is as far as this
-  harness can test it: with no meander at all the same rows differ from the
-  forward by up to 6% (the table above), and those residuals are not
-  explained (one seed each). At 0.1 m s⁻¹ the stationary start
+  harness could test it: with no meander at all the same rows differed from the
+  forward by up to 6% (the table above); task MEANDERFIX found where those
+  residuals came from and removed them from the harness (below). At 0.1 m s⁻¹ the stationary start
   lowers the axis row by 0.5–0.7% and raises the flank rows by 6% in the two
   unstable cases; in the stable case the plume is narrower than the row at this
   $\sigma_m$ and nothing changes.
@@ -1366,6 +1366,94 @@ meander):
   `stable_low`'s −2.5% downwind residual are this aliasing, a property of the
   synthetic case (steady uniform wind, weak turbulence, one point receptor), not
   of the meander start.
+
+**Where the no-meander residual came from (task MEANDERFIX, 19 Dec 2026).**
+Three parts, each measured with σ_m = 0 at 32 sub-steps (records in
+`outputs/agents/MEANDERFIX/residual/`, not in git; `residual_study.py` and
+`residual_table.py` in `scripts/validation/meander_start/`).
+
+- **Most of the flank residual, and `low`'s +3%: the forward read the column
+  300 m downwind of where the backward reads it.** A step reads $h$ after its
+  advection: forward in time that is the step's end, backward its start
+  (HXREC's point (i) above). Unshifted, the forward plume meets the change in
+  $h$ of `near` and `low` $U\Delta t$ early, so it grows wider across the wind
+  (more of it in the deep layer's larger $\sigma_v T_{Lv}$) and, at the 5–15 m
+  inlet, is diluted earlier. Moving the forward read back by $U\Delta t$ (the
+  same random numbers, so paired particle by particle; 2 million per band)
+  changes the forward by, upwind: `near` wide −1.13% ± 0.13%, axis −0.85% ±
+  0.14%, flank −4.33% ± 0.48%; `low` wide +2.14% ± 0.41%, axis +2.62% ± 0.43%,
+  flank −3.46% ± 1.42%; downwind under 0.05%. Against the same backward runs
+  the upwind residuals become `near` −0.84% ± 0.25% (wide), −0.72% ± 0.26%
+  (axis), −2.20% ± 0.87% (flank), and `low` +0.45% ± 0.53%, +0.33% ± 0.56%,
+  +1.98% ± 2.04%. With $h$ = 1,000 m everywhere (`near_uniform`,
+  `low_uniform`) the flank is within noise of the wide source with no shift
+  at all: −2.36% ± 0.62% against −1.65% ± 0.23%, and +0.17% ± 1.51% against
+  +0.77% ± 0.59%. The shift removes the offset between the two directions, not
+  the model's own error: if the continuous answer lies between the two reads,
+  the backward model is about half the old residual from it (argued, as in
+  HXREC; the column is read once per outer step, an $O(U\Delta t \cdot \partial h/\partial x)$
+  splitting error, HXREC open issue (2)).
+- **`stable_low` downwind: the point release's lattice.** Spreading each
+  backward release uniformly along $x$ over 600 m ($2U\Delta t$; the forward's
+  box made the same width) changes the backward prediction by +1.93% ± 0.01%
+  downwind and +0.02% ± 0.01% upwind (same seed, paired by member; CPU, 8 ×
+  25,000), and the forward by −0.23% ± 0.17% (box 600 m against 500 m, same
+  particles). The downwind residual goes from −2.27% ± 0.40% to −0.39% ±
+  0.40% at that size.
+- **What is left: about −1% to −2% for the 650–750 m inlet,** with $h$ uniform
+  too (`near_uniform` −1.65% ± 0.23% upwind, −2.35% ± 0.60% downwind), the
+  same in every row. It is HXREC's open issue (3). It is not a sub-step
+  error upwind: at 64 sub-steps (seed 2, fixed harness) `near` is −0.98% ±
+  0.30% (wide) and the backward prediction changes from 32 by +0.14% ±
+  0.40% (same seed, by member); downwind −1.48% ± 0.57%, a change of
+  +0.55% ± 0.47%, not resolved (RERUN above found +1.07% ± 0.05% over two
+  seeds). It does not grow
+  toward $h$, so the boundary-layer top is not implicated at this resolution:
+  with the inlet at 300–400 m, −1.6% ± 0.6% upwind and −2.3% ± 0.5% downwind;
+  at 900–1,000 m, −0.9% ± 0.8% upwind (CPU, $h$ uniform, 8 × 25,000 backward
+  and 200,000–400,000 forward particles per band, one to three seeds). Not
+  resolved here.
+
+The harness now does both (`forward_rows` reads $h$ $U\Delta t$ upwind by
+default; `backward_run` spreads the releases over the forward's 600 m box,
+`SEGMENT_M`; `run_synthetic.py` records both as conventions, so its records do
+not pool with the earlier ones). With both, per case:
+
+| case | source | before (the table above) | after, seed 2 | seed 1: forward shift only, point release |
+|---|---|---|---|---|
+| near | upwind/wide | −1.96% ± 0.25% | −0.89% ± 0.32% | −0.84% ± 0.25% |
+| | upwind/axis | −1.57% ± 0.26% | −0.86% ± 0.32% | −0.72% ± 0.26% |
+| | upwind/flank | −6.43% ± 0.82% | −1.30% ± 1.07% (seed 3: −2.64% ± 0.99%) | −2.20% ± 0.87% |
+| | downwind/wide | −2.33% ± 0.60% | −1.95% ± 0.43% | −2.29% ± 0.60% |
+| low | upwind/wide | +2.61% ± 0.55% | +0.26% ± 0.52% | +0.45% ± 0.53% |
+| | upwind/axis | +2.96% ± 0.58% | +0.17% ± 0.53% | +0.33% ± 0.56% |
+| | upwind/flank | −1.54% ± 1.93% | +1.34% ± 1.91% | +1.98% ± 2.04% |
+| | downwind/wide | −0.17% ± 0.31% | +0.39% ± 0.30% | −0.18% ± 0.31% |
+| stable_low | upwind/wide | −0.53% ± 0.21% | −0.39% ± 0.22% (seeds 1–2: −0.44% ± 0.15%) | — |
+| | downwind/wide | −2.49% ± 0.13% | −0.30% ± 0.13% (seeds 1–2: −0.27% ± 0.09%) | — |
+
+(GPU, 32 sub-steps, 8 × 250,000 backward and 2,000,000 forward particles per
+band; the seed-2 runs share no random numbers with the earlier ones. Without the
+shift, seed 2 gives `near` flank −6.21% ± 1.01% and `low` upwind wide
++2.38% ± 0.53%, reproducing the earlier seed.) The rows of each case now agree
+with one another within their noise, except perhaps the `near` flank: its
+share of the wide source, backward over forward, is −1.37% ± 0.85%,
+−0.41% ± 0.96% and −1.85% ± 0.92% in three independent runs after the shift
+(seeds 1–3; −1.24% ± 0.52% pooled) and −2.44% ± 0.90% at 64 sub-steps, against
+about −4.5% before it. So the column read explains about 70% of the flank
+residual; a remainder of a point or so in the case with $h$ varying is
+probably real and is not explained (the shift reverses only the mean
+advection's offset, not the step's own turbulent displacement, about 60 m;
+argued, not tested). Otherwise what remains is a common offset, about
+−0.9% upwind and −2% downwind for the 650–750 m inlet and −0.3 to −0.4% for
+`stable_low`. With the meander on, the same harness gives, for `near` at
+σ_m = 0.45 m s⁻¹ (seed 3), stationary start against the forward: −0.84% ±
+0.24% (wide), −0.84% ± 0.30% (axis), −0.86% ± 0.48% (flank) upwind; zero
+start +8.30% ± 0.32% (axis) and −22.82% ± 0.36% (flank). The earlier table had
+−1.64% and −2.97% for the stationary start in those rows, against a
+no-meander residual that differed between them by 5 points; here the
+stationary start puts each row at the case's common offset within half a per
+cent, which is the check the earlier table could not make.
 
 **Real meteorology, paired (measured).**
 `scripts/validation/meander_start/run_real_pairs.py`: the smoke configuration
