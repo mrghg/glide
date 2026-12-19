@@ -80,6 +80,19 @@ class SimulationConfig(_Frozen):
             "float32 weights and accumulation (task A4). Off (float32) by default."
         ),
     )
+    rng_streams: Literal["legacy", "independent"] = Field(
+        "legacy",
+        description=(
+            "Random streams for a seeded run's release draws (task RNGSTREAM, decision "
+            "0039, proposed). 'legacy' (default, unchanged): release i draws its times "
+            "and heights from a CPU torch generator seeded with seed + i, which on the "
+            "CPU is the same stream as torch's default generator for release 0. "
+            "'independent': each release's times and heights come from their own "
+            "numpy PCG64 stream derived from (seed, purpose, release index) by "
+            "SeedSequence (lpdm.rng_streams). Changes seeded output; no effect "
+            "without a seed."
+        ),
+    )
 
     @field_validator("start_time", mode="before")
     @classmethod

@@ -1842,6 +1842,10 @@ def _seed_global_generators(cfg: RunConfig) -> int | None:
         return None
     torch.manual_seed(int(seed))  # seeds the CPU and all CUDA default generators
     LOGGER.info("rng: torch default generators seeded with %d", int(seed))
+    LOGGER.info(
+        "rng: release draws from %s streams (simulation.rng_streams)",
+        "independent per-release" if cfg.simulation.rng_streams == "independent" else "legacy",
+    )
     return int(seed)
 
 
@@ -2327,7 +2331,13 @@ def _run(
         _reset_device_peak(device)
         _log_device_memory(f"batch {batch.batch_idx} start", device)
         with phase_timer.phase("particle_generation"):
-            particle_batch = generate_batch_particles(batch, device=device_str, n_subsets=n_subsets)
+            particle_batch = generate_batch_particles(
+                batch,
+                device=device_str,
+                n_subsets=n_subsets,
+                rng_streams=sim.rng_streams,
+                run_seed=getattr(cfg.release, "seed", None),
+            )
         # Released at (lon, lat); held in the engine's frame from here on.
         particles = engine.frame.to_frame(particle_batch.particles)
         # release_idx from the batch is global; remap to batch-local for the
