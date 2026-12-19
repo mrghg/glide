@@ -342,6 +342,166 @@ def test_stationary_distribution_is_the_cell_mass_in_both_directions() -> None:
 
 
 # ---------------------------------------------------------------------------
+# Tests that tell the chosen design from plausible wrong ones (review of PR #107,
+# finding S1). Each tolerance is 2x the largest error the design achieves over the
+# test's parametrisation, rounded up to one significant figure; measured before the
+# reviewer's mutants were run against them (dev/agent/progress/CONVFIX.md).
+# ---------------------------------------------------------------------------
+
+TOL_LONG_RUN = 2e-3  # design: 5.5e-4 (240 levels, deep cloud, forward)
+TOL_ISOTHERMAL_CELL_MASS = 4e-13  # design: 1.8e-13 (float64 rounding)
+TOL_ENTRAINMENT = 9e-16  # design: 4.4e-16 (rounding)
+TOL_SAME_DRAW = 2e-12  # design: 7.4e-13 (rounding)
+
+
+@pytest.mark.parametrize("n_levels", [40, 240])
+@pytest.mark.parametrize("cloud", sorted(CLOUDS))
+@pytest.mark.parametrize("backward", [True, False])
+def test_synthetic_column_is_well_mixed_in_the_long_run(
+    n_levels: int, cloud: str, backward: bool
+) -> None:
+    """The long-run (stationary) limit, 3000 events, against the hydrostatic truth of
+    the synthetic column (independent of the height grid): every bin's share within
+    TOL_LONG_RUN. Per-event tests cannot see a design error that is small per event
+    but accumulates."""
+
+    col = _reader_like_column(n_levels)
+    h = col["height"]
+    z_lcl, z_lnb, m_b = CLOUDS[cloud]
+    scheme = EmanuelReducedConvection(mass_consistent_layers=True)
+    c = _cols_with_cloud(scheme, _window([col]), _heights_at(h, z_lcl), _heights_at(h, z_lnb), m_b)
+    prob = scheme.transition_matrices(c, torch.tensor([0]), backward=backward)[0]
+    res = wm.column_test(
+        h,
+        prob.double().numpy(),
+        c.layer_pressure_pa[0].double().numpy(),
+        col["z_fine"],
+        col["p_fine"],
+        n_events=3000,
+    )
+    print(f"\nlong run, max |share error| {np.abs(res[-1]).max():.2e}")
+    assert np.abs(res[-1]).max() <= TOL_LONG_RUN, res[-1]
+
+
+@pytest.mark.parametrize("n_levels", [40, 240])
+def test_cell_mass_formula_is_exact_where_ln_p_is_linear_in_height(n_levels: int) -> None:
+    """On an isothermal column ln p is exactly linear in height, so the cell bounds'
+    pressure and the cell masses have a closed form; `_cell_masses_per_area` on the
+    true level pressures must reproduce it to rounding (the arithmetic-mean bound
+    would be off by 0.6% to 7%). Not through the reader's regridding."""
+
+    h = stretched_agl_levels(n_levels, 15000.0).astype(np.float64)
+    scale = R_DRY_AIR_J_KG_K * 260.0 / GRAVITY_M_S2
+    p = 101300.0 * np.exp(-h / scale)
+    b = np.concatenate([[h[0]], 0.5 * (h[:-1] + h[1:]), [h[-1]]])
+    pb = 101300.0 * np.exp(-b / scale)
+    true = (pb[:-1] - pb[1:]) / GRAVITY_M_S2
+    got = _cell_masses_per_area(torch.as_tensor(p).unsqueeze(0))[0].numpy()
+    print(f"\nisothermal cell masses, max rel error {np.abs(got / true - 1).max():.2e}")
+    np.testing.assert_allclose(got, true, rtol=TOL_ISOTHERMAL_CELL_MASS, atol=0.0)
+
+
+@pytest.mark.parametrize("n_levels", [40, 240])
+@pytest.mark.parametrize("backward", [True, False])
+def test_entrainment_is_proportional_to_the_cell_masses(
+    n_levels: int, backward: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Stationarity holds for any entrainment weights (the flux is non-divergent
+    either way), so no well-mixed test can see them. Here the flux the scheme builds
+    inside `transition_matrices` is captured: its boundary-layer entrainment per unit
+    cell mass must be the same at every level below the LCL, with the same masses
+    the generator uses."""
+
+    import lpdm.convection.emanuel as em
+
+    col = _reader_like_column(n_levels)
+    h = col["height"]
+    lcl, lnb = _heights_at(h, 900.0), _heights_at(h, 6000.0)
+    scheme = EmanuelReducedConvection(mass_consistent_layers=True)
+    c = _cols_with_cloud(scheme, _window([col]), lcl, lnb, 0.02)
+    seen = {}
+    real = em.rate_generator
+
+    def spy(fmass_rate, layer_mass, *, backward):
+        seen["f"], seen["m"] = fmass_rate.double(), layer_mass.double()
+        return real(fmass_rate, layer_mass, backward=backward)
+
+    monkeypatch.setattr(em, "rate_generator", spy)
+    scheme.transition_matrices(c, torch.tensor([0]), backward=backward)
+    f, m = seen["f"][0], seen["m"][0]
+    lp = c.layer_pressure_pa
+    cell = _cell_masses_per_area(lp.double()).to(lp.dtype)[0].clamp(min=1e-6).double()
+    torch.testing.assert_close(m, cell, rtol=0.0, atol=0.0)  # the same masses
+    e = f[:lcl, lcl:].sum(dim=1)  # updraft out of each boundary-layer level
+    ratio = e / m[:lcl]
+    err = float((ratio / ratio.mean() - 1).abs().max())
+    print(f"\nentrainment per unit cell mass, max relative spread {err:.2e}")
+    assert err <= TOL_ENTRAINMENT, ratio
+
+
+def test_option_keeps_the_destination_and_placement_draws() -> None:
+    """With the same generator state, the option changes only where a mover lands
+    within its destination: the same particles move, to the same levels, and each
+    mover's within-cell fraction (in height between dest-1 and dest with the option
+    off; in pressure across the cell with it on) is the same uniform number."""
+
+    col = _reader_like_column(40)
+    h = col["height"]
+    pc = surface_consistent_pressure(
+        torch.as_tensor(col["p"]).unsqueeze(0),
+        torch.as_tensor(h).unsqueeze(0),
+        torch.as_tensor(col["t"]).unsqueeze(0),
+        torch.as_tensor(col["q"]).unsqueeze(0),
+        torch.as_tensor(col["sp"]).reshape(1),
+    )[0].double()
+    n_lev, n = h.size, 20000
+    g = torch.Generator().manual_seed(3)
+    prob = torch.rand(n_lev, n_lev, generator=g, dtype=torch.float64) ** 4
+    prob = (prob / prob.sum(dim=1, keepdim=True)).unsqueeze(0)
+    particles = torch.zeros(n, 4, dtype=torch.float64)
+    particles[:, 2] = torch.rand(n, generator=g, dtype=torch.float64) * 14000.0
+    particles[:, 3] = 1.0
+    zeros = torch.zeros(n, dtype=torch.long)
+    heights = torch.as_tensor(h, dtype=torch.float64).unsqueeze(0)
+    out = {}
+    for on in (False, True):
+        out[on], _ = EmanuelReducedConvection._redistribute_particles(
+            particles=particles,
+            eligible=torch.ones(n, dtype=torch.bool),
+            particle_col=zeros,
+            particle_slot=zeros,
+            height_col=heights,
+            prob=prob,
+            generator=torch.Generator().manual_seed(17),
+            device=torch.device("cpu"),
+            dtype=torch.float64,
+            layer_pressure_col=pc.unsqueeze(0) if on else None,
+        )
+    z0 = particles[:, 2].numpy()
+    z_off, z_on = out[False][:, 2].numpy(), out[True][:, 2].numpy()
+    moved = z_off != z0
+    assert np.array_equal(moved, z_on != z0) and moved.sum() > 1000
+    # Destination: off lands in [z(d-1), z(d)] (d = 0 at exactly the ground); on
+    # lands in d's host cell, so the nearest level is d.
+    d_off = np.clip(np.searchsorted(h, z_off[moved]), 0, n_lev - 1)
+    d_on = wm.host_of(z_on[moved], h)
+    assert np.array_equal(d_off, d_on)
+    # The within-cell uniform number of each mover.
+    d = d_off
+    lo = h[np.clip(d - 1, 0, None)]
+    u_off = np.where(d > 0, (z_off[moved] - lo) / np.where(d > 0, h[d] - lo, 1.0), np.nan)
+    lp = np.log(pc.numpy())
+    lp_z = np.interp(z_on[moved], h, lp)
+    p_bot = np.exp(0.5 * (lp[np.clip(d - 1, 0, None)] + lp[d]))
+    p_top = np.exp(0.5 * (lp[d] + lp[np.clip(d + 1, None, n_lev - 1)]))
+    u_on = (p_bot - np.exp(lp_z)) / (p_bot - p_top)
+    ok = d > 0
+    err = float(np.abs(u_on[ok] - u_off[ok]).max())
+    print(f"\nsame within-cell uniform: max |u_on - u_off| {err:.2e} over {ok.sum()} movers")
+    assert err <= TOL_SAME_DRAW
+
+
+# ---------------------------------------------------------------------------
 # Placement through `_redistribute_particles`
 # ---------------------------------------------------------------------------
 

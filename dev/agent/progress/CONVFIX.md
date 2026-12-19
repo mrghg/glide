@@ -137,8 +137,13 @@
 
 ## Review response (review of fadc703, `outputs/agents/CONVFIX/review/REVIEW.md`), from 17:36 UTC
 
-- E4, written 17:40 UTC before launching, convection off on 19 Jan, 40 vs 240, 0–40 m:
+- E4, written 17:37 UTC before launching, convection off on 19 Jan, 40 vs 240, 0–40 m:
   MHD within ±0.3% (on 17 Jan convection carried all of MHD's sensitivity); TACd +0.1% to
   +0.4%, TACn +0.2% to +0.5% (17 Jan: +0.24%, +0.38%). **Against** the attribution of the
   option-on residual to convection: MHD convection-off beyond ±0.5%, i.e. comparable to the
   option-on +0.70%. The same 16 releases and seed as the other 19 Jan arms.
+- S1 tolerance rule, written 17:39 UTC before measuring anything: the new tests are exact
+  (no Monte-Carlo noise, so "noise" is zero; the only spread is over the parametrisation).
+  Each new tolerance = 2 × the largest error the design achieves over that test's
+  parametrisation, rounded up to one significant figure. Measured on the design first,
+  then fixed in the test, then run against the reviewer's mutants (none tuned after).
