@@ -95,3 +95,5 @@ count-specific path from a per-(seed, count) realisation; the seed test already 
 A2 changed at 22:25 UTC, before it ran (the lock had not come back in 75 min): cut to two seeds
 crossed over (100042 on 29 Jan, 300042 on 19 Jan; 32 and 64), run inside hold B1 while the
 compile is CPU-bound, two at a time. Same predictions and same criteria against H1.
+A2 dropped at 23:42 UTC, not run: the lock had not come back since 21:12, and the coordinator
+advised closing A (SECHECK reached the same reading independently) and giving the hold to B.

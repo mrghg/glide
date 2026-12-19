@@ -615,8 +615,7 @@ correlation allowed for. It did not reproduce at seed 43.
 **Hypotheses and tests** (stated before the runs; outcome):
 
 - *H1, a shared realisation of the seed's noise*: not refuted. The member correlations
-  above, the independent seeds below, and the cross-over of seeds between nights
-  (A2) all support it.
+  above and the independent seeds below support it.
 - *H2, a count-specific code path* (a loop, chunking, loop bound, draw order or
   dtype path that differs at 64): refuted.
   - In the code, the count enters only as the trip count of one Python loop
@@ -657,7 +656,13 @@ refuted. An offset of −0.15% that persisted at other seeds would lie 3.4 SE fr
 what they give. Seed 43 shares 47 of its 48 release streams with seed 42, shifted
 by one, but none of the turbulence noise (a different generator seed).
 
-HKLOOSE_A2
+A planned cross-over of the new seeds between the two nights (a direct test of
+the shared realisation at seeds other than 42) was not run. The GPU lock was not
+free for 2.5 hours, and the coordinator advised closing A. Task SECHECK reached
+the same reading independently (PR #110, `docs/validation/standard-errors.md` on
+its branch, under review). It finds member correlations across seed-42 nights of
+0.3–0.6, production against the option at 0.8–0.97, and pooled errors over nights
+too small by 1.5–2.1.
 
 *Production at independent seeds* comes from task SECHECK's replicates (PR #110,
 `outputs/agents/SECHECK/records`; not duplicated here). By this report's time
