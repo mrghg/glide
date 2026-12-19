@@ -183,6 +183,18 @@ HORIZONTAL_FRAME_DEFAULT = "wind"
 # direction does not define an along-wind axis (decision 0032, "Calm winds").
 WIND_FRAME_CALM_RATIO = 1.0
 
+# How much of a sub-step's own drift kick Δ·a its displacement carries (task
+# HALFKICK, docs/physics.md §6 "The drift in the displacement"; proposed decision
+# 0039). "full" (the default, GLIDE until now) moves the particle with the updated
+# w', so the kick displaces it by a·Δ², twice the a·Δ²/2 of a constant
+# acceleration: a first-order spurious mean velocity (Δ/2)·⟨a⟩ that biases the
+# well-mixed state (a surplus near the ground in a stable boundary layer). "half"
+# moves it with w' − ½Δ·a, the constant-acceleration displacement; the stored w'
+# keeps the whole kick. Off by default; a construction-time constant, so the
+# compiled step specialises on it once.
+DRIFT_DISPLACEMENTS = ("full", "half")
+DRIFT_DISPLACEMENT_DEFAULT = "full"
+
 # Boundary-layer top interface (decision 0028, docs/physics.md §6). A particle
 # transmitted into, or reflected back into, the free troposphere is placed at
 # least this far above h, so that rounding never leaves it at z = h, which
@@ -613,8 +625,15 @@ class HannaScheme(TurbulenceScheme):
         flexpart_tl_floors: bool = True,
         surface_layer_override: bool = False,
         horizontal_frame: str = HORIZONTAL_FRAME_DEFAULT,
+        drift_displacement: str = DRIFT_DISPLACEMENT_DEFAULT,
     ) -> None:
         """Construct the scheme.
+
+        ``drift_displacement`` (task HALFKICK; off by default): ``"full"`` moves
+        each particle, in every sub-step, with its updated w' (the drift kick Δ·a
+        displaces it by a·Δ²); ``"half"`` moves it with w' − ½Δ·a (a·Δ²/2, the
+        displacement of a constant acceleration), keeping the whole kick in the
+        stored w'. See ``_integrate_vertical_substeps`` and docs/physics.md §6.
 
         ``horizontal_frame`` (decision 0032): ``"grid"`` applies u' to east and
         v' to north, with σ_u, T_Lu on u' and σ_v, T_Lv on v' (the behaviour before
@@ -689,8 +708,13 @@ class HannaScheme(TurbulenceScheme):
             raise ValueError("z_ubl_m must be >= 0")
         if horizontal_frame not in HORIZONTAL_FRAMES:
             raise ValueError(f"horizontal_frame must be one of {HORIZONTAL_FRAMES}")
+        if drift_displacement not in DRIFT_DISPLACEMENTS:
+            raise ValueError(f"drift_displacement must be one of {DRIFT_DISPLACEMENTS}")
         # A construction-time constant: the compiled step specialises on it once.
         self.horizontal_frame = str(horizontal_frame)
+        # Construction-time constant (a Python bool in the compiled loop, no branch
+        # on data): the share of a sub-step's own drift kick its displacement takes.
+        self.drift_displacement = str(drift_displacement)
         self.z_ubl_m = float(z_ubl_m)
         self.meander_enabled = bool(meander_enabled)
         self.meander_coefficient = float(meander_coefficient)
@@ -1816,6 +1840,18 @@ class HannaScheme(TurbulenceScheme):
         The well-mixed drift's ``(1 + w'²/σ_w²)`` factor is recomputed every
         substep from the current ``w'``.
 
+        **The drift in the displacement** (``drift_displacement``, task HALFKICK,
+        docs/physics.md §6). Each sub-step adds the drift kick Δ·a to w' (a the
+        drift of the direction of integration, from the sub-step's starting w' and
+        height), clips w' at 4σ_w, then displaces. With ``"full"`` (default) the
+        displacement velocity is the clipped w'; with ``"half"`` it is that w'
+        minus ½Δ·a, so the kick displaces the particle by a·Δ²/2. Only the
+        displacement changes: the stored w', the interface rule at h and the
+        ground reflection act on the clipped w' (they see the end-of-sub-step
+        velocity; the crossing is decided by the positions), and u', v' (no drift)
+        are unchanged. In the σ_w-floor layer the drift is zero (decision 0030) and
+        so is the correction.
+
         **Exceedance counter.** Every sub-step is checked against
         ``sub_dt > exceedance_c · T_Lw`` and ``sub_dt > T_Lw``, with T_Lw at the
         sub-step's own height, split by whether that height is in the boundary
@@ -1861,6 +1897,7 @@ class HannaScheme(TurbulenceScheme):
 
         n = self.n_substeps
         correct_gradient = not self._no_horizontal_gradient_correction
+        half_kick = self.drift_displacement == "half"
         xyz = active_xyz.clone()
         u_p = u_prime_in.clone()
         v_p = v_prime_in.clone()
@@ -1954,7 +1991,16 @@ class HannaScheme(TurbulenceScheme):
 
             z_from = xyz[:, 2]
             backward = not self._forward_in_time
-            xyz = engine.apply_vertical_turbulence(xyz, w_new, dt_seconds=sub_dt, backward=backward)
+            w_move = w_new
+            if half_kick:
+                # The displacement of a constant acceleration over the sub-step:
+                # (w' − ½Δ·a)·Δ with w' the updated (clipped) velocity and Δ·a this
+                # sub-step's drift kick, computed here from the same drift and Δ
+                # the velocity update used. The stored w' keeps the whole kick.
+                w_move = w_new - 0.5 * (drift_w * sub_dt)
+            xyz = engine.apply_vertical_turbulence(
+                xyz, w_move, dt_seconds=sub_dt, backward=backward
+            )
             u_east, v_north = self._wind_to_grid(u_new, v_new, wind_axes)
             xyz = engine.apply_horizontal_turbulence(
                 xyz, u_east, v_north, dt_seconds=sub_dt, backward=backward

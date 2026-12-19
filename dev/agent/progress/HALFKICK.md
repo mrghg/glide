@@ -1,0 +1,43 @@
+# HALFKICK — correct the drift displacement in the turbulence sub-step (A5b candidate 1)
+
+- status: IN PROGRESS
+- queue: A (A5b, first candidate)   model: claude-opus-5-5   branch: agent/HALFKICK (from origin/main 0d98143)
+- started: 2026-12-19 12:21 UTC   **final report due 22:21 UTC** (10 h); draft PR due 14:21 UTC
+- limits: 24 CPU threads, 40 GB, 4 GPU-hours (GPU under the shared lock, holds < 25 min, logged in
+  `outputs/agents/HALFKICK/gpu_holds.log`)
+
+## Plan and pre-stated expectations (written before the runs they concern)
+
+- **Option.** `turbulence.drift_displacement: full | half` (default `full`, bit-identical to main).
+  `half` displaces with w' − ½Δ·a, the kick computed in the loop from the same drift and Δ as the
+  velocity update. Expect: CPU smoke golden comparison identical to the fixture with the option
+  off (only the `resolved_config_sha256` NOTE, because the key is new).
+- **Closed columns (item 2).** Expect, with the option on, the 0–40 m / lowest-5% occupancy within
+  the noise of 1 at every count from 8 to 64 in the stable and neutral columns, and within about
+  0.005 in the convective one (the review's column left −0.013 at 4 and ≤ 0.002 from 8); with it
+  off, the known first-order error (+0.02 stable, −0.01 convective at 32). **Against the change:**
+  an option-on error at 32 larger than the option-off one in any regime, or an option-on error
+  that does not fall with the sub-step. Tolerances are set from the pilot's measured noise and
+  written below before the full runs.
+- **Transient (item 2).** Expect the spread of a release (backward, from a 0–40 m layer, first
+  1–3 h) to stay first order with the option on (the review: not a second-order scheme), with an
+  error at 32 no larger than off. **Against:** option on further from the fine reference than off.
+- **Reciprocity, steady stable column (item 2).** Prior evidence: 1.101 ± 0.021 off and
+  1.029 ± 0.019 on at 128 (A5A-SUB `item2f/steady_recip.md`). Required with the option on at 128:
+  the ratio within 2 SE of 1 (with the SE of this run). This is a requirement on evidence already
+  seen (the 1.03), so it is weak as a test; stated as such.
+- **Convective daytime cases (item 4), selection rule fixed before looking at any daytime
+  surface field:** release 12:00–13:00 UTC, 12 h back, the same three receptors and configuration
+  as the nights. Candidates: every day of January 2024 in the EUROPE store. Classify TAC at
+  12 UTC exactly as `A5A-SUB/met/classify_nights.py` classifies 06 UTC (ERA5 h, u*, upward
+  sensible heat flux at the TAC grid point; GLIDE's regime threshold h/L < −1 convective). Take
+  the two days with the most negative h/L at TAC at 12 UTC. If fewer than two qualify, fill with
+  the days most convective at MHD at 12 UTC. MHD's regime is reported, not selected on otherwise.
+- **Fine reference for item 4:** the option on at 128 sub-steps. Credible if (a) the closed
+  columns show the option-on error at 64 and 128 within the noise of zero, and (b) on the real
+  nights option-on 64 against 128 is small compared with the 8/16/32 errors (it bounds a
+  first-order residual at 128 by about the 64-vs-128 step). Stated against (b) when measured.
+
+## Not done / incidents / regenerate
+
+(filled in as the work proceeds)
