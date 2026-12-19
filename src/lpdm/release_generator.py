@@ -27,6 +27,12 @@ from typing import TYPE_CHECKING
 import numpy as np
 import torch
 
+from lpdm.rng_streams import (
+    PURPOSE_RELEASE_HEIGHT,
+    PURPOSE_RELEASE_TIME,
+    RngStreams,
+    stream_uniform,
+)
 from lpdm.runtime import DEVICE
 
 if TYPE_CHECKING:
@@ -312,12 +318,23 @@ def generate_batch_particles(
     device: torch.device | str = DEVICE,
     dtype: torch.dtype = torch.float32,
     n_subsets: int | None = None,
+    rng_streams: RngStreams = "legacy",
+    run_seed: int | None = None,
 ) -> ParticleBatch:
     """Build a :class:`ParticleBatch` for a (possibly multi-release) batch.
 
     With ``n_subsets`` (task A7) each release's particles are also tagged with
     `subset_indices` (``subset_idx``); this draws no random numbers, so the
     particles are the same as without it.
+
+    ``rng_streams`` (``simulation.rng_streams``, task RNGSTREAM): ``"legacy"``
+    (default) draws as described below. ``"independent"`` draws a seeded
+    release's times and heights from two streams of their own,
+    `lpdm.rng_streams.stream_uniform` with ``(run_seed, purpose,
+    rel.release_idx)``, so they share no state with torch's default generators,
+    with other releases or with the runs of other seeds; ``run_seed`` (the
+    run's ``release.seed``) is then required for any release with a seed.
+    Releases without a seed draw from the device's default generator either way.
 
     Per-release semantics:
 
@@ -344,6 +361,11 @@ def generate_batch_particles(
 
     if not batch.releases:
         raise ValueError("ReleaseBatch must contain at least one release")
+    if rng_streams not in ("legacy", "independent"):
+        raise ValueError(f"rng_streams must be 'legacy' or 'independent', got {rng_streams!r}")
+    independent = rng_streams == "independent"
+    if independent and run_seed is None and any(r.seed is not None for r in batch.releases):
+        raise ValueError("rng_streams='independent' needs run_seed for seeded releases")
 
     device_t = torch.device(device)
     batch_start = min(r.release_time for r in batch.releases)
@@ -367,7 +389,11 @@ def generate_batch_particles(
 
         duration_s = float(rel.duration_seconds)
         rng: torch.Generator | None = None
-        if rel.seed is not None:
+        if independent and rel.seed is not None:
+            within = stream_uniform(
+                int(run_seed), rel.release_idx, PURPOSE_RELEASE_TIME, n, 0.0, duration_s
+            ).to(device=device_t)
+        elif rel.seed is not None:
             rng = torch.Generator(device="cpu")
             rng.manual_seed(int(rel.seed))
             within = (
@@ -383,6 +409,16 @@ def generate_batch_particles(
         alt_top = getattr(rel, "alt_top_agl_m", None)
         if alt_top is None:
             alt = torch.full((n,), rel.alt_agl_m, dtype=dtype, device=device_t)
+        elif independent and rel.seed is not None:
+            # Own stream (task RNGSTREAM): independent of the times and of every other draw.
+            alt = stream_uniform(
+                int(run_seed),
+                rel.release_idx,
+                PURPOSE_RELEASE_HEIGHT,
+                n,
+                float(rel.alt_agl_m),
+                float(alt_top),
+            ).to(device=device_t, dtype=dtype)
         else:
             # Height range (`kind: samples`): uniform between alt_agl_m and alt_top, drawn
             # AFTER the release times from the same seeded generator, so the times are
