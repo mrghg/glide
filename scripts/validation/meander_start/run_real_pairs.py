@@ -567,6 +567,55 @@ def inversion(dirs: list[Path]) -> str:
     return "\n".join(lines)
 
 
+def nights(dirs: list[Path], min_share: float = 0.005) -> str:
+    """One row per date and release over several date directories (task MEANDERFIX):
+    the receptor cell's paired change, single cells holding at least ``min_share``
+    (rms d, the part beyond noise, how many beyond 3 s.e., the largest), and the
+    largest |d| over the quantities of `emission_fields` with its ratio to the
+    noise of a production release."""
+
+    lines = [
+        "| date | release | receptor cell d ± s.e. | cells | rms d | rms d beyond noise | "
+        "beyond 3 s.e. | largest cell d ± s.e. | largest |d| of the inversion quantities "
+        "(which) | its |d|/noise (production) |",
+        "|---|---|---|---|---|---|---|---|---|---|",
+    ]
+    for d in dirs:
+        rec = sorted(d.glob("*_zero.json"))
+        n_part = json.loads(rec[0].read_text())["args"]["n_particles"]
+        by_rel, lon_c, lat_c = _kept_pairs(d)
+        for rel, members in by_rel.items():
+            n = len(members)
+            z = np.stack([m[0] for m in members])
+            s_ = np.stack([m[1] for m in members])
+            share = z.sum(axis=0) / z.sum()
+            keep = share >= min_share
+            zc, sc = z[:, keep], s_[:, keep]
+            ratio = sc.sum(axis=0) / zc.sum(axis=0)
+            se = np.sqrt(np.var(sc - ratio * zc, axis=0, ddof=1) / n) / zc.mean(axis=0)
+            dev = ratio - 1.0
+            beyond = np.sqrt(max(np.mean(dev**2) - np.mean(se**2), 0.0))
+            k = int(np.argmax(np.abs(dev)))
+            lon0, lat0, _ = SITES[rel.split("_")[0]]
+            j0 = int(np.argmin(np.abs(lat_c - lat0)))
+            i0 = int(np.argmin(np.abs(lon_c - lon0)))
+            rc, rc_se = paired_ratio(s_[:, j0, i0], z[:, j0, i0])
+            worst = (0.0, 0.0, "")
+            for qname, w in emission_fields(lon_c, lat_c, (lon0, lat0)).items():
+                zq, sq = (z * w).sum(axis=(1, 2)), (s_ * w).sum(axis=(1, 2))
+                dq, _ = paired_ratio(sq, zq)
+                prod = zq.std(ddof=1) / zq.mean() * np.sqrt(n_part / PRODUCTION_PARTICLES)
+                if abs(dq) > abs(worst[0]):
+                    worst = (dq, abs(dq) / prod, qname)
+            lines.append(
+                f"| {d.name} | {rel} | {rc:+.2%} ± {rc_se:.2%} | {keep.sum()} | "
+                f"{np.sqrt(np.mean(dev**2)):.2%} | {beyond:.2%} | "
+                f"{int((np.abs(dev) / se > 3).sum())} | {dev[k]:+.2%} ± {se[k]:.2%} | "
+                f"{worst[0]:+.3%} ({worst[2]}) | {worst[1]:.2f} |"
+            )
+    return "\n".join(lines)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("dirs", type=Path, nargs="+")
@@ -576,6 +625,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--inversion", action="store_true", help="regional sums and emission fields, kept stores"
     )
+    ap.add_argument("--nights", action="store_true", help="one row per date and release")
     ap.add_argument("--block", type=int, nargs="+", default=[1], help="with --cells: N × N cells")
     ap.add_argument("--min-share", type=float, default=0.005, help="with --cells")
     ap.add_argument("--list", type=int, default=0, help="with --cells: list the N largest cells")
@@ -606,6 +656,9 @@ def main(argv: list[str] | None = None) -> int:
         help="do not run if OUT_DIR/run_<name>/footprints.zarr exists; write its JSON again",
     )
     args = ap.parse_args(argv)
+    if args.nights:
+        print(nights(args.dirs, args.min_share))
+        return 0
     if args.inversion:
         print(inversion(args.dirs))
         return 0

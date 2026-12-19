@@ -92,3 +92,14 @@
   from each start's discrete OU variance (s.e. 0.22%); the other start's formula 21–27% away.
   `outputs/agents/MEANDERFIX/synthetic/analytic_*.json`. The two cases give identical
   variances (same draws; one check, not two).
+- 13:57 full CPU suite at 92c3abd (6 threads, `--deselect tests/test_shipped_configs_preflight.py`,
+  16 deselected): 1058 passed, 31 skipped, 0 failed, 47 min
+  (`outputs/agents/MEANDERFIX/logs/cpu_suite_92c3abd.log`; skips are data/archives absent and
+  the slow tier).
+- 13:50 GPU hold 2: 5 Jan pair (eager; about 6 min per run).
+- 14:03 5 Jan pair done (seed 21, PCG64 stream; a replication of MEANDER's seed-1 5 Jan with
+  other draws): TAC night receptor cell +0.42% ± 0.10% (MEANDER +0.49% ± 0.04%), 12 cells
+  with ≥ 0.5%: 1.96% rms (MEANDER 2.00%), largest +5.93% ± 0.28% (+6.18%); MHD night nothing
+  beyond noise. Inversion quantities ≤ 0.09% except the British Isles box for TAC, +0.32% ±
+  0.04% (0.86 of a production release's noise): the box's east edge (2° E) is 60 km from
+  Tacolneston, so the box sum cuts the plume like a cell edge. `outputs/agents/MEANDERFIX/real/2024-01-05/`.
