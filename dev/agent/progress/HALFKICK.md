@@ -84,6 +84,21 @@
 
 ## Results (measured unless marked)
 
+- **Closed columns: PASS all pre-stated tests** (`wm/wm_<regime>_<off|on>.md`; 4 x 25,000, coupled
+  to 128, seed 11; `analysis.py wm`, A5A-SUB's estimator with the well-mixed start weights). 0–40 m
+  residence per metre over the column mean at 4 / 8 / 16 / 32 / 64 / 128 (SE about 0.002):
+  stable off 1.249 / 1.122 / 1.060 / 1.030 / 1.015 / 1.008, on 1.002 / 1.000 / 1.000 / 1.001 /
+  1.001 / 1.001; neutral off 1.035 / 1.017 / 1.008 / 1.003 / 1.001 / 1.000, on 0.998 / 0.999 /
+  0.998 / 0.998 / 0.998 / 0.999; convective off 0.862 / 0.937 / 0.967 / 0.981 / 0.987 / 0.991, on
+  0.984 / 0.997 / 0.996 / 0.995 / 0.995 / 0.994. (A) |r − 1| ≤ 0.010 at 8–64 with the option:
+  worst 0.0055 (convective 64). (B) paired |r(n) − r(128)| ≤ 0.005 at 16–64: worst +0.0023 ±
+  0.0006 (convective 16). (C) at 32 the option's paired change is opposite to the off error
+  (stable −0.030, convective +0.014) and its error against 128 is 0.0001 (stable) and 0.0013
+  (convective) against off's 0.0217 and 0.0097. Reported, not tested: n = 4 with the option is
+  +0.0010 (stable), −0.0097 (convective) against 128. Note: the convective column's 0–10 m
+  approaches about 0.988 at 128 from both sides (off from below, on from above: on 8 − 128
+  +0.012 ± 0.001, 32 − 128 +0.004 ± 0.001), so a deficit of about 1% there is not a sub-step
+  error of either option (A5A-SUB saw the same +0.004 residual).
 - **Interface test: FAILS as pre-stated (2 of 24 tested entries)** (`outputs/agents/HALFKICK/
   interface/table.md`, 5 seeds x 20,000, paired by seed). Every band is within ±0.05 of 1 with the
   option (worst 1.029, neutral h+50…h+200, the same in production: 1.030). The second clause
