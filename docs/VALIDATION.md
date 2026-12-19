@@ -2327,6 +2327,16 @@ comparison is paired on):
   1.101 ± 0.021 at 128 sub-steps (1.03 with the half kick), not explained
   ([physics.md §8](physics.md#8-known-approximations);
   [dev/agent/progress/A5A-SUB.md](../dev/agent/progress/A5A-SUB.md)).
+  Task HALFKICK put the half kick in the model as
+  `turbulence.drift_displacement: half` (off by default; proposed decision
+  0039) and tested it: closed columns within 0.006 of well mixed from 8 to 64
+  sub-steps, the near-surface and σ-floor gate values closer to their limits,
+  the existing gates passing with it forced on, the steady reciprocity ratio
+  1.025 ± 0.013 at 128; its pre-stated interface test failed in 2 of 24
+  entries (a first-order change in the bands beside $h$). The same work found
+  the slow gate `test_backward_footprint_equals_forward_concentration[convective_above_h]`
+  failing on `main` (agreement 0.894 against 0.90)
+  ([validation/substep-error.md](validation/substep-error.md)).
 - *Vertical grid.* Not shown to be converged: the 40-level default is +0.2% to
   +1.0% from 240 levels (a grid added afterwards), and at Mace Head the steps
   between grids grow as the grid is refined. Under the plan's rule the default
