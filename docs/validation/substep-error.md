@@ -280,6 +280,18 @@ at 256; pooled with A5A-SUB's option runs, 1.026 ± 0.011 at 128 (production
 1.101 ± 0.021). What is left is 2.4 SE from 1 and sits in the forward run,
 which still moves +3.2% ± 1.2% from 32 to 128 (backward +0.7% ± 1.0%).
 
+**Cost** (`benchmark.py` on `configs/ab_multisite_perf.yaml` cut to 12 h back
+and four release hours: 12 releases × 20,000, 960 steps; GH200, eager,
+synchronised phase timers; full, half, full, half in one GPU hold; measured):
+the step phase took 324.7 and 328.3 ms per step with the option off and 329.5
+and 315.8 ms with it on, process wall 349.7, 351.1, 350.3 and 340.6 s. The
+difference, −1.2% ± 1.9%, is not measurable against run-to-run spread. The two
+option-off runs' endpoints are identical; the option-on endpoints differ from
+them. The compiled path (`GLIDE_COMPILE=1`) was not benchmarked: its cold
+compile had not finished after 13 minutes and was stopped. The option adds one
+multiply-subtract per particle and sub-step inside the compiled body (argued:
+negligible there too).
+
 <!-- more HALFKICK results -->
 
 ## Reproducing

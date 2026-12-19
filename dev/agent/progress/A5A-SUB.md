@@ -88,13 +88,16 @@
       `item2c`, `item2d`, `item2e`, `item2f`, `item2f_forward`, `more_forward`, `more_steady`,
       `rz010` (identical to the old spec scripts' output, checked);
     - runs: `python $R launch $O/<item>/specs.jsonl $O/<item> $P/<item> --jobs 26 --max-total 26`;
-    - tables: `python $A analyse $O/item1 $P/item1 --prefix night_b --ref 256 --forward night_f
-      --boot 200 --json ...`; `python $A analyse $O/item1 $P/item1 --prefix steady_b --ref 128
-      --boot 0`; `python $A switches $O/item2 $P/item2`; `python $A wm $O/<item> $P/<item>
-      <prefix>`; `python $A diagnose $O/item1 $P/item1 night_b 32 256`; `python $A mechanism
-      --column fixed:376.6,0.515,-51.4`; `python $A steady-recip $O/item1 steady`;
-      `python $A nights-table $O/item4 outputs/agents/A5/records/realmet`; `python $A paired-hk
-      ...`; `python $A order-pool ...`;
+    - tables (each one line):
+      `python $A analyse $O/item1 $P/item1 --prefix night_b --ref 256 --forward night_f --boot 200`;
+      `python $A analyse $O/item1 $P/item1 --prefix steady_b --ref 128 --boot 0`;
+      `python $A switches $O/item2 $P/item2`;
+      `python $A wm $O/<item> $P/<item> <prefix>`;
+      `python $A diagnose $O/item1 $P/item1 night_b 32 256`;
+      `python $A mechanism --column fixed:376.6,0.515,-51.4`;
+      `python $A steady-recip $O/item1 steady`;
+      `python $A nights-table $O/item4 outputs/agents/A5/records/realmet`;
+      `python $A paired-hk ...`; `python $A order-pool ...`;
     - item 4 (GPU, under the lock): `python $R gpu $O/item4 <day> 6 128`, then `... 64 32`;
     - the half kick against the gates: `python $R pytest <tests>` (the retired `halfkick_plugin` is replaced by the production option,
       forced on by the plugin hooks in `runner.py`).
