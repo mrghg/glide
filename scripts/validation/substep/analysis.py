@@ -47,6 +47,8 @@ HALFKICK's subcommands (19 Dec 2026):
   switch's change to the coarse-vs-fine error, member-paired.
 - ``interface RECORD_DIR [--counts 8 16 32]``: decision 0028's open interface harness,
   production against ``drift_displacement: half``, with the criterion stated before the runs.
+- ``gate-values JSONL [JSONL ...]``: the near-surface and sigma-floor gate values by count,
+  option and seed (``runner.py gate-values`` records), with the option's loop counts.
 - closed columns, transients and reciprocity use ``wm``, ``analyse`` and ``steady-recip``.
 
 Old commands (A5A-SUB, 18-19 Dec 2026, run from ``scripts/validation/substep/``) and their
@@ -1071,6 +1073,43 @@ def cmd_realmet_switch(argv: list[str]) -> int:
     return 0
 
 
+def cmd_gate_values(argv: list[str]) -> int:
+    """HALFKICK item 2: the values the near-surface and sigma-floor gates assert on.
+
+    ``gate-values JSONL [JSONL ...]`` (``runner.py gate-values`` records): per gate, regime,
+    count and option, each seed's value, the seed mean ± SE, and the tolerance or band; the
+    number of sub-step loops run with the option (must be > 0 exactly when the option is on)."""
+
+    rows = defaultdict(list)
+    for p in argv:
+        for r in map(json.loads, Path(p).read_text().splitlines()):
+            rows[r["gate"], r["regime"], r["n_sub"], r["option"]].append(r)
+    print(
+        "| gate | regime | n | option | value(s) per seed | mean ± SE | limit | loops with option |"
+    )
+    print("|---|---|---|---|---|---|---|---|")
+    bad = 0
+    for k in sorted(rows, key=lambda k: (k[0], k[1], -k[2], k[3])):
+        rs = sorted(rows[k], key=lambda r: r["seed"])
+        if k[0] == "near_surface":
+            keys, limit = ("lowest_5pc", "lowest_40m"), f"|x − 1| < {rs[0]['tolerance']}"
+        else:
+            keys, limit = ("ratio",), f"{rs[0]['band'][0]}–{rs[0]['band'][1]}"
+        vals = " ; ".join("/".join(f"{r[q]:.3f}" for q in keys) for r in rs)
+        ms = []
+        for q in keys:
+            x = np.array([r[q] for r in rs])
+            se = x.std(ddof=1) / math.sqrt(x.size) if x.size > 1 else float("nan")
+            ms.append(f"{x.mean():.3f} ± {se:.3f}")
+        loops = [r["loops_with_option"] for r in rs]
+        if (k[3] == "on") != all(v > 0 for v in loops) or (k[3] == "off" and any(loops)):
+            bad += 1
+        print(f"| {k[0]} | {k[1]} | {k[2]} | {k[3]} | {vals} | {' / '.join(ms)} | {limit} | "
+              f"{min(loops)}–{max(loops)} |")  # fmt: skip
+    print(f"\nrows whose option count disagrees with the option: {bad}")
+    return 0
+
+
 def cmd_interface(argv: list[str]) -> int:
     """HALFKICK item 2: decision 0028's open interface harness, production against the option.
 
@@ -1137,6 +1176,7 @@ def main(argv=None) -> int:
         "realmet": cmd_realmet,
         "realmet-switch": cmd_realmet_switch,
         "interface": cmd_interface,
+        "gate-values": cmd_gate_values,
     }
     argv = list(sys.argv[1:] if argv is None else argv)
     if not argv or argv[0] in ("-h", "--help"):
