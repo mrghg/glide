@@ -39,6 +39,16 @@ Subcommands
   weighted residence per metre by layer over the column mean (1 = well mixed), and the
   paired difference from the reference count.
 
+HALFKICK's subcommands (19 Dec 2026):
+- ``realmet RECORD_DIR TAG [TAG ...] [--counts 8 16 32 64] [--ref 128] [--json PATH]``: real
+  meteorology, each count against the reference, member-paired (jackknife), the TAC 185 m minus
+  10 m difference, wall times, and the tolerance each count would meet (max |e| + 2 SE).
+- ``realmet-switch RECORD_DIR TAG SWITCH_TAG [--coarse 32] [--ref 128]``: a diagnostic
+  switch's change to the coarse-vs-fine error, member-paired.
+- ``interface RECORD_DIR [--counts 8 16 32]``: decision 0028's open interface harness,
+  production against ``drift_displacement: half``, with the criterion stated before the runs.
+- closed columns, transients and reciprocity use ``wm``, ``analyse`` and ``steady-recip``.
+
 Old commands (A5A-SUB, 18-19 Dec 2026, run from ``scripts/validation/substep/``) and their
 replacements; arguments, defaults and output are unchanged:
 - ``python analyse.py DIR PDIR --prefix night_b --ref 256 --forward night_f --boot 200
@@ -895,6 +905,222 @@ def cmd_wm(argv: list[str]) -> int:
 
 
 # ---------------------------------------------------------------------------
+# HALFKICK (19 Dec 2026)
+# ---------------------------------------------------------------------------
+
+REALMET_NAME = "realmet_L40_dt060_n{n:03d}_p20000x16_h12_cuda_s42_{tag}.json"
+
+
+def jackknife(fn, n: int) -> tuple[float, float]:
+    """Value of ``fn(all members)`` and its jackknife SE over the ``n`` members."""
+
+    full = fn(np.ones(n, dtype=bool))
+    loo = []
+    for i in range(n):
+        sel = np.ones(n, dtype=bool)
+        sel[i] = False
+        loo.append(fn(sel))
+    loo = np.asarray(loo)
+    return float(full), float(math.sqrt((n - 1) / n * ((loo - loo.mean()) ** 2).sum()))
+
+
+def realmet_case(rec_dir: Path, tag: str, counts: list[int], ref: int) -> dict | None:
+    """Per site, e(n) = mean F(n) / mean F(ref) − 1 (0-40 m footprint) paired by member, and
+    e_TAC185 − e_TAC10; wall seconds per run."""
+
+    p_ref = rec_dir / REALMET_NAME.format(n=ref, tag=tag)
+    if not p_ref.exists():
+        return None
+    r_ref, f_ref = load_realmet(p_ref)
+    out = {"tag": tag, "wall": {ref: r_ref.get("wall_seconds")}, "sites": defaultdict(dict),
+           "diff": {}}  # fmt: skip
+    for n in counts:
+        p = rec_dir / REALMET_NAME.format(n=n, tag=tag)
+        if not p.exists():
+            continue
+        r, f = load_realmet(p)
+        if r["observables"]["names"] != r_ref["observables"]["names"]:
+            raise SystemExit(f"{p}: members differ from the reference")
+        out["wall"][n] = r.get("wall_seconds")
+        for s in sorted(f_ref):
+            m = f_ref[s].size
+            out["sites"][s][n] = jackknife(
+                lambda sel, s=s, f=f: f[s][sel].mean() / f_ref[s][sel].mean() - 1, m
+            )
+        if "TAC185" in f and "TAC10" in f:
+            m = f_ref["TAC185"].size
+            out["diff"][n] = jackknife(
+                lambda sel, f=f: (
+                    (f["TAC185"][sel].mean() / f_ref["TAC185"][sel].mean())
+                    - (f["TAC10"][sel].mean() / f_ref["TAC10"][sel].mean())
+                ),
+                m,
+            )
+    return out
+
+
+def pct(v: tuple[float, float]) -> str:
+    return f"{100 * v[0]:+.2f}% ± {100 * v[1]:.2f}%"
+
+
+def cmd_realmet(argv: list[str]) -> int:
+    """HALFKICK item 4: real meteorology, each count against a fine reference, paired by member.
+
+    ``realmet RECORD_DIR TAG [TAG ...] [--counts 8 16 32 64] [--ref 128] [--json PATH]``. TAG
+    is the run's tag (``night20240117hk``, ``day20240127h12hk``). Per case and site: the 0-40 m
+    footprint at each count against the reference, member-paired, jackknife SE over the 16
+    members; the TAC 185 m minus TAC 10 m difference (same members); the wall time of each run
+    (the counts of one hold ran together on the GPU, so walls are not isolated timings). Then,
+    per count, the tolerance each count would meet: the largest |e| + 2 SE over the cases (all
+    sites, and TAC only), and the inverse-variance pooled e per site over the cases."""
+
+    ap = argparse.ArgumentParser(prog="analysis.py realmet")
+    ap.add_argument("rec_dir", type=Path)
+    ap.add_argument("tags", nargs="+")
+    ap.add_argument("--counts", type=int, nargs="+", default=[8, 16, 32, 64])
+    ap.add_argument("--ref", type=int, default=128)
+    ap.add_argument("--json", type=Path)
+    a = ap.parse_args(argv)
+    cases = [c for t in a.tags if (c := realmet_case(a.rec_dir, t, a.counts, a.ref))]
+    head = " | ".join(f"{n} vs {a.ref}" for n in a.counts)
+    print(f"| case | site | {head} |")
+    print("|---|---|" + "---|" * len(a.counts))
+    for c in cases:
+        for s, d in c["sites"].items():
+            cells = " | ".join(pct(d[n]) if n in d else "—" for n in a.counts)
+            print(f"| {c['tag']} | {s} | {cells} |")
+        if c["diff"]:
+            cells = " | ".join(pct(c["diff"][n]) if n in c["diff"] else "—" for n in a.counts)
+            print(f"| {c['tag']} | TAC185 − TAC10 | {cells} |")
+    print()
+    print("| case | " + " | ".join(f"wall n={n} (s)" for n in [*a.counts, a.ref]) + " |")
+    print("|---|" + "---|" * (len(a.counts) + 1))
+    for c in cases:
+        w = c["wall"]
+        cells = " | ".join(f"{w[n]:.0f}" if w.get(n) else "—" for n in [*a.counts, a.ref])
+        print(f"| {c['tag']} | {cells} |")
+    print()
+    print("| count | max |e| + 2 SE, all sites | max |e| + 2 SE, TAC | pooled e per site |")
+    print("|---|---|---|---|")
+    summary = {}
+    for n in a.counts:
+        allv = [(s, d[n]) for c in cases for s, d in c["sites"].items() if n in d]
+        if not allv:
+            continue
+        b_all = max(abs(v[0]) + 2 * v[1] for _, v in allv)
+        tac = [v for s, v in allv if s.startswith("TAC")]
+        b_tac = max(abs(v[0]) + 2 * v[1] for v in tac) if tac else float("nan")
+        pooled = {}
+        for s in sorted({s for s, _ in allv}):
+            vs = [v for ss, v in allv if ss == s and v[1] > 0]
+            w = np.array([1 / v[1] ** 2 for v in vs])
+            e = np.array([v[0] for v in vs])
+            pooled[s] = (float((w * e).sum() / w.sum()), float(1 / math.sqrt(w.sum())))
+        summary[n] = {"bound_all": b_all, "bound_tac": b_tac, "pooled": pooled}
+        cells = "; ".join(f"{s} {pct(v)}" for s, v in pooled.items())
+        print(f"| {n} | {100 * b_all:.2f}% | {100 * b_tac:.2f}% | {cells} |")
+    diffs = [c["diff"][n] for c in cases for n in [32] if n in c["diff"]]
+    if diffs:
+        w = np.array([1 / v[1] ** 2 for v in diffs])
+        e = np.array([v[0] for v in diffs])
+        pe, pse = float((w * e).sum() / w.sum()), float(1 / math.sqrt(w.sum()))
+        print(f"\nTAC185 − TAC10 at 32, pooled over {len(diffs)} cases: {pct((pe, pse))}")
+    if a.json:
+        a.json.write_text(json.dumps({"cases": [dict(c, sites=dict(c["sites"])) for c in cases],
+                                      "summary": summary}, indent=1, default=str))  # fmt: skip
+    return 0
+
+
+def cmd_realmet_switch(argv: list[str]) -> int:
+    """HALFKICK item 3: a diagnostic switch's effect on the coarse-vs-fine error, paired by member.
+
+    ``realmet-switch RECORD_DIR TAG SWITCH_TAG [--coarse 32] [--ref 128]``: e = F(coarse) /
+    F(ref) − 1 per site for TAG and for SWITCH_TAG (same seed and members), and the change
+    e_switch − e (jackknife over members)."""
+
+    ap = argparse.ArgumentParser(prog="analysis.py realmet-switch")
+    ap.add_argument("rec_dir", type=Path)
+    ap.add_argument("tag")
+    ap.add_argument("switch_tag")
+    ap.add_argument("--coarse", type=int, default=32)
+    ap.add_argument("--ref", type=int, default=128)
+    a = ap.parse_args(argv)
+    f = {}
+    for t in (a.tag, a.switch_tag):
+        for n in (a.coarse, a.ref):
+            r, f[t, n] = load_realmet(a.rec_dir / REALMET_NAME.format(n=n, tag=t))
+    print(f"| site | {a.tag} {a.coarse} vs {a.ref} | {a.switch_tag} | change | "
+          f"switch / base at {a.ref} − 1 |")  # fmt: skip
+    print("|---|---|---|---|---|")
+    for s in sorted(f[a.tag, a.ref]):
+        m = f[a.tag, a.ref][s].size
+
+        def e(t, sel, s=s):
+            return f[t, a.coarse][s][sel].mean() / f[t, a.ref][s][sel].mean() - 1
+
+        base = jackknife(lambda sel: e(a.tag, sel), m)
+        sw = jackknife(lambda sel: e(a.switch_tag, sel), m)
+        ch = jackknife(lambda sel: e(a.switch_tag, sel) - e(a.tag, sel), m)
+        lvl = jackknife(
+            lambda sel, s=s: (
+                f[a.switch_tag, a.ref][s][sel].mean() / f[a.tag, a.ref][s][sel].mean() - 1
+            ),
+            m,
+        )
+        print(f"| {s} | {pct(base)} | {pct(sw)} | {pct(ch)} | {pct(lvl)} |")
+    return 0
+
+
+def cmd_interface(argv: list[str]) -> int:
+    """HALFKICK item 2: decision 0028's open interface harness, production against the option.
+
+    ``interface RECORD_DIR [--counts 8 16 32] [--seeds-min 5]``: reads
+    ``open2h_<regime>_<prod|half>_n<count>.jsonl`` (``scripts/validation/wm_near_surface/
+    interface_study.py``); per band the seed mean ± SE of each variant and the same-seed paired
+    difference; the pre-stated criterion at 16 and 32 (every band h−200…h−50, h−50…h, h…h+50,
+    h+50…h+200 within ±0.05 of 1, and |half − 1| − |prod − 1| ≤ 2 SE of the paired difference)."""
+
+    ap = argparse.ArgumentParser(prog="analysis.py interface")
+    ap.add_argument("rec_dir", type=Path)
+    ap.add_argument("--counts", type=int, nargs="+", default=[8, 16, 32])
+    a = ap.parse_args(argv)
+    bands = ["below200", "below50", "above50", "above200", "below10", "above10", "lo5", "z40"]
+
+    def load(p):
+        return {r["seed"]: r["metrics"] for r in map(json.loads, open(p))}
+
+    def msd(x):
+        x = np.asarray(x)
+        return x.mean(), x.std(ddof=1) / math.sqrt(x.size)
+
+    print("| regime | n | band | production | half | half − production (paired) | criterion |")
+    print("|---|---|---|---|---|---|---|")
+    fails = []
+    for reg in ("stable", "neutral", "convective"):
+        for n in a.counts:
+            P = load(a.rec_dir / f"open2h_{reg}_prod_n{n}.jsonl")
+            H = load(a.rec_dir / f"open2h_{reg}_half_n{n}.jsonl")
+            seeds = sorted(set(P) & set(H))
+            for b in bands:
+                p = [P[s][b] for s in seeds]
+                h = [H[s][b] for s in seeds]
+                (mp, sp), (mh, sh) = msd(p), msd(h)
+                md, sd = msd(np.asarray(h) - np.asarray(p))
+                crit = ""
+                if b in bands[:4] and n in (16, 32):
+                    ok1 = abs(mh - 1) <= 0.05
+                    ok2 = abs(mh - 1) - abs(mp - 1) <= 2 * sd
+                    crit = "pass" if ok1 and ok2 else "FAIL (" + ", ".join(
+                        x for x, ok in (("band", ok1), ("worse", ok2)) if not ok) + ")"  # fmt: skip
+                    if not (ok1 and ok2):
+                        fails.append(f"{reg} n={n} {b}")
+                print(f"| {reg} | {n} | {b} | {mp:.3f} ± {sp:.3f} | {mh:.3f} ± {sh:.3f} | "
+                      f"{md:+.3f} ± {sd:.3f} | {crit} |")  # fmt: skip
+    print(f"\nseeds per cell {len(seeds)}; criterion failures: {fails or 'none'}")
+    return 0
+
+
+# ---------------------------------------------------------------------------
 
 
 def main(argv=None) -> int:
@@ -908,6 +1134,9 @@ def main(argv=None) -> int:
         "steady-recip": cmd_steady_recip,
         "switches": cmd_switches,
         "wm": cmd_wm,
+        "realmet": cmd_realmet,
+        "realmet-switch": cmd_realmet_switch,
+        "interface": cmd_interface,
     }
     argv = list(sys.argv[1:] if argv is None else argv)
     if not argv or argv[0] in ("-h", "--help"):

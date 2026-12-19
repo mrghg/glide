@@ -82,6 +82,20 @@
   where the configuration is identical. Refuted if the ratio at 128 departs from 1 by more than
   3 SE; also reported: the forward run's 32-vs-128 move (A5A-SUB +3.1% ± 2%).
 
+## Results (measured unless marked)
+
+- **Interface test: FAILS as pre-stated (2 of 24 tested entries)** (`outputs/agents/HALFKICK/
+  interface/table.md`, 5 seeds x 20,000, paired by seed). Every band is within ±0.05 of 1 with the
+  option (worst 1.029, neutral h+50…h+200, the same in production: 1.030). The second clause
+  fails at n = 16 in two bands where production happens to sit at 1: stable h…h+50 production
+  1.002 ± 0.013, option 1.011 ± 0.013, paired +0.009 ± 0.002; neutral h−50…h 1.000 ± 0.015 against
+  1.013 ± 0.013, paired +0.013 ± 0.003. The option's paired shift there falls with the sub-step
+  (stable h…h+50: +0.019, +0.009, +0.003 at 8, 16, 32): a first-order change at h, as derived
+  (the crossing moves by O(AΔ²)); its absolute error is not resolved by 5 seeds (seed SE 0.013).
+  Elsewhere the option removes production's stable deficit below h (h−50…h at 16: 0.975 → 0.998;
+  at 8: 0.967 → 1.008). STOP RULE applied: no physics change follows (none was planned); the
+  failure is reported as found.
+
 ## Not done / incidents / regenerate
 
 (filled in as the work proceeds)
