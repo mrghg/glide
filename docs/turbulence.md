@@ -588,10 +588,26 @@ shipped grid when $\sigma_m$ is large and the plume narrow. The real-meteorology
 numbers rest on two dates and one seed per date and grid (five members of one
 run, whose standard errors have 4 degrees of freedom; members of one GPU run
 were checked to be independent samples by the independent review, see
-VALIDATION.md).
-Production starts the meander at zero. The tables are in
-[VALIDATION.md §3](VALIDATION.md#how-the-meander-velocities-start--test_reciprocity_meanderpy);
-the options are in `dev/agent/progress/MEANDER.md`.
+VALIDATION.md). The tables are in
+[VALIDATION.md §3](VALIDATION.md#how-the-meander-velocities-start--test_reciprocity_meanderpy).
+
+**The option `stationary_start` (task MEANDERFIX, 19 Dec 2026; proposed
+[decision 0040](../dev/decisions/0040-stationary-meander-start.md)).**
+`turbulence.meander.stationary_start: true` starts each released particle's
+meander velocities from $N(0, \sigma_m^2)$; the default, false, keeps the zero
+start and every output unchanged. It follows decision 0037's conventions.
+`initialize_state` stores standard normals $\xi$ in $u_m, v_m$ and marks the
+particle unstarted; the particle's first active step, which starts at its
+release node (decision 0036), replaces $\xi$ by $\xi \sigma_m$ with the
+$\sigma_m$ that step interpolates for its own meander update (at the advected
+position), before the update, and clears the mark. The $\xi$ come from a stream
+of their own, numpy PCG64 seeded by `SeedSequence(run seed, spawn_key=(101,
+batch))`, Box–Muller from the raw outputs: no draw is taken from torch's default
+generators (the turbulent start and the step noise), the stream shares no state
+with the release-time generators, and a run with the option on and the same
+seed's run with it off share every other draw. It works on both execution paths
+(on the compiled one the mark is one more input of the captured step) and in the
+scheme's forward mode. MEANDERFIX_RESULTS
 
 Meander is **off by default** in code so existing baselines stay bit-identical,
 and **on** in every shipped example config.
