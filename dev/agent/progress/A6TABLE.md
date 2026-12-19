@@ -1,6 +1,6 @@
 # A6TABLE — the reciprocity tables at current physics, with and without the half kick
 
-- status: IN PROGRESS. A study: no change to `src/`, to any test, tolerance, expected value or marker. A6 stays open.
+- status: DONE (draft PR #109), review findings applied 19 Dec 23:15-00:30 UTC. A study: no change to `src/`, to any test, tolerance, expected value or marker. A6 stays open.
 - model: claude-opus-5-5   branch: agent/A6TABLE (from origin/main 4f1cfc9)
 - started: 2026-12-19 19:43 UTC   **deadline (final report): 2026-12-20 00:43 UTC**; draft PR by 21:13 UTC
 - limits: 24 CPU threads (6 lanes x 4), 30 GB, CPU only (no GPU used). Records: outputs/agents/A6TABLE/ (main checkout); detached checkouts under /scratch/u6za/chxmr.u6za/A6TABLE/co_<sha>.
@@ -94,13 +94,13 @@ Refuted if they stay as at 60 s (within noise), since the sub-step length is unc
 - Bisect of convective above h (0.938 -> 0.894): no resolved shift. dfc4dae at 16, 6 seeds, 0.958 +- 0.024;
   main at 16, 0.951 +- 0.030; main at 32, 8 seeds, 0.950 +- 0.028. Seed 0 changed with the sub-step count
   (16 -> 32, 30 Nov) and 50c97d7 = main at both counts. The intermediate commits were not run (not needed).
-- Exact null (`--null fwd|bwd`, seeds 0-4 of 5 cases): agreement 0.93-0.96, 2 of 40 fail (cells). Derived:
+- Exact null (`--null fwd|bwd`, seeds 0-3 of 5 cases): agreement 0.93-0.96, 2 of 40 fail (cells). Derived:
   independent-cell fail probability 0.003-0.05 by cell count; about 5-10% per run with the sum. Production
   on vs null (Welch, 8 v 8): convective surface -0.050 (p 0.007), stable surface -0.029 (p 0.11), the rest
   within noise. So 7 of 40 is chance for above/below h, not for the surface receptors.
 - Along-wind pattern (`--by-column`): b/f +2% near receptor, -3% (conv) / -13% (stable) far upwind; nulls
-  flat. Hypothesis (outer-step error, first order) tested at dt 30: near excess unchanged, far deficit down
-  about a quarter -> refuted as the main cause. Cause open.
+  flat. Hypothesis (outer-step error, first order) tested at dt 30. I read it from columns pooled over rows
+  and called it refuted; that was wrong (see the review section below).
 - Moving h, seeds 0-2: all 12 moving runs pass off and on; surface sum excess off +0.68% -> on -0.04%, paired
   -0.72% +- 0.13%; controls 1 fail off, 2 on (cells, chance-sized).
 - h end-vs-start asymmetry: zero in every case run (derived: h horizontally uniform; same time weight).
@@ -121,3 +121,31 @@ $O/moving_halfkick`.
   exceeded 24 threads; I killed them and their two new jobs by PID and re-queued.
 - My prediction that the surface cases' agreement would rise with the half kick was wrong (convective).
 - `--table` failed on the 26 Nov records (no `verdict`/`excluded_fraction`); fixed to read them.
+- I refuted the outer-step hypothesis from row-pooled columns and did not look at the agreement at 30 s,
+  which rose at every seed. My first final report was dated 20 Dec; it was 19 Dec.
+
+## Review of PR #109 (outputs/agents/A6TABLE/review/REVIEW.md), checked and applied
+
+1 (blocking, along-wind cause). Checked: the step order is advect-then-turbulence in both directions in
+  the test's `run_particles` and in production, dynamic path (`main._advect_active_particles`, then
+  `HannaScheme.step`) and static path (`_step_core`, RK2 first) (read); the displacement difference
+  dt*[u(z_S) - u(z_R)] follows (derived). The reviewer's VA numbers recompute from `va_compare.json`
+  (+0.049 +- 0.006, +0.032 +- 0.008; its test-order agreements equal my records). The 30 s agreement rise
+  (+0.023 +- 0.006, +0.019 +- 0.006) and the row groups recompute from my records with my driver
+  (`--by-column` row groups, `tables_columns_rows.md`). Own check: `run_cases.py --forward-order va` runs
+  the full procedure (its own forward selection and bootstrap) with the forward order reversed; option on
+  conv surface 5 seeds +0.049 +- 0.005, stable 5 seeds +0.028 +- 0.009, off seed 0 +0.048 and +0.009; sums
+  unchanged (`tables_va.md`, `va_paired.out`). Agreed; §3 and STATUS rewritten.
+2 (null sum fail). Agreed: `null_bwd_convective_surface` seed 0 fails the sum; text corrected.
+3 (nominal p). Agreed and recomputed (`--versus-null`, `tables_versus_null_{off,on}.md`): pooled,
+  fwd-only, bwd-only, Holm over 10 (by hand from the two tables: 0.013, about 0.06), t against the
+  reviewer's perfect-model level; the nulls ran with the option off.
+4 (bisect wording). Agreed: "no change resolved, to about +-0.03 (paired -0.006 +- 0.013)".
+5 (PR #75 details). Restored in the dated note (backward-selected agreement, rows 7-8, row above h, row 5).
+6 (30 s agreement). Reported (part of 1).
+7 (provenance). Agreed: off seeds 6-7 and stable above h 3-5 ran at e14c6f2 (4f1cfc9 + #105, option off).
+8-12 (minor). Sentence fixed; moving-h +-0.39% labelled noise-based (seed s.e. 0.27%); `run_moving_h.py
+  --rows` with `--scheme-option` now errors; `--versus-null` added; null seeds 0-3. The below-h
+  opposite-sign contrast reproduces (-0.008 +- 0.003 off, 0 of 6 positive) but the forward null shows the
+  same (-0.008 +- 0.006), so I report it as not resolved from chance: a qualification, not a disagreement.
+13 (pathwise identity without wind). Noted in §3; for the human.

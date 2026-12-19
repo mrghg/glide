@@ -239,8 +239,14 @@ Measured on 19 Dec 2026 at the default 32 sub-steps, CPU, through the test's
 own procedure (`scripts/validation/reciprocity/run_cases.py`; records in
 `outputs/agents/A6TABLE/`, not in git; regenerate the tables with
 `run_cases.py --table` and `--paired` on those directories and the review's
-`.jsonl` files, `--jsonl-substeps 32`). **Off** is main at **4f1cfc9** (the
-default, `turbulence.drift_displacement: full`). **On** is
+`.jsonl` files, `--jsonl-substeps 32`). **Off** is the default,
+`turbulence.drift_displacement: full`: seeds 0–3 (and the bisect, the nulls and
+the 30 s runs) ran at main **4f1cfc9**; seeds 6–7 of every case and stable above
+$h$ seeds 3–5 ran at this branch after its merge of main (e14c6f2, that is
+4f1cfc9 plus #105 with the option off), which #105's golden comparison shows to
+be bit-identical with the option off, and which the review of this PR found
+bit-identical to 4f1cfc9 for the surface cases' seeds 0–1 (not shown for these
+seeds themselves). **On** is
 `drift_displacement: half` (decision 0042, proposed; merged off by default in
 #105 as e14c6f2): measured at `agent/HALFKICK` **910d4ce** while the option
 was under review (provisional then), and seed 0 of the two convective cases
@@ -253,7 +259,7 @@ case off at 4f1cfc9, and with the option on seeds 0, 1 and 4 of the convective
 cases and 1, 2 and 4 of the stable ones: in all 46 duplicated runs every
 printed field (selected and tested cells, agreement, sum and its range,
 verdict) equals the review's record (`tables_{off,on}.verify`), so the
-option-off runs at 910d4ce are main's. Seeds 6–7, stable
+option-off runs at 910d4ce are 4f1cfc9's. Seeds 6–7, stable
 above $h$ 3–5, the companions and the null calibration are this task's.
 
 | Case (receptor row) | Option | Seeds | Selected bwd / fwd | Tested | Agree, mean ± sd (range) | Sum ratio, mean ± sd (range) | Sum range (95%) | Fails: sum / cells / verdict |
@@ -291,18 +297,26 @@ Agreement and verdict by seed (0–7; "f" a fail, "·" a pass; seed 0 is the slo
   16 of 40 runs: the convective surface sum is +0.7% high, the stable
   surface sum 1.2% low and the stable just below $h$ sum +0.7% high, every seed
   on the same side (means over seeds in the table; the per-run 95% range is
-  ±0.6–1.1%). On, it misses in 1 of 40 (stable above $h$, seed 6, 1.0096 against +0.009, the seed whose forward run fails it off too). Paired by seed (same random
-  numbers), the change in the sum ratio is −0.0071 ± 0.0001 at the convective surface, +0.0114 ± 0.0003 at the stable surface, −0.0051 ± 0.0003 just below the stable $h$, and −0.0016 ± 0.0005 and −0.0006 ± 0.0004 for the two receptors above $h$ (mean ± s.e. of 8 pairs; `tables_paired.md`), as the sub-step's
-  first-order error predicts in sign and size (the prediction was written
+  ±0.6–1.1%). On, it misses in 1 of 40 (stable above $h$, seed 6, 1.0096
+  against +0.009, the seed whose forward run fails it off too). Paired by seed
+  (same random numbers), the change in the sum ratio is −0.0071 ± 0.0001 at the
+  convective surface, +0.0114 ± 0.0003 at the stable surface, −0.0051 ± 0.0003
+  just below the stable $h$, and −0.0016 ± 0.0005 and −0.0006 ± 0.0004 for the
+  two receptors above $h$ (mean ± s.e. of 8 pairs; `tables_paired.md`), as the
+  sub-step's first-order error predicts in sign and size (the prediction was written
   before the runs, `dev/agent/progress/A6TABLE.md`: −0.005 to −0.010, +0.008 to
   +0.012, −0.003 to −0.007, and under 0.005 for the two above $h$ receptors).
   At half the outer step (30 s, 16 sub-steps of the same 1.875 s) the surface
   sums are unchanged (convective 1.0069, stable 0.9894, 3 seeds), so this error
   is set by the sub-step, not the outer step.
 - **The agreement fraction does not improve where the prediction said it
-  would.** Paired by seed, it changes by +0.004 ± 0.010 at the convective surface, +0.017 ± 0.009 at the stable surface, +0.021 ± 0.009 just below the stable $h$, −0.021 ± 0.017 and +0.023 ± 0.017 above $h$ (8 pairs): a gain of about 0.02 in the two stable boundary-layer cases (2.3 s.e. below $h$, 1.8 at the surface), none at the convective surface, where the prediction expected one: within its
-  scatter in every case, including the two surface cases. The cells that fail
-  are not the ones the sum error moves (below).
+  would.** Paired by seed, it changes by +0.004 ± 0.010 at the convective
+  surface, +0.017 ± 0.009 at the stable surface, +0.021 ± 0.009 just below the
+  stable $h$, and −0.021 ± 0.017 and +0.023 ± 0.017 above $h$ (8 pairs): a gain of
+  about 0.02 in the two stable boundary-layer cases (2.3 s.e. below $h$, 1.8 at
+  the surface) and none at the convective surface, where the prediction
+  expected one; every change is under 2.5 s.e. The cells that fail are mostly
+  not the ones the sum error moves (below).
 - **The agreement fraction scatters by 0.02–0.05 from seed to seed** (sd
   0.014–0.080 per case). A difference of 0.01 is 1.1–1.6 cells of 64–161; one
   run's fraction has a standard deviation of about 0.03, the difference of two
@@ -323,7 +337,7 @@ exact null through the same selection, bootstrap and verdict
 against itself, a second forward map with its own seeds, or a second backward
 map. Measured (`outputs/agents/A6TABLE/null/`, `tables_null.md`):
 
-| Case | Null forward, mean ± sd (range) | Null backward, mean ± sd (range) | Production off, mean ± s.e. | Production on, mean ± s.e. | On minus null (Welch $p$) |
+| Case | Null forward, mean ± sd (range) | Null backward, mean ± sd (range) | Production off, mean ± s.e. | Production on, mean ± s.e. | On minus null (nominal Welch $p$) |
 | --- | --- | --- | --- | --- | --- |
 | convective, 0–150 m | 0.951 ± 0.017 (0.931–0.972) | 0.946 ± 0.045 (0.882–0.986) | 0.894 ± 0.005 | 0.898 ± 0.012 | −0.050 (0.007) |
 | convective, $h$ to $h$ + 150 m | 0.957 ± 0.033 (0.914–0.994) | 0.933 ± 0.032 (0.906–0.969) | 0.950 ± 0.010 | 0.929 ± 0.015 | −0.016 (0.42) |
@@ -331,22 +345,38 @@ map. Measured (`outputs/agents/A6TABLE/null/`, `tables_null.md`):
 | stable, $h$ − 40 m to $h$ | 0.926 ± 0.017 (0.908–0.943) | 0.927 ± 0.051 (0.864–0.986) | 0.915 ± 0.009 | 0.936 ± 0.010 | +0.009 (0.57) |
 | stable, $h$ to $h$ + 40 m | 0.963 ± 0.018 (0.941–0.985) | 0.933 ± 0.019 (0.912–0.953) | 0.924 ± 0.028 | 0.947 ± 0.015 | −0.001 (0.95) |
 
-So under an exact null the mean agreement is 0.93–0.96 and 2 of 40 runs fail
-the cell rule (both backward-against-backward, 0.882 and 0.864); none fails the
-sum rule (the backward null's sum range is degenerate, since the backward
-sums are nearly conserved, and is not counted). That is a chance rate of about
-5% per run (2 of 40; with 40 runs, 95% interval 0.6–17%). With the half kick
-7 of 40 runs fail the cell rule. Against 2 of 40 that is not resolved
-by the counts alone (Fisher $p$ = 0.15; off, 16 of 40 is, $p$ = 0.0003), but the
-agreement fractions resolve it by case (the table, null forward and backward
-pooled, 8 runs each side): the two receptors above $h$ and the one just below a
-stable $h$ agree as often as the exact null, so their failures are chance (the
-gate's at seed 0 among them); the convective surface receptor agrees 0.05 less
-than the null with the option off and on ($p$ = 0.001 and 0.007), and the stable
-surface receptor 0.03–0.05 less ($p$ = 0.007 off, 0.11 on). So "6 of 27 is
-about the chance rate" (the review's reading, from the moving $h$ docstring's
-10–14%) holds for the above $h$ and below $h$ cases and not for the two surface
-receptors, whose cell failures are partly systematic.
+The nulls ran with the option off (main 4f1cfc9); their noise structure does
+not depend on the option to first order (argued). Under an exact null the mean
+agreement is 0.93–0.96; 2 of 40 runs fail the cell rule (both
+backward-against-backward, 0.882 and 0.864) and 1 of 20 backward nulls fails the
+sum rule (convective surface, seed 0; the backward null's sum range is narrow,
+±0.0003, because the backward sums are nearly conserved, but the review's
+double bootstrap puts that test's chance failure rate at 5.5–6%, so 1 of 20 is
+chance-sized, not an artefact). That is a chance rate of about 5% per run by
+the cell rule (2 of 40; 95% interval 0.6–17%). With the half kick 7 of 40 runs
+fail the cell rule. Against 2 of 40 that is not resolved by the counts alone
+(Fisher $p$ = 0.15; off, 16 of 40 is, $p$ = 0.0003). By case, against the null
+forward and backward pooled (8 runs each side; `run_cases.py --versus-null`,
+`tables_versus_null_{off,on}.md`): the two receptors above $h$ and the one just
+below a stable $h$ agree as often as the exact null, so their failures are
+chance (the gate's at seed 0 among them). The convective surface receptor
+agrees 0.05 less than the null, off and on (nominal Welch $p$ = 0.001 and
+0.007), and the stable surface receptor 0.046 and 0.029 less ($p$ = 0.007 and
+0.11). These $p$ are nominal: against the backward null alone they are 0.10 and
+0.12 (convective) and 0.05 and 0.42 (stable), against the forward null alone
+0.002, 0.004, 0.001 and 0.023, and Holm-adjusted over the 10 comparisons
+(5 cases, off and on) the convective surface stays at 0.013 off and becomes
+about 0.06 on, the stable surface about 0.06 off. The review's double
+bootstrap (its `dboot_*.json`; one seed per case, the run's own particles taken
+as the truth) gives the agreement a perfect reciprocal model scores in this
+test's design: 0.944 (convective surface) and 0.943 (stable surface), within
+0.000–0.008 of the two null designs. Against it, with the option on, the
+convective surface receptor is 0.046 below (t = 3.9 over 8 seeds) and the stable
+one 0.029 below (t = 2.0). So "6 of 27 is about the chance rate" (the review of
+#105's reading, from the moving $h$ docstring's 10–14%) holds for the above $h$
+and below $h$ cases; for the convective surface receptor it does not, and for
+the stable one the agreement alone does not resolve it, but its column pattern
+(below) is systematic.
 
 **What the remaining cell failures have in common.** Pooled over seeds, the
 outside cells of the two surface receptors are not scattered: they lie
@@ -367,24 +397,96 @@ about 0.5% (`run_cases.py --by-column`; ± is the seed-to-seed standard error):
 | | null forward / backward | 1.000 / 1.002 | 0.994 / 1.000 | 0.993 / 1.000 | 0.998 / 0.999 | 0.987 / 1.004 | 0.997 / 1.006 | 1.015 / 1.003 | 1.053 / 1.024 |
 
 The cell criterion fails when that shape pushes enough cells out; the sum
-over the tested cells hides it, because the near and far parts cancel. A
-hypothesis, stated before its test: an along-wind error of the outer step,
-first order in $\Delta t$ (each step advects with the wind at the height before
-the vertical move, which in physical time is the step's start going forward
-and its end going backward, so the scheme is not its own time reverse). Test:
-half the outer step (30 s, 16 sub-steps, the same sub-step), seeds 0–2.
-Prediction: the near-receptor excess and the far-upwind deficit roughly halve;
-refuted if they stay. Result (measured, `outputs/agents/A6TABLE/dt30/`): they
-do not halve. The near-receptor excess is unchanged within noise (convective
-k = 0: +2.1% ± 0.4% at 60 s, +1.8% ± 0.3% at 30 s), so for it the hypothesis
-is refuted; the far-upwind deficit falls by about a quarter (convective k = 12
-−3.0% ± 1.1% to −2.1% ± 0.5%; stable k = 11 −7.8% ± 0.6% to −5.9% ± 1.1%,
-k = 12 −12.9% ± 1.2% to −9.7% ± 1.1%, 1.5–2 s.e.), not by half. The half kick
-reduces the stable far-upwind deficit a little (k = 11 to −4.9% ± 0.6%), the
-convective one not. So the pattern is not mainly an outer-step error, and its
-cause is not identified. The far columns are reached only near the end of the
-2 h, so a test over a longer duration, or with the shear removed, would be
-the next to run (not done).
+over the tested cells hides it, because the near and far parts cancel.
+(The "6 seeds" off rows pool `null/` seeds 0–3 and `main/` seeds 6–7, the
+production runs of two directories, through `--by-column` on one directory of
+links to them.)
+
+**Cause: the outer step's operator splitting is not the time reverse of itself
+between the two directions** (the review of this PR found it; measured there and
+checked here). Each outer step advects with the wind at the particle's height
+*before* the turbulence step, then moves it vertically, in both directions: in
+the test's `run_particles` and in production, on the dynamic path
+(`main._advect_active_particles`, then `HannaScheme.step`) and on the static path
+(`HannaScheme._step_core`, RK2 advection first) (read). For a backward path with
+heights $z_0'$ (receptor) to $z_n'$ (source) the displacement after $n$ steps is
+$-\Delta t \sum_{j=0}^{n-1} u(z_j')$; the forward run of the mirrored path also
+advects first, so its displacement is $\Delta t \sum_{j=1}^{n} u(z_j')$. The two
+differ by $\Delta t [u(z_S) - u(z_R)]$ (derived): zero for sources at the
+receptor's height, largest for elevated sources (up to 2.7 m/s × 60 s ≈ 160 m,
+5% of a 3 km column, for a surface receptor and the top boundary-layer rows),
+and not growing with time. A forward plume displaced downwind gives backward
+over forward above 1 where the column profile rises (near the receptor) and
+below 1 on its decaying tail (far upwind), the observed shape (argued). The
+test's pathwise identity is checked with no wind, so it does not cover this.
+
+The review's test (its `dump_and_va.py`, `va_compare.out`; measured there,
+recomputed here from its `va_compare.json`): the test's forward maps rerun with
+each forward outer step reversed (turbulence step, then advection at the new
+height, "VA"), which makes the forward chain the exact reverse of the backward
+one; the same seeds, the same backward map and tested cells (the rerun in the
+test's order equals this task's forward map bit for bit), and scored against
+this task's 95% noise ranges (approximate, since those were bootstrapped with
+the test-order particles). Forward maps only; the option on at 5 seeds per
+case, off at 2:
+
+| Receptor | Option (seeds) | Agreement, test order → VA (paired change) | b/f k = 0–1, k = 10–12 → VA | Sum ratio |
+| --- | --- | --- | --- | --- |
+| convective, 0–150 m | on (0, 1, 4, 6, 7) | 0.886 → 0.935 (+0.049 ± 0.006, 5 of 5 up) | +1.4%, −2.2% → +0.3%, −0.1% | unchanged (< 3 × 10⁻⁵) |
+| | off (0, 1) | 0.892 → 0.927 (+0.035, both up) | +2.3%, −1.9% → +1.2%, +0.2% | unchanged |
+| stable, 0–40 m | on (1, 2, 4, 6, 7) | 0.896 → 0.928 (+0.032 ± 0.008, 5 of 5 up) | +0.5%, −4.1% → +0.1%, −0.8% | unchanged |
+| | off (0, 1) | 0.916 → 0.926 (+0.009, both up) | +0.1%, −6.0% → −0.4%, −2.8% | unchanged |
+
+This task's own check (`run_cases.py --forward-order va`, measured,
+`outputs/agents/A6TABLE/va_{halfkick,main}/`, `tables_va.md`, `va_paired.out`)
+runs the whole procedure with the forward order reversed, including its own
+forward selection and bootstrap ranges (the backward maps equal the
+test-order runs' bit for bit). With the option on, paired by seed with the
+test-order runs: convective surface (seeds 0, 1, 4, 6, 7) 0.886 → 0.935 ±
+0.012, +0.049 ± 0.005, 5 of 5 up (one verdict goes from fail to pass, one
+stays a fail); stable surface (seeds 1, 2, 4, 6, 7) 0.896 → 0.924 ± 0.019,
++0.028 ± 0.009, 5 of 5 up (two stay fails, 0.898 and 0.861); sums change by at
+most 1.2 × 10⁻⁴. Option off, seed 0: convective 0.896 → 0.944 (still a sum
+fail, 1.009), stable 0.916 → 0.925 (sum fail, 0.989). By row group (option on)
+the convective near excess in rows 7–12 falls from +11.2% to +2.1% ± 2.1% and
+the stable far deficit in rows 0–2 falls only from −4.7% to −3.2% ± 0.8%. These
+agree with the review's rescoring.
+
+With the order mirrored and the option on, the convective column pattern is
+flat within noise and the surface agreement reaches the perfect-model level
+within its seed error (0.935 ± 0.011 against 0.944; stable 0.928 ± 0.020
+against 0.943; this task's runs 0.935 ± 0.012 and 0.924 ± 0.019). So this
+splitting asymmetry is the main measured cause of the surface receptors'
+excess cell failures with the option on, not the turbulence scheme; the sums do not change (the shift moves material between
+columns), so the sub-step finding for the sums stands.
+
+This task's 30 s test agrees once split by row (`run_cases.py --by-column`, its
+row groups; measured, seeds 0–2 at 30 s against the 6 seeds at 60 s). The
+pre-stated prediction ("the k = 0–1 excess and the far deficit roughly halve")
+was read from columns pooled over rows, which the low rows dominate, and the
+shift is zero for them: convective rows 0–2 near +0.8% ± 0.3% at 60 s and +1.0%
+± 0.2% at 30 s. In the elevated rows 7–12, where the shift acts, the near excess
+goes from +11.6% ± 2.3% to +7.3% ± 0.9% and the far deficit from −3.1% ± 0.4% to
+−1.9% ± 0.7%, a fall of about 40%. The agreement also rises at 30 s, by seed
+number (the paths are not common): convective surface +0.023 ± 0.006 and stable
+surface +0.019 ± 0.006 (all 3 seeds up), the receptors above $h$ unchanged
+(−0.002 ± 0.006, +0.000 ± 0.009). The earlier reading here, that the pattern is
+"not mainly an outer-step error", was wrong.
+
+What remains unexplained: a far-upwind deficit of about −3% in the stable
+surface receptor's low rows (rows 0–2 at k = 10–12: −3.2% with VA, −4.7% in the
+test's order, option on; it does not shrink at 30 s, −5.1% ± 1.0% and −5.7% ±
+1.0% off), and, with the option off, the convective near excess of about +1% in
+rows 0–2, which the half kick removes. The receptor just below a stable $h$
+shows a small contrast of the opposite sign (near minus far, −0.008 ± 0.003 off,
+6 of 6 seeds negative), but the forward null shows the same (−0.008 ± 0.006), so
+it is not resolved from chance. Not tested: the reversed order in the backward
+direction, the reversed order at 30 s, and receptors other than the two at the
+surface. Which order the model should use, or whether a symmetric (Strang)
+split is wanted, is an open physics question for the human; nothing here is a
+model change (the production run's own along-wind error is about half the
+measured difference, at most about 80 m here, small against 0.25° cells;
+argued).
 
 **The companions** (planted faults; seeds 0–2 off and on, this task):
 
@@ -424,8 +526,9 @@ the next to run (not done).
   slow test of this companion fails off and on, for these reasons. Not changed
   here (the coverage rule and the companion are gates): for the human.
 
-**What moved `convective_above_h` from 0.938 to 0.894.** Nothing that is
-resolved. The 26 Nov value reproduces exactly at dfc4dae, 16 sub-steps, seed 0
+**What moved `convective_above_h` from 0.938 to 0.894.** No change is
+resolved, to about ±0.03 in mean agreement (main minus dfc4dae at 16
+sub-steps, paired by seed 0–5: −0.006 ± 0.013). The 26 Nov value reproduces exactly at dfc4dae, 16 sub-steps, seed 0
 (0.9375, sum 0.99772, 179 / 160 cells). At 16 sub-steps 50c97d7 gives 0.925
 (sum 0.9964), identical to main 4f1cfc9; at 32 both give 0.8938. Over seeds
 0–5 (this task's runs at 16; the review's at 32):
@@ -439,8 +542,10 @@ resolved. The 26 Nov value reproduces exactly at dfc4dae, 16 sub-steps, seed 0
 The three means differ by less than about one standard error of a difference
 (0.016), and the sums agree to 0.001. The step from 0.938 to 0.894 at seed 0 is
 one seed's scatter (one standard deviation of the difference of two runs is
-about 0.045), the change from 16 to 32 sub-steps having redrawn every random
-number. No intermediate commit was bisected: there is no shift to locate.
+about 0.045): the change from 16 to 32 sub-steps redrew every random path, and
+so did the code changes since 26 Nov (seed 0 at 16 sub-steps moved from 0.9375
+to 0.925). A physics change smaller than about 0.03 is not excluded. No
+intermediate commit was bisected: there is no resolved shift to locate.
 
 **The boundary-layer height read at the end of a step going forward and at its
 start going backward** (the 19 Dec asymmetry, of order
@@ -463,7 +568,17 @@ $h$ + 40 m 0.922 / 1.0038, pass but blind to the boundary layer; companions
 0.042, 0.175 (sum 0.242) and 0.844 on 32 cells, all fail. With PR #75 (decision
 0030) in a scratch merge, stable just below $h$ became 0.894 / 1.0131 and the
 other cases changed only in the fifth digit (`outputs/agents/A6/revise/pr75/`).
-Single seeds at another sub-step count: the tables above replace them.
+Agreement over the cells the backward selection alone keeps (the procedure
+before the forward rule), main → PR #75: 0.876 → 0.876, 0.927 → 0.927, 0.776
+→ 0.776, 0.861 → 0.899 and 0.673 → 0.897, in the order above. Near the stable
+top the fix moved the cells the defect touched towards agreement: for the
+receptor above $h$ the boundary-layer rows 7–8 went from backward/forward 1.31
+and 1.69 to 1.03 and 1.43, and for the receptor below $h$ the row above $h$
+from 0.86 to 0.95; 9 of the 15 failing cells of the receptor below $h$ were in
+row 5 (200–240 m; backward/forward 1.10 at both), cause not identified
+(measured then, the two `pr75/stable_*_h.npz`; the full tables are in this
+file at 4f1cfc9). Single seeds at another sub-step count: the tables above
+replace their verdicts.
 
 What the failures were on 26 Nov (16 sub-steps, seed 0; the mechanisms stand,
 the numbers are those of that table, and the tables above supersede the
@@ -1356,7 +1471,8 @@ reproduce.
 
 - The moving receptors pass in all 12 runs, off and on. The surface sum
   excess, pooled over the moving and steady surface runs, is +0.68% ± 0.39%
-  off and −0.04% ± 0.38% on; paired by seed the change is −0.72% ± 0.13%
+  off and −0.04% ± 0.38% on (± the noise-based standard error, each run's 95%
+  half-range / 1.96 / √6; the seed-to-seed standard error is 0.27% and 0.26%); paired by seed the change is −0.72% ± 0.13%
   (moving −0.64% ± 0.23%, steady control −0.79% ± 0.15%; mean ± s.e. of 3
   pairs each), the same removal of the near-surface sub-step error as in the
   steady cases. The entrained sum does not move beyond noise.

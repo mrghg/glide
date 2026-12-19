@@ -97,6 +97,9 @@ def main(argv: list[str] | None = None) -> int:
     if a.expect_src is not None and not lpdm_file.startswith(str(a.expect_src.resolve()) + "/"):
         raise SystemExit(f"lpdm imported from {lpdm_file}, not under {a.expect_src}")
     options = _parse_options(a.scheme_option)
+    if options and a.rows:
+        # row_transfer builds its own HannaScheme, so the option would be ignored.
+        ap.error("--scheme-option is not supported with --rows")
     if options:
         for key, cls in list(mh.VARIANTS.items()):
             mh.VARIANTS[key] = partial(cls, **options)

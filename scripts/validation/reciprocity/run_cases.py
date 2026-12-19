@@ -28,6 +28,19 @@ exact null is flat.
 ``--dt SECONDS`` changes the outer step and keeps the case's 2 h (run names gain
 ``_dt<SECONDS>``).
 
+``--forward-order va`` runs every forward map (and the forward selection) with
+each outer step in the order turbulence step, then advection with the wind at the
+new height, instead of the test's (and production's) advection, then turbulence
+step; the backward runs are unchanged. With the test's order in both directions
+the forward chain is not the time reverse of the backward one: their along-wind
+displacements differ by dt·[u(z_source) − u(z_receptor)]. With ``va`` forward it
+is the exact reverse (run names gain ``_va``). A study of the test's reference,
+not of a model change.
+
+``--versus-null PROD NULL`` sets each case's production agreement against the
+exact nulls (Welch, nominal and Holm-adjusted p; ``--reference`` adds t-values
+against a perfect-model level).
+
 ``--null fwd bwd`` also scores, for each case, the same direction against itself
 (an independent forward map, or an independent backward map) through the same
 selection, bootstrap and verdict: the chance behaviour of the criterion as coded.
@@ -67,7 +80,7 @@ import provenance  # noqa: E402
 
 _RUN_NAME = re.compile(
     r"^(?P<case>.+?)(?:_n(?P<n>\d+))?(?:_s(?P<seed>\d+))?$"
-)  # "_dt30" stays in the case
+)  # "_dt30" and "_va" stay in the case
 
 
 def _save(out: Path, name: str, res: tr.Result, extra: dict) -> None:
@@ -84,6 +97,71 @@ def _save(out: Path, name: str, res: tr.Result, extra: dict) -> None:
                                                     "n_selected_backward",
                                                     "n_selected_forward", "passes")}),
           flush=True)  # fmt: skip
+
+
+def _run_particles_forward_va(
+    scheme, met, z0, *, forward, grid, n_steps, dt, seed, eulerian_start=True,
+    _original=tr.run_particles,
+):  # fmt: skip
+    """``tr.run_particles`` with each forward outer step reordered: the turbulence
+    step, then advection at the new height (``--forward-order va``). Backward runs
+    and everything else (seeds, release, counting) are the test's."""
+    if not forward:
+        return _original(scheme, met, z0, forward=False, grid=grid, n_steps=n_steps,
+                         dt=dt, seed=seed, eulerian_start=eulerian_start)  # fmt: skip
+    from datetime import timedelta
+
+    from lpdm.air_density import ParticleDryAirDensity
+    from lpdm.gpu_engine import GPUEngine
+    from lpdm.main import _advect_active_particles
+
+    torch.manual_seed(seed)
+    engine = GPUEngine(device="cpu", dtype=torch.float32)
+    scheme._forward_in_time = True
+    n = z0.numel()
+    dlon = grid.dx_m / tr.M_PER_DEG_LON
+    particles = torch.zeros(n, 4, dtype=torch.float32)
+    particles[:, 0] = tr.LON0 + torch.rand(n) * dlon
+    particles[:, 1] = tr.LAT0
+    particles[:, 2] = z0
+    particles[:, 3] = 1.0 / n
+    state = scheme.initialize_state(n, device=torch.device("cpu"), dtype=torch.float32)
+    if eulerian_start:
+        sig = tr.eulerian_sigmas(scheme, met, particles[:, :3], engine)
+        state["u_prime"] = sig[:, 0] * torch.randn(n)
+        state["v_prime"] = sig[:, 1] * torch.randn(n)
+        state["w_prime"] = sig[:, 2] * torch.randn(n)
+        state["sigma_last"] = sig.clone()
+    active = torch.ones(n, dtype=torch.bool)
+    advect_met = tr._negated_wind(met)
+    density = ParticleDryAirDensity("cpu")
+    z_edges = torch.as_tensor(grid.z_edges, dtype=torch.float32)
+    contrib = torch.zeros(n * grid.n_rows * grid.n_k, dtype=torch.float64)
+    visited = torch.zeros(n * grid.n_rows * grid.n_k, dtype=torch.bool)
+    pid = torch.arange(n)
+    t_cursor = tr.T0 + timedelta(minutes=30)  # fixed, as in tr.run_particles
+    _, t_alpha, _ = _advect_active_particles(
+        engine, engine.device, particles.clone(), advect_met, t_cursor, dt, torch.float32
+    )
+    for _ in range(n_steps):
+        particles, state = scheme.step(
+            particles=particles, state=state, met_window=met, t_alpha=t_alpha,
+            dt_seconds=dt, active_mask=active, engine=engine,
+        )  # fmt: skip
+        particles, _, _ = _advect_active_particles(
+            engine, engine.device, particles, advect_met, t_cursor, dt, torch.float32
+        )
+        inv_rho = density.inverse_density(particles[:, :3], met, t_alpha, engine)
+        z = particles[:, 2].contiguous()
+        row = torch.bucketize(z, z_edges, right=True) - 1
+        k = torch.floor((particles[:, 0] - tr.LON0) / dlon).to(torch.int64)
+        ok = (row >= 0) & (row < grid.n_rows) & (k >= grid.k_min) & (k <= grid.k_max)
+        flat = (pid[ok] * grid.n_rows + row[ok]) * grid.n_k + (k[ok] - grid.k_min)
+        contrib.index_add_(0, flat, (dt * inv_rho[ok]).to(torch.float64))
+        visited[flat] = True
+    scheme._forward_in_time = False
+    shape = (n, grid.n_rows, grid.n_k)
+    return contrib.view(shape), visited.view(shape)
 
 
 def null_reciprocity(case: tr.Case, kind: str, n_boot: int = 400) -> tr.Result:
@@ -293,6 +371,69 @@ def by_column(dirs: list[Path]) -> None:
         print(f"{name} ({len(maps)} runs, {tot} tested cells)")
         print(f"  by k (outside + −, tested, b/f ± seed s.e.): {out['k']}")
         print(f"  by source row: {out['row']}")
+        # Near (k = 0-1) and far (k = 10-12) columns by source-row group: b/f − 1,
+        # mean ± seed s.e. of the per-run ratios (a pattern in the elevated rows is
+        # hidden in column totals dominated by the low rows).
+        k0 = -int(tr.CASES["convective_surface"].k_min)
+        parts = []
+        for rows, rl in ((slice(0, 3), "0-2"), (slice(3, 7), "3-6"), (slice(7, 13), "7-12")):
+            for ks, kl in (([0, 1], "near"), ([10, 11, 12], "far")):
+                cols = [k + k0 for k in ks]
+                v = []
+                for x in maps:
+                    t = x["tested"][rows][:, cols]
+                    fsum = np.where(t, x["forward"][rows][:, cols], 0.0).sum()
+                    if fsum > 0:
+                        v.append(np.where(t, x["backward"][rows][:, cols], 0.0).sum() / fsum)
+                if len(v) > 1:
+                    v = np.array(v)
+                    parts.append(f"rows {rl} {kl} {v.mean() - 1:+.3f}±{v.std(ddof=1) / np.sqrt(v.size):.3f} (n{v.size})")  # fmt: skip
+        print(f"  by row group (b/f − 1, near k 0-1, far k 10-12): {'; '.join(parts)}")
+
+
+def versus_null(
+    prod: list[Path], null: list[Path], ref: float | None, jsonl_substeps: int | None = None
+) -> None:
+    """Per case: the production runs' agreement (mean ± s.e.) against the exact
+    nulls' (forward and backward pooled, and each alone), Welch's t-test
+    (nominal p, and Holm-adjusted over all the comparisons printed), and, with
+    ``ref``, the t-value against a perfect-model agreement level."""
+    from scipy import stats
+
+    nulls = [r for r in _load(null, None) if r.get("null")]
+    n_null = {r["_n"] for r in nulls}  # compare at the nulls' sub-step count only
+    runs = [r for r in _load(prod, jsonl_substeps) if not r.get("null") and r["_n"] in n_null]
+    rows = []
+    for name in sorted({r["_name"] for r in runs if not r["_name"].startswith("teeth_")}):
+        a = np.array([r["frac_agree"] for r in runs if r["_name"] == name])
+        pools = {}
+        for kind in ("fwd", "bwd"):
+            pools[kind] = np.array([r["frac_agree"] for r in nulls
+                                    if r["null"] == kind and r["_name"] == f"null_{kind}_{name}"])  # fmt: skip
+        pools["both"] = np.concatenate([pools["fwd"], pools["bwd"]])
+        if a.size < 2 or pools["both"].size < 2:
+            continue
+        p = {
+            k: stats.ttest_ind(a, v, equal_var=False).pvalue for k, v in pools.items() if v.size > 1
+        }
+        rows.append((name, a, pools, p))
+    nominal = [r[3]["both"] for r in rows]
+    order = np.argsort(nominal)
+    holm = np.empty(len(nominal))
+    running = 0.0
+    for rank, i in enumerate(order):
+        running = max(running, min(1.0, (len(nominal) - rank) * nominal[i]))
+        holm[i] = running
+    print("| Case | Runs | Agree, mean ± s.e. | Null (fwd + bwd) | Diff | p nominal | p Holm | p fwd only | p bwd only |" + (" t vs perfect model |" if ref is not None else ""))  # fmt: skip
+    for (name, a, pools, p), ph in zip(rows, holm, strict=True):
+        se = a.std(ddof=1) / np.sqrt(a.size)
+        nb = pools["both"]
+        line = (f"| {name} | {a.size} | {a.mean():.3f} ± {se:.3f} | {nb.mean():.3f} ± "
+                f"{nb.std(ddof=1) / np.sqrt(nb.size):.3f} (n {nb.size}) | {a.mean() - nb.mean():+.3f} | "
+                f"{p['both']:.4f} | {ph:.3f} | {p.get('fwd', float('nan')):.3f} | {p.get('bwd', float('nan')):.3f} |")  # fmt: skip
+        if ref is not None:
+            line += f" {(a.mean() - ref) / se:+.1f} |"
+        print(line)
 
 
 def paired(base: list[Path], other: list[Path], jsonl_substeps: int | None = None) -> None:
@@ -331,6 +472,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--dt", type=float, default=None,
                     help="outer step in seconds, keeping the case's duration (n_steps scaled)")  # fmt: skip
+    ap.add_argument("--forward-order", choices=["av", "va"], default="av",
+                    help="va: forward outer steps as turbulence then advection (study)")  # fmt: skip
     ap.add_argument("--threads", type=int, default=8)
     ap.add_argument("--scheme-option", action="append", default=[], metavar="KEY=VALUE",
                     help="extra HannaScheme keyword for every variant (both directions)")  # fmt: skip
@@ -347,6 +490,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--by-column", nargs="+", type=Path, default=None,
                     help="cells outside their range and b/f by column and row, pooled over the "
                     "seeds of each case in these directories' maps (no particles run)")  # fmt: skip
+    ap.add_argument("--versus-null", nargs=2, default=None, metavar=("PROD", "NULL"),
+                    help="agreement of PROD runs against the exact nulls in NULL, Welch and Holm "
+                    "(no particles run); each a comma-separated list of directories")  # fmt: skip
+    ap.add_argument("--reference", type=float, default=None,
+                    help="with --versus-null: a perfect-model agreement level for t-values")  # fmt: skip
     ap.add_argument("--jsonl-substeps", type=int, default=None,
                     help="sub-step count of .jsonl records (they do not carry it)")  # fmt: skip
     ap.add_argument("--figure", type=Path, default=None,
@@ -358,6 +506,10 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if a.by_column is not None:
         by_column(a.by_column)
+        return 0
+    if a.versus_null is not None:
+        prod, null = ([Path(p) for p in x.split(",")] for x in a.versus_null)
+        versus_null(prod, null, a.reference, a.jsonl_substeps)
         return 0
     if a.paired is not None:
         base, other = ([Path(p) for p in x.split(",")] for x in a.paired)
@@ -376,11 +528,14 @@ def main(argv: list[str] | None = None) -> int:
     if options:
         for key, cls in list(tr.VARIANTS.items()):
             tr.VARIANTS[key] = partial(cls, **options)
+    if a.forward_order == "va":
+        tr.run_particles = _run_particles_forward_va
     torch.set_num_threads(a.threads)
     a.out.mkdir(parents=True, exist_ok=True)
     record = {
         "lpdm": lpdm_file,
         "scheme_options": options,
+        "forward_order": a.forward_order,
         "provenance": provenance.provenance(lpdm_file, {"scheme_options": options}),
     }
 
@@ -395,6 +550,7 @@ def main(argv: list[str] | None = None) -> int:
 
     suffix = (
         ("" if a.dt is None else f"_dt{a.dt:g}")
+        + ("" if a.forward_order == "av" else f"_{a.forward_order}")
         + ("" if a.n_substeps is None else f"_n{a.n_substeps}")
         + ("" if a.seed == 0 else f"_s{a.seed}")
     )
