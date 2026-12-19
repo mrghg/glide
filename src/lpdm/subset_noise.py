@@ -26,13 +26,17 @@ With K - 1 degrees of freedom, (L - E L) / SE follows Student's t with K - 1
 degrees of freedom when the Lhat_k are close to normal (each sums n_k
 particles), which gives the interval of `linear_functional_noise`.
 
-**When the assumption fails.** (1) On a seeded CPU run the first release's
-particles j and j + 8 share random numbers (release time and starting velocity;
-`lpdm.release_generator.subset_indices`, review S1, pre-existing). With K = 2,
-4 or 8 each such pair stays in one subset and the subsets remain independent;
-with other K they are weakly correlated, which would bias SE low (not detected
-at 30 runs; argued small). Other releases and CUDA runs are not affected
-(argued). (2) The t interval assumes close-to-normal subset estimates. With few
+**When the assumption fails.** (1) On a seeded CPU run with
+``simulation.rng_streams: legacy`` (the default) the first release's particles j
+and j + 8 share random numbers (release time and starting velocity;
+`lpdm.release_generator.subset_indices`, review S1 of A7, decision 0039). With
+K = 2, 4 or 8 each such pair stays in one subset and the subsets remain
+independent. With other K and pair correlation rho, E[SE^2] / Var(L) =
+(1 - rho / (K - 1)) / (1 + rho) (derived). Measured in a synthetic case built
+to make release time matter (task RNGSTREAM, 80 seeds), rho = -0.014 +- 0.005
+for an x-weighted sum and consistent with zero otherwise: about 1% on SE at
+K = 10. CUDA runs are not affected (measured), and with
+``rng_streams: independent`` the coupling is gone (measured). (2) The t interval assumes close-to-normal subset estimates. With few
 particles in a subset reaching a quantity, or very skewed contributions (a
 single cell, a short time bin), it undercovers: for exponential per-particle
 values and n_k <= 26 the measured coverage of a 95% interval was 94.1-94.7%
@@ -52,6 +56,37 @@ subsets (drawing K of them with replacement) is not provided: its variance is
 biased low by the factor (K - 1) / K, it has only a few distinct resamples for
 the K of order 10 that the storage cost allows, and for a linear quantity it
 adds nothing to the exact formula above.
+
+**Design notes (task A7; moved here from its progress file).**
+
+- *Assignment.* j mod K by generation order, per release
+  (`lpdm.release_generator.subset_indices`). Rejected: a random assignment (it
+  would consume random numbers or need a generator of its own, and adds nothing
+  for exchangeable particles); contiguous blocks (statistically equivalent, but
+  round robin keeps the sizes within one without a special case).
+- *What is stored.* Each subset's contribution with the ordinary weights 1/n, so
+  the subsets sum to ``footprint``. Rejected: storing the K-scaled estimates
+  (they would not sum to the footprint, and n not a multiple of K needs
+  per-subset factors anyway); deriving ``footprint`` from the subsets (saves a
+  scatter, but the footprint would then differ in the last bit from a run
+  without subsets).
+- *Exactness.* The ordinary footprint keeps its own scatter; each contribution
+  also goes, with the same value, into a second accumulator of the same dtype at
+  its subset's slice (`FootprintGridder.accumulate_pieces`, through which every
+  counting path deposits: endpoint, both trapezoid halves, merged nodes, the
+  window-edge split). Both are rounded to float32 at the write, so per cell
+  |sum_k S_k - F| <= 2^-24 (sum_k S_k + F) plus the accumulation-order
+  difference, about N 2^-53 relative for N contributions in float64 (of order
+  N 2^-24 with ``accumulation_dtype: float32``, not tested); with
+  ``footprint_keep_mantissa_bits = b`` the bound is 2^-(b+1) (sum_k S_k + F).
+- *Sparse output.* ``value_subset`` is stored at the footprint's own entries;
+  this is complete because every contribution is non-negative (a cell zero in
+  the footprint is zero in every subset), and the writer refuses otherwise.
+- *Use downstream.* For Tier 3 linear quantities the t interval above; for
+  non-linear DATEM scores `jackknife_standard_error` over the K subsets.
+  validation-plan.md speaks of "bootstrap resamples" for Tier 0 reciprocity and
+  Tier 3 score intervals; which interval and which K the registered protocol
+  names is a decision for A8b.
 """
 
 from __future__ import annotations

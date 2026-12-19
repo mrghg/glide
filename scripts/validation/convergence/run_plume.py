@@ -28,7 +28,7 @@ measures mean something only for steps that divide 50 s; the total over the
 band does not have that restriction.
 
 ``--centred`` (added after the first time-step sweep, to separate two errors;
-dev/agent/progress/A5.md) moves the grid instead by U·dt/2 of a cell, for steps
+docs/validation/convergence-design.md) moves the grid instead by U·dt/2 of a cell, for steps
 that divide 50 s. This plume has no along-wind turbulence and one release
 instant, so every particle is at the same along-wind positions at the step
 nodes, a lattice of spacing U·dt. With the 0.37 offset the lattice is not

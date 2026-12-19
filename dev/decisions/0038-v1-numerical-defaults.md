@@ -10,7 +10,7 @@ below is in
 [docs/validation/convergence.md](../../docs/validation/convergence.md), which is
 generated from the run records; the order of the stepping scheme was written
 down from the code before any time-step sweep
-([dev/agent/progress/A5.md](../agent/progress/A5.md)). The defaults today:
+([docs/validation/convergence-design.md](../../docs/validation/convergence-design.md)). The defaults today:
 a 60 s outer step and 20,000 particles per release (the shipped configurations;
 the code has no default for either), 32 sub-steps (0027), 40 stretched levels
 to 15 km ([0017](0017-model-levels-default.md)).
@@ -229,7 +229,7 @@ them at several per cent.
 **Status.** Proposed, 18 Dec 2026 (task A5). Open, in the order they bear on
 the freeze: (1) the sub-step count on stable nights: how common the regime is, where the
 error comes from, and whether 0027 stands (the cheapest next runs are in the
-follow-ups of [dev/agent/progress/A5.md](../agent/progress/A5.md)); (2) whether the grid dependence of item 3 comes from the
+follow-ups in [docs/validation/convergence-design.md](../../docs/validation/convergence-design.md)); (2) whether the grid dependence of item 3 comes from the
 free-troposphere closure (one run with that closure's diffusivity held fixed
 across grids would tell).
 
