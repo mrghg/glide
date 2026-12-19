@@ -20,6 +20,14 @@ to every variant, in both directions (for an option that is off by default, e.g.
 to run unless ``lpdm`` is imported from under DIR (the shared venv is an editable
 install of another checkout).
 
+``--by-column`` pools the saved maps of each case over seeds and prints, by
+along-wind column and by source row, the cells outside their range (above and
+below) and backward over forward: a systematic error recurs across seeds, an
+exact null is flat.
+
+``--dt SECONDS`` changes the outer step and keeps the case's 2 h (run names gain
+``_dt<SECONDS>``).
+
 ``--null fwd bwd`` also scores, for each case, the same direction against itself
 (an independent forward map, or an independent backward map) through the same
 selection, bootstrap and verdict: the chance behaviour of the criterion as coded.
@@ -243,6 +251,41 @@ def table(dirs: list[Path], jsonl_substeps: int | None = None) -> None:
               f"{npass}/{len(rs)} |")  # fmt: skip
 
 
+def by_column(dirs: list[Path]) -> None:
+    """Per case (the ``.npz`` maps of the directories, pooled over seeds): the
+    tested cells outside their 95% range above (+) and below (−), and backward
+    over forward summed over the tested cells, by along-wind column k and by
+    source row. An exact null is flat in both; a systematic error shows as a
+    pattern that recurs across seeds."""
+
+    groups: dict[str, list] = {}
+    for d in dirs:
+        for p in sorted(d.glob("*.npz")):
+            m = _RUN_NAME.match(p.stem)
+            if m and not p.stem.startswith("teeth_"):
+                groups.setdefault(f"{d.name}/{m.group('case')}", []).append(np.load(p))
+    for name, maps in sorted(groups.items()):
+        out = {}
+        for axis, label in ((0, "k"), (1, "row")):
+            plus = sum(
+                (x["tested"] & (x["backward"] - x["forward"] > x["hi"])).sum(axis) for x in maps
+            )
+            minus = sum(
+                (x["tested"] & (x["backward"] - x["forward"] < x["lo"])).sum(axis) for x in maps
+            )
+            n = sum(x["tested"].sum(axis) for x in maps)
+            b = sum(np.where(x["tested"], x["backward"], 0.0).sum(axis) for x in maps)
+            f = sum(np.where(x["tested"], x["forward"], 0.0).sum(axis) for x in maps)
+            k0 = -int(tr.CASES["convective_surface"].k_min) if axis == 0 else 0
+            out[label] = " ".join(
+                f"{i - k0}: +{plus[i]} −{minus[i]} /{n[i]} {b[i] / f[i]:.3f}" for i in range(n.size) if n[i]
+            )  # fmt: skip
+        tot = sum(int(x["tested"].sum()) for x in maps)
+        print(f"{name} ({len(maps)} runs, {tot} tested cells)")
+        print(f"  by k (outside + −, tested, b/f): {out['k']}")
+        print(f"  by source row: {out['row']}")
+
+
 def paired(base: list[Path], other: list[Path], jsonl_substeps: int | None = None) -> None:
     b = {(r["_name"], r["_n"], r["_seed"]): r for r in _load(base, jsonl_substeps)}
     o = {(r["_name"], r["_n"], r["_seed"]): r for r in _load(other, jsonl_substeps)}
@@ -292,6 +335,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--paired", nargs=2, default=None, metavar=("BASE", "OTHER"),
                     help="paired differences OTHER − BASE by case and seed (no particles run); "
                     "each a comma-separated list of directories or .jsonl files")  # fmt: skip
+    ap.add_argument("--by-column", nargs="+", type=Path, default=None,
+                    help="cells outside their range and b/f by column and row, pooled over the "
+                    "seeds of each case in these directories' maps (no particles run)")  # fmt: skip
     ap.add_argument("--jsonl-substeps", type=int, default=None,
                     help="sub-step count of .jsonl records (they do not carry it)")  # fmt: skip
     ap.add_argument("--figure", type=Path, default=None,
@@ -300,6 +346,9 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     if a.table is not None:
         table(a.table, a.jsonl_substeps)
+        return 0
+    if a.by_column is not None:
+        by_column(a.by_column)
         return 0
     if a.paired is not None:
         base, other = ([Path(p) for p in x.split(",")] for x in a.paired)
