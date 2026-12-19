@@ -746,6 +746,13 @@ and the old commands they replace (`scripts/validation/substep/runner.py`,
   `night<YYYYMMDD>hk`, `day<YYYYMMDD>h12hk`) and
   `python scripts/validation/substep/analysis.py realmet-switch $O TAG TAG_SWITCH`.
 - Steady reciprocity, coupled: `python scripts/validation/substep/analysis.py recip-coupled $O/recip_coupled $P/recip_coupled`.
+- The 64-sub-step offset (HKLOOSE): offsets, signs, pooled values with and without the
+  same-seed correlation, member correlations and every count's shared offset:
+  `python scripts/validation/substep/analysis.py count-offset DIR [DIR ...] [--lo 32 --mid 64 --hi 128 | --hi 0]`
+  over `HALFKICK/item4`, `A5A-SUB/item4`, `SECHECK/records`, `HKLOOSE/a1` (and `a2`).
+  New-seed runs: `python scripts/validation/substep/runner.py gpu-runs $O DAY:HOUR:COUNT:SEED ... --slots 4 --drift-displacement half`.
+  CPU column at 32–128 with each count's own noise: set `wm_counts`, read with
+  `analysis.py wm $O/wm_counts $P/wm_counts wmn_stable_on`.
 - Gate values: `python scripts/validation/substep/runner.py gate-values OUT.jsonl GATE REGIME N off|on SEED`;
   the existing gates with the option forced on, counted per test:
   `python scripts/validation/substep/runner.py pytest <tests>`.

@@ -6,7 +6,27 @@
   draft PR due 22:19 UTC
 - limits: 8 CPU threads, 20 GB, 2 GPU-hours (shared lock, holds < 25 min, logged in
   `outputs/agents/HKLOOSE/gpu_holds.log`)
-- no change to model behaviour: no default, fixture or tolerance changed
+- no change to model behaviour: no default, fixture or tolerance changed; nothing under `src/`
+  changed (CPU smoke golden bit-identical at 9e74cdc, 4 threads:
+  `outputs/agents/HKLOOSE/golden_cpu_9e74cdc.txt`)
+- draft PR #112 (opened 21:03 UTC)
+
+## Summary of findings (details and tables: docs/validation/substep-error.md, "The 64-sub-step offset")
+
+- **A: the offset is not real as a count effect.** At one seed and count, every case draws the
+  same turbulence normals particle for particle (one batch, the default generators seeded by
+  `release.seed`, a fixed draw order). Member footprints therefore correlate across nights at
+  0.45 at the same count, against 0.13 at different counts, and production against the option
+  at 0.94 (measured, records). The seed-42 cases are about 2.2 independent ones, not 8. With
+  that allowed for, the TAC 10 m offset at 64 is −0.14% ± 0.054% (z −2.5). That is the largest
+  of 15 per-count shared offsets at seed 42 (χ² 17.4 on 12 dof). At five other seeds the
+  offset pools to −0.03% ± 0.035%, which refutes a persistent −0.15% at 3.4 SE (measured, A1).
+  SECHECK's production seeds on 29 Jan show no offset either.
+- HALFKICK's "185 m residual" at 32 is the same thing (seed 42 and 32, z +2.2 corrected).
+- Code: the count enters only as a loop trip count and the sub-step length (H2–H5 refuted).
+  The CPU closed column shows nothing at 64 or at 48–96.
+- For choosing a count: single-seed comparisons pooled over cases are unresolved below about
+  0.15%. HALFKICK's pooled SEs grow by about 1.9. Use distinct seeds per case.
 
 ## A. Pre-stated hypotheses and tests (written 20:54 UTC, before any new run)
 
