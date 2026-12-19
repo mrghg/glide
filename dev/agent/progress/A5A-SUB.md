@@ -182,6 +182,30 @@
     own sub-step error, about 0.25% at 256 (argued). For the real-meteorology night, first order
     through A5's +3.41% at 32 vs 128 would put 128 about 1.1% above the limit (derived, assumes
     p = 1).
+  - **Item 4, real meteorology (measured; `outputs/agents/A5A-SUB/item4/nights_table.md`,
+    records `realmet_*_night<date>.json`).** Nights by the rule fixed before any run (plan
+    above); all five run, 12 h back, 16 members x 20,000 particles per site, seed 42, A5's
+    `run_realmet.py` physics and estimator (members matched; the counts do not share noise),
+    95% from Student's t with 15 dof. 0-40 m footprint, 32 vs 128 (64 vs 128):
+
+    | night (rule) | ERA5 h at TAC 06 UTC | TAC 185 m | TAC 10 m | MHD 10 m (MHD h/L) |
+    |---|---|---|---|---|
+    | 25 Jan (A: inlet above h) | 103 m | +1.57% ± 0.84% (+0.28%) | +2.65% ± 0.25% (+1.02%) | +1.19% ± 0.12% (stable, 2.3) |
+    | 29 Jan (B: near h) | 192 m | +2.37% ± 0.11% (+0.77%) | +1.99% ± 0.07% (+0.59%) | +0.27% ± 0.20% (convective, −22) |
+    | 19 Jan (B) | 214 m | +2.49% ± 0.12% (+0.79%) | +1.95% ± 0.10% (+0.52%) | −0.52% ± 0.14% (convective, −9.2) |
+    | 4 Jan (C: well inside) | 430 m | +1.52% ± 0.10% (+0.39%) | +1.34% ± 0.09% (+0.30%) | −0.46% ± 0.13% (convective, −3.3) |
+    | 2 Jan (C) | 963 m | +1.43% ± 0.12% (+0.42%) | +0.97% ± 0.11% (+0.21%) | +0.26% ± 0.12% (stable, 2.3) |
+    | 17 Jan (A5's record) | 168 m | +3.41% ± 0.35% (+0.94%) | — | — |
+
+    Every stable TAC footprint is high at 32 sub-steps, by +1.0% to +2.7% (+3.4% on A5's night);
+    the surface inlet is affected about as much as the 185 m one, and an inlet near h is not
+    singled out (29 and 19 Jan, inlet inside h, +2.4% and +2.5%; 4 and 2 Jan, h 430 and 963 m,
+    +1.5% and +1.4%). MHD at 06 UTC is negative where its column is convective (4 and 19 Jan)
+    and positive where stable (25 Jan), the sign the mechanism gives (argued; a 12-h footprint
+    mixes regimes). The 32/64 ratios (about 3) are first order. The 25 Jan TAC 185 m footprint is
+    small (186 against 1,600-3,700) and its interval includes 0. GPU holds: 10 of 10-11 min
+    (128 alone) and 6 min (32 and 64 together) per night, 00:20-01:44 UTC
+    (`item4/gpu_holds.log`).
 - verified:
   - No change under `src/`, so the CPU suite, golden fixtures, GPU parity and graph capture are
     not affected (not rerun). `ruff format`, `ruff check` and pre-commit (gitleaks) on every
