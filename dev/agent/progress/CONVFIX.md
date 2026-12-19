@@ -107,9 +107,13 @@
   `ColumnConvection` by filling every unnamed field with zeros, so the new
   `layer_pressure_pa` field was a tensor and the option looked on. Fixed at ceeb6f2 (the
   field named None); that file then 5 passed.
-- CPU smoke golden at ceeb6f2: **PASS, bit-identical** (0 cells differ; endpoints
-  identical; 10:53 wall, 7.6 GiB). Log
-  `golden-compare/smoke_mhd_single_release-cpu-2026-12-19T135038Z.log`.
+- CPU smoke golden: **PASS, bit-identical** at ceeb6f2 and again at fded161 (0 cells
+  differ; endpoints identical; 11:06 wall, 7.5 GiB). Logs
+  `golden-compare/smoke_mhd_single_release-cpu-2026-12-19T{135038,142627}Z.log`.
+- Fresh-context review (Opus subagent, read-only): no correctness bugs; it noted no
+  placement test had columns with different pressures (added at fded161: fails if the
+  column index is dropped, checked by mutation) and that the placement took the log of
+  every column's pressure each event (now gathers first; same values).
 - `resolved_config_sha256` with the new key (fixtures NOT edited): smoke
   (cpu and cuda manifests) `02d73850…` → `ca8042f8b195eea172b0526d08641088b0eecaff51b67eec75d33412d0600b06`
   (fresh run; without the key the fresh config hashes to the fixture's value);
