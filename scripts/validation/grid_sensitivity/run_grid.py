@@ -27,7 +27,7 @@ name. ``--seed S`` (default 42) is passed to the run and replaces ``s42`` in the
 
 In a sweep, jobs joined by ``+`` (``closure:40+convfix:40``) run at the same time in
 one hold, each with ``--threads`` CPU threads (task CONVDAYS: 40-level runs only, for
-host memory).
+host memory); a job may carry its own case and seed, ``noconv:40@jan15%1042``.
 
 The met windows come from A5's cache (read only); a window not there is read from
 the store and saved under ``--own-cache`` (never into A5's directory). The variant,
@@ -210,14 +210,17 @@ def sweep(argv: list[str]) -> int:
     args.logs.mkdir(parents=True, exist_ok=True)
     repo = HERE.parents[2]
     holds = args.logs / "holds.log"
-    suffix = ("" if args.case == "jan17" else f"_{args.case}") + (
-        "" if args.seed == 42 else f"_s{args.seed}"
-    )
     for group in args.jobs:
         cmds, labels = [], []
         for job in group.split("+"):
+            job, _, seed = job.partition("%")  # per-job seed: closure:40@jan15%1042
+            job, _, case = job.partition("@")  # per-job case
+            case, seed = case or args.case, int(seed) if seed else args.seed
+            if case not in CASES:
+                raise SystemExit(f"sweep: unknown case {case}")
+            suffix = ("" if case == "jan17" else f"_{case}") + ("" if seed == 42 else f"_s{seed}")
             variant, levels = job.split(":", 1)
-            rec = args.out / record_name(variant, levels, args.case, args.seed)
+            rec = args.out / record_name(variant, levels, case, seed)
             if rec.exists():
                 print(f"skip {rec}", flush=True)
                 continue
@@ -233,7 +236,7 @@ def sweep(argv: list[str]) -> int:
             cmds.append(
                 f"cd {repo} && PYTHONPATH={repo}/src OMP_NUM_THREADS={args.threads} "
                 f"timeout -k 30 1500 {VENV_PY} {HERE / 'run_grid.py'} {args.out} "
-                f"--variant {variant} {extra} --case {args.case} --seed {args.seed} "
+                f"--variant {variant} {extra} --case {case} --seed {seed} "
                 f"--own-cache {args.own_cache} > {log} 2>&1"
             )
             labels.append(f"{variant} {label}")
