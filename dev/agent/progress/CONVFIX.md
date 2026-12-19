@@ -1,6 +1,6 @@
 # CONVFIX — convection placement and bottom-layer mass, behind an option (default off)
 
-- status: IN PROGRESS (draft PR #107)
+- status: DONE, draft PR #107 (not for merge; the option's default is the human's decision)
 - queue: run of 19 Dec 2026   model: claude-opus-5-5   branch: agent/CONVFIX (from origin/main 0d98143)
 - started: 2026-12-19 12:21 UTC   **final report due 2026-12-19 21:21 UTC** (9 h); draft PR due by 14:21 UTC
 - limits: 20 CPU threads, 35 GB host memory, 3.5 GPU-hours (GPU only under the shared lock, holds < 25 min)
@@ -124,3 +124,13 @@
   (derived from the YAML the way the run builds it; reproduces the old value without the key).
 - `scripts/check_docs_math.py` (venv) on touched docs: 7 problems, all in
   docs/convection.md and all present on main (same 7); none added.
+- CPU/CUDA parity test (`-k cuda`), 16:45:59–16:46:10 UTC under the lock: 1 passed.
+- GPU: 9 holds, 5,487 s (1.52 h) of 3.5 h; every hold under 25 min (`logs/holds.log`).
+  The lock was contended: the 19 January runs waited from 12:55 to 15:13 for their first hold.
+
+## Not done
+
+- A convection-off run for 19 January (its non-convective grid sensitivity is not separated).
+- 80-level runs with the option; more seeds or cases.
+- The general pressure fix in the reader (measured, argued small, left for a decision).
+- A grid-independent cloud diagnosis (option 4 of the page): the remaining step.
