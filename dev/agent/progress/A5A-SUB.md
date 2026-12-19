@@ -203,7 +203,37 @@
     GLIDE_SLOW_TESTS=1) also pass with the patch: 3 passed in 22.5 min
     (`fixcheck/pytest_halfkick_slow.log`).
 - docs:
+  - docs/physics.md §8, the sub-step row: where the error comes from (mechanism, derived; the
+    half-kick test, measured; the interface's share). docs/VALIDATION.md §11, the sub-step
+    bullet: diagnosed, with links. No new page.
 - handoff:
+  - Records: `outputs/agents/A5A-SUB/<item>/` (JSON per run, spec inside; tables `*.md`);
+    per-particle arrays `/scratch/u6za/chxmr.u6za/glide-A5A-SUB-cache/particles/<item>/`; met
+    cache `/scratch/u6za/chxmr.u6za/glide-A5A-SUB-cache/met`.
+  - Regenerate (from the worktree, `W`; `O=outputs/agents/A5A-SUB` of the main checkout,
+    `P` the particle dir; `export PYTHONPATH=$W/src`):
+    - specs: `python scripts/validation/substep/specs_item1.py > $O/item1/specs.jsonl` (also
+      `specs_item2.py`, `specs_item2b.py`, `specs_item2c.py`), and
+      `python scripts/validation/substep/specs_extra.py <set>` for `item2d`, `item2e`, `item2f`,
+      `item2f_forward`, `more_forward`, `more_steady`, `rz010`;
+    - runs: `python scripts/validation/substep/launch.py $O/<item>/specs.jsonl $O/<item> $P/<item>
+      --jobs 26 --max-total 26` (CPU, one thread each);
+    - tables (in `scripts/validation/substep/`): `python analyse.py $O/item1 $P/item1 --prefix
+      night_b --ref 256 --forward night_f --boot 200 --json $O/item1/night_b_tables.json`;
+      `python analyse.py $O/item1 $P/item1 --prefix steady_b --ref 128 --boot 0`;
+      `python switches.py $O/item2 $P/item2 --json $O/item2/switches.json`;
+      `python switches.py $O/item2d $P/item2d`; `python wm.py $O/<item> $P/<item> <prefix>`
+      (wm06_*, wm09_production, wmconv_*, wmneut_*); `python diagnose.py $O/item1 $P/item1
+      night_b 32 256`; `python mechanism.py --column fixed:376.6,0.515,-51.4`;
+      `python steady_recip.py $O/item1 steady` and `$O/item2f steadyhk`;
+    - item 4 (GPU, under the lock): `STOP_AFTER=02:30 scripts/validation/substep/gpu_queue.sh
+      $O/item4 2024-01-25 2024-01-29 2024-01-04 2024-01-19 2024-01-02`, then
+      `python scripts/validation/substep/nights_table.py $O/item4
+      outputs/agents/A5/records/realmet`;
+    - the half kick against the gates: `PYTHONPATH=src:scripts/validation/substep pytest -p
+      halfkick_plugin tests/test_near_surface_well_mixed.py tests/test_bl_top_well_mixed.py
+      tests/test_sigma_floor_gradient.py tests/test_physics.py -k 'well_mixed or floor or bl_top
+      or near_surface'` (GLIDE_SLOW_TESTS=1 for the `_full` variants).
 - proposed follow-ups:
   - **A decision on the displacement within a sub-step** (the fix, described, not made): in
     `HannaScheme._integrate_vertical_substeps`, displace by (w' − ½Δ·a)·Δ, where a is the
