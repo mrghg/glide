@@ -232,3 +232,24 @@ error comes from, and whether 0027 stands (the cheapest next runs are in the
 follow-ups of [dev/agent/progress/A5.md](../agent/progress/A5.md)); (2) whether the grid dependence of item 3 comes from the
 free-troposphere closure (one run with that closure's diffusivity held fixed
 across grids would tell).
+
+**Superseded in part, 19 Dec 2026 (task A5a, PRs #102 and #103).** Both open
+questions above were answered, and neither as this record guessed.
+
+- *Sub-step count.* The stable-night error is a first-order error of the
+  sub-step itself (the drift kick is counted twice in the displacement), not an
+  effect of the boundary-layer top. It appears on every stable night tested, and
+  128 sub-steps is not a converged reference: it sits 0.6% to 1.2% above a
+  corrected step on two real nights. The numbers here that take 128 as the
+  reference therefore understate the error at 32. See
+  [dev/agent/progress/A5A-SUB.md](../agent/progress/A5A-SUB.md).
+- *Vertical grid.* The grid dependence does not come from the free-troposphere
+  closure. In the one case studied it comes from the convection scheme, which
+  also has two defects (placement of moved particles, and the mass of the bottom
+  layer). See
+  [docs/validation/grid-sensitivity.md](../../docs/validation/grid-sensitivity.md).
+
+The proposals to keep the 60 s outer step and 20,000 particles are unaffected.
+The proposals on the sub-step count and the 40-level grid should not be acted on
+until the turbulence step and the convection scheme have been corrected and the
+two studies repeated. The two linked files arrive with PRs #103 and #102.
