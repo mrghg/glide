@@ -3,7 +3,7 @@
   "created_utc": "2026-11-30T17:50:53Z",
   "config": "configs/ab_multisite_perf.yaml",
   "config_file_sha256": "dbdd7f45326f41a622e999b17262e1a57c66c37e449746b69b4ecd24f2d903eb",
-  "resolved_config_sha256": "e4a31c8bb4d2c321a4d5d36acb79f5a62dc45aa3605c9e54b76a1eab6502f375",
+  "resolved_config_sha256": "f82bc4bf3f60690bdadafd113d6711417882de39402faaf7e7505bbca6f00582",
   "device": "cuda",
   "runtime_device": "cuda",
   "seed": 42,

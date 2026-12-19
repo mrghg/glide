@@ -66,7 +66,16 @@ def _density_weighting(raw_footprint: xr.DataArray) -> str:
 # ---------------------------------------------------------------------------
 
 
-from lpdm.sparse_footprint import load_sparse_footprint  # noqa: E402,F401  (task B2 loader)
+# Loaders and helpers re-exported for downstream code: the sparse loader (task
+# B2) and the particle-subset loader and noise helpers (task A7).
+from lpdm.sparse_footprint import (  # noqa: E402
+    load_sparse_footprint,  # noqa: F401
+    load_sparse_footprint_subsets,  # noqa: F401
+)
+from lpdm.subset_noise import (  # noqa: E402
+    jackknife_standard_error,  # noqa: F401
+    linear_functional_noise,  # noqa: F401
+)
 
 
 def to_stilt_surface_footprint(

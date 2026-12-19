@@ -76,7 +76,10 @@ loops):
 - Keep output paths compatible with local and remote (e.g. `gs://`) storage.
 - Maintain existing output contracts unless a breaking change is requested:
   `footprints.zarr`, `endpoint_particles.parquet`, `trajectory_diagnostics.parquet`,
-  `run_metadata.json`.
+  `run_metadata.json`. Optional additions are documented in README "Outputs":
+  `footprints_sparse.zarr` (task B2) and, inside `footprints.zarr`,
+  `footprint_subset` with `subset_n_particles` (task A7); both are off by
+  default and leave the default output unchanged.
 - Restricted validation data (NAME/FLEXPART/EDGAR) is not in the repo; see
   [data/README.md](data/README.md). Tests must not depend on it.
 

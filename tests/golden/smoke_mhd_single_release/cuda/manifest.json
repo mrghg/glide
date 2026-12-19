@@ -3,7 +3,7 @@
   "created_utc": "2026-11-30T17:03:33Z",
   "config": "configs/smoke_mhd_single_release.yaml",
   "config_file_sha256": "1524c8e63895058ceceab02676541aee5167657f6a27b10fd866222a6ae51854",
-  "resolved_config_sha256": "dd4cdaa585f641e193e601ac8a351d5190f84275c6b725604f4bd74e22c64e7e",
+  "resolved_config_sha256": "02d73850d768f24ad781fe3a73d35696e318c2b7b60041b47f4728d41d0fff75",
   "device": "cuda",
   "runtime_device": "cuda",
   "seed": 42,
