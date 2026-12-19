@@ -69,3 +69,9 @@
   the backward advection, so it is below 1 (0.43 in band 0). The test's criterion,
   N(0, 1) at the advected position, passed on the first run; only the wrong-way check was
   corrected (now < 0.8), and the test docstring says so.
+- 12:47 CPU smoke golden, option off: PASS, bit-identical footprint and endpoints
+  (`outputs/agents/MEANDERFIX/golden/smoke_cpu_dcf590c.log`; the run used the src of dcf590c,
+  the record is stamped a0dc79d, whose src differs only in the option-on draw). NOTE
+  `resolved_config_sha256` differs: new smoke hash 2c7a82c35e42301b474a673dde232280b01b2c4b48ee7f13194f887b90f69c3c;
+  deleting the new key from the run's config gives the fixture's 02d73850… exactly.
+- 12:50 analytic displacement runs (CPU, 200,000 per release, 32 sub-steps) started.

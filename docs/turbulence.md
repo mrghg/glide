@@ -461,8 +461,27 @@ per-resolution constant.
 The process has **no drift term** and symmetric forcing, so unlike the vertical
 drift it needs no backward sign flip. Leaving out the drift is an approximation:
 $\sigma_m$ varies in the horizontal, and without a correction particles can
-slowly collect where it is small. State $(u_m, v_m)$ starts at zero (what that
-costs is measured below).
+slowly collect where it is small. By default the state $(u_m, v_m)$ starts at
+zero; `stationary_start: true` starts it from $N(0, \sigma_m^2)$ (what the zero
+start costs, and the option, are below).
+
+**In the step** (both execution paths, and the scheme's forward mode). The state
+is $u_m, v_m$ (east, north; m s⁻¹), one pair per particle; nothing else is carried
+for the meander: no $\sigma$ carry (unlike $u', v', w'$, decision 0028) and no
+drift, so when $\sigma_m$ at the particle changes the velocity keeps its value and
+relaxes towards the new $\sigma_m$ over $\tau_m$. Once per outer step, after the
+turbulence sub-step loop, $\sigma_{m,u}$ and $\sigma_{m,v}$ are interpolated
+(trilinear) to the particle's position at the start of the turbulence part of the
+step, after the step's mean advection and before the sub-steps' displacements,
+with the height clamped to `z_ubl_m`; the velocity is updated as above with $\eta$
+from the default generator; the particle moves by $\mp u_m\Delta t$ (− backward).
+$\sigma_m$ comes from the met window's midpoint fields and is cached per window,
+so it varies in space and is piecewise constant in time. $\tau_m$ is one number
+for the run. A particle not yet released keeps its state unchanged. For a uniform
+$\sigma_m$ each component is stationary at $N(0, \sigma_m^2)$ with
+autocorrelation $e^{-|t|/\tau_m}$, and the process is time-reversible; where
+$\sigma_m$ varies, a particle's velocity variance is an exponentially weighted
+average of $\sigma_m^2$ along its recent path, not the local value.
 
 **How large that effect is (Tier 0 meander test, part 2; task A03).** Particles
 spread evenly in area over the EUR box (30° W – 40° E, 32 – 72° N) at 50 m,
@@ -514,10 +533,10 @@ on hourly meteorology. In the January 2024 EUROPE store $\sigma_m$ has a median
 of 0.06–0.09, a 99th percentile of 0.37–0.46 and a maximum of 1.2–1.7 m s⁻¹
 between 10 and 700 m (`scripts/validation/meander_start/sigma_m_stats.py`).
 
-*Measured* with a test-only stationary start
-(`HannaScheme._meander_stationary_start`, no configuration key: the velocities
-start from $N(0, \sigma_m^2)$ with $\sigma_m$ at the particle at its first
-step), same seed and same other random draws as the zero start:
+*Measured* (task MEANDER, with the stationary start as a test-only attribute that
+is now the option below: the velocities start from $N(0, \sigma_m^2)$ with
+$\sigma_m$ at the particle at its first step), same seed and same other random
+draws as the zero start:
 
 - **Forward against backward, prescribed uniform $\sigma_m$**
   (`tests/test_reciprocity_meander.py`,
@@ -633,6 +652,7 @@ turbulence:
     coefficient: 0.16         # C_m, FLEXPART `turbmesoscale`
     stencil_radius: 1         # 3×3 neighbourhood
     timescale_seconds: null   # null → half the store's met interval (1800 s hourly)
+    stationary_start: false   # §7; true: u_m, v_m start from N(0, σ_m²), not 0
 ```
 
 `horizontal_frame` sets which way Hanna's along-wind ($\sigma_u$, $T_{Lu}$) and
