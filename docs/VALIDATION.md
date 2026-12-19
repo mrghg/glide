@@ -23,6 +23,7 @@ comparison against another model yourself.
 8. [Golden fixtures](#8-golden-fixtures)
 9. [Adding a physics test](#9-adding-a-physics-test)
 10. [Validation figures and the gallery](#10-validation-figures-and-the-gallery)
+11. [Convergence studies](#11-convergence-studies)
 
 ---
 
@@ -37,7 +38,7 @@ GLIDE_SLOW_TESTS=1 .venv/bin/python -m pytest -q   # also the slow full-strength
 Tests marked slow (minutes each on CPU) are skipped unless `GLIDE_SLOW_TESTS=1`
 is set; they are full-strength versions of default-suite gates (§4).
 
-**971 tests on `main` at ee2e7a1 (18 Dec 2026): 939 passed and 32 skipped (the slow tier, and tests that need local meteorology or the DATEM and ETEX data), 42 minutes on 16 CPU threads, no network access.** Task A7 adds 63 (1034 on its branch: 987 passed, 47 skipped, in a worktree without the local meteorology links; the CUDA test of `test_footprint_subsets.py` skips without a GPU). The statement-coverage figure (90%) dates from an earlier, smaller suite and has not been remeasured.
+**971 tests on `main` at ee2e7a1 (18 Dec 2026): 939 passed and 32 skipped (the slow tier, and tests that need local meteorology or the DATEM and ETEX data), 42 minutes on 16 CPU threads, no network access.** Task A5 adds 27 (998 in all): on its branch at 060838f, in a worktree that links only the two EUROPE ERA5 stores, 959 passed and 39 skipped in 42 minutes; the 7 further skips are tests that need stores not linked there, not tests of the task. Task A7 adds 66 (1034 on its branch at 3d015b3 before the last 3 were added: 987 passed, 47 skipped, in a worktree without the local meteorology links). The merged suite has not yet been run as a whole on `main`. The statement-coverage figure (90%) dates from an earlier, smaller suite and has not been remeasured.
 End-to-end tests use synthetic meteorology through `AnalyticMetReader`, so
 nothing depends on remote ERA5 or on the restricted validation datasets. Tests
 share no state and run order is irrelevant. Stochastic tests are seeded.
@@ -46,7 +47,7 @@ share no state and run order is irrelevant. Stochastic tests are seeded.
 
 ## 2. What the tests cover
 
-Counts are the tests collected on `main` at ee2e7a1 (18 Dec 2026), slow tier included: 971 in 49 files.
+Counts are the tests collected on `main` at ee2e7a1 (18 Dec 2026), slow tier included: 971 in 49 files; with the two files of task A5, 998 in 51.
 
 | File | Scope | Tests |
 | --- | --- | --- |
@@ -99,6 +100,8 @@ Counts are the tests collected on `main` at ee2e7a1 (18 Dec 2026), slow tier inc
 | `test_convmem_scripts.py` | The convection memory measurement scripts (task CONVMEM) | 5 |
 | `test_phase_timers.py` | The whole-run phase accountant (task A1) | 5 |
 | `test_validation_figures.py` | The validation figure library (task B7): statistics, provenance stamp, gallery page | 9 |
+| `test_convergence_grading.py` | The convergence grading of validation-plan §3 (task A5): the fitted rate over the points above the noise, the 25% tolerance, "cannot be evaluated", the refinement rule under both readings of the noise; the ungraded two-term fit and the mixed-sign flag | 18 |
+| `test_convergence_analysis.py` | The convergence analysis end to end on fabricated run records (task A5): a known first-order error recovered, records of two model sources refused, the results page rendered; the record validator on complete, truncated, altered, unlogged and unfinished records; the sub-step counts of a real-meteorology sweep compared; a first-order error against a finite reference reported both ways; every graded line present in the page's table of grades | 9 |
 | `test_footprint_subsets.py` | Particle-subset footprints (task A7): off by default and then nothing new in the store; on, the footprint and endpoints bit-identical to a run without them and the subsets summing to the footprint within the float32 bound, on both step paths, both counting rules, time-ago bins and density weighting, `samples` releases; the j mod K assignment independent of batch companions (a release alone or batched, bit-identical subsets) and of the device (CUDA test skipped without a GPU); sparse layout; the subset standard error against the scatter of 30 independent seeds (variance-ratio F test, two-sided false-failure probability 0.001; K = 8 with the placeholder scheme, and K = 10 with Hanna and 503 particles), which also rejects three planted faults (correlated subsets, every particle in one subset, a normalisation slip) and detects only errors in the standard error above about 50%; with a bit-rounded store, the footprint unchanged and the subset sum within the 2^-(b+1) bound | 54 |
 | `test_subset_noise.py` | The noise helpers `lpdm.subset_noise`: standard error of the mean for equal subsets, unbiased for unequal ones, Student-t interval coverage, linear functionals of a store, the delete-one-subset jackknife (equal to the standard error for a linear quantity, close to the delta method for a ratio, refused for sizes differing by more than one); sizes applied along the subset axis whatever the array shape; statistical checks at 4.5 standard deviations | 9 |
 
@@ -1808,3 +1811,114 @@ Figures go to `<root>/figures/<physics tag>/tier<N>/`; the default root is
 `pre-freeze-<revision>`. A validation task that adds figures adds a builder
 to its tier's module and an entry to its `FIGURES` list, so the gallery shows
 the gap until the figure exists.
+
+---
+
+## 11. Convergence studies
+
+Task A5 (18 Dec 2026) measured how GLIDE's answers change as each numerical
+setting is refined: the outer time step, the vertical grid the meteorology is
+interpolated onto, and the particle count. The sub-step count was decided
+earlier (decision 0027) and is cited, not rerun. The tables, the grades of
+[validation-plan.md §3](validation-plan.md) and four figures are in
+**[validation/convergence.md](validation/convergence.md)**, generated from run
+records; what they mean for the v1 defaults is in
+[decision 0038](../dev/decisions/0038-v1-numerical-defaults.md) (proposed; no
+default was changed). The order of the stepping scheme was written down from
+the code before any time-step sweep was run
+([dev/agent/progress/A5.md](../dev/agent/progress/A5.md)).
+
+Task A5A-GRID (A5a item 5) followed up the vertical-grid sensitivity:
+**[validation/grid-sensitivity.md](validation/grid-sensitivity.md)**. The
+In the one case measured (17 January 2024, three receptor-times), the
+free-troposphere closure does not explain it (measured with the closure held
+fixed and replaced by a constant). The convection scheme carries it at Mace
+Head (with convection off the sensitivity is −0.02% ± 0.04%) and most of it at
+Tacolneston by day (+0.67% falls to +0.24%). At Tacolneston at night it does
+not: the sensitivity persists with convection off (+0.38% ± 0.08% against
++0.23% ± 0.12%), and that cause is open. Where convection carries it, it does so mostly
+through where it places moved particles, which is inconsistent with its own
+layer masses and raises the default Mace Head 0–40 m footprint by about 5%.
+Under that sits a second error, a near-zero bottom-layer mass. A fix needs
+both corrections, and no particle run with both exists yet (flagged, not
+fixed).
+
+What it found, in short (all measured; the page has the tables and what each
+comparison is paired on):
+
+- *Outer time step.* At a fixed sub-step length the 60 s default is within the
+  noise of a 30 s step on real meteorology and of a 15 s step on the emission
+  pulse, and −0.5% from a 15 s step on the horizontal-h case.
+- *The plan's grade of the time-step rate, for the model's backward
+  prediction, fails wherever it can be evaluated against the stated order of
+  1, except on the horizontal-h downwind patch at 32 sub-steps (0.91 ± 0.12,
+  pass).* The fails, with the exponent that allows
+  for the finite reference in brackets (not graded): pulse 1.92 ± 0.11 (1.95)
+  at a fixed sub-step length and 1.33 ± 0.05 (1.27) at 32 sub-steps;
+  horizontal-h upwind 1.30 ± 0.12 (1.17) and 1.253 ± 0.130 (1.14); real
+  meteorology at 32 sub-steps, Tacolneston by day 1.30 ± 0.13 and 1.27 ± 0.13
+  (1.11, 1.08) and on a stable night 1.31 ± 0.09 and 1.30 ± 0.07 (1.07,
+  1.05). Real meteorology at a fixed sub-step length, Mace Head at 32
+  sub-steps and the horizontal-h downwind patch at a fixed sub-step length
+  cannot be evaluated (too few steps above the noise). The analytic plume as
+  designed cannot be evaluated either (its error changes sign); with centred
+  nodes, a sweep added afterwards, it passes against a derived order of 2
+  (2.09 ± 0.06).
+- *Sub-step count* (cited from decision 0027, and then measured on real
+  meteorology because the time-step sweeps pointed at it; not in the design):
+  32 against 128 sub-steps is +3.4% ± 0.4% in the 0–40 m footprint of a stable
+  night-time receptor whose inlet is 17 to 32 m above ERA5's boundary-layer
+  height in the release hour, and −0.5% to −0.6% at two daytime receptors.
+  One night, one site. The independent review of PR #98
+  replicated it at another seed (+2.9% ± 0.3%; its own runs). Task A5a
+  (PR #103, reviewed) found it to be mostly the first-order well-mixed error
+  of the sub-step in the stable boundary layer's interior, carried by the
+  drift kick moving the particle within its own sub-step (leading-order
+  mechanism derived; +1.9% at 32 against 128 on a synthetic copy of the
+  night, order 1.06 ± 0.04). Moving the particle with half the kick
+  (a diagnostic, not in the model) removes 88-89% of it at the 185 m inlet
+  and 95-99% at a 10 m inlet on two real nights (paired). The
+  boundary-layer-top interface carries about 9% in the synthetic case and is
+  not excluded as the source of the +0.3-0.4% left at 185 m. Five further
+  stable nights give +1.0% to +2.7% at Tacolneston; pooled, the order is
+  1.16 (1.04-1.28). In the same study the steady-column reciprocity check
+  (receptor 17 m above a held stable top) is off by 10%: backward/forward
+  1.101 ± 0.021 at 128 sub-steps (1.03 with the half kick), not explained
+  ([physics.md §8](physics.md#8-known-approximations);
+  [dev/agent/progress/A5A-SUB.md](../dev/agent/progress/A5A-SUB.md)).
+- *Vertical grid.* Not shown to be converged: the 40-level default is +0.2% to
+  +1.0% from 240 levels (a grid added afterwards), and at Mace Head the steps
+  between grids grow as the grid is refined. Under the plan's rule the default
+  fails against this study's noise at all three receptors and against one
+  production release's noise at Mace Head.
+- *Particle count.* The RMS error falls as N^−½: plume −0.52 ± 0.03, pass;
+  emission pulse −0.52 ± 0.02, pass (a sweep added afterwards, not in the
+  design); real meteorology −0.52 to −0.60 (± 0.09), pass, except the
+  stable-night concentration at −0.628 ± 0.090, a fail against −0.625.
+- *Sub-step count on the emission pulse* (cited): fails against this study's
+  noise, passes against one production release's.
+
+Every grade is in the first table of the page.
+
+The scripts are in `scripts/validation/convergence/`:
+
+| script | what it does |
+| --- | --- |
+| `run_plume.py` | The analytic plume of `test_plume_footprint.py` over time steps and particle counts, against the exact solution (CPU). |
+| `run_synthetic.py` | The emission-pulse and horizontal-h reciprocity cases of §3 with only the time step and sub-step count replaced: the backward prediction and the forward tracer at each setting (GPU). |
+| `run_realmet.py` | Three receptor-hours on ERA5 (Mace Head 10 m; Tacolneston 185 m by day and on a stable night; 17 January 2024, development data), shipped physics with convection, over vertical grids, time steps and particle counts (GPU). The met windows of each grid are read once and kept on disk. |
+| `validate_records.py` | Checks every run record before it is pooled: complete, well formed, consistent with its own samples, with provenance, and equal to what its run printed in the logs. |
+| `analyse.py`, `grading.py`, `report.py` | The paired differences, the fitted rates and the grades; write `convergence-summary.json` and `convergence.md`. Refuse records that fail validation or that come from two model sources. |
+| `plots.py` | The figures, drawn from the summary with the figure library of §10. |
+
+Regenerate the page and the figures from the records (seconds, CPU):
+
+```bash
+PYTHONPATH=src .venv/bin/python scripts/validation/convergence/analyse.py outputs/agents/A5/records \
+    --logs outputs/agents/A5/logs --rerun-pulse outputs/agents/RERUN/pulse
+PYTHONPATH=src .venv/bin/python scripts/validation/convergence/plots.py
+```
+
+The sweeps themselves need the GPU node and the ERA5 store, and are not run by
+`pytest`; the grading and the analysis are tested on fabricated records
+(`test_convergence_grading.py`, `test_convergence_analysis.py`).

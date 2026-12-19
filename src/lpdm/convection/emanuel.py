@@ -367,10 +367,18 @@ def _layer_masses_per_area(
     """Mass per unit area for each pressure layer: m_i = (p_bot − p_top) / g.
 
     ``pressure_pa`` is the per-level pressure [..., Z] (one column [Z], or a
-    batch of columns [C, Z]). Layer i lies between levels i and i+1 (or i-1 and
-    i for the descending-pressure convention). We use a half-bracket: layer mass
-    at level i is `|p_{i+1} - p_{i-1}|·0.5 / g` for interior, and the half-layer
-    for the top/bottom. Returns the shape of ``pressure_pa``.
+    batch of columns [C, Z]). Layer i is centred on level i: it runs between the
+    pressure midpoints to its neighbouring levels (a half-bracket), so its mass
+    is `|p_{i+1} - p_{i-1}|·0.5 / g` for interior levels, and the bottom (top)
+    layer is the half-layer from level 0 (Z-1) to the midpoint with its
+    neighbour. Returns the shape of ``pressure_pa``.
+
+    Known issues (task A5A-GRID and its review; not fixed): the particle
+    placement in ``_redistribute_particles`` uses the interval between levels
+    dest-1 and dest, not this centred layer; and the per-column pressure on the
+    AGL grid is constant-extrapolated below ERA5's lowest model level, so
+    p_0 ≈ p_1 there and the bottom layer's mass is near zero (the next about
+    half its true value). See docs/validation/grid-sensitivity.md.
     """
 
     p = pressure_pa
@@ -1142,6 +1150,11 @@ class EmanuelReducedConvection(ConvectionScheme):
     """
 
     name: ClassVar[str] = "emanuel_reduced"
+    # PRIVATE, for A/B tests only (no configuration sets it; task A5A-GRID): True
+    # places a mover uniformly between the half levels around its destination
+    # level (the cell its layer mass describes, as FLEXPART ``redist`` does);
+    # False (production) places it between levels ``dest - 1`` and ``dest``.
+    _place_in_mass_cell: ClassVar[bool] = False
 
     def __init__(
         self,
@@ -1710,6 +1723,11 @@ class EmanuelReducedConvection(ConvectionScheme):
         if n_moved > 0:
             z_lo_d = heights.gather(1, (dest - 1).clamp(min=0).unsqueeze(1)).squeeze(1)
             z_hi_d = heights.gather(1, dest.unsqueeze(1)).squeeze(1)
+            if EmanuelReducedConvection._place_in_mass_cell:  # A/B tests only (A5A-GRID)
+                z_d = z_hi_d
+                z_up = heights.gather(1, (dest + 1).clamp(max=n_lev - 1).unsqueeze(1)).squeeze(1)
+                z_lo_d = torch.where(dest > 0, 0.5 * (z_lo_d + z_d), z_d)
+                z_hi_d = torch.where(dest < n_lev - 1, 0.5 * (z_d + z_up), z_d)
             u_within = (
                 torch.rand(n, generator=generator, device=device, dtype=dtype)
                 if generator is not None

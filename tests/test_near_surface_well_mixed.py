@@ -12,7 +12,8 @@ Before decision 0027 the coefficients were held at their outer-step values over
 the sub-steps and each particle chose its own sub-step count from its T_Lw. On
 this harness that code gives the lowest 5% 1.79 (stable) and 1.66 (neutral)
 times its share, and the convective 0-40 m 0.90 (5 seeds of 20,000 particles;
-this file fails on it in all three regimes). At the default 16 sub-steps, with
+this file fails on it in all three regimes). At 16 sub-steps (the default
+until 30 Nov 2026), with
 the one-sided drift stencil of decision 0028 (the lid replaces the interface,
 so the crossing rule is off), the 5-seed means are 1.039 / 1.040 (stable,
 lowest 5% / 0-40 m), 1.004 / 1.007 (neutral) and 0.971 / 0.964 (convective),
