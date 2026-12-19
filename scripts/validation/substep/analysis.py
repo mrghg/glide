@@ -52,6 +52,8 @@ HALFKICK's subcommands (19 Dec 2026):
 - ``transient RECORD_DIR PARTICLE_DIR CASE [--ref 256]``: the spread of a release (mean and
   sd of height, fraction below 40 m) at each snapshot age, each count against the reference,
   option off and on, paired by particle.
+- ``recip-coupled RECORD_DIR PARTICLE_DIR [VARIANT ...]``: the steady reciprocity column with
+  32 and 128 coupled, paired 32/128 − 1 per direction and variant (interface rule on, off).
 - closed columns and reciprocity use ``wm``, ``analyse`` and ``steady-recip``.
 
 Old commands (A5A-SUB, 18-19 Dec 2026, run from ``scripts/validation/substep/``) and their
@@ -1173,6 +1175,40 @@ def cmd_transient(argv: list[str]) -> int:
     return 0
 
 
+def cmd_recip_coupled(argv: list[str]) -> int:
+    """HALFKICK item 3: the steady reciprocity column with 32 and 128 coupled, by variant.
+
+    ``recip-coupled RECORD_DIR PARTICLE_DIR [VARIANT ...]`` (default ``prod free``): for
+    ``recipc_<variant>_<b|f>_n<count>_c<k>``, the target residence (backward: in the source layer;
+    forward: in the receptor row) at 32 and 128, the paired relative difference 32/128 − 1 per
+    direction (particle SE), B/F at each count, and the change of the forward 32-vs-128 difference
+    between the first variant and each other one (independent particles: SEs added)."""
+
+    rec, part = Path(argv[0]), Path(argv[1])
+    variants = argv[2:] or ["prod", "free"]
+    res = {}
+    print("| variant | direction | 32 (mean, SE) | 128 | 32/128 − 1 (paired) |")
+    print("|---|---|---|---|---|")
+    for v in variants:
+        for k in ("b", "f"):
+            fam = load_family(rec, part, f"recipc_{v}_{k}")
+            chunks = sorted(set(fam[32]) & set(fam[128]))
+            x32 = np.concatenate([resid(fam[32][c]) for c in chunks])
+            x128 = np.concatenate([resid(fam[128][c]) for c in chunks])
+            m128 = x128.mean()
+            d = (x32 - x128) / m128
+            rel = (d.mean(), d.std(ddof=1) / math.sqrt(d.size))
+            res[v, k] = (x32, x128, rel)
+            print(f"| {v} | {k} | {x32.mean():.1f} ± {x32.std(ddof=1) / math.sqrt(x32.size):.1f} | "
+                  f"{m128:.1f} ± {x128.std(ddof=1) / math.sqrt(x128.size):.1f} | "
+                  f"{100 * rel[0]:+.2f}% ± {100 * rel[1]:.2f}% |")  # fmt: skip
+    for v in variants[1:]:
+        a, b = res[variants[0], "f"][2], res[v, "f"][2]
+        print(f"\nforward 32-vs-128 change, {v} − {variants[0]}: {100 * (b[0] - a[0]):+.2f}% ± "
+              f"{100 * math.hypot(a[1], b[1]):.2f}%")  # fmt: skip
+    return 0
+
+
 def cmd_interface(argv: list[str]) -> int:
     """HALFKICK item 2: decision 0028's open interface harness, production against the option.
 
@@ -1241,6 +1277,7 @@ def main(argv=None) -> int:
         "interface": cmd_interface,
         "gate-values": cmd_gate_values,
         "transient": cmd_transient,
+        "recip-coupled": cmd_recip_coupled,
     }
     argv = list(sys.argv[1:] if argv is None else argv)
     if not argv or argv[0] in ("-h", "--help"):

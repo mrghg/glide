@@ -126,6 +126,13 @@
   "the rest is noise": not refuted at the 3-SE line, not confirmed either. The forward run still
   moves +3.2% ± 1.2% from 32 to 128 (backward +0.7% ± 1.0%), so the remaining dependence is in the
   forward run (surface source, receptor 17 m above h).
+- **Coupled steady reciprocity** (`recip_coupled/table.md`): coupling bought little (the interface
+  draw is not coupled and crossings drive this case). Forward 32/128 − 1, paired: −1.89% ±
+  0.74% (2.6 SE): (a) neither confirmed as noise (> 2 SE) nor refuted (< 3 SE); with the unpaired
+  `recip` estimate (independent seeds) the forward move is −2.3% ± 0.6% (derived, inverse-variance),
+  so the remaining forward dependence looks real. (b) **Design showed nothing**: with the rule off
+  the forward residence in the row falls from 382 to 7 (and backward rises from 790 to 5,490), so
+  the switch changes the answer too much for its 32-vs-128 change (+29% ± 8%) to attribute anything.
 - **Slow gates (GLIDE_SLOW_TESTS=1, 4 threads)**, option forced on (`gates/pytest_slow_on.log`,
   1 h 48 min, option active in all 17): 16 passed, 1 failed,
   `test_reciprocity_fails_when_the_physics_is_broken[straddling_stencil]` (the planted fault gives
