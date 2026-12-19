@@ -160,9 +160,9 @@ def meander_start(start: str, seen: dict | None = None):
     seen = {} if seen is None else seen
     seen["checked"] = 0
 
-    def checked_init(self, n_particles, *, device, dtype):
+    def checked_init(self, n_particles, *, device, dtype, **kw):
         seen["active"] = torch.zeros(n_particles, dtype=torch.bool, device=device)
-        return init(self, n_particles, device=device, dtype=dtype)
+        return init(self, n_particles, device=device, dtype=dtype, **kw)
 
     def checked_step(self, *, state, active_mask, **kw):
         first = active_mask & ~seen["active"]
@@ -480,8 +480,8 @@ def test_meander_start_check_catches_a_wrong_start(tmp_path: Path, monkeypatch) 
 
     original = HannaScheme.initialize_state
 
-    def leaky(self, n_particles, *, device, dtype):
-        state = original(self, n_particles, device=device, dtype=dtype)
+    def leaky(self, n_particles, *, device, dtype, **kw):
+        state = original(self, n_particles, device=device, dtype=dtype, **kw)
         state.pop("meander_unstarted", None)
         state["u_meander"] = torch.ones_like(state["u_meander"])
         return state

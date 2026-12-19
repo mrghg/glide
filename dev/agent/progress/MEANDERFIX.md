@@ -74,12 +74,10 @@
   the record is stamped a0dc79d, whose src differs only in the option-on draw). NOTE
   `resolved_config_sha256` differs: new smoke hash 2c7a82c35e42301b474a673dde232280b01b2c4b48ee7f13194f887b90f69c3c;
   deleting the new key from the run's config gives the fixture's 02d73850… exactly.
-- 12:50 analytic displacement runs (CPU, 200,000 per release, 32 sub-steps) started.
 - 13:01 targeted CPU tests (test_main_config, test_random_start, test_hanna,
   test_reciprocity_meander): 142 passed, 1 failed: `test_scheme_kwargs_forwards_meander_only_for_hanna`
   compares `_scheme_kwargs` with an exact dict, which lacked the new key; the key added
   to the expected dict (the test checks the plumbing, no tolerance involved); 51/51 pass.
-- 13:00 GPU: both my jobs waiting for the shared lock since 12:35 / 12:45 (other agents' holds).
 - Inversion quantities from MEANDER's kept stores (5 Jan, shipped grid; 15 Jan, fine grid):
   `outputs/agents/MEANDERFIX/real/inversion_MEANDER_records.md`.
 - 13:04–13:28 GPU hold 1 (24 min): CUDA smoke golden, compiled, option off: PASS (0 cells
@@ -94,15 +92,12 @@
   variances (same draws; one check, not two).
 - 13:57 full CPU suite at 92c3abd (6 threads, `--deselect tests/test_shipped_configs_preflight.py`,
   16 deselected): 1058 passed, 31 skipped, 0 failed, 47 min
-  (`outputs/agents/MEANDERFIX/logs/cpu_suite_92c3abd.log`; skips are data/archives absent and
-  the slow tier).
-- 13:50 GPU hold 2: 5 Jan pair (eager; about 6 min per run).
+  (`outputs/agents/MEANDERFIX/logs/cpu_suite_92c3abd.log`).
 - 14:03 5 Jan pair done (seed 21, PCG64 stream; a replication of MEANDER's seed-1 5 Jan with
   other draws): TAC night receptor cell +0.42% ± 0.10% (MEANDER +0.49% ± 0.04%), 12 cells
   with ≥ 0.5%: 1.96% rms (MEANDER 2.00%), largest +5.93% ± 0.28% (+6.18%); MHD night nothing
-  beyond noise. Inversion quantities ≤ 0.09% except the British Isles box for TAC, +0.32% ±
-  0.04% (0.86 of a production release's noise): the box's east edge (2° E) is 60 km from
-  Tacolneston, so the box sum cuts the plume like a cell edge. `outputs/agents/MEANDERFIX/real/2024-01-05/`.
+  beyond noise. Inversion quantities ≤ 0.09% except the British Isles box for TAC, +0.319% ±
+  0.036% (systematic; the box's east edge (2° E) is 60 km from Tacolneston). `outputs/agents/MEANDERFIX/real/2024-01-05/`.
 - 14:28 22 Jan pair done (MHD's highest-σ_m night; Storm Isha's strong winds): MHD night
   0.27% rms beyond noise over 50 cells (largest −2.5% ± 0.6%), TAC night nothing beyond noise;
   inversion quantities ≤ 0.07%. High σ_m at the receptor alone does not make the effect: in a
@@ -111,19 +106,19 @@
   off: both `compiles=2`, no "WON'T CONVERT"; metadata echoes `stationary_start` true/false;
   footprints finite, totals within 0.006%, 120 cells differ (the start changes the draws'
   use, as expected). `outputs/agents/MEANDERFIX/golden/smoke_cuda_compiled_c4_{on,off}.log`.
-- 14:35 GPU budget: mine 52 min so far (24 + 12.4 + 12.0 + 3.9) + 15 Jan (~12) + the
-  sub-agent's ≤ 19 → ≤ 84 of 90. The queue stops after 15 Jan; 27 Jan (second O night, needed by
-  the night rule) runs with 30,000 particles per release (above a production release's
-  20,000) under a 330 s cap, so the total stays ≤ 90.
-- 14:44 15 Jan pair done (O night 1; shipped grid): MHD night 0.19% rms beyond noise over 54
-  cells, TAC night none; inversion quantities ≤ 0.02% (≤ 0.03 of production noise). GPU queue
-  stopped by plan (my GPU total 64.6 min: 24.0 + 12.4 + 12.0 + 3.9 + 12.3).
-- 14:32 27 Jan pair (O night 2) started on the CPU instead (6 threads, 5 members × 20,000
-  particles per release, the production size; about 40 min per run). The eager GPU step is
-  launch-bound, so fewer particles would not have saved GPU time.
-- 15:30 sub-agent's residual report: the no-meander residual was mostly the harness (forward read
-  h 300 m downwind of the backward's read; the point release aliased on the step lattice);
-  both removed in the harness (tests only, no src). Left: about −1% to −2% common offset for the
+- 14:44 15 Jan pair done (O night 1): MHD night 0.19% rms beyond noise over 54 cells, TAC
+  none; inversion quantities ≤ 0.02%. GPU queue stopped to stay in budget (mine 64.6 min).
+  27 Jan (O night 2) ran on the CPU (5 × 20,000 particles per release; the eager GPU step is
+  launch-bound, so fewer particles would not have saved GPU time).
+- 15:30 sub-agent's residual report (wording corrected after review S3): the no-meander
+  residual has two sources, both known model properties that production runs carry, not
+  harness errors. (1) The model reads h after each step's advection, the step's end forward
+  and its start backward, so a backward run is U·Δt/2 from a centred read (error of order
+  U·Δt·∂h/∂x, HXREC open issue 2; −4.3% ± 0.5% on `near`'s flank, +2.6% ± 0.4% on `low`'s
+  axis when the forward's read is moved). (2) A point release aliases against cell edges on
+  the step lattice (+1.93% downwind in `stable_low`). The corrected harness copies (1) into
+  the forward reference and spreads the release, so the test isolates the meander start
+  but no longer sees (1). A centred read is a follow-up, not done. Left: about −1% to −2% common offset for the
   650–750 m inlet (h uniform too; HXREC open issue 3) and a possible 1-point flank remainder
   (2.4 s.e.). With the new harness, near at σ_m 0.45: stationary start every row −0.84 to
   −0.86% (the case's common offset); zero start axis +8.3%, flank −22.8%. Its +1.93% ± 0.01%
@@ -141,3 +136,23 @@
 - 16:29 full CPU suite at 37a6852 (6 threads, `--deselect tests/test_shipped_configs_preflight.py`):
   1060 passed, 31 skipped, 16 deselected, 0 failed (`outputs/agents/MEANDERFIX/logs/cpu_suite_37a6852.log`).
   GPU total: mine 64.6 min, sub-agent 18.0 min, 82.6 of 90.
+
+## Independent review of PR #106 (16:30–16:55): findings and what changed
+Read in full (`outputs/agents/MEANDERFIX/review/REVIEW.md`); each finding checked against the
+code or records before acting. Agreed with all; no disagreement to record.
+- S1/S2 (checked: the key was a counter on the scheme; the reviewer's reuse test fails on
+  2bf6c0c): the stream is now keyed by release, SeedSequence(seed, (101, release_idx)), each
+  release's own particles in generation order; the runtime passes the particles' release
+  indices only with the option on. New tests: reused scheme = fresh scheme (on and off); three
+  `samples` releases together (two start late in the batch) and one per batch give identical
+  starts, equal to `meander_start_normals(seed, r, n)`; a release alone and among others.
+  Real-met records used the old keying; not rerun (the start's distribution is unchanged).
+- S3, S4, M1, M3, M4, M6, M7: wording in 0040, turbulence.md §7, VALIDATION.md, MEANDER.md,
+  this file and the PR body. M5: the host cast to the run's dtype before the copy.
+- M2, M8: noted, no change (M8 is harmless: later seeds give partial masks).
+- Tests after the review (CPU, 17:05): targeted set (test_meander_start incl. the analytic and
+  coupling tests, test_reciprocity_meander, test_window_cache, test_main_config,
+  test_random_start, test_main_runtime one_graph/recompile/meander) 126 passed; two test-local
+  `initialize_state` wrappers in test_reciprocity_meander took `**kw` for the new argument, and
+  the default-stream test now asserts "same release, same ξ" (it asserted the old batch
+  counter). CPU smoke golden at af687aa (src as final): PASS, bit-identical.

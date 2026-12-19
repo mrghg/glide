@@ -32,9 +32,13 @@
   on real meteorology is *argued*.
 - Synthetic forward/backward (prescribed uniform σ_m, rows 2.8 km wide 11–19 km upwind):
   at 0.45 m/s the zero start is 7–11% too high on the axis row and 21–47% too low beside
-  it; the stationary start returns each row to the residual the same case has with no
-  meander (up to −6.4% ± 0.8% in `near`'s flank rows, not explained by MEANDER; see
-  MEANDERFIX). A source 58 km wide does not see the start (within 0.2%).
+  it; the stationary start is within −3 to +2% of the forward, but under this harness it
+  does not return every row to the no-meander residual (`near` flank −2.97% ± 0.43% at
+  0.45 m/s against −6.43% ± 0.82% with no meander; that residual was not explained by
+  MEANDER; MEANDERFIX traced it to the column read after each step's advection and the
+  point release's step lattice, and with a harness that copies both into the forward
+  reference the stationary start puts every row of `near` at 0.45 m/s at the case's
+  common offset, one seed). A source 58 km wide does not see the start (within 0.2%).
 - Real meteorology, same-seed pairs, 0–40 m footprint, all ages: rings of 25 km cells
   within 0.2% on 15 Jan; on 5 Jan +0.49% ± 0.04% in Tacolneston's own cell at night.
   Single 25 km cells on that night: 2.0% rms (to +6.2% ± 0.3%), −1% along the plume and
@@ -55,6 +59,13 @@
   compiled smoke bit-identical, `compiles=2`, no "WON'T CONVERT"
   (`golden/smoke_cuda_c_compare.json`, `golden/smoke_cuda_c.log`).
 - The start checked at every particle's first active step in every synthetic run.
+- CPU/GPU cross-check of the start: the synthetic study gives the same paired change on
+  CPU (dynamic path) and GPU (static path): `stable_low`, 0.45 m/s, downwind/wide
+  +1.48% ± 0.08% and +1.52% ± 0.01%.
+- Not established by MEANDER: why its CPU suite skipped three more tests than STATUS.md
+  recorded for main (none in a file it touched); and whether an eager CUDA run is expected
+  to match a compiled fixture (an eager comparison against the compiled CUDA fixture
+  failed, 982 cells, release totals to 8.3e-4; an environment mismatch, not a result).
 - Not verified by MEANDER: the start under `torch.compile` / graph capture; σ_m read
   after rather than before the step's advection (the unit tests had no wind). Both are
   covered by MEANDERFIX's tests.

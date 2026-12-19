@@ -548,9 +548,13 @@ draws as the zero start:
   zero start is 7–11% too high in the row under the plume axis and 21–47% too
   low in the rows either side, against a forward run whose meander is
   stationary; the stationary start is within −3 to +2% of that forward run.
-  The same rows differ from the forward by −6 to +3% with no meander at all,
-  a residual of the test that is not explained, so the stationary start is
-  verified only to that.
+  The same rows differed from the forward by −6 to +3% with no meander at all,
+  so in that harness the stationary start was verified only to that. MEANDERFIX
+  traced that residual to two known properties of the model (the column read
+  after each step's advection, and the point release's step lattice; below and
+  VALIDATION.md §3), which the corrected harness copies into the forward
+  reference; with it the stationary start puts every row of `near` at 0.45 m s⁻¹
+  at the case's common offset.
   At 0.1 m s⁻¹ the stationary start lowers the axis row by 0.5–0.7% and raises
   the rows either side by 6% in the unstable cases, and changes nothing in the
   stable one, whose plume is narrower than the row. The cross-wind fractions
@@ -600,9 +604,11 @@ start and every output unchanged. It follows decision 0037's conventions.
 particle unstarted; the particle's first active step, which starts at its
 release node (decision 0036), replaces $\xi$ by $\xi \sigma_m$ with the
 $\sigma_m$ that step interpolates for its own meander update (at the advected
-position), before the update, and clears the mark. The $\xi$ come from a stream
-of their own, numpy PCG64 seeded by `SeedSequence(run seed, spawn_key=(101,
-batch))`, Box–Muller from the raw outputs: no draw is taken from torch's default
+position), before the update, and clears the mark. Each release's $\xi$ come
+from a stream of that release's own, numpy PCG64 seeded by `SeedSequence(run
+seed, spawn_key=(101, release_idx))`, Box–Muller from the raw outputs, its
+particles in generation order, so a release's start does not depend on its
+batch, its companions or a reused scheme object; no draw is taken from torch's default
 generators (the turbulent start and the step noise), the stream shares no state
 with the release-time generators, and a run with the option on and the same
 seed's run with it off share every other draw. It works on both execution paths
@@ -616,10 +622,18 @@ scheme's forward mode.
   s.e. 0.22%), with the option on and off.
 - The corrected forward/backward harness puts every row of the `near` case at
   σ_m = 0.45 m s⁻¹ at the case's common offset with the option on (−0.84% to
-  −0.86%). With the zero start the axis is +8.3% and the flank −22.8%.
-- On four January 2024 nights the inversion quantities changed by ≤ 0.1%, apart
-  from one regional box at +0.3%. Every change is below the particle noise of a
-  production release.
+  −0.86%; one seed). With the zero start the axis is +8.3% and the flank −22.8%.
+  That harness makes the forward reference read the column fields where the
+  backward does (after each step's advection: the step's start, backward), so it
+  no longer tests the resulting error of order $U\Delta t \cdot \partial h/\partial x$,
+  which production runs carry (HXREC open issue 2); a centred read is a
+  follow-up, not done.
+- On four January 2024 nights some inversion quantities change systematically,
+  with a sign that varies by site and night: on 5 January the British Isles box
+  by +0.319% ± 0.036% for Tacolneston and −0.088% ± 0.012% for Mace Head; on the
+  other nights every quantity by ≤ 0.1%. These are shifts of the mean, which do
+  not average away over an inversion's releases (5 members, so 4 degrees of
+  freedom).
 
 The tables are in VALIDATION.md §3.
 

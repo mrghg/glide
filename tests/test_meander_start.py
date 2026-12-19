@@ -214,8 +214,10 @@ def test_the_default_start_and_the_default_random_stream_are_untouched() -> None
     """The option is off by default; with it off the state has zero meander
     velocities and no marker; with it on or off the default generator gives the
     same release velocities and the same next draws (the stationary start draws
-    from the scheme's own generator), and the stationary draws are reproducible
-    for a seed and differ from one batch to the next."""
+    from a stream of its own), and the stationary draws are reproducible for a
+    seed, differ from one release to the next, and keep no state on the scheme (a
+    second batch of the same release draws the same ξ; until review of PR #106 a
+    batch counter on the scheme made it differ)."""
 
     assert HannaScheme(meander_enabled=True).meander_stationary_start is False
     n = 1_000
@@ -224,7 +226,15 @@ def test_the_default_start_and_the_default_random_stream_are_untouched() -> None
         scheme, _ = _scheme(static=False, stationary=stationary)
         state = _init(scheme, n, seed=5)
         nxt = torch.rand(8)
-        second = scheme.initialize_state(n, device=torch.device("cpu"), dtype=torch.float32)
+        second = scheme.initialize_state(
+            n,
+            device=torch.device("cpu"),
+            dtype=torch.float32,
+            release_idx=torch.ones(n, dtype=torch.int64),
+        )
+        again = scheme.initialize_state(n, device=torch.device("cpu"), dtype=torch.float32)
+        if stationary:
+            assert torch.equal(again["u_meander"], state["u_meander"])  # release 0 again
         out[stationary] = (state, nxt, second)
     off, on = out[False][0], out[True][0]
     assert set(off) == {"u_prime", "v_prime", "w_prime", "sigma_last", "u_meander", "v_meander"}
@@ -235,7 +245,7 @@ def test_the_default_start_and_the_default_random_stream_are_untouched() -> None
     assert on["meander_unstarted"].all() and on["meander_unstarted"].dtype == torch.bool
     assert abs(float(on["u_meander"].var()) - 1.0) < 0.2
     assert not torch.equal(on["u_meander"], on["v_meander"])
-    assert not torch.equal(on["u_meander"], out[True][2]["u_meander"])  # next batch
+    assert not torch.equal(on["u_meander"], out[True][2]["u_meander"])  # release 1
     again, _ = _scheme(static=False, stationary=True)
     assert torch.equal(_init(again, n, seed=5)["u_meander"], on["u_meander"])
     other, _ = _scheme(static=False, stationary=True)
@@ -318,7 +328,7 @@ def test_the_start_stream_is_not_coupled_to_the_other_draws() -> None:
     start (u′, v′, w′ from the default generator), with the release-time draws of
     the same seed (release k uses a CPU generator seeded seed + k), with the next
     seed's start and between u and v; they come from `meander_start_normals` of
-    (run seed, batch). Tolerance: |r| < 4/√n (n = 200,000, so 0.0089), for each of
+    (run seed, release index). Tolerance: |r| < 4/√n (n = 200,000, so 0.0089), for each of
     3 seeds × 9 pairs."""
 
     from lpdm.turbulence.hanna import meander_start_normals
