@@ -58,6 +58,43 @@
     1,099 s for 12 h), about 2.75 GPU-hours for five nights; met cache
     /scratch/u6za/chxmr.u6za/glide-A5A-SUB-cache.
 - done:
+  - **Summary, revised after the independent review (19 Dec; `outputs/agents/A5A-SUB/review/
+    REVIEW.md`, no blocking findings, nine should-fix items applied below; every number from the
+    reviewer's runs was recomputed by me from its records and is labelled as its run).**
+    1. The stable-night error at 32 sub-steps is mostly the sub-step's first-order well-mixed
+       error inside the boundary layer, carried by the drift kick moving the particle within its
+       own sub-step (leading-order mechanism derived by me and independently by the reviewer;
+       measured in closed columns and on a synthetic night).
+    2. The boundary-layer-top interface is **not excluded**: in the one synthetic case its
+       switch changes the error by −0.16% ± 0.07% of +1.87% (about 9%). With the half kick, the
+       185 m inlet keeps a residual on both real nights tested (+0.42% ± 0.18% on 17 Jan,
+       +0.30% ± 0.10% on 19 Jan) while the 10 m inlet does not (+0.13% ± 0.09%, +0.02% ±
+       0.09%); the synthetic night has none (−0.01% ± 0.06%). The residual is unexplained; the
+       interface or floor-set exchange is one candidate.
+    3. Paired real nights (production and half kick, same seeds and batch layout): 17 Jan TAC
+       185 m production +3.74% ± 0.25% (reviewer's production runs), half kick +0.42% (mine),
+       production − half kick +3.32% ± 0.14%, 89% ± 4% removed; 19 Jan TAC 185 m 88% ± 4%
+       removed (production mine, half kick reviewer's); Mace Head on 19 Jan (convective at
+       06 UTC) production −0.52% ± 0.14%, production − half kick −0.70% ± 0.08%: the
+       convective sign measured on real meteorology (`item4/paired_hk.md`).
+    4. 128 sub-steps: half kick at 128 against production at 128, paired, is −1.16% ± 0.09%
+       (TAC 185 m) and −0.84% ± 0.04% (TAC 10 m) on 17 Jan, −0.66% ± 0.03% and −0.63% ±
+       0.02% on 19 Jan (synthetic night −0.67% ± 0.05%). This reads as production's error at
+       128 only if both schemes converge to the same limit and the half kick's own error at 128
+       is small (assumed; its 32-vs-128 residual says it is at most a few tenths at 185 m).
+    5. Steady-case reciprocity (receptor 17 m above a held stable h): backward/forward
+       **1.101 ± 0.021 at 128** and 1.215 ± 0.023 at 32 in production, a 5σ departure from the
+       reciprocity theorem at the finest count run; 1.029 ± 0.019 with the half kick. The forward
+       run carries most of it (−8.7% from 32 to 128 against −0.8% backward). Not explained.
+    6. Order: p = 1.06 (1.02-1.10) on the synthetic night (16-256, coupled). On real
+       meteorology only pooled: (e32 − e128)/(e64 − e128) = 3.24 ± 0.19 over ten TAC rows, p =
+       1.16 (1.04-1.28) (`item4/order_pool.md`); single nights range 2.6-4.6 with SEs 0.4-1.2
+       and cannot determine it.
+    7. The half kick is a **candidate, not yet a fix** (see proposed follow-ups).
+    8. The steady case (h held, receptor above h) did not reproduce the effect at its precision;
+       the study moved to the moving-h case, which did. That departs from the wording of the
+       task's stop rule ("if the steady case doesn't reproduce it, try moving h") only in that
+       both were run in parallel from the start; stated here explicitly.
   - **Item 1 (measured; records `outputs/agents/A5A-SUB/item1/`, tables `night_b_tables.md`,
     `steady_b_tables.md`; seeds and counts in each record's `spec`).**
     - *Steady case* (TAC 06 UTC column held 12 h, receptor 175-195 m, 17 m above h = 168 m):
@@ -118,6 +155,19 @@
     u* 0.3, H +100 W m-2) −0.012 in 0-40 m (32 − 128), and −1.6% at 32 against well mixed for the
     convective one, beside physics.md §8's measured −1.7% for its convective column (another
     column; derived, compared loosely). Item 2e measures both columns.
+    - The formula is the **leading term in σ_w·T_L/H** (diffusion limit), not exact. The
+      reviewer's derivation shows the other O(Δ²) local errors (coefficients frozen at the
+      sub-step start, the doubled displacement-noise covariance, the T_L-gradient terms)
+      cancel in the height marginal at leading order, and gives the full leading term as
+      ∂ln p/∂z = (1 − 2k)(Δ/2T_Lw)(∂ln σ_w² + ∂ln ρ), k the share of the kick removed from
+      the displacement (derived, reviewer). `mechanism.py` drops the density term (about 1-3%
+      of the term in a stable boundary layer, derived by the reviewer) and integrates from
+      2 m. Outside the limit the coefficient is off: in the reviewer's `smoothT` column
+      (σ_w·T_L/h about 0.36 near the ground) production at 32 is +0.0652 ± 0.0009 against +0.0495
+      predicted (0-5 m of 50 m), about 30% high at every count, while the half kick gives
+      −0.0016 ± 0.0006 and no kick −0.0658 (measured by the reviewer, `review/col_summary.md`;
+      I checked the records, did not rerun `col.py`). The share-of-kick structure holds there; the
+      coefficient does not.
   - **The test of the mechanism: move with half the kick (measured; `move_kick` 0.5 in
     `column.py`, a diagnostic of the harness's engine subclass: the particle is displaced with
     w' − ½Δ·D, the exact displacement of a constant acceleration over the sub-step; w' keeps
@@ -145,8 +195,11 @@
     zero basal gradient +1.94%; z_ubl 10 m +1.97%; 4σ clip off +1.91%; half kick **−0.01%**. The
     change each switch makes to the 32-vs-128 error, per particle: interface off −0.16% ± 0.07%,
     lid −0.05% ± 0.05%, decision 0030 off +0.00% ± 0.06%, density drift off +0.05% ± 0.08%, clip
-    off +0.04% ± 0.04%, basal +0.08% ± 0.06%, z_ubl 10 m +0.10% ± 0.07%. The interface carries
-    at most about a tenth of it; the half kick removes it. (Interface off and density drift off
+    off +0.04% ± 0.04%, basal +0.08% ± 0.06%, z_ubl 10 m +0.10% ± 0.07%. In this synthetic case
+    the interface carries about 9% of it (−0.16% ± 0.07% of +1.87%); that does not exclude it as
+    the source of the residual left by the half kick on real nights (summary, point 2). The half
+    kick removes the rest here. No ground-reflection switch was run (queue item 2 listed one; not
+    done). (Interface off and density drift off
     change the 128 value itself by −2.7% and −2.0%: they matter for the answer, not for its
     sub-step dependence.)
     - receptor height (20 m rows; same count pairing): 10 m (0-20 m row, added at 23:30,
@@ -179,9 +232,10 @@
     confirms the sign and size of the 32 error at about 2σ and agrees with 128 within its ±0.9%;
     it cannot see 0.5%. Its own convergence: forward 128 against forward 256 differs by
     +0.09% ± 1.22% (per release time, inverse-variance pooled; unpaired); being the same scheme, it carries its
-    own sub-step error, about 0.25% at 256 (argued). For the real-meteorology night, first order
-    through A5's +3.41% at 32 vs 128 would put 128 about 1.1% above the limit (derived, assumes
-    p = 1).
+    own sub-step error, about 0.25% at 256 (argued). The synthetic 0.5-0.7% is the synthetic case
+    only. On the real nights the paired half-kick-against-production figures at 128 are larger:
+    −1.16% ± 0.09% and −0.84% ± 0.04% (17 Jan, TAC 185 m and 10 m) and −0.66% ± 0.03% and
+    −0.63% ± 0.02% (19 Jan) (summary, point 4, with its condition).
   - **Item 4, real meteorology (measured; `outputs/agents/A5A-SUB/item4/nights_table.md`,
     records `realmet_*_night<date>.json`).** Nights by the rule fixed before any run (plan
     above); all five run, 12 h back, 16 members x 20,000 particles per site, seed 42, A5's
@@ -195,27 +249,41 @@
     | 19 Jan (B) | 214 m | +2.49% ± 0.12% (+0.79%) | +1.95% ± 0.10% (+0.52%) | −0.52% ± 0.14% (convective, −9.2) |
     | 4 Jan (C: well inside) | 430 m | +1.52% ± 0.10% (+0.39%) | +1.34% ± 0.09% (+0.30%) | −0.46% ± 0.13% (convective, −3.3) |
     | 2 Jan (C) | 963 m | +1.43% ± 0.12% (+0.42%) | +0.97% ± 0.11% (+0.21%) | +0.26% ± 0.12% (stable, 2.3) |
-    | 17 Jan (A5's record) | 168 m | +3.41% ± 0.35% (+0.94%) | — | — |
+    | 17 Jan (A5's record, other batch layout) | 168 m | +3.41% ± 0.35% (+0.94%) | — | — |
+    | 17 Jan (reviewer's production pair, this configuration; no 64) | 168 m | +3.74% ± 0.25% | +2.55% ± 0.10% | −0.04% ± 0.14% (convective, −27) |
 
     Every stable TAC footprint is high at 32 sub-steps, by +1.0% to +2.7% (+3.4% on A5's night);
     the surface inlet is affected about as much as the 185 m one, and an inlet near h is not
     singled out (29 and 19 Jan, inlet inside h, +2.4% and +2.5%; 4 and 2 Jan, h 430 and 963 m,
-    +1.5% and +1.4%). MHD at 06 UTC is negative where its column is convective (4 and 19 Jan)
-    and positive where stable (25 Jan), the sign the mechanism gives (argued; a 12-h footprint
-    mixes regimes). The 32/64 ratios (about 3) are first order. The 25 Jan TAC 185 m footprint is
+    +1.5% and +1.4%). Mace Head, all six nights with the regime of its column at 06 UTC:
+    stable 25 Jan +1.19% and 2 Jan +0.26%; convective 29 Jan +0.27% ± 0.20%, 19 Jan −0.52%,
+    4 Jan −0.46%, 17 Jan −0.04%. There is no clean split by the 06 UTC regime: a 12-h footprint
+    mixes regimes along the path. The direct measurement of the convective sign is the paired
+    19 Jan half-kick result (summary, point 3). Order: pooled only (summary, point 6). The 25 Jan TAC 185 m footprint is
     small (186 against 1,600-3,700) and its interval includes 0. GPU: 10 holds, 10-11 min
     (128 alone) and 6 min (32 and 64 together) per night, 00:20-01:44 UTC
     (`item4/gpu_holds.log`).
-  - **The half kick on the real night (measured; diagnostic, `run_nights.py --half-kick`, which
-    imports `halfkick_plugin`; 99,840 and 24,960 adjusted calls = every sub-step of the 128 and
-    32 runs; record `item4/realmet_*_night20240117hk.json`).** 17 Jan, sites as above, 12 h
-    back, 16 x 20,000, seed 42, 32 vs 128 with the half kick: **TAC 185 m +0.42% ± 0.18%** (95%
-    +0.05 to +0.80; production on A5's record +3.41% ± 0.35%), TAC 10 m +0.13% ± 0.09%, MHD 10 m
-    +0.04% ± 0.14%. The half kick removes about 88% of the real night's error at 185 m; a residual
-    of +0.4% remains (2.3σ; not diagnosed). The half-kick 128 value at TAC 185 m, 3215, is 1.5%
-    below A5's production 128 value, 3264 (different runs, not paired; the first-order
-    extrapolation puts production's 128 about 1.1% high, derived). One GPU hold, 10.7 min,
-    01:44-01:55 UTC.
+  - **The half kick on the real nights, paired (measured; `item4/paired_hk.md`, my
+    `paired_hk.py`; diagnostic `run_nights.py --half-kick`, every sub-step adjusted: 99,840 and
+    24,960 calls in the 128 and 32 runs).** Same seed 42, 16 x 20,000, same three-site batch,
+    so member i of every run is the same release; jackknife SEs over the members. 17 Jan:
+    production runs by the reviewer (`review/item4/`, 02:01-02:13 UTC), half-kick runs mine.
+    19 Jan: production runs mine (item 4), half-kick runs by the reviewer (02:14-02:25 UTC).
+    I recomputed every value from the four records of each night with my own script; they agree
+    with the reviewer's `hk_paired.out` to the last digit.
+
+    | night, site | production 32 vs 128 | half kick 32 vs 128 | production − half kick | removed | half kick 128 / production 128 − 1 |
+    |---|---|---|---|---|---|
+    | 17 Jan TAC 185 m | +3.74% ± 0.25% | +0.42% ± 0.18% | +3.32% ± 0.14% | 89% ± 4% | −1.16% ± 0.09% |
+    | 17 Jan TAC 10 m | +2.55% ± 0.10% | +0.13% ± 0.09% | +2.42% ± 0.05% | 95% ± 3% | −0.84% ± 0.04% |
+    | 17 Jan MHD 10 m (convective) | −0.04% ± 0.14% | +0.04% ± 0.14% | −0.08% ± 0.18% | — | +0.13% ± 0.10% |
+    | 19 Jan TAC 185 m | +2.49% ± 0.12% | +0.30% ± 0.10% | +2.19% ± 0.05% | 88% ± 4% | −0.66% ± 0.03% |
+    | 19 Jan TAC 10 m | +1.95% ± 0.10% | +0.02% ± 0.09% | +1.93% ± 0.03% | 99% ± 5% | −0.63% ± 0.02% |
+    | 19 Jan MHD 10 m (convective) | −0.52% ± 0.14% | +0.18% ± 0.17% | −0.70% ± 0.08% | 135% ± 41% | +0.16% ± 0.05% |
+
+    The earlier comparison of the half kick with A5's +3.41% was unpaired (A5's batch held
+    other receptors, so its random streams differ) and is replaced by this table. My GPU hold for
+    17 Jan: 10.7 min, 01:44-01:55 UTC.
 - verified:
   - No change under `src/`, so the CPU suite, golden fixtures, GPU parity and graph capture are
     not affected (not rerun). `ruff format`, `ruff check` and pre-commit (gitleaks) on every
@@ -224,35 +292,59 @@
     records (`nights_table.py`); the closed-column production numbers match physics.md §8's
     (stable +2.2% at 32 in 0-40 m there, 32 − 128 +2.2% here); the derived profile
     (`mechanism.py`) matches the measured stable one layer by layer.
-  - The half kick against the existing gates (diagnostic, `halfkick_plugin.py`, no `src/`
-    change): `tests/test_near_surface_well_mixed.py`, `test_bl_top_well_mixed.py`,
-    `test_sigma_floor_gradient.py` and the well-mixed tests of `test_physics.py` pass with every
-    sub-step moved by w' − ½Δ·D: 41 passed, 3 skipped (the slow `_full` BL-top variants; GLIDE_SLOW_TESTS unset) in 22 min
-    (`outputs/agents/A5A-SUB/fixcheck/pytest_halfkick.log`, `collected.txt`); the patch is
-    exercised (15,360 adjusted calls in the stable near-surface case and the stable-top
-    exchange test, `fixcheck/pytest_halfkick_verify.log`). Both sub-step paths (static and
-    dynamic) call the patched engine methods, so the static/dynamic bit-identity test still
-    holds.
-    The three slow variants (`test_uniform_column_stays_uniform_across_the_boundary_layer_top_full`,
-    GLIDE_SLOW_TESTS=1) also pass with the patch: 3 passed in 22.5 min
-    (`fixcheck/pytest_halfkick_slow.log`).
+  - **The half kick against the existing gates: weak evidence.** The gate tolerances are
+    ±0.09 (near-surface, lowest 5% and 0-40 m) and ±0.08 (stable) to ±0.20 (neutral,
+    convective) for the BL-top gate, against an effect of about 0.02 at 32 sub-steps;
+    production passes the near-surface gate even at 8 sub-steps, so passing says little. Gate
+    values, near-surface harness imported unchanged, one seed (20261125), lowest 5% / 0-40 m
+    (measured by the reviewer, `review/gates.jsonl`, adjusted calls exactly 360·n in every
+    half-kick run):
+
+    | regime | variant | 4 | 8 | 32 |
+    |---|---|---|---|---|
+    | stable | production | 1.153 / 1.143 | 1.075 / 1.068 | 1.031 / 1.022 |
+    | stable | half kick | 0.997 / 0.994 | 0.997 / 0.994 | 1.012 / 1.001 |
+    | convective | production | 0.856 / 0.789 | 0.946 / 0.935 | 0.992 / 0.996 |
+    | convective | half kick | 0.983 / 0.980 | 1.001 / 1.019 | 1.003 / 1.015 |
+
+    At 32 the two cannot be told apart at one seed (seed s.d. about 0.017, test docstring). I
+    reran the stable 8-sub-step pair with the reviewer's script in my worktree
+    (`fixcheck/gate_check_stable8.jsonl`): production 1.0753 / 1.0681 and half kick 0.9969 /
+    0.9944, identical to the reviewer's values (2,880 adjusted calls = 360 × 8).
+  - The 41 selected gate tests rerun with the committed plugin and a per-test call counter
+    (`fixcheck/pytest_halfkick_counted.log`): GATES41_RESULT. The first 41-test run (22:35,
+    `pytest_halfkick.log`) predates the counter and does not by itself show the patch was active;
+    the 2-test check (15,360 calls, `pytest_halfkick_verify.log`) and the slow run did. The three
+    slow `_full` BL-top variants (GLIDE_SLOW_TESTS=1) pass with the patch, 22.5 min
+    (`fixcheck/pytest_halfkick_slow.log`; no per-test counts). Both sub-step paths call the
+    patched engine methods, so the static/dynamic bit-identity test still holds.
+  - Chunk scatter (reviewer's finding 10): the scatter of the paired differences between chunks
+    is slightly larger than the per-particle SE predicts (χ² 35.3 on 24 dof over eight families,
+    p = 0.07; reviewer's `overdisp.out`). Not significant; the per-particle SEs are kept, and
+    a chunk-based SE would be the check (not computed).
 - docs:
   - docs/physics.md §8, the sub-step row: where the error comes from (mechanism, derived; the
     half-kick test, measured; the interface's share). docs/VALIDATION.md §11, the sub-step
     bullet: diagnosed, with links. No new page.
 - handoff:
   - Suggested PROGRESS.md "Current state" line: A5a items 1-4 (PR #103, stacked on #98): the
-    stable-night sub-step error is the sub-step's first-order well-mixed error, carried by the
-    drift kick within its own sub-step, not by the BL-top interface; a half-kick displacement
-    removes it in synthetic columns and about 88% of it on the real 17 Jan night; a decision on
-    adopting it is proposed, not made. Item 5 (vertical grid) is a separate task.
+    stable-night sub-step error is mostly the sub-step's first-order well-mixed error, carried
+    by the drift kick within its own sub-step; the BL-top interface carries about 9% in the one
+    synthetic case and is not excluded as the source of a +0.3-0.4% residual at the 185 m inlet
+    on real nights. A half-kick displacement removes it in synthetic columns and 88-89% of it
+    (paired) on two real nights at 185 m; it is a candidate, not yet a fix. Steady-case
+    reciprocity is off by 10% at 128 (not explained). Item 5 (vertical grid) is a separate task.
   - Resources used: GPU 11 holds, 94.5 min in total (00:20-01:55 UTC, eager, under the lock;
     budget 4 h); CPU up to 26 single-thread workers, about 22 GB resident at most; /home quota
     31 GB used of 101 GB (nothing over 1 GB written there); particle arrays and the met cache
     (18 GB) on /scratch.
-  - Not done: a half-kick run of the item-4 nights other than 17 Jan; a forward reference
-    precise enough to see production's 0.5% at 128 directly; the +0.4% residual with the half
-    kick on the real night; the steady case's remaining forward dependence with the half kick.
+  - Not done: queue item 2's ground-reflection switch; queue item 1's "both starts of decision
+    0037" (the harness uses the Eulerian Gaussian start only; equivalence with the production
+    start argued, not run); half-kick runs of the item-4 nights other than 17 and 19 Jan; a
+    forward reference precise enough to see production's 0.5% at 128 directly; the +0.3-0.4%
+    residual at 185 m with the half kick; the steady case's remaining forward dependence with
+    the half kick; a chunk-based SE. Deviation: the steady case did not reproduce the effect and
+    the study used the moving-h case (summary, point 8).
   - Records: `outputs/agents/A5A-SUB/<item>/` (JSON per run, spec inside; tables `*.md`);
     per-particle arrays `/scratch/u6za/chxmr.u6za/glide-A5A-SUB-cache/particles/<item>/`; met
     cache `/scratch/u6za/chxmr.u6za/glide-A5A-SUB-cache/met`.
@@ -281,22 +373,26 @@
       tests/test_sigma_floor_gradient.py tests/test_physics.py -k 'well_mixed or floor or bl_top
       or near_surface'` (GLIDE_SLOW_TESTS=1 for the `_full` variants).
 - proposed follow-ups:
-  - **A decision on the displacement within a sub-step** (the fix, described, not made): in
-    `HannaScheme._integrate_vertical_substeps`, displace by (w' − ½Δ·a)·Δ, where a is the
-    drift passed with the w' update (`drift_w`), and keep the stored w' as now. Evidence above:
-    it removes the sub-step dependence in stable, neutral and convective closed columns and on
-    the synthetic night, flips sign at a full kick removed, passes the existing well-mixed,
-    BL-top (fast and slow) and σ-floor gates, and brings the steady case's backward/forward
-    ratio from 1.10 to 1.03 ± 0.02 at 128. Open before adopting it: how it interacts with the
-    TPM interface's remainder flight and with the ground reflection (tests pass; not analysed),
-    the small convective 0-10 m residual (+0.4% at 32), golden fixtures and GPU parity (the
-    default path changes), and whether the default count of 32 can then come down (cost).
-  - The steady case (receptor 17 m above a held stable h): backward/forward 1.215 ± 0.023 at
-    32 and 1.101 ± 0.021 at 128 in production; 1.059 ± 0.020 and 1.029 ± 0.019 with the half
-    kick (`item2f/steady_recip.md`, measured; backward 2 x 25k, forward 4 x 25k, independent
-    seeds). Most of the production mismatch is the same term in the forward (upward) run; the
-    forward half-kick run still moves +3.1% ± 2% from 32 to 128 (the floor-set exchange across
-    the top, decision 0030's first-order residual; argued).
+  - **The half kick: a candidate, not yet a fix.** In
+    `HannaScheme._integrate_vertical_substeps`, displace by (w' − ½Δ·a)·Δ, a the drift passed
+    with the w' update (`drift_w`), w' stored as now. What it does (derived, mine and the
+    reviewer's): it removes the leading-order stationary error. What it does not do: it is not
+    second order (the other O(Δ²) local errors remain, so transients stay first order); it
+    degrades where the sub-step is comparable to T_L (reviewer's steep column, Δ/T_L up to 3.75
+    at 8 sub-steps: +0.12 with the half kick against +1.07 in production; measured by the
+    reviewer); it leaves +0.3-0.4% at the 185 m inlet on two real nights. Evidence for it:
+    closed stable, neutral and convective columns, the synthetic night, the paired real nights,
+    the steady-case ratio 1.10 → 1.03 at 128. Before adoption: the A5b comparison (symmetric
+    splitting, exact joint OU), transient tests (emission pulse) and interface tests in a column,
+    golden fixtures, GPU parity and cost. A production version should pass the kick explicitly
+    inside the loop (the plugin and harness rely on the w' update being the last tensor-drift
+    call before the displacement); define which velocity the interface rule sees when
+    |w'| < ½|a|Δ (the displacement and stored w' can then disagree in sign; rare, argued); and
+    document that the 4σ clip acts before the correction, so the displacement velocity can
+    exceed 4σ_w by ½|a|Δ (reviewer's findings 11-13).
+  - The steady-case reciprocity mismatch is now a finding (summary, point 5). Open: why the
+    forward run still moves +3.1% ± 2% from 32 to 128 with the half kick (the floor-set exchange
+    across the top, decision 0030's first-order residual, is one candidate; argued).
   - Why the real night's 32-vs-128 error (+3.41%) is about twice the synthetic one (+1.88%):
     not explained. The half kick removes all but +0.4% of it on the real night, so the same term
     carries most of it; the size depends on the meteorology along the 12-h paths (the other
@@ -323,8 +419,16 @@
     `n_fine = n_substeps`. All other half-kick runs (items 2d, 2e, backward 2f) had `n_fine`
     128 and are valid. While stopping them, my own `pgrep -f` loop matched and killed its own
     shell (no other process affected).
-  - GLIDE: none found. The steady case's backward/forward mismatch is recorded under follow-ups,
-    not as an error.
+  - GLIDE: the steady-case reciprocity mismatch (backward/forward 1.101 ± 0.021 at 128,
+    production) is a finding, cause not established (summary, point 5).
+  - own (from the review): my documents said the interface was excluded and that the half kick
+    "passes the gates" as verification; the review showed the first overstated one synthetic
+    case and the second is weak evidence (gate tolerances 4-10x the effect). Corrected.
+  - own (from the review): I compared the half kick on 17 Jan with A5's unpaired +3.41%; the
+    paired comparison replaces it. I also selected Mace Head rows when stating the convective
+    sign; all rows are now listed.
+  - pre-existing (from the review): `tests/test_near_surface_well_mixed.py` docstring said "At
+    the default 16 sub-steps"; reworded to "At 16 sub-steps (the default until 30 Nov 2026)".
 - question:
 - handled:
   - in-session: 2026-12-18 task A5A-SUB assigned by the operator (Matt) through the coordinating
