@@ -521,6 +521,173 @@ def cmd_pick_case(args) -> int:
 
 
 # ---------------------------------------------------------------------------
+# pick-days (task CONVDAYS)
+# ---------------------------------------------------------------------------
+
+RECEPTORS = {  # name: (lon, lat, release hour UTC); the study's three receptor-times
+    "MHD": (-9.9046, 53.3267, 13),
+    "TACd": (1.1387, 52.5176, 13),
+    "TACn": (1.1387, 52.5176, 6),
+}
+SECTOR_KM = (50.0, 1000.0)
+SECTOR_HALF_DEG = 45.0
+WIND_TOP_M = 1500.0
+
+
+def _jan_reader(levels: int = 40):
+    from lpdm.met_reader import ArcoEra5ZarrReader
+    from lpdm.vertical_grid import stretched_agl_levels
+
+    repo = Path(__file__).resolve().parents[3]
+    return ArcoEra5ZarrReader(
+        zarr_store=str(repo / JAN_STORE),
+        channel_names=("u", "v", "w", "blh", "sp", "t", "q"),
+        device="cpu",
+        agl_levels_m=stretched_agl_levels(levels, 15000.0),
+    )
+
+
+def _fetch(reader, t0):
+    from datetime import timedelta
+
+    from lpdm.met_reader import BoundingBoxRequest, SpatialBounds, TimeBounds
+
+    spatial = SpatialBounds(
+        lon_min=-60.0, lon_max=30.0, lat_min=30.0, lat_max=75.0, z_min=0.0, z_max=15000.0
+    )
+    return reader.fetch_hourly_window(
+        BoundingBoxRequest(spatial=spatial, time=TimeBounds(start=t0, end=t0 + timedelta(hours=1)))
+    )
+
+
+def upwind_sector(window, site: tuple[float, float]) -> tuple[np.ndarray, float]:
+    """Columns (flat index iy * n_lon + ix) 50-1,000 km from ``site`` whose bearing from it
+    is within 45 degrees of the direction the mean 0-1,500 m wind comes from (wind at
+    the grid point nearest the site, t_alpha 0.5); and that direction (degrees)."""
+
+    lon = np.asarray(window.metadata.lon, dtype=np.float64)
+    lat = np.asarray(window.metadata.lat, dtype=np.float64)
+    lev = np.asarray(window.metadata.level, dtype=np.float64)
+    ix, iy = int(np.abs(lon - site[0]).argmin()), int(np.abs(lat - site[1]).argmin())
+    low = lev <= WIND_TOP_M
+    uv = []
+    for name in ("u", "v"):
+        a, b = window.channel(name)
+        col = 0.5 * (a[:, iy, ix] + b[:, iy, ix])
+        uv.append(float(col.double().numpy()[low].mean()))
+    from_deg = (np.degrees(np.arctan2(uv[0], uv[1])) + 180.0) % 360.0
+    lon2, lat2 = np.meshgrid(lon, lat)
+    p1, p2 = np.radians(site[1]), np.radians(lat2)
+    dl = np.radians(lon2 - site[0])
+    bearing = (
+        np.degrees(
+            np.arctan2(
+                np.sin(dl) * np.cos(p2),
+                np.cos(p1) * np.sin(p2) - np.sin(p1) * np.cos(p2) * np.cos(dl),
+            )
+        )
+        % 360.0
+    )
+    d = np.ravel(
+        2 * 6371.0 * np.arcsin(np.sqrt(np.sin((p2 - p1) / 2) ** 2 + np.cos(p1) * np.cos(p2) * np.sin(dl / 2) ** 2))
+    )  # fmt: skip
+    off = np.abs((bearing.ravel() - from_deg + 180.0) % 360.0 - 180.0)
+    keep = (d >= SECTOR_KM[0]) & (d <= SECTOR_KM[1]) & (off <= SECTOR_HALF_DEG)
+    return np.flatnonzero(keep), float(from_deg)
+
+
+def cmd_pick_days(args) -> int:
+    """Task CONVDAYS's days by the rule committed in dev/agent/progress/CONVDAYS.md before
+    any scan or run (meteorology only; production scheme, stretched 40 levels, windows
+    read from the January 2024 store). Candidates: release days 3-31 January 2024
+    except 17 and 19. Upwind sector of a receptor-time (MHD 13 UTC, TACd 13 UTC, TACn
+    06 UTC): from the window starting at the release's 6-hourly slot (12 or 06 UTC;
+    t_alpha 0.5), the mean wind over levels <= 1,500 m AGL at the grid point nearest the
+    receptor; every column 50-1,000 km away whose bearing from the receptor is within
+    45 degrees of the direction the wind comes from. Index I: the sector mean of the
+    cloud-base mass flux m_b (non-firing columns count as 0; column_state, t_alpha 0.5),
+    averaged over the four 6-hourly windows (00, 06, 12, 18 UTC) whose start lies in
+    (release - 24 h, release]; the sector fixed at the release slot. Per day I_M = I(MHD),
+    I_T = mean(I(TACd), I(TACn)), I_max = max(I_M, I_T). Picks in order, each from the
+    days not yet picked, ties to the earliest: 1 S_M largest I_M; 2 S_T largest I_T; 3 N
+    smallest I_max; 4 W I_max closest to the median of I_max over all candidates; 5 S2
+    largest I_max; 6 N2 smallest I_max. 17 and 19 January are reported for context."""
+
+    from datetime import UTC, datetime, timedelta
+
+    from lpdm.convection.emanuel import EmanuelReducedConvection
+
+    torch.set_grad_enabled(False)
+    reader = _jan_reader(40)
+    days = list(range(3, 32))
+    candidates = [d for d in days if d not in (17, 19)]
+
+    def slots(day: int, hour: int) -> list[datetime]:
+        rel = datetime(2024, 1, day, hour, tzinfo=UTC)
+        first = rel.replace(hour=(hour // 6) * 6)
+        return [first - timedelta(hours=6 * k) for k in range(4)]
+
+    need = sorted({t for d in days for (_, _, h) in RECEPTORS.values() for t in slots(d, h)})
+    m_b: dict[datetime, np.ndarray] = {}
+    sectors: dict[tuple[int, str], tuple[np.ndarray, float]] = {}
+    slot_of = {(d, r): slots(d, h)[0] for d in days for r, (_, _, h) in RECEPTORS.items()}
+    for t in need:
+        w = _fetch(reader, t)
+        c = EmanuelReducedConvection().column_state(
+            w, t_alpha=0.5, device=torch.device("cpu"), dtype=torch.float32
+        )
+        m_b[t] = c.m_b.numpy().astype(np.float64)
+        for (d, r), ts in slot_of.items():
+            if ts == t:
+                sectors[(d, r)] = upwind_sector(w, RECEPTORS[r][:2])
+        print(f"{t:%Y-%m-%dT%H}: domain mean m_b {m_b[t].mean():.5f}", flush=True)
+        del w, c
+    rows = []
+    for d in days:
+        row: dict = {"day": f"2024-01-{d:02d}", "candidate": d in candidates}
+        for r, (_, _, h) in RECEPTORS.items():
+            idx, from_deg = sectors[(d, r)]
+            vals = [float(m_b[t][idx].mean()) for t in slots(d, h)]
+            row[r] = {"I": float(np.mean(vals)), "per_window": vals,
+                      "wind_from_deg": from_deg, "n_columns": int(idx.size)}  # fmt: skip
+        row["I_M"] = row["MHD"]["I"]
+        row["I_T"] = 0.5 * (row["TACd"]["I"] + row["TACn"]["I"])
+        row["I_max"] = max(row["I_M"], row["I_T"])
+        rows.append(row)
+        print(
+            f"{row['day']}: I_M {row['I_M']:.5f}  I_T {row['I_T']:.5f}  "
+            f"(MHD from {row['MHD']['wind_from_deg']:.0f}, TAC13 from "
+            f"{row['TACd']['wind_from_deg']:.0f}, TAC06 from {row['TACn']['wind_from_deg']:.0f})",
+            flush=True,
+        )
+    cand = [r for r in rows if r["candidate"]]
+    median = float(np.median([r["I_max"] for r in cand]))
+    picks: list[tuple[str, dict]] = []
+
+    def take(label, key, sign):
+        left = [r for r in cand if r["day"] not in {p["day"] for _, p in picks}]
+        best = min(left, key=lambda r: (sign * key(r), r["day"]))
+        picks.append((label, best))
+
+    take("S_M", lambda r: r["I_M"], -1)
+    take("S_T", lambda r: r["I_T"], -1)
+    take("N", lambda r: r["I_max"], +1)
+    take("W", lambda r: abs(r["I_max"] - median), +1)
+    take("S2", lambda r: r["I_max"], -1)
+    take("N2", lambda r: r["I_max"], +1)
+    out = {
+        "rule": cmd_pick_days.__doc__,
+        "median_I_max": median,
+        "rows": rows,
+        "picks": [{"label": lab, "day": p["day"], "I_M": p["I_M"], "I_T": p["I_T"]} for lab, p in picks],
+    }  # fmt: skip
+    Path(args.out).write_text(json.dumps(out, indent=1))
+    for p in out["picks"]:
+        print(f"pick {p['label']}: {p['day']}  I_M {p['I_M']:.5f}  I_T {p['I_T']:.5f}", flush=True)
+    return 0
+
+
+# ---------------------------------------------------------------------------
 # tables (task A5A-GRID)
 # ---------------------------------------------------------------------------
 
@@ -1556,6 +1723,7 @@ def main(argv: list[str] | None = None) -> int:
     add("fixture", cmd_fixture)
     add("diagnosis", cmd_diagnosis, grids="40,240", every=6)
     add("pick-case", cmd_pick_case, cache=False)
+    add("pick-days", cmd_pick_days, cache=False)
     add("hanna-density", cmd_hanna_density, grids="40,240", every=6)
     p = sub.add_parser("convfix-tables", help=cmd_convfix_tables.__doc__.split("\n")[0])
     p.add_argument("--records", type=Path, default=Path(CONVFIX_RECORDS))
