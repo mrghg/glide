@@ -246,7 +246,7 @@
     drift kick within its own sub-step, not by the BL-top interface; a half-kick displacement
     removes it in synthetic columns and about 88% of it on the real 17 Jan night; a decision on
     adopting it is proposed, not made. Item 5 (vertical grid) is a separate task.
-  - Resources used: GPU 11 holds, 94.6 min in total (00:20-01:55 UTC, eager, under the lock;
+  - Resources used: GPU 11 holds, 94.5 min in total (00:20-01:55 UTC, eager, under the lock;
     budget 4 h); CPU up to 26 single-thread workers, about 22 GB resident at most; /home quota
     31 GB used of 101 GB (nothing over 1 GB written there); particle arrays and the met cache
     (18 GB) on /scratch.
