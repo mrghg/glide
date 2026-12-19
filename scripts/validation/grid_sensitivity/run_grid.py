@@ -4,10 +4,10 @@ unchanged) with one variant, on the January 2024 store only. One run, or a sweep
 runs, each in its own hold of the shared GPU lock. Analysis: ``analysis.py``.
 
     PYTHONPATH=src python scripts/validation/grid_sensitivity/run_grid.py OUT_DIR \
-        --variant V [--levels N | --levels-file F --grid-name G] [--case jan17|jan19] \
-        [--own-cache DIR] [run_realmet options, e.g. --prefetch]
+        --variant V [--levels N | --levels-file F --grid-name G] [--case janDD] \
+        [--seed S] [--own-cache DIR] [run_realmet options, e.g. --prefetch]
     PYTHONPATH=src python scripts/validation/grid_sensitivity/run_grid.py sweep OUT_DIR LOG_DIR \
-        [--case C] [--own-cache DIR] V:LEVELS [V:file=GRID.json ...]
+        [--case C] [--seed S] [--own-cache DIR] V:LEVELS[+V:LEVELS ...] [V:file=GRID.json ...]
 
 Variants:
 
@@ -21,8 +21,13 @@ Variants:
 - ``cellconv``: placement only (task A5A-GRID's private switch, removed by task
   CONVFIX; its records stay, and the run needs main at 0d98143).
 
-``--case jan19`` moves the three releases to 19 January 2024 (task CONVFIX's extra
-case) and adds ``_jan19`` to the record name.
+``--case janDD`` moves the three releases to DD January 2024 (same hours; ``jan19`` is
+task CONVFIX's extra case, the others task CONVDAYS's) and adds ``_janDD`` to the record
+name. ``--seed S`` (default 42) is passed to the run and replaces ``s42`` in the name.
+
+In a sweep, jobs joined by ``+`` (``closure:40+convfix:40``) run at the same time in
+one hold, each with ``--threads`` CPU threads (task CONVDAYS: 40-level runs only, for
+host memory).
 
 The met windows come from A5's cache (read only); a window not there is read from
 the store and saved under ``--own-cache`` (never into A5's directory). The variant,
@@ -162,10 +167,13 @@ def install_two_level_cache(a5: Path, own: Path) -> dict:
 
 
 # Release hours per receptor (A5's CASE has 2024-01-17); jan19 is the extra case of task
-# CONVFIX, chosen by the rule in dev/agent/progress/CONVFIX.md (``analysis.py pick-case``).
+# CONVFIX, chosen by the rule in dev/agent/progress/CONVFIX.md (``analysis.py pick-case``);
+# task CONVDAYS's days by the rule in dev/agent/progress/CONVDAYS.md (``pick-days``).
+# Days 3-31 keep the 48 h back inside the January store.
 CASES = {
-    "jan17": {"MHD": "2024-01-17T13:00:00Z", "TACd": "2024-01-17T13:00:00Z", "TACn": "2024-01-17T06:00:00Z"},
-    "jan19": {"MHD": "2024-01-19T13:00:00Z", "TACd": "2024-01-19T13:00:00Z", "TACn": "2024-01-19T06:00:00Z"},
+    f"jan{d:02d}": {"MHD": f"2024-01-{d:02d}T13:00:00Z", "TACd": f"2024-01-{d:02d}T13:00:00Z",
+                    "TACn": f"2024-01-{d:02d}T06:00:00Z"}
+    for d in range(3, 32)
 }  # fmt: skip
 TAGS = {"closure": "", "ref40": "ftref40", "const": "ftconst", "noconv": "noconv",
         "cellconv": "cellconv", "convfix": "convfix"}  # fmt: skip
@@ -175,20 +183,22 @@ LOCK = "/home/u6za/chxmr.u6za/code/glide/outputs/agents/gpu.lock"
 VENV_PY = "/home/u6za/chxmr.u6za/code/glide/.venv/bin/python"
 
 
-def record_name(variant: str, levels: str, case: str = "jan17") -> str:
+def record_name(variant: str, levels: str, case: str = "jan17", seed: int = 42) -> str:
     name = f"L{Path(levels[5:]).stem}" if levels.startswith("file=") else f"L{levels}"
     tag = TAGS[variant]
     if case != "jan17":
         tag = f"{tag}_{case}" if tag else case
-    return f"realmet_{name}_dt060_n032_p20000x16_h48_cuda_s42{'_' + tag if tag else ''}.json"
+    return f"realmet_{name}_dt060_n032_p20000x16_h48_cuda_s{seed}{'_' + tag if tag else ''}.json"
 
 
 def sweep(argv: list[str]) -> int:
-    ap = argparse.ArgumentParser(description="a sweep of runs, one per GPU hold")
+    ap = argparse.ArgumentParser(description="a sweep of runs, one hold per job or job group")
     ap.add_argument("out", type=Path)
     ap.add_argument("logs", type=Path)
-    ap.add_argument("jobs", nargs="+", help="VARIANT:LEVELS or VARIANT:file=GRID.json")
+    ap.add_argument("jobs", nargs="+",
+                    help="VARIANT:LEVELS or VARIANT:file=GRID.json; join with + to share a hold")  # fmt: skip
     ap.add_argument("--case", choices=tuple(CASES), default="jan17")
+    ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--own-cache", type=Path, default=OWN_CACHE)
     ap.add_argument("--threads", type=int, default=8)
     args = ap.parse_args(argv)
@@ -200,33 +210,50 @@ def sweep(argv: list[str]) -> int:
     args.logs.mkdir(parents=True, exist_ok=True)
     repo = HERE.parents[2]
     holds = args.logs / "holds.log"
-    for job in args.jobs:
-        variant, levels = job.split(":", 1)
-        rec = args.out / record_name(variant, levels, args.case)
-        if rec.exists():
-            print(f"skip {rec}", flush=True)
+    suffix = ("" if args.case == "jan17" else f"_{args.case}") + (
+        "" if args.seed == 42 else f"_s{args.seed}"
+    )
+    for group in args.jobs:
+        cmds, labels = [], []
+        for job in group.split("+"):
+            variant, levels = job.split(":", 1)
+            rec = args.out / record_name(variant, levels, args.case, args.seed)
+            if rec.exists():
+                print(f"skip {rec}", flush=True)
+                continue
+            if levels.startswith("file="):
+                f = Path(levels[5:])
+                extra = f"--levels-file {f} --grid-name {f.stem}"
+                label = f"L{f.stem}"
+            else:
+                extra = f"--levels {levels}"
+                label = f"L{levels}"
+            label += suffix
+            log = args.logs / f"run_{variant}_{label}.log"
+            cmds.append(
+                f"cd {repo} && PYTHONPATH={repo}/src OMP_NUM_THREADS={args.threads} "
+                f"timeout -k 30 1500 {VENV_PY} {HERE / 'run_grid.py'} {args.out} "
+                f"--variant {variant} {extra} --case {args.case} --seed {args.seed} "
+                f"--own-cache {args.own_cache} > {log} 2>&1"
+            )
+            labels.append(f"{variant} {label}")
+        if not cmds:
             continue
-        if levels.startswith("file="):
-            f = Path(levels[5:])
-            extra = f"--levels-file {f} --grid-name {f.stem}"
-            label = f"L{f.stem}"
-        else:
-            extra = f"--levels {levels}"
-            label = f"L{levels}"
-        label += "" if args.case == "jan17" else f"_{args.case}"
-        log = args.logs / f"run_{variant}_{label}.log"
-        cmd = (
-            f"cd {repo} && PYTHONPATH={repo}/src OMP_NUM_THREADS={args.threads} "
-            f"timeout -k 30 1500 {VENV_PY} {HERE / 'run_grid.py'} {args.out} --variant {variant} "
-            f"{extra} --case {args.case} --own-cache {args.own_cache} > {log} 2>&1"
-        )
+        what = " + ".join(labels)
+        if len(cmds) == 1:
+            body = f"{cmds[0]}; rc=$?"
+        else:  # one hold, the runs side by side
+            body = (
+                " ".join(f"( {c} ) &" for c in cmds)
+                + " rc=0; for j in $(jobs -p); do wait $j || rc=$?; done"
+            )
         inner = (
-            f'echo "$(date -u +%FT%TZ) hold start: {variant} {label}" >> {holds}; {cmd}; rc=$?; '
-            f'echo "$(date -u +%FT%TZ) hold end: {variant} {label} rc=$rc" >> {holds}'
+            f'echo "$(date -u +%FT%TZ) hold start: {what}" >> {holds}; {body}; '
+            f'echo "$(date -u +%FT%TZ) hold end: {what} rc=$rc" >> {holds}'
         )
         with holds.open("a") as fh:
             fh.write(f"{subprocess.check_output(['date', '-u', '+%FT%TZ'], text=True).strip()} "
-                     f"waiting for lock: {variant} {label}\n")  # fmt: skip
+                     f"waiting for lock: {what}\n")  # fmt: skip
         subprocess.run(["flock", LOCK, "bash", "-c", inner], check=False)
     with holds.open("a") as fh:
         fh.write(
@@ -246,8 +273,10 @@ def main(argv: list[str] | None = None) -> int:
                     help="JSON list of AGL heights (m): an explicit grid, named by --grid-name")  # fmt: skip
     ap.add_argument("--grid-name", default=None)
     ap.add_argument("--case", choices=tuple(CASES), default="jan17",
-                    help="receptor dates: jan17 (the study) or jan19 (task CONVFIX's extra case)")  # fmt: skip
+                    help="receptor date janDD: jan17 (the study), jan19 (CONVFIX), others (CONVDAYS)")  # fmt: skip
+    ap.add_argument("--seed", type=int, default=42, help="the run's seed (release seeds seed + i)")
     args, rest = ap.parse_known_args(argv)
+    rest = [*rest, "--seed", str(args.seed)]
     common.assert_worktree_lpdm()
     run_realmet.STORE = JAN_STORE
     stats = install_two_level_cache(A5_CACHE, args.own_cache)
@@ -322,13 +351,21 @@ def main(argv: list[str] | None = None) -> int:
     if tag:
         rest = [*rest, "--tag", tag]
     rest = [*rest, "--met-cache", str(args.own_cache)]
-    out = Path(rest[0])
+    written: list[Path] = []  # this run's record (not the newest file: runs may share OUT)
+    write_record = common.write_record
+
+    def write_record_seen(path, rec):
+        written.append(Path(path))
+        return write_record(path, rec)
+
+    common.write_record = write_record_seen
     rc = run_realmet.main(rest)
+    common.write_record = write_record
     if rc == 0 and "--prefetch" not in rest:
-        recs = sorted(out.glob("realmet_*.json"), key=lambda p: p.stat().st_mtime)
-        rec_path = recs[-1]
+        rec_path = written[-1]
         rec = json.loads(rec_path.read_text())
         rec["a5a_grid"] = {"variant": args.variant, "store": JAN_STORE, "case": args.case,
+                           "seed": args.seed,
                            "met_cache": stats, "reference_windows": sorted(set(used)),
                            "levels_file": str(args.levels_file) if args.levels_file else None,
                            "convection": seen.get("convection"),
