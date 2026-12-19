@@ -437,6 +437,8 @@ def test_scheme_kwargs_forwards_meander_only_for_hanna() -> None:
         "meander_coefficient": 0.2,
         "meander_stencil_radius": 2,
         "meander_timescale_seconds": 900.0,
+        # The meander velocities start at 0 unless configured (task MEANDERFIX).
+        "meander_stationary_start": False,
         # One fixed sub-step count for every particle (decision 0027; 32 for v1).
         "n_substeps": 32,
         # Near-surface mixing knobs default to the FLEXPART-matching behaviour

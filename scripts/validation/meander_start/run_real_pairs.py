@@ -18,9 +18,9 @@ Hanna with the meander, Emanuel convection, the EUROPE output grid) with
 - hourly time-ago bins, on the configuration's output grid or, with ``--grid
   fine``, on cells of about 2.7 × 2.8 km over the British Isles (use a separate
   OUT_DIR: the two are never pooled);
-- the meander velocities started at zero (production) or, with ``--start
-  stationary``, from N(0, σ_m²) at each particle's first step (the private
-  ``HannaScheme._meander_stationary_start``; no configuration key).
+- the meander velocities started at zero (the default) or, with ``--start
+  stationary``, from N(0, σ_m²) at each particle's first step (the option
+  ``turbulence.meander.stationary_start``).
 
 The two starts of a seed share the release positions and times, the release
 velocities and the step noise (the stationary draws come from their own
@@ -125,6 +125,7 @@ def build_config(args: argparse.Namespace, out: Path):
         "seed": args.seed,
     }
     cfg["batch"] = {"max_releases_per_batch": len(samples)}
+    cfg["turbulence"]["meander"]["stationary_start"] = args.start == "stationary"
     cfg["output_grid"] |= {"n_time_bins": args.hours, "time_bin_seconds": 3600}
     cfg["output_grid"] |= GRIDS[args.grid] or {}
     cfg["memory"] |= {"met_cache_max_hours": 8, "log_every_steps": 500}
@@ -171,7 +172,6 @@ def ring_sums(store: Path) -> dict:
 def run(args: argparse.Namespace) -> int:
     import lpdm
     from lpdm.main import _run
-    from lpdm.turbulence import HannaScheme
 
     assert Path(lpdm.__file__).resolve().is_relative_to(REPO), (lpdm.__file__, REPO)
     logging.basicConfig(
@@ -183,8 +183,6 @@ def run(args: argparse.Namespace) -> int:
     name = f"{args.date}_s{args.seed}{members}_{args.start}"
     run_dir = out / f"run_{name}"
     cfg = build_config(args, run_dir)
-    assert not HannaScheme._meander_stationary_start
-    HannaScheme._meander_stationary_start = args.start == "stationary"
     t0 = time.time()
     reused = args.reuse_store and (run_dir / "footprints.zarr").exists()
     if reused:  # tabulate a finished run again (its metadata must match this request)
@@ -192,10 +190,7 @@ def run(args: argparse.Namespace) -> int:
         assert meta["runtime"]["rng_seed"] == args.seed, meta["runtime"]["rng_seed"]
         assert meta["runtime"]["device"] == args.device
     else:
-        try:
-            meta = _run(cfg)
-        finally:
-            HannaScheme._meander_stationary_start = False
+        meta = _run(cfg)
     assert meta["runtime"]["status"] == "completed", meta["runtime"]
     rec = {
         "args": vars(args) | {"dirs": [str(d) for d in args.dirs]},
@@ -413,18 +408,7 @@ def cells(dirs: list[Path], blocks: list[int], min_share: float, n_list: int = 0
 
     lines = []
     for d in dirs:
-        zero = sorted(d.glob("run_*_zero/footprints.zarr"))
-        pairs = [(z, Path(str(z.parent)[: -len("zero")] + "stationary") / z.name) for z in zero]
-        pairs = [(z, s) for z, s in pairs if s.exists()]
-        if not pairs:
-            raise SystemExit(f"no kept zero/stationary stores in {d} (run with --keep-store)")
-        by_rel: dict[str, list[tuple[np.ndarray, np.ndarray]]] = {}
-        for z, s in pairs:
-            names, zv, lon_c, lat_c = _surface_all_ages(z)
-            names_s, sv, _, _ = _surface_all_ages(s)
-            assert names == names_s and zv.shape == sv.shape, (z, s)
-            for r, name in enumerate(names):  # "TAC_night" or "TAC_night_m3"
-                by_rel.setdefault(name.rsplit("_m", 1)[0], []).append((zv[r], sv[r]))
+        by_rel, lon_c, lat_c = _kept_pairs(d)
         n_pairs = {len(v) for v in by_rel.values()}
         assert len(n_pairs) == 1, n_pairs
         n = n_pairs.pop()
@@ -493,12 +477,155 @@ def cells(dirs: list[Path], blocks: list[int], min_share: float, n_list: int = 0
     return "\n".join(lines)
 
 
+# Production releases have 20,000 particles (`configs/smoke_mhd_single_release.yaml`).
+PRODUCTION_PARTICLES = 20_000
+
+
+def _kept_pairs(d: Path) -> tuple[dict, np.ndarray, np.ndarray]:
+    """{release: [(zero, stationary) 0–40 m all-age footprints [lat, lon], one per member]}
+    from the stores ``--keep-store`` left in ``d``; also returns the cell centres."""
+
+    zero = sorted(d.glob("run_*_zero/footprints.zarr"))
+    pairs = [(z, Path(str(z.parent)[: -len("zero")] + "stationary") / z.name) for z in zero]
+    pairs = [(z, s) for z, s in pairs if s.exists()]
+    if not pairs:
+        raise SystemExit(f"no kept zero/stationary stores in {d} (run with --keep-store)")
+    by_rel: dict[str, list[tuple[np.ndarray, np.ndarray]]] = {}
+    for z, s in pairs:
+        names, zv, lon_c, lat_c = _surface_all_ages(z)
+        names_s, sv, _, _ = _surface_all_ages(s)
+        assert names == names_s and zv.shape == sv.shape, (z, s)
+        for r, name in enumerate(names):
+            by_rel.setdefault(name.rsplit("_m", 1)[0], []).append((zv[r], sv[r]))
+    return by_rel, lon_c, lat_c
+
+
+def emission_fields(lon_c: np.ndarray, lat_c: np.ndarray, receptor: tuple[float, float]) -> dict:
+    """Weights [lat, lon] of the linear quantities an inversion would use, fixed before
+    any result was seen (task MEANDERFIX): the domain total; the sum over a box around
+    the British Isles; three smooth emission fields (a Gaussian of 100 km about London,
+    a Gaussian of 50 km about the receptor, and exp of a Gaussian random field of
+    100 km correlation length with a fixed seed)."""
+
+    from scipy.ndimage import gaussian_filter
+
+    lon2, lat2 = np.meshgrid(lon_c, lat_c)
+    km_x = 111.2 * np.cos(np.radians(lat2))
+
+    def gauss(lon0: float, lat0: float, scale_km: float) -> np.ndarray:
+        dx = (lon2 - lon0) * km_x
+        dy = (lat2 - lat0) * 111.2
+        return np.exp(-0.5 * (dx**2 + dy**2) / scale_km**2)
+
+    box = ((lon2 >= -11.0) & (lon2 <= 2.0) & (lat2 >= 49.5) & (lat2 <= 59.0)).astype(float)
+    # Cells are about 25 km at the sites: 100 km is 4 cells.
+    rng = np.random.default_rng(20241219)
+    g = gaussian_filter(rng.standard_normal(lon2.shape), sigma=4.0, mode="wrap")
+    g = (g - g.mean()) / g.std()
+    return {
+        "domain total": np.ones_like(lon2),
+        "British Isles box": box,
+        "Gaussian 100 km, London": gauss(-0.1, 51.5, 100.0),
+        "Gaussian 50 km, receptor": gauss(receptor[0], receptor[1], 50.0),
+        "random smooth field": np.exp(0.5 * g),
+    }
+
+
+def inversion(dirs: list[Path]) -> str:
+    """Paired change of linear quantities an inversion would use (`emission_fields`),
+    per date and release, from the kept stores, beside the particle noise of the
+    zero-start quantity for one release of this run's particles and of a production
+    release (20,000 particles)."""
+
+    lines = [
+        "d = (stationary − zero)/zero of the quantity, paired over the members, ± one "
+        "standard error; noise = the members' relative standard deviation of the "
+        "zero-start quantity (one release of n particles), and scaled to a production "
+        f"release of {PRODUCTION_PARTICLES:,}; |d|/noise is for the production release.",
+        "",
+        "| date | release | quantity | d ± s.e. | noise (n) | noise (production) | |d|/noise |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for d in dirs:
+        rec = sorted(d.glob("*_zero.json"))
+        n_part = json.loads(rec[0].read_text())["args"]["n_particles"] if rec else None
+        by_rel, lon_c, lat_c = _kept_pairs(d)
+        for rel, members in by_rel.items():
+            lon0, lat0, _ = SITES[rel.split("_")[0]]
+            z_all = np.stack([m[0] for m in members])
+            s_all = np.stack([m[1] for m in members])
+            for qname, w in emission_fields(lon_c, lat_c, (lon0, lat0)).items():
+                zq = (z_all * w).sum(axis=(1, 2))
+                sq = (s_all * w).sum(axis=(1, 2))
+                dd, se = paired_ratio(sq, zq)
+                noise = zq.std(ddof=1) / zq.mean()
+                prod = noise * np.sqrt(n_part / PRODUCTION_PARTICLES) if n_part else np.nan
+                lines.append(
+                    f"| {d.name} | {rel} | {qname} | {dd:+.3%} ± {se:.3%} | {noise:.2%} | "
+                    f"{prod:.2%} | {abs(dd) / prod:.2f} |"
+                )
+    return "\n".join(lines)
+
+
+def nights(dirs: list[Path], min_share: float = 0.005) -> str:
+    """One row per date and release over several date directories (task MEANDERFIX):
+    the receptor cell's paired change, single cells holding at least ``min_share``
+    (rms d, the part beyond noise, how many beyond 3 s.e., the largest), and the
+    largest |d| over the quantities of `emission_fields` with its ratio to the
+    noise of a production release."""
+
+    lines = [
+        "| date | release | receptor cell d ± s.e. | cells | rms d | rms d beyond noise | "
+        "beyond 3 s.e. | largest cell d ± s.e. | largest |d| of the inversion quantities "
+        "(which) | its |d|/noise (production) |",
+        "|---|---|---|---|---|---|---|---|---|---|",
+    ]
+    for d in dirs:
+        rec = sorted(d.glob("*_zero.json"))
+        n_part = json.loads(rec[0].read_text())["args"]["n_particles"]
+        by_rel, lon_c, lat_c = _kept_pairs(d)
+        for rel, members in by_rel.items():
+            n = len(members)
+            z = np.stack([m[0] for m in members])
+            s_ = np.stack([m[1] for m in members])
+            share = z.sum(axis=0) / z.sum()
+            keep = share >= min_share
+            zc, sc = z[:, keep], s_[:, keep]
+            ratio = sc.sum(axis=0) / zc.sum(axis=0)
+            se = np.sqrt(np.var(sc - ratio * zc, axis=0, ddof=1) / n) / zc.mean(axis=0)
+            dev = ratio - 1.0
+            beyond = np.sqrt(max(np.mean(dev**2) - np.mean(se**2), 0.0))
+            k = int(np.argmax(np.abs(dev)))
+            lon0, lat0, _ = SITES[rel.split("_")[0]]
+            j0 = int(np.argmin(np.abs(lat_c - lat0)))
+            i0 = int(np.argmin(np.abs(lon_c - lon0)))
+            rc, rc_se = paired_ratio(s_[:, j0, i0], z[:, j0, i0])
+            worst = (0.0, 0.0, "")
+            for qname, w in emission_fields(lon_c, lat_c, (lon0, lat0)).items():
+                zq, sq = (z * w).sum(axis=(1, 2)), (s_ * w).sum(axis=(1, 2))
+                dq, _ = paired_ratio(sq, zq)
+                prod = zq.std(ddof=1) / zq.mean() * np.sqrt(n_part / PRODUCTION_PARTICLES)
+                if abs(dq) > abs(worst[0]):
+                    worst = (dq, abs(dq) / prod, qname)
+            lines.append(
+                f"| {d.name} | {rel} | {rc:+.2%} ± {rc_se:.2%} | {keep.sum()} | "
+                f"{np.sqrt(np.mean(dev**2)):.2%} | {beyond:.2%} | "
+                f"{int((np.abs(dev) / se > 3).sum())} | {dev[k]:+.2%} ± {se[k]:.2%} | "
+                f"{worst[0]:+.3%} ({worst[2]}) | {worst[1]:.2f} |"
+            )
+    return "\n".join(lines)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("dirs", type=Path, nargs="+")
     ap.add_argument("--table", action="store_true")
     ap.add_argument("--summary", action="store_true", help="one compact table per date")
     ap.add_argument("--cells", action="store_true", help="single cells, from kept stores")
+    ap.add_argument(
+        "--inversion", action="store_true", help="regional sums and emission fields, kept stores"
+    )
+    ap.add_argument("--nights", action="store_true", help="one row per date and release")
     ap.add_argument("--block", type=int, nargs="+", default=[1], help="with --cells: N × N cells")
     ap.add_argument("--min-share", type=float, default=0.005, help="with --cells")
     ap.add_argument("--list", type=int, default=0, help="with --cells: list the N largest cells")
@@ -529,6 +656,12 @@ def main(argv: list[str] | None = None) -> int:
         help="do not run if OUT_DIR/run_<name>/footprints.zarr exists; write its JSON again",
     )
     args = ap.parse_args(argv)
+    if args.nights:
+        print(nights(args.dirs, args.min_share))
+        return 0
+    if args.inversion:
+        print(inversion(args.dirs))
+        return 0
     if args.cells:
         print(cells(args.dirs, args.block, args.min_share, args.list))
         return 0

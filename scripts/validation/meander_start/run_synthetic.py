@@ -5,11 +5,13 @@
         [--n-back N_PER_MEMBER --members K] [--n-fwd N] [--n-substeps 32] \
         [--device cpu|cuda] [--chunk N] [--no-backward] [--no-forward]
     PYTHONPATH=src python scripts/validation/meander_start/run_synthetic.py --table DIR [DIR ...]
+    PYTHONPATH=src python scripts/validation/meander_start/run_synthetic.py OUT_DIR \
+        --analytic stable_low|unstable_uniform --sigma SIGMA_M --n-back N [--seed S]
 
 One run (``tests/test_reciprocity_meander.py``): the backward prediction through
 the production run path twice from the same seed, with the meander velocities
-started at zero (production) and from N(0, σ_m²) (the private
-``HannaScheme._meander_stationary_start``), and the steady forward tracer whose
+started at zero (the default) and from N(0, σ_m²) (the option
+``turbulence.meander.stationary_start``), and the steady forward tracer whose
 meander starts from N(0, σ_m²), for each band of longitude. σ_m is prescribed,
 uniform, in both directions. Writes ``OUT_DIR/<case>_sm<σ>_n<N>_s<S>.json`` with
 the per-member predictions of both starts for every source, the forward
@@ -43,6 +45,7 @@ sys.path.insert(0, str(REPO / "tests"))
 sys.path.insert(0, str(REPO / "scripts" / "validation" / "reciprocity"))
 
 import provenance  # noqa: E402
+import test_meander_start as mst  # noqa: E402
 import test_reciprocity_meander as mnd  # noqa: E402
 
 CONVENTIONS = {
@@ -51,6 +54,10 @@ CONVENTIONS = {
     "backward_meander_start": "zero and stationary, same seed (test_reciprocity_meander)",
     "forward_start": "Eulerian Gaussian; meander from N(0, sigma_m^2) (forward_rows)",
     "sigma_m": "prescribed, uniform, both directions",
+    # Task MEANDERFIX: the two directions read the column at the same place and see
+    # the same receptor (records before it hold neither key and do not pool with these).
+    "forward_column_read": "moved back by U*dt, where the backward step reads it",
+    "receptor": "segment 2*U*dt along x: forward box, backward releases spread over it",
 }
 
 
@@ -208,6 +215,43 @@ def table(dirs: list[Path]) -> str:
     return "\n".join(lines)
 
 
+def analytic(args: argparse.Namespace) -> int:
+    """The meander displacement of the production run path against the discrete OU
+    variance, option on and off (``test_meander_start.paired_meander_displacements``;
+    task MEANDERFIX). Writes ``OUT_DIR/analytic_<case>_sm<σ>_n<N>_s<S>.json``."""
+
+    import tempfile
+
+    import lpdm
+
+    out = args.dirs[0]
+    out.mkdir(parents=True, exist_ok=True)
+    t0 = time.time()
+    with tempfile.TemporaryDirectory(dir=out) as tmp:
+        res = mst.paired_meander_displacements(
+            args.analytic, tmp, n=args.n_back, sigma=args.sigma, seed=args.seed,
+            n_substeps=args.n_substeps, device=args.device,
+        )  # fmt: skip
+    name = f"analytic_{args.analytic}_sm{args.sigma:g}_n{args.n_back}_s{args.seed}"
+    rec = {
+        "args": vars(args) | {"dirs": [str(d) for d in args.dirs]},
+        "provenance": provenance.provenance(lpdm.__file__, {"k_steps": mst.K_STEPS}),
+        "seconds": time.time() - t0,
+        "result": res,
+    }
+    (out / f"{name}.json").write_text(json.dumps(rec, indent=1) + "\n")
+    print("| start | release | n | var / expected − 1 | 4 s.e. | var / other start − 1 | corr_y |")
+    print("|---|---|---|---|---|---|---|")
+    for start, by_rel in res.items():
+        for r, m in by_rel.items():
+            print(
+                f"| {start} | {r} | {m['n']:,} | {m['var'] / m['expected'] - 1:+.2%} | "
+                f"{4 / np.sqrt(m['n']):.2%} | {m['var'] / m['other'] - 1:+.1%} | "
+                f"{m['corr_y']:+.4f} |"
+            )
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("dirs", type=Path, nargs="+")
@@ -223,7 +267,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--no-backward", action="store_true")
     ap.add_argument("--no-forward", action="store_true")
+    ap.add_argument(
+        "--analytic",
+        choices=["stable_low", "unstable_uniform"],
+        default=None,
+        help="the analytic meander displacement test instead (uses --sigma, --n-back, --seed)",
+    )
     args = ap.parse_args(argv)
+    if args.analytic:
+        return analytic(args)
     if args.table:
         print(table(args.dirs))
         return 0

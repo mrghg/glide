@@ -208,6 +208,13 @@ runs compared with FLEXPART and NAME set 100 and 4500, as those models do
 ([docs/turbulence.md](docs/turbulence.md) §2). An unset
 `turbulence.meander.timescale_seconds` is half the store's met interval.
 
+**`turbulence.meander.stationary_start`** (default `false`) starts each released
+particle's meander velocities from $N(0, \sigma_m^2)$ at its first step, as its
+turbulent velocities start (decision 0037), instead of at zero. It needs
+`meander.enabled: true`. With the default every output is unchanged. Whether to
+turn it on is set out in the proposed decision 0040
+([docs/turbulence.md](docs/turbulence.md) §7).
+
 **`turbulence.horizontal_frame`** (`grid` or `wind`) sets which way the Hanna
 scheme's along-wind and cross-wind turbulence statistics point. `wind`, the
 default since 28 Nov 2026, applies them along and across the local mean wind, as
