@@ -280,7 +280,7 @@ particles; when n is not a multiple of K the sizes differ by one, and the
 helpers allow for it. `lpdm.comparison.linear_functional_noise` turns the
 subsets into the estimate, standard error and Student-t interval (K - 1 degrees
 of freedom) of anything linear in the footprint (a regional sum, the footprint
-times an emission map), and `lpdm.comparison.jackknife_standard_error` gives a
+times an emission map; the map must be on the footprint grid with no missing values, and a mismatch raises an error), and `lpdm.comparison.jackknife_standard_error` gives a
 delete-one-subset jackknife for a smooth non-linear quantity (statistical basis
 and assumptions in `lpdm.subset_noise`). Cost: K more accumulator grids of one
 batch in memory plus their float32 copy for the write (both counted in the

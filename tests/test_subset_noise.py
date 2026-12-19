@@ -199,3 +199,53 @@ def test_jackknife_refuses_sizes_differing_by_more_than_one() -> None:
         jackknife_standard_error(lambda f: f.sum(), sub, np.array([10, 10, 10, 12]))
     theta, se = jackknife_standard_error(lambda f: f.sum(), sub, np.array([11, 11, 10, 10]))
     assert theta == pytest.approx(8.0)
+
+
+def _small_subset_footprint() -> xr.DataArray:
+    return xr.DataArray(
+        np.array([[1.0, 2.0, 1.0, 0.0], [0.0, 1.0, 0.0, 1.0]]),
+        dims=("subset", "lon"),
+        coords={"lon": np.arange(4.0), "subset_n_particles": ("subset", [5, 5])},
+    )
+
+
+def test_weights_on_a_shifted_grid_are_refused() -> None:
+    """A half-cell shift shares no longitudes; it once gave 0 +- 0, interval [0, 0]."""
+
+    fs = _small_subset_footprint()
+    on_grid = xr.DataArray(np.ones(4), dims="lon", coords={"lon": fs["lon"].values})
+    out = linear_functional_noise(fs, on_grid)
+    assert float(out["estimate"]) == pytest.approx(6.0)
+    assert float(out["standard_error"]) == pytest.approx(2.0)
+
+    shifted = on_grid.assign_coords(lon=fs["lon"].values + 0.5)
+    with pytest.raises(ValueError, match="different coordinates"):
+        linear_functional_noise(fs, shifted)
+    # A partial overlap is refused too, not silently cropped.
+    with pytest.raises(ValueError, match="different coordinates"):
+        linear_functional_noise(fs, on_grid.isel(lon=slice(1, None)))
+
+
+def test_weights_with_missing_values_are_refused() -> None:
+    """An all-missing emission map on the right grid once gave 0 +- 0 as well."""
+
+    fs = _small_subset_footprint()
+    lon = fs["lon"].values
+    all_missing = xr.DataArray(np.full(4, np.nan), dims="lon", coords={"lon": lon})
+    one_missing = xr.DataArray(np.array([1.0, np.nan, 1.0, 1.0]), dims="lon", coords={"lon": lon})
+    for weights in (all_missing, one_missing):
+        with pytest.raises(ValueError, match="missing values"):
+            linear_functional_noise(fs, weights)
+
+
+def test_weights_without_coordinates_or_on_extra_dimensions_still_work() -> None:
+    """The check is on shared labelled dimensions only."""
+
+    fs = _small_subset_footprint()
+    bare = xr.DataArray(np.ones(4), dims="lon")
+    assert float(linear_functional_noise(fs, bare)["estimate"]) == pytest.approx(6.0)
+    by_sector = xr.DataArray(
+        np.ones((3, 4)), dims=("sector", "lon"), coords={"lon": fs["lon"].values}
+    )
+    out = linear_functional_noise(fs, by_sector, sum_dims=["lon"])
+    assert out["estimate"].shape == (3,)

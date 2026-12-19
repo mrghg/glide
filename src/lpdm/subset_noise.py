@@ -128,6 +128,11 @@ def linear_functional_noise(
     ``footprint_subset`` except ``release`` and ``subset``. ``subset_n_particles``
     defaults to the coordinate of that name (the store writes it).
 
+    ``weights`` must be on the footprint's own grid: its coordinates on every
+    dimension it shares with ``footprint_subset`` must equal the footprint's
+    exactly, and it must have no missing values. Either fault raises
+    ``ValueError``; nothing is selected, interpolated or filled here.
+
     Returns a Dataset with ``estimate`` (equal to the same functional of
     ``footprint``, up to float32 rounding of the stored subsets),
     ``standard_error``, ``ci_lower`` and ``ci_upper`` (the ``confidence``
@@ -149,7 +154,25 @@ def linear_functional_noise(
         fs = fs.drop_vars("subset_n_particles")
     if sum_dims is None:
         sum_dims = [d for d in fs.dims if d not in ("release", "subset")]
-    product = fs if weights is None else fs * weights
+    if weights is None:
+        product = fs
+    else:
+        # A mismatch must not pass silently: xarray's default alignment keeps only
+        # the coordinate values the two share, and the sum skips missing values,
+        # so a shifted grid or a missing inventory would give 0 +- 0.
+        if bool(weights.isnull().any()):
+            raise ValueError(
+                "weights has missing values; fill or mask them before calling "
+                "(a missing emission would be counted as zero)"
+            )
+        try:
+            fs, weights = xr.align(fs, weights, join="exact", copy=False)
+        except ValueError as exc:
+            raise ValueError(
+                "weights and footprint_subset have different coordinates on a shared "
+                "dimension; select or regrid the weights onto the footprint grid first"
+            ) from exc
+        product = fs * weights
     sums = product.sum(dim=list(sum_dims))
     counts_b, sums_b = xr.broadcast(counts.astype(np.float64), sums)
     sums_b = sums_b.transpose(*[d for d in sums_b.dims if d != "subset"], "subset")
