@@ -6,28 +6,12 @@
 - limits: 20 CPU threads, 35 GB host memory, 3.5 GPU-hours (GPU only under the shared lock, holds < 25 min)
 - rules: `outputs/agents/RULES-2026-12-19.md` (main checkout)
 
-## Design (decided before any run; justification in the decision record)
+## Design (decided before any run; full text in decision record 0039 and convection.md §6)
 
-- One option, `convection.emanuel.mass_consistent_layers` (bool, default `false`).
-- With it on, the convective layers are the host cells the scheme already uses (the
-  cells between height midpoints around each level; level 0's cell is [0, z1/2], the top
-  level's [z(top-1/2), z_top]):
-  - **layer masses** are the air masses of those cells: interface pressures at the height
-    midpoints by ln-p interpolation, √(p_i p_{i+1});
-  - **the pressure below ERA5's lowest model level** is rebuilt hydrostatically from the
-    surface pressure `sp` (with the lowest level's T_v, exactly the reader's own first
-    segment in `model_level_pressure_pa`), inside convection only;
-  - **movers** are placed uniformly in air mass within the destination cell (dest 0 in
-    [0, z1/2], the top level in its upper half cell), mapped to height by ln-p interpolation.
-- The cloud diagnosis (parcel lift, LCL/LNB, trigger, DTMIN and M_b) keeps the production
-  pressure: production's level-0 parcel is the lowest model level's air (T, q, p all from
-  it), as FLEXPART's parcel is (FLEXPART's `pconv(1)` is the first model level; `psconv`
-  enters only as the bottom of the first layer, `phconv(1)`). Feeding `sp` to the parcel
-  would pair 10 m temperature with surface pressure. So the brief's third arm ("option on
-  with the cloud diagnosis unchanged") is the option itself; what the diagnosis would do
-  with the corrected pressure is measured offline instead.
-- The general pressure field (Hanna's density and θ) is not changed. Its own error below
-  10 m is measured offline and reported, not fixed.
+- One option, `convection.emanuel.mass_consistent_layers` (default `false`): layers = host
+  cells (height midpoints), masses = the cells' air masses with pressure below the lowest
+  model level rebuilt from `sp`, movers uniform in air mass in their cell; cloud diagnosis
+  on production pressure (as FLEXPART's parcel from `pconv(1)`); Hanna's pressure unchanged.
 
 ## Expectations, written before running (and what would count against)
 
@@ -47,7 +31,8 @@
   convection off, +0.38% ± 0.08%). **Against E3:** a 40-vs-240 difference within ±0.2% at
   all three receptor-times would mean the mass error, not the cloud diagnosis, carried the
   reversed residual.
-- Extra convective case, rule fixed at 12:40 UTC before looking at any candidate: among
+- Extra convective case, rule fixed at 12:40 UTC before looking at any candidate (self-reported;
+  recorded with the scan at 12:41 as the code's docstring, committed 12:49; review M5): among
   release days 19–30 January 2024, the day whose 13 UTC met window (production scheme,
   40 levels, t_alpha 0.5) has the largest mean cloud-base mass flux over all columns of
   the receptor box (lon −20..10, lat 45..62; non-firing columns count as 0); ties to the
@@ -60,16 +45,14 @@
 
 ## Results (all measured unless labelled; records under `outputs/agents/CONVFIX/`)
 
-- **E1, acceptance: PASS.** Exact operator, option on, every bin within 0.2% per event:
-  real columns (50 × 9 windows, 40/80/160/240 levels, both directions) worst column and
-  bin 0.054% per event, 0.092% after 5; mean ≤ 0.008%. Synthetic ≤ 0.02%. Option off:
-  10–40 m +2.4% to +4.3% per event (mean), 0–10 m −2.5% to −2.9% forward
-  (`offline/wellmixed_real.json`; suite `tests/test_convection_mass_layers.py`).
+- **E1, acceptance (option on): PASS**; worst 0.054%/event, 0.092% after 5, against a
+  reference that above 20 m is the option's own model (review S2). **E1, option off:
+  missed** (0–10 m forward −2.5% to −2.9%, not near 0). `offline/wellmixed_real.json`.
 - **E2: as expected.** 40 levels, option on vs production, 0–40 m: MHD −4.79% ± 0.04%,
   TACd −3.09% ± 0.06%, TACn −1.61% ± 0.03%. vs placement-only: within 0.05%.
 - **E3: as expected** (TACd 0.02 outside my range, within one SE). 40 vs 240 with the
   option: MHD −1.23% ± 0.07%, TACd −0.92% ± 0.04%, TACn −0.39% ± 0.11%. Not within
-  ±0.2%, so the mass error did not carry the reversed residual.
+  ±0.2%, so the mass error did not carry the reversed residual (cause: argued, review S3).
 - Extra case 19 Jan (production and option, 40 and 240): option vs production at 40
   levels MHD −6.09% ± 0.18%, TACd −2.33% ± 0.04%, TACn −1.75% ± 0.03%; 40 vs 240
   production +4.39% / +0.79% / +0.44%, option +0.70% / −0.53% / −0.36%.
@@ -83,11 +66,8 @@
 
 - `grid_sensitivity/` is now `run_grid.py` (runs, `sweep`, FT variants folded in) and
   `analysis.py` (all analyses). Old → new map in grid-sensitivity.md "Regenerating".
-- Verified: `tables` md and json byte-identical to A5A-GRID's; `conv-columns` identical;
-  `conv-offline`, `conv-wellmixed-true`, `conv-profile` identical on the windows rerun
-  (every 24 h, 40 levels); `flexpart-grid` byte-identical; `ft-closure` identical to the
-  old script at this code and within 1e-12 of the 18 Dec record; `fixture` reproduces
-  `tests/data/convfix_columns_jan2024.npz` exactly.
+- Verified: `tables`, `conv-columns`, `flexpart-grid`, `fixture` byte-identical; other
+  legacy commands identical on the windows rerun; `ft-closure` within 1e-12 of its record.
 - A5A-GRID.md cut to 74 lines; unique content moved to the page's appendix.
 
 ## Incidents
@@ -147,3 +127,27 @@
   Each new tolerance = 2 × the largest error the design achieves over that test's
   parametrisation, rounded up to one significant figure. Measured on the design first,
   then fixed in the test, then run against the reviewer's mutants (none tuned after).
+- S1 tests (fcb7486): long-run well-mixed (8 cases, tol 2e-3, design 5.5e-4), exact cell
+  masses on an isothermal column (tol 4e-13), entrainment ∝ cell masses captured inside
+  `transition_matrices` (tol 9e-16), same destination and within-cell draw on vs off (tol
+  2e-12). Reviewer's 6 mutants, now (`logs/mutants_after_review.txt`): arith_mean → the 2
+  isothermal tests (+ the old [40]); uniform_height → same-draw test (+ old [39]);
+  no_entrain_mass → 4 entrainment tests (was 0); old_masses → entrainment ×4 + stationary;
+  dry_tv → rebuild [23]; no_rebuild → 27. The long-run test catches only no_rebuild at its
+  rule-set tolerance (2× of 5.5e-4 rounds up to 2e-3; the mutants' long-run errors are
+  0.14–0.2% by the reviewer's truth). The tiny tolerances (≤ 2e-12) are rounding-level and
+  may need re-measuring on other CPUs. Tolerance of the old cell-mass test unchanged.
+- S2: I corrected the label (not a new fixture): "true air mass" now only for the synthetic
+  hydrostatic truth; real-column evidence against the true air mass cited as the reviewer's.
+- S3: cause of the remainder now "argued" in physics.md, page §6, 0039; ± described as
+  within-day spreads; E3's wording above is the pre-stated text, kept as written.
+- S4: restored in A5A-GRID.md (scope, incident scope, "off by default, proposed", golden
+  command/coverage, not-done items, FLEXPART caveat, follow-up, labels, SE, date) and the
+  prediction's qualifier in the page appendix. I agree with every S4 item.
+- S5: reviewer's full suite at fadc703 (theirs, measured): 1062 passed, 32 skipped, 0
+  failed. Mine at fcb7486: FULLSUITE_PLACEHOLDER
+- M1: `runtime.convection` did not need to change with the option off; I always write the
+  key so a run states its setting (the brief asked for it in run metadata). Docs say
+  "physics outputs bit-identical; run metadata gains a key". M2, M9 in page §6. M6: E1's
+  option-off part was missed: 0–10 m forward −2.5% to −2.9% (reviewer: −2.4% to −4.2%), not
+  near 0. M7 in 0039. M8 in page §6. I agree with all minor items.

@@ -474,10 +474,15 @@ mover lands, and which masses the layers have, depends on one option
     box-mean $M_b$ by 11–15% (task CONVFIX, 9 windows, 40 and 240 levels).
 
   With the option on, a well-mixed ensemble stays well mixed in every height bin
-  from 0–10 m to 5–15 km, forward and backward, on 40 to 240 levels: on real
-  January 2024 columns (450 firing columns, 9 windows) within 0.01% per event on
-  average and 0.06% in the worst column, 0.09% after five events (exact
-  operator; `tests/test_convection_mass_layers.py`, `analysis.py wellmixed`). Decision record
+  from 0–10 m to 5–15 km, forward and backward, on 40 to 240 levels. Against the
+  true air mass, built from ERA5's 137 model levels and the surface pressure
+  independently of the height grid (the independent review of PR #107, measured
+  by the reviewer on 3 windows × 4 grids × 30 real January 2024 columns): within
+  0.018% in the worst column and bin after one event, 0.031% after five, 0.05% in
+  the long-run limit. The task's own checks (exact operator;
+  `tests/test_convection_mass_layers.py`, `analysis.py wellmixed`) use the
+  hydrostatic truth on synthetic columns, but on real columns a reference that
+  above 20 m is the option's own pressure model. Decision record
   [0039](../dev/decisions/0039-convection-mass-consistent-layers.md) (proposed)
   sets out what turning it on changes.
 
@@ -570,7 +575,7 @@ convection:
     buoyancy_mass_flux_per_k: 0.00833   # 0.1·ALPHA/DAMPS, FLEXPART's 0.025 and 0.3
     application: exponential  # exact exp(Δt·Q) over the met interval (§6)
     trigger: flexpart_cloud_base   # FLEXPART's cloud-base test, no memory (decision 0034, §3)
-    mass_consistent_layers: false  # true: layers = host cells with true air masses, movers
+    mass_consistent_layers: false  # true: layers = host cells with their air masses, movers
                                    # placed in their cell by mass (task CONVFIX, §6)
 ```
 

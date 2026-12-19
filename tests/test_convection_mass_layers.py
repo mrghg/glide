@@ -4,13 +4,15 @@ With the option off (the default) the convective layer masses are centred
 half-brackets of the per-column pressure, which the reader holds constant below
 ERA5's lowest model level, and a mover lands between levels dest-1 and dest. A
 well-mixed ensemble is then not kept well mixed. With the option on the layers
-are the host cells, their masses the cells' true air masses (the levels below
-the lowest model level rebuilt from the surface pressure), and movers land
-uniformly in air mass in their cell.
+are the host cells, their masses the cells' air masses (the levels below the
+lowest model level rebuilt from the surface pressure), and movers land uniformly
+in air mass in their cell.
 
 The well-mixed tests are exact (no Monte-Carlo noise): `wellmixed.column_test`
-moves the true air-mass distribution through the scheme's own transition
-matrices, its host rule and its placement (see that module). They assert the
+moves a reference air-mass distribution through the scheme's own transition
+matrices, its host rule and its placement (see that module). On the synthetic
+columns the reference is the hydrostatic truth; on the real columns it is not
+independent of the option above 20 m (see ``analysis.reference_pressure``). They assert the
 corrected behaviour for the option on only; the numbers with the option off are
 printed (``pytest -s``) and recorded in docs/validation/grid-sensitivity.md.
 """
@@ -289,9 +291,10 @@ def test_synthetic_well_mixed_column_stays_well_mixed(
 def test_real_january_columns_stay_well_mixed(grid: str, backward: bool) -> None:
     """Eight firing columns of 17 Jan 2024 12-13 UTC (A5's met box; the fixture is
     made by ``analysis.py fixture``), with their own diagnosed clouds. The
-    reference air mass is independent of the option's surface pressure: ln p
-    extrapolated below 20 m from the two lowest levels at or above 20 m (the
-    reference of task A5A-GRID), ln-p interpolated above."""
+    reference air mass is independent of the option's surface pressure (ln p
+    extrapolated below 20 m from the two lowest levels at or above 20 m, the
+    reference of task A5A-GRID) but above 20 m it is the column's own pressure,
+    the model the option uses: not the true air mass (review of PR #107, S2)."""
 
     d = np.load(FIXTURE)
     n_col = d["column_index"].size

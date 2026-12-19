@@ -1,4 +1,4 @@
-# 0039 — Convection: layers as the particles' host cells, with their true air masses, and movers placed in their cell by mass (option, default off; proposed)
+# 0039 — Convection: layers as the particles' host cells, with their cells' air masses, and movers placed in their cell by mass (option, default off; proposed)
 
 **Context.** Task A5A-GRID and its review found two defects in the reduced
 Emanuel scheme's particle redistribution
@@ -55,11 +55,16 @@ in `runtime.convection` of run_metadata.json). With it on:
 **What turning it on changes.** All *measured*; one winter case (17 Jan 2024,
 16 releases × 20,000 particles, 48 h, seed 42) unless stated; paired by member.
 
-- A well-mixed column stays well mixed against its true air mass in every height
-  bin, forward and backward, on 40, 80, 160 and 240 levels: on real columns (50
-  firing columns in each of 9 windows, 15–17 Jan) within 0.01% per event on
-  average and 0.054% in the worst column, 0.092% after five events; on synthetic
-  columns within 0.02%. With it off, 10–40 m gains +2.4% to +4.3% per event on
+- A well-mixed column stays well mixed in every height bin, forward and backward,
+  on 40, 80, 160 and 240 levels. Against the true air mass (built from ERA5's
+  137 model levels and the surface pressure, independent of the height grid;
+  measured by the independent review of PR #107, 3 windows × 4 grids × 30
+  columns): worst column and bin 0.018% after one event, 0.031% after five, 0.05%
+  in the long-run limit. The task's own real-column check (50 firing columns × 9
+  windows: worst 0.054% per event, 0.092% after five) uses a reference that above
+  20 m is the option's own pressure model, so it is not independent there; on
+  synthetic columns against the hydrostatic truth, within 0.02% per event and
+  0.055% in the long-run limit. With it off, 10–40 m gains +2.4% to +4.3% per event on
   average on real columns (forward and backward, 240 to 40 levels) and 0–10 m
   loses 2.5–2.9% forward.
 - Default (40-level) 0–40 m footprint, option on against production: Mace Head
@@ -72,24 +77,33 @@ in `runtime.convection` of run_metadata.json). With it on:
   **−1.23% ± 0.07%** (Mace Head), **−0.92% ± 0.04%** (Tacolneston day),
   **−0.39% ± 0.11%** (night); 160 levels +0.24%, +0.13%, −0.15%. Production on 40
   levels: +1.04%, +0.67%, +0.23%. The option does not remove the sensitivity; it
-  reverses it, as placement alone did, because the cloud base, top and flux stay
-  diagnosed on grid levels (argued from task A5A-GRID's offline fixed-cloud
-  test). On 240 levels the option still lowers the Mace Head 0–40 m footprint by
+  reverses it, as placement alone did. *Argued, not shown:* the remainder comes
+  from the cloud base, top and flux being diagnosed on grid levels (task
+  A5A-GRID's offline fixed-cloud test, with index-linear detrainment still
+  active; no particle run with a fixed cloud). On 240 levels the option still lowers the Mace Head 0–40 m footprint by
   2.60% ± 0.06%: the placement error does not vanish with refinement.
-- A second, more convective case (19 Jan 2024, chosen by a rule fixed
-  beforehand): option on against production on 40 levels, 0–40 m, Mace Head
+- A second, more convective case (19 Jan 2024, chosen by a rule recorded with
+  the scan at 12:41 UTC, committed at 12:49, before the particle runs): option on against production on 40 levels, 0–40 m, Mace Head
   **−6.09% ± 0.18%**, Tacolneston −2.33% ± 0.04% (day) and −1.75% ± 0.03%
   (night). 40 vs 240 levels: production +4.39%, +0.79%, +0.44%; option on
   +0.70%, −0.53%, −0.36%. The remaining grid sensitivity's sign and size depend
   on the case (larger in magnitude than production's on 17 Jan, smaller on
-  19 Jan).
+  19 Jan). In both cases the option shifts the 40/240 ratio downward (Mace Head
+  by 2.3 and 3.7 points; the independent review's computation).
+- **What the uncertainties cover.** Every ± is a paired standard error over the
+  16 hourly releases of one day with one seed: within-case precision, not case
+  uncertainty. With two cases nothing can be said about whether the option
+  typically shrinks or grows the grid sensitivity. NOCONV19_PLACEHOLDER
 - Runtime: the same operations plus a few gathers per mover. Wall time of the
   48 h runs (GH200, shared node): 723, 784 and 787 s on 40, 160 and 240 levels,
   against 724, 734 and 749 s for placement only (measured once each; the
   difference is within what node sharing gives, not resolved). No host
   synchronisation added; convection runs eagerly outside the compiled step.
-- With it off, the CPU smoke golden is bit-identical. Adding the key changes
-  `resolved_config_sha256` of the golden manifests (the fixtures are not edited).
+- With it off, physics outputs are bit-identical (CPU smoke golden; the
+  independent review's byte check of the whole convection path, 114 digests).
+  Run metadata gains a key: `runtime.convection.mass_consistent_layers` (false)
+  is always written, and the config key changes `resolved_config_sha256` of the
+  golden manifests (the fixtures are not edited).
 
 **Not changed, and why.** The general pressure field that Hanna uses for density
 and θ (decision 0025) keeps the constant extrapolation. *Measured*
@@ -112,7 +126,9 @@ decision.
   with no FLEXPART basis.
 - *Centred half-brackets with the corrected pressure*: the layer masses would
   still not be the host cells' masses, so placement and host rule would disagree
-  wherever spacing is uneven.
+  wherever spacing is uneven. Right in direction but tiny in size: at most
+  0.009% per event in any bin on the stretched grids (the independent review's
+  mutant).
 - *Convection on ERA5's native levels, as FLEXPART does* (cloud diagnosis and
   transport on a fixed column grid, mapped to the transport grid): would remove
   most of the remaining grid dependence (the offline fixed-cloud test of task

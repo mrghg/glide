@@ -48,8 +48,15 @@ sub-bins of one column. One convection event moves it exactly, as
 
 ``P`` is the scheme's own transition matrix (``transition_matrices``), backward or
 forward. Repeating the event gives the ensemble after several events. The result is
-compared with the TRUE air mass in height bins, from a reference pressure profile
-given by the caller (ln p interpolated linearly in height between its levels).
+compared with a reference air mass in height bins, from a reference pressure profile
+given by the caller (ln p interpolated linearly in height between its levels). On
+synthetic columns the caller gives the hydrostatic truth on a fine grid, independent
+of the height grid. On real columns (``reference_pressure``) it is NOT the true air
+mass: below 20 m it is an ln-p extrapolation of two grid levels, above 20 m the
+column's own AGL pressure ln-p interpolated, the same model the option uses for its
+cell bounds and placement, so above 20 m that check is not independent (review of
+PR #107, S2; the reviewer's independent check from the raw 137 model levels and the
+surface pressure is ``outputs/agents/CONVFIX/review/wm_true.py``).
 
 No Monte-Carlo noise, so 0–10 m (about 0.1% of a column's mass) is resolved. Used
 by ``tests/test_convection_mass_layers.py`` (synthetic columns) and by
@@ -193,7 +200,8 @@ def reference_pressure(h: np.ndarray, p: np.ndarray, z_fix: float = 20.0) -> np.
     """Reference pressure on a column's levels, independent of the surface pressure:
     below ``z_fix``, ln p extrapolated linearly in height from the two lowest levels
     at or above it (the reference of task A5A-GRID's ``conv_wellmixed_true``); the
-    column's own pressure above."""
+    column's own pressure above. Not the true air mass: above ``z_fix`` it is the
+    model the option itself uses (review of PR #107, S2)."""
 
     k2 = int((h < z_fix).sum())
     lp = np.log(p)
@@ -215,7 +223,8 @@ def column_test(
     n_events: int = 5,
     bins=BINS_M,
 ) -> np.ndarray:
-    """Relative change of each bin's share against the true air mass, [n_events, nbins]."""
+    """Relative change of each bin's share against the reference air mass given by
+    ``z_ref``, ``p_ref`` (see the module docstring for what it is), [n_events, nbins]."""
 
     edges = sub_bin_edges(heights, bins)
     m0 = true_sub_bin_mass(edges, z_ref, p_ref)

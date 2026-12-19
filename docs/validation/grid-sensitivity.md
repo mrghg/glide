@@ -420,7 +420,8 @@ in [dev/agent/progress/CONVFIX.md](../../dev/agent/progress/CONVFIX.md).
 
 **Offline, the exact well-mixed test** (measured; `analysis.py wellmixed`,
 50 firing columns in each of 9 windows, 15–17 Jan, change in each bin's share of
-the true air mass after one event, mean over windows):
+a reference air mass after one event, mean over windows; the reference is not the
+true air mass, see below):
 
 | grid | option | 0–10 m | 10–40 m | 40–100 m | worst bin, worst column |
 |---|---|---|---|---|---|
@@ -439,7 +440,18 @@ in the suite on synthetic columns and on 8 real columns
 (`tests/test_convection_mass_layers.py`; it asserts the option on only and
 prints the option-off numbers). The reference pressure in 0–20 m is an ln-p
 extrapolation of the two lowest levels above 20 m, independent of the surface
-pressure; the rebuilt surface pressure differs from it by −0.3 Pa (median).
+pressure (the rebuilt surface pressure differs from it by −0.3 Pa, median); above
+20 m it is the column's own pressure on the height grid, ln-p interpolated, which
+is the model the option uses, so above 20 m this check is not independent of the
+option. The evidence against the true air mass is the independent review's
+(review of PR #107, measured by the reviewer, `review/wm_true.py`): a truth built
+from the raw 137 model levels and the surface pressure, never the height grid,
+for 3 windows × 4 grids × 30 columns (firing, Alpine and random, the last two
+with a forced cloud) × 2 directions. With the option on, the worst column and
+bin is 0.018% after one event, 0.031% after five, and 0.05% in the long-run
+limit; with it off, 7–18% and 22–44%. On the synthetic columns of the suite the
+reference is the hydrostatic truth on a fine grid, and the long-run limit is
+within 0.055% in every bin (test `test_synthetic_column_is_well_mixed_in_the_long_run`).
 
 **The default footprint changes** (measured, 17 Jan 2024, 40 levels, option on
 against production, paired over 16 members): Mace Head 0–40 m **−4.79% ±
@@ -464,16 +476,23 @@ in magnitude than production's at all three receptor-times on 40 levels; 160
 levels are within 0.25% of 240 (placement only: +0.20%, +0.10%, −0.20%). The
 option's own effect shrinks with refinement but does not vanish: on 160 and 240
 levels it still lowers the Mace Head 0–40 m footprint by 2.74% and 2.60%. This was expected
-(E3): the cloud base, top and flux are still diagnosed on grid levels, and task
-A5A-GRID's offline fixed-cloud test puts most of the reversed residual there
-(argued for the particle runs, not measured). Without convection the sensitivity
+(E3). The cause is argued, not shown: the cloud base, top and flux are still
+diagnosed on grid levels, and task A5A-GRID's offline fixed-cloud test (with
+index-linear detrainment still active) puts most of the reversed residual there;
+no particle run with a fixed cloud exists. The 17 January production arm comes
+from task A5's records (builds dfdc2e1 and 3f33ddc), the option arm from
+b8ef5f8; main's src changed in between only by private switches, subset outputs
+and a test hook, and A5A-GRID reproduced A5's 40-level record exactly, so the
+pairing is argued valid, not re-shown at the CONVFIX base. Without convection the sensitivity
 is −0.02% at Mace Head, +0.24% at Tacolneston by day and +0.38% at night. A
 grid-independent cloud diagnosis (option 4 of §5) is the remaining step.
 
-**The extra convective case, 19 January 2024** (chosen by a rule fixed before any
-candidate was looked at: the day of 19–30 January with the largest box-mean
-cloud-base mass flux in its 12–13 UTC window; `analysis.py pick-case`; same
-receptors, hours and members; measured, paired):
+**The extra convective case, 19 January 2024** (chosen by a rule: the day of
+19–30 January with the largest box-mean cloud-base mass flux in its 12–13 UTC
+window; `analysis.py pick-case`. The rule was recorded with the scan, 12:41 UTC,
+as the docstring of the code that ran, and committed at 12:49; the particle runs
+came after. Same receptors, hours and members; one build and seed for both arms;
+measured, paired):
 
 | receptor, 0–40 m | option vs production, 40 levels | 240 levels | 40 vs 240, production | 40 vs 240, option on |
 |---|---|---|---|---|
@@ -485,9 +504,24 @@ On this day the production grid sensitivity at Mace Head is four times that of
 17 January, and the option shrinks it to +0.70%; at Tacolneston it reverses
 sign at a smaller magnitude. So the remaining sensitivity's sign and size depend
 on the case: on 17 January the option made it larger in magnitude, on 19
-January smaller, at all three receptor-times. Two cases, one seed each; no
-convection-off run was made for 19 January, so its non-convective part is not
-separated.
+January smaller, at all three receptor-times. Two cases, one seed each; every ±
+is a paired standard error over the 16 releases of one day, within-case
+precision, not case uncertainty. NOCONV19_PAGE_PLACEHOLDER
+
+**Limits of the rebuild** (from the independent review of PR #107).
+- *Time interpolation* (measured by the reviewer on a synthetic column): the
+  rebuild is applied to the window's time-interpolated fields, so where the lowest
+  model level crosses a grid level within the hour (z_ml1 from 9.8 to 10.2 m, a
+  6 K/h change, a grid level at exactly 10 m, which every stretched grid with a
+  10 m first layer has) the rebuilt pressure there is off by 1.2 Pa at t_alpha
+  0.5, about 1% of that cell's mass at 240 levels, for that window. Real z_ml1
+  spans 9.07–10.03 m (reviewer's measurement); argued rare in winter, more
+  frequent on summer days, and negligible in height bins.
+- *Pressure-level stores*: "exactly the reader's own first segment" holds for
+  model-level stores only. On pressure-level stores the rebuild is an isothermal
+  approximation below the lowest above-ground pressure level. Not tested.
+- *Exactly z = 0*: a mover to level 0 lands at exactly the ground only if its
+  uniform number is exactly 0 (probability 2⁻²⁴ with float32; derived, harmless).
 
 **The general pressure field is not changed.** Hanna's density and θ
 (decision 0025) still use the constant-extrapolated pressure below the lowest
@@ -514,7 +548,9 @@ rebuilt pressure would pair 10 m temperature with surface pressure.
 Moved here from `dev/agent/progress/A5A-GRID.md` when that file was cut to a
 summary (task CONVFIX); nothing below is new.
 
-**The prediction for the closure, written before any run (argued).** With
+**The prediction for the closure, written before any particle run (argued;** written
+about 20:15 UTC on 18 Dec, after a 3-window test of the offline script at 40 levels had
+shown mean K in every band above 2 km within 3% of the floor). With
 l ≈ 100 m, l²S is about 10–50 m² s⁻¹ for any realistic shear, so K sits at the
 0.1 m² s⁻¹ floor wherever Ri ≥ 0.25 and jumps to O(1–50) m² s⁻¹ in thin layers
 where Ri < 0.25. A coarser grid takes the gradients over a wider span, which
