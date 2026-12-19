@@ -88,15 +88,9 @@
   reach the row): with the rule off, the paired forward 32 − 128 falls by at least half; refuted
   if the change is within 2 SE of 0.
 
-- **Item 3, the 185 m residual, seed test (stated 17:50 UTC, before the run).** Observation
-  (measured, 17, 19, 25, 29 Jan): TAC 185 m with the option is not monotone in the count — at 32
-  it is +0.42, +0.30, −0.86 (± 0.77), +0.27% against 128, but at 16 +0.73, +0.03, +0.59, −0.08% and
-  at 8 +0.97, +0.27, +1.09, +0.01%. A first-order error would give e8 : e16 : e32 = 15 : 7 : 3
-  against 128. Hypothesis H0b: the 32-vs-128 residual on 19 Jan is tied to the seed-42 streams (the
-  two runs share releases and draws), not a sub-step error. Test: 19 Jan, option on, seed 43,
-  counts 8, 16, 32, 64, 128 (one hold). H0b refuted if seed 43's TAC 185 m 32-vs-128 is beyond 2 SE
-  of 0 and within 2 SE of seed 42's +0.30%; supported if within 2 SE of 0 and more than 2 SE (of
-  the difference) from +0.30%; otherwise undecided.
+- **Item 3, seed test (stated 17:50 UTC, before the run).** H0b: the 19 Jan 32-vs-128 185 m residual
+  is tied to the seed-42 streams. Test: seed 43, all counts. Supported if within 2 SE of 0 and more
+  than 2 SE from +0.30%; refuted if beyond 2 SE of 0 and within 2 SE of +0.30%.
 
 ## Results (measured unless marked; tables and detail in docs/validation/substep-error.md)
 
@@ -105,47 +99,53 @@
 - **Interface: FAILS, 2 of 24 entries** (`interface/table.md`): at 16, stable h…h+50 (+0.009 ±
   0.002) and neutral h−50…h (+0.013 ± 0.003) further from 1 than production beyond 2 paired SE.
   STOP RULE: no physics change. Post hoc 20 seeds: stable 0.982 vs 0.992; neutral 1.000 vs 1.007.
+  The criterion's failure stands; the review's reading (bulk tilt, not interface) is in the page.
 - **Gates** (`gates/`): values near-surface within 0.013 of 1 at 8–32, σ-floor 1.161 → 1.068 at 16.
-  Option forced on: fast 79 passed (active in 42); slow 16 of 17, `[straddling_stencil]` fails.
-  Off, it fails too, and so does the gate `test_backward_footprint_equals_forward_concentration
-  [convective_above_h]` (frac_agree 0.894 < 0.90, 4 and 8 threads; on 0.906): **an existing gate
-  fails on main's code** — recorded, not investigated (STOP RULE). For the human.
+  Option forced on, at the tests' seeds only: fast 79 passed (active in 42); slow 16 of 17,
+  `[straddling_stencil]` fails on and off (no power: fault applied to the forward runs too). The
+  gate `test_backward_footprint_equals_forward_concentration[convective_above_h]` fails on main's
+  code at its seed (0.894 < 0.90; 0.906 on): **seed noise, not a fix — claim withdrawn** (review:
+  fails at 1 of 6 seeds off and on).
 - **CPU smoke golden, option off: PASS bit-identical** (`golden_cpu_off_7711f49.txt`; again at d758aa2,
   `golden_cpu_off_d758aa2.txt`). `resolved_config_sha256` 02d73850… → 0f03dc5d0675d45c3a4a43c78c83635b92c5b545db1a4ec93506501a5b2c4696.
-- **Transient** (`transient/*.md`): option errors smaller everywhere (trs185 mean z at 32: −0.006
-  against −0.18 m at 3 min; −0.04 against −2.0 m at 3 h) except the convective release's sd at
-  3 min (n = 8: +0.092 ± 0.020 against −0.076 ± 0.021 m): pre-stated "against" holds there.
-  Order per halving 2.3–3.6 on, 2.1–2.3 off. (Releases 175–195 m and 0–10 m, not "0–40 m".)
-- **Steady reciprocity** (`recip/recip.md`): 1.048 ± 0.014 (32), 1.025 ± 0.013 (128, 1.9 SE:
-  item-2 PASS, weak), 1.015 ± 0.019 (256); pooled with A5A-SUB 1.026 ± 0.011 (2.4 SE: noise
-  hypothesis neither refuted nor confirmed). Coupled (`recip_coupled/table.md`): forward
-  32/128 − 1 −1.89% ± 0.74% paired (combined with `recip`: −2.3% ± 0.6%, derived): the forward
-  dependence looks real. Interface-off design **showed nothing** (rule off moves the answer 50x).
+- **Transient** (`transient/`): errors smaller everywhere except the convective release's sd at
+  3 min (n = 8: +0.092 ± 0.020 vs −0.076 ± 0.021 m): pre-stated "against" holds there (8e-4 of
+  the spread). Releases were 175–195 m and 0–10 m, not the stated "0–40 m".
+- **Steady reciprocity** (`recip/`): 1.048 ± 0.014 (32), 1.025 ± 0.013 (128, item-2 PASS, weak),
+  1.015 ± 0.019 (256); pooled 1.026 ± 0.011. Coupled (`recip_coupled/`): forward 32/128 − 1
+  −1.89% ± 0.74%; interface-off design **showed nothing** (rule off moves the answer 50x).
 - **Item 3, H1 (interface rule) REFUTED** (`item4/switch_free_interface_19jan.md`): 19 Jan TAC 185 m
   32-vs-128 +0.30% ± 0.10% with, +0.35% ± 0.08% without the rule; change +0.05% ± 0.07%.
-- **Cost** (`bench/eager_*`; 12 releases, 960 steps, eager, interleaved): step 324.7, 328.3 ms
-  (full), 329.5, 315.8 (half): −1.2% ± 1.9%, **not measurable**. Compiled not measured (cold
-  torch.compile still running after 13 min at GPU 0%; I stopped it by PID).
+- **Cost** (`bench/eager_*`, eager, interleaved): step phase −1.2% ± 1.9%, **not measurable**.
+  Compiled not measured (cold torch.compile > 13 min; stopped by PID).
 - **Full CPU suite** (`pytest_full_cpu.log`, 41194d0, `--deselect tests/test_shipped_configs_preflight.py`):
   1053 passed, 31 skipped, 16 deselected.
-- **Real met** (`item4/realmet_table.md`; 6 nights + 2 days, option on, vs option-on 128): TAC 185 m
-  pooled +0.15, +0.06, +0.18 ± 0.04, −0.00% at 8, 16, 32, 64; TAC 10 m and MHD within 0.07% at
-  8–32. Max |e| + 2 SE: 2.3, 2.0, 2.4, 2.3% (all from 25 Jan 185 m, SE 0.6–0.8%); without it 1.5,
-  1.3, 1.0, 1.5%. Reference: (a) holds, (b) borderline (17 Jan 64 vs 128 +0.32% ± 0.24%). Walls
-  (5 counts at once) 133–139, 206–211, 318–325, 491–503, 770–863 s. 17/19 Jan 32 and 128 reproduce
-  A5A-SUB bit for bit.
-- **Item 3, 185 m:** H0 REFUTED by the rule (six nights 185 − 10 m at 32 +0.23% ± 0.07%, 3.3 SE),
-  but not sub-step-like (pooled 8/16/32: +0.17, +0.05, +0.22%; first order would be 15 : 7 : 3).
-  H1 REFUTED (above). H2 REFUTED (A/B +0.24% ± 0.09%, C +0.21% ± 0.12%). H3 untested.
-  **H0b (seed) SUPPORTED** (`item4/seed43_19jan.md`, GPU 18:31:40–18:44:59): 19 Jan seed 43, TAC
-  185 m 32 vs 128 −0.26% ± 0.15% (seed 42: +0.30% ± 0.10%; difference −0.56% ± 0.16%, 3.5 SE);
-  the 128 footprints agree (+0.18% ± 0.18%). The 19 Jan residual does not reproduce. Either the
-  seed-42 entry was a selected fluctuation, or the member jackknife underestimates run-to-run
-  spread (argued; one comparison cannot tell). So H0's refutation above is not secure.
+- **Real met** (`item4/realmet_table.md`): pooled differences vs 128 within 0.2% at every inlet
+  and count; walls 133–139, 206–211, 318–325, 491–503, 770–863 s at 8–128 (5 at once); 17/19 Jan
+  32 and 128 reproduce A5A-SUB bit for bit. Tolerance table: a noise bound (review finding 4).
+- **Item 3, 185 m:** H0 refuted by the rule (+0.23% ± 0.07%) but not sub-step-like; H1, H2 refuted;
+  H3 untested; **H0b supported**: seed 43 gives −0.26% ± 0.15% against +0.30% ± 0.10% (19 Jan).
+
+## Review of PR #105 (`outputs/agents/HALFKICK/review/REVIEW.md`), each finding checked
+
+1. Reciprocity: agreed. Recomputed from `review/recip/steady_*.jsonl`: sum fails 11/27 → 0/27,
+   cell 11 → 6, verdict 16 → 6; `convective_above_h` per seed as stated; moving-h mean sum
+   1.0065 → 1.0001 (review says 1.0066: rounding). Checked in the code that `straddling_stencil`
+   applies the fault to the forward runs. My "the option fixes the gate" withdrawn everywhere.
+2. Interface: agreed with the bulk-tilt reading (my "change at the interface" was wrong). Added
+   the crossing test (`test_hanna.py`, transmit and reflect). Split-at-crossing: follow-up only.
+3. 64-sub-step offset: confirmed at TAC 10 m, F32 > F64 in 9/9, F64 < F128 in 8/9 (review: 7/9).
+   The 185 m residual is not established as a sub-step error.
+4. Tolerance table: agreed, a noise bound; replaced by pooled per-count differences.
+5. Release seeds `seed + index`: confirmed in `config.py`.
+6. Steep column (old A5A-SUB.md 393–397) restored in decision 0042 and physics §8; lost prose in
+   the page. Minor: 4σ exceedance noted; non-Hanna schemes now log a warning (`main.py`,
+   default-neutral, tested); convective transient noted as immaterial.
+7–8. Decision renumbered 0042; `origin/main` 4f1cfc9 merged (two conflicts resolved).
 
 ## Not done / incidents
 
-- Not done: compiled-path cost; H3; a seed-replicate check of the member-jackknife SEs.
+- Not done: compiled-path cost; H3; the 64-sub-step offset's cause; split-at-crossing interface.
 - Incidents (own): GPU queue restarted three times before any hold (12:37–12:56, stops by PID, one
   stray flock stopped, no GPU used); two prefetches shared a tag (17 Jan rerun); the first gate
   run with the option was **invalid** (`pytest -p runner` loads pytest's built-in plugin; kept as

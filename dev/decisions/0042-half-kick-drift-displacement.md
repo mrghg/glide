@@ -31,16 +31,23 @@ model as an option and tested it
   up to 0.122 off), and makes the transient error 20–50 times smaller in a
   stable release (measured). It is not a second-order scheme: the transient
   error falls by 2.3–3.6 per halving, not a clean 4.
-- On real meteorology (six stable nights, two convective days) the option
-  leaves no sub-step dependence above a few tenths of a percent between 8 and
-  64 sub-steps (pooled Tacolneston 185 m +0.15%, +0.06%, +0.18% ± 0.04%,
-  −0.00%; 10 m and Mace Head within 0.07%), where production at 32 is +1% to
-  +2.7% at Tacolneston (measured).
+- On real meteorology (six stable nights, two weakly convective days) no
+  sub-step dependence is resolved between 8 and 64 sub-steps with the option
+  (pooled differences against 128 within 0.2% at every inlet and count), where
+  production at 32 is +1% to +2.7% at Tacolneston (measured). Differences of
+  about 0.2% or less between counts at one seed are not resolved: the
+  64-sub-step runs sit about 0.1–0.15% low at Tacolneston 10 m against both 32
+  and 128 in 9 of 9 cases, cause unknown (reviewer's finding, rechecked).
 - Its cost is not measurable (step phase −1.2% ± 1.9%, eager GPU; measured);
   the compiled path was not benchmarked.
-- The existing gates pass with it forced on, and its gate values sit closer to
-  their limits (near-surface within 0.013 of 1 at 8–32 sub-steps; σ-floor
-  exchange ratio 1.16 → 1.07 at 16) (measured).
+- Its gate values sit closer to their limits (near-surface within 0.013 of 1
+  at 8–32 sub-steps; σ-floor exchange ratio 1.16 → 1.07 at 16), and the
+  existing gates pass with it forced on at their own seeds (measured).
+- It removes the near-surface reciprocity sum error: in the reviewer's runs of
+  the steady reciprocity cases at seeds 0–5 (27 runs per option) the sum
+  criterion fails in 11 of 27 runs off and 0 of 27 on, the verdict in 16 and 6;
+  on the moving-h surface receptor (seeds 0–2) the mean sum goes from 1.0065 to
+  1.0001 (reviewer's runs; counts recomputed from its records).
 - The choices inside it follow from the derivation: the boundary rules see the
   end-of-sub-step velocity (the reflection is the mirror of the
   constant-acceleration path; crossings are decided from positions); the 4σ clip
@@ -61,25 +68,43 @@ model as an option and tested it
 
 **Against, or not settled** (measured unless marked):
 
-- The pre-stated interface test fails in 2 of 24 entries: at 16 sub-steps the
+- The pre-stated interface test failed in 2 of 24 entries: at 16 sub-steps the
   option is further from 1 than production by more than 2 paired SE in one
   50 m band beside $h$ (stable above, neutral below; +0.009 and +0.013). The
-  option changes the crossing by a first-order amount, as derived; the change
-  falls with the sub-step.
+  independent review attributes the paired change beside $h$ to removing
+  production's bulk tilt (it matches the diffusion-limit prediction, which has
+  no interface term, at every count), notes that the absolute band values carry
+  seed noise 3–6 times the paired SE the criterion used, and finds that with 20
+  seeds the stable entry reverses. Splitting the sub-step at the crossing time
+  would treat the interface properly; it is not shown to be needed at the
+  0.005 level.
+- The correction is not the right one where the sub-step approaches $T_L$: in
+  the A5A-SUB reviewer's steep column ($\Delta/T_L$ up to 3.75 at 8 sub-steps)
+  it leaves +0.12, against +1.07 in production (measured by that reviewer).
 - The spread of a convective release at 3 minutes has an error of about the
-  same size as production's, of opposite sign.
+  same size as production's, of opposite sign (8·10⁻⁴ of the spread, first
+  order in both).
 - Steady reciprocity at 128 is 1.026 ± 0.011 with the option (1.10 without);
   the remaining dependence is in the forward run and is not explained.
 - A +0.2% residual at the 185 m inlet at 32 sub-steps on real nights is
-  significant pooled but not monotone in the count; the interface rule and the
-  inlet's position against $h$ were tested and refuted as its explanation, and
-  a seed replicate of its largest entry (19 Jan) did not reproduce it
-  (+0.30% ± 0.10% with seed 42, −0.26% ± 0.15% with seed 43), which also
-  questions the member-jackknife SEs of these comparisons.
+  significant pooled but not monotone in the count, does not reproduce with
+  another seed on 19 Jan (+0.30% ± 0.10% with seed 42, −0.26% ± 0.15% with
+  seed 43), and is of the size the 64-sub-step offset shows to be unresolved;
+  it is not established as a sub-step error. (The member-jackknife SEs are
+  sound against seed-to-seed spread: the reviewer's 24 comparisons give
+  $\chi^2$/dof 28.0/24.)
 - Found on the way, not caused by the option: the slow gate
   `test_backward_footprint_equals_forward_concentration[convective_above_h]`
-  fails on `main` (agreement 0.894 against 0.90); it passes with the option.
+  fails on `main` at its own seed (agreement 0.894 against 0.90). That is a
+  seed fluctuation, which the option does not fix (0.906 with it at that seed,
+  but the reviewer's seeds 0–5 fail once each way). Its planted-fault companion
+  `[straddling_stencil]` has no power: the fault is applied to the forward runs
+  too, which preserves reciprocity.
+- Adding the key changes `resolved_config_sha256` with the option off
+  (footprints and endpoints bit-identical); provenance keyed on that hash will
+  see a change.
 
 **Status.** Proposed. Option implemented, default `full`. Open for the human:
 the default (`half` or `full`) for v1, in view of the points above; and what to
-do about the slow reciprocity gate failing on `main`.
+do about the slow reciprocity gate that fails on `main` at its seed and its
+companion that has no power.
