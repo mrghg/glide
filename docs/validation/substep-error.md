@@ -241,6 +241,41 @@ seeds, off → on):
 | | 32 | 1.096 ± 0.025 | 1.055 ± 0.020 |
 | | 64 | 1.072 ± 0.012 | 1.030 ± 0.011 |
 
+The fast selection excludes the slow release checks; run separately with the
+option forced on, one of them,
+`test_reciprocity_fails_when_the_physics_is_broken[straddling_stencil]`, fails.
+It fails the same way with the option off (verdict "insufficient": 32 cells
+tested, none in the four lowest rows), so it is a failure of that planted-fault
+test at this code, not an effect of the option (measured; the code with the
+option off is bit-identical to `main`).
+
+**Transient** (backward releases, 3 h, interface open, 2 × 25,000 coupled to
+256; paired differences from 256 of the same option; measured). Release row
+175–195 m in the stable TAC 06 UTC column (h 168 m held), mean height error:
+
+| age | 8 off | 8 on | 32 off | 32 on |
+|---|---|---|---|---|
+| 3 min | −0.84 m | −0.056 m | −0.18 m | −0.006 m |
+| 15 min | −3.5 m | −0.14 m | −0.77 m | −0.03 m |
+| 1 h | −6.9 m | −0.27 m | −1.6 m | −0.06 ± 0.05 m |
+| 3 h | −8.6 m | −0.42 m | −2.0 m | −0.04 ± 0.08 m |
+
+and the fraction below 40 m at 1 h: +0.0129 (8 off), +0.0002 (8 on),
++0.0035 (32 off), +0.0005 ± 0.0009 (32 on), of 0.114. The 0–10 m stable
+release and the 175–195 m convective one behave alike, with one exception: the
+convective release's spread at 3 min changes sign and is about as large with the
+option (sd error +0.092 ± 0.020 m at 8 against −0.076 ± 0.021 m off; spread
+115 m). At short ages the option's mean-height error falls by 3.6, 2.7 and 2.3
+per halving of the sub-step (8 → 64), production's by 2.1–2.3: the option's
+transient error is smaller but not uniformly second order.
+
+**Steady reciprocity** (A5A-SUB's steady column: receptor row 17 m above a held
+stable $h$; backward $V_R b$ against forward $V_S f$, 12 h; new seeds; measured):
+with the option 1.048 ± 0.014 at 32, 1.025 ± 0.013 at 128 and 1.015 ± 0.019
+at 256; pooled with A5A-SUB's option runs, 1.026 ± 0.011 at 128 (production
+1.101 ± 0.021). What is left is 2.4 SE from 1 and sits in the forward run,
+which still moves +3.2% ± 1.2% from 32 to 128 (backward +0.7% ± 1.0%).
+
 <!-- more HALFKICK results -->
 
 ## Reproducing
