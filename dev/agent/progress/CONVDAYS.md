@@ -89,3 +89,36 @@ leaves fewer backward particles there, so R_on < 0 where D > 0.
   ventilation measure does not predict the remainder, and I will say so. Between the two:
   inconclusive. Cloud base, top, m_b and firing share are reported per entry as
   diagnostics; they are not the test.
+
+## The picks (`analysis.py pick-days`, scan 19:49–19:54 UTC; record `offline/pick_days.json`)
+
+Index I in kg m⁻² s⁻¹ (sector mean m_b over the 24 h before release); wind direction at
+the release slot, degrees from.
+
+| pick | day | I_M | I_T | flow at MHD / TAC 13 / TAC 06 |
+|---|---|---|---|---|
+| S_M | 15 Jan | 0.0130 | 0.0108 | 31 / 318 / 316 |
+| S_T | 18 Jan | 0.0126 | 0.0090 | 349 / 334 / 326 |
+| N | 25 Jan | 0.0024 | 0.0018 | 216 / 229 / 215 |
+| W | 29 Jan | 0.0076 | 0.0019 | 1 / 215 / 233 |
+| (S2, N2) | 22, 21 Jan | | | not planned |
+| context: 17 Jan | | 0.0129 | 0.0079 | 17 / 24 / 287 |
+| context: 19 Jan | | 0.0092 | 0.0064 | 201 / 266 / 300 |
+
+Median I_max over the 27 candidates 0.0075. S_M and S_T are northerly outbreaks like
+17 January; W is convective upwind of Mace Head only (Tacolneston in south-westerly,
+non-convective flow), so it adds a receptor contrast. 19 January, the largest production
+grid error so far, has a lower index than 17 January: the index is a regime label, not
+yet a predictor.
+
+**Per-case expectations (before any run of these days):** 15 and 18 Jan as X1, close to
+17 Jan (R_prod MHD +0.5% to +3%, R_on −1.5% to +0.5%, Δ_on MHD −4% to −6%); 25 Jan as
+X2; 29 Jan: Mace Head between X1 and X2 (R_prod +0.2% to +1.5%, Δ_on −2% to −4%),
+Tacolneston as X2.
+
+## GPU plan as launched (20:03 UTC; `logs/driver.sh`)
+
+A first hold of two 40-level runs side by side (17 Jan, seed 1042) took 824 and 830 s
+against 742–790 s alone (CONVFIX): two runs per hold nearly double the throughput, so
+40-level runs share holds (two or three), 240-level runs run alone. The queue follows the
+order above; the convection-off runs of 25 and 29 Jan are last and are the first dropped.
