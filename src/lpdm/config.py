@@ -424,6 +424,17 @@ class TurbulenceConfig(_Frozen):
         "wind",
         description="Frame of the horizontal turbulent velocities: 'wind' (default) applies the along-wind statistics (σ_u, T_Lu) along the local mean wind and the cross-wind ones (σ_v, T_Lv) across it, as FLEXPART does; 'grid' applies them eastward and northward, as GLIDE did before decision 0032 (to reproduce earlier runs).",
     )
+    # How much of each sub-step's own drift kick its displacement carries (task
+    # HALFKICK; proposed decision 0042, docs/physics.md §6). "full" (default, GLIDE's
+    # behaviour) moves the particle with the updated w', so the kick displaces it by
+    # a·Δ², twice a constant acceleration's a·Δ²/2: a first-order well-mixed error
+    # (a near-ground surplus in a stable boundary layer, a deficit in a convective
+    # one). "half" moves it with w' − ½Δ·a. Off by default; whether to turn it on
+    # is the human's decision. Hanna-only.
+    drift_displacement: Literal["full", "half"] = Field(
+        "full",
+        description="Share of a turbulence sub-step's own drift kick Δ·a in that sub-step's displacement: 'full' (default) moves the particle with the updated w' (drift displacement a·Δ²); 'half' moves it with w' − ½Δ·a (a·Δ²/2, the constant-acceleration value), which removes the sub-step's leading-order well-mixed error. The stored w' is the same either way.",
+    )
     # Limits on the boundary-layer depth h from the meteorology (decision 0024).
     # Applied wherever the turbulence scheme uses h. The defaults keep GLIDE's
     # long-standing behaviour (50 m floor, no ceiling); the validation runs set

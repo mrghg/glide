@@ -1687,6 +1687,14 @@ def _scheme_kwargs(cfg: RunConfig) -> dict[str, object]:
     """
 
     if cfg.turbulence.scheme != "hanna_1982":
+        if cfg.turbulence.drift_displacement != "full":
+            # Hanna-only option (task HALFKICK): say so rather than let it look active.
+            LOGGER.warning(
+                "turbulence.drift_displacement=%r has no effect: only hanna_1982 uses it "
+                "(scheme %r)",
+                cfg.turbulence.drift_displacement,
+                cfg.turbulence.scheme,
+            )
         return {}
     m = cfg.turbulence.meander
     kwargs: dict[str, object] = {
@@ -1698,6 +1706,7 @@ def _scheme_kwargs(cfg: RunConfig) -> dict[str, object]:
         "flexpart_tl_floors": cfg.turbulence.flexpart_tl_floors,
         "surface_layer_override": cfg.turbulence.surface_layer_override,
         "horizontal_frame": cfg.turbulence.horizontal_frame,
+        "drift_displacement": cfg.turbulence.drift_displacement,
         "blh_min_m": cfg.turbulence.boundary_layer_depth_min_m,
         "blh_max_m": cfg.turbulence.boundary_layer_depth_max_m,
     }

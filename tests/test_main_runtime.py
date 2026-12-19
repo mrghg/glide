@@ -1984,11 +1984,16 @@ def _capture_engine(frame_kind: str, wind_dtype: torch.dtype):
     return GPUEngine(device="cpu", frame=frame, wind_gather_dtype=wind_dtype)
 
 
+@pytest.mark.parametrize("drift_displacement", ["full", "half"])  # task HALFKICK
 @pytest.mark.parametrize("stationary_start", [False, True], ids=["mstart0", "mstartN"])
 @pytest.mark.parametrize("horizontal_frame", ["grid", "wind"])  # decision 0032
 @_CAPTURE_CASES
 def test_step_core_traces_as_one_graph_no_breaks(
-    frame_kind: str, wind_dtype: torch.dtype, horizontal_frame: str, stationary_start: bool
+    frame_kind: str,
+    wind_dtype: torch.dtype,
+    horizontal_frame: str,
+    stationary_start: bool,
+    drift_displacement: str,
 ) -> None:
     """The whole per-step core must trace as ONE graph (no graph breaks) so it captures
     as a single CUDA graph on GPU — otherwise the eager glue between sub-graphs keeps the
@@ -2008,12 +2013,14 @@ def test_step_core_traces_as_one_graph_no_breaks(
     try:
         engine = _capture_engine(frame_kind, wind_dtype)
         # meander on → trace that path too; both horizontal frames (decision 0032);
-        # with and without the stationary meander start (its marker is a core input)
+        # with and without the stationary meander start (its marker is a core input);
+        # both drift displacements (task HALFKICK)
         scheme = HannaScheme(
             meander_enabled=True,
             n_substeps=4,
             horizontal_frame=horizontal_frame,
             meander_stationary_start=stationary_start,
+            drift_displacement=drift_displacement,
         )
         met = _wmc_met_window(blh_m=2000.0, ustar_m_s=0.4)
 

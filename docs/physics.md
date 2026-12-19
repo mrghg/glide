@@ -1067,6 +1067,116 @@ long compared with $T_{Lw}$ *and* $\sigma_w$ sits near its numerical floor — t
 top, where $\sigma_w \to 0$ — the $(1 + w'^2/\sigma_w^2)$ factor can snowball the
 drift into a NaN. FLEXPART has the equivalent clip.
 
+**The drift in the displacement** (`turbulence.drift_displacement`, task
+HALFKICK; off by default, proposed in
+[decision 0042](../dev/decisions/0042-half-kick-drift-displacement.md)). Write
+the backward step in the time-mirrored velocity $v = -w'$, which makes it the
+forward Thomson scheme (§4), and let $A$ be the drift of §3.3 at the sub-step's
+start, $a_\Delta = e^{-\Delta/T_{Lw}}$, $\Delta = \Delta t_{\mathrm{sub}}$. Each
+sub-step does
+
+$$
+v_1 = a_\Delta v + A\ \Delta + \sigma_w\sqrt{1-a_\Delta^2}\ \eta,
+\qquad v_1 \leftarrow \mathrm{clip}(v_1, \pm 4\sigma_w),
+\qquad z_1 = z + (v_1 - k\ A\ \Delta)\ \Delta,
+$$
+
+then the interface rule at $h$ and the ground reflection. `full` is $k = 0$
+(GLIDE until now): the kick $A\Delta$ enters the displacement of its own
+sub-step whole, so it moves the particle by $A\Delta^2$ where a constant
+acceleration moves it by $A\Delta^2/2$. `half` is $k = 1/2$. The mean
+displacement of the exact process over $\Delta$ is
+$v\Delta + \tfrac12(-v/T_{Lw} + A)\Delta^2$; the scheme's is
+$v\Delta + (-v/T_{Lw} + (1-k)A)\Delta^2$. The other $O(\Delta^2)$ differences of
+the one-step moments (the $-v/T_{Lw}$ term, coefficients frozen at the
+sub-step's start, the doubled covariance of displacement and noise, the
+$T_{Lw}$-gradient terms) cancel in the height marginal of the stationary state
+at leading order; the drift term does not (derived independently by task A5A-SUB
+and its review, [validation/substep-error.md](validation/substep-error.md)). In
+the well-mixed state $\langle A \rangle = \rho^{-1}\partial_z(\rho\sigma_w^2)$,
+so the excess is a mean velocity $(\tfrac12 - k)\Delta\langle A\rangle$, and
+balancing it against the diffusive flux $K\ \partial_z p$ with
+$K = \sigma_w^2 T_{Lw}$ gives, to leading order in $\sigma_w T_{Lw}/H$ (the
+diffusion limit),
+
+$$
+\frac{\partial \ln p}{\partial z} = (1 - 2k)\ \frac{\Delta}{2T_{Lw}}
+\left(\frac{\partial \ln \sigma_w^2}{\partial z} + \frac{\partial \ln \rho}{\partial z}\right).
+$$
+
+At $k = 0$ that is a surplus near the ground where $\sigma_w$ falls with height
+(stable) and a deficit where it rises (convective), first order in $\Delta$;
+$k = 1/2$ removes the term, leaving $O(\Delta\ (\sigma_w T_{Lw}/H)^2)$ and
+$O(\Delta^2)$. It is not a second-order scheme: the other local errors remain, so
+transients stay first order, and where $\Delta$ is comparable to $T_{Lw}$ the
+correction is no longer the right one (the review's steep column). What else the
+option does, each chosen from the derivation:
+
+- *The stored velocity and the boundary rules.* Only the displacement changes.
+  The stored $w'$ is the clipped $v_1$ (sign restored), the velocity at the end
+  of the sub-step on the constant-acceleration path
+  $v(t) = v_1 - A(\Delta - t)$, and the ground reflection and the interface rule
+  act on it. Both decide whether a particle crossed from its positions (start and
+  displaced end), never from the sign of $w'$. The ground reflection maps the
+  path past the wall to its mirror image, $(z, w') \to (-z, -w')$ at every time,
+  so at the sub-step's end it is the displaced position mirrored and the end
+  velocity reversed, which is what the code does with either $k$. Reflecting
+  the displacement velocity $v_1 - A\Delta/2$ instead would store a velocity half
+  a kick behind the particle. The interface rule (decision 0028) is exactly
+  well-mixed-consistent where $\sigma_w$ is constant on each side, where $A = 0$
+  and the option changes nothing; with $A \neq 0$ beside $h$ it is first order in
+  $\Delta$ anyway, and the option moves the crossing point by $O(A\Delta^2)$.
+  (Splitting the sub-step at the crossing time of the constant-acceleration
+  path would remove that first-order error for both options; the review of
+  task HALFKICK found no need for it at the 0.005 level in a 50 m band, the
+  measured change beside $h$ being the bulk correction's.)
+  When $|v_1| < |A|\Delta/2$ the displacement and the stored velocity have
+  opposite signs (the path turned within the sub-step); the rule needs no
+  special case, since it uses only the side of each end and $|w'|$: a particle
+  that crossed upwards and ends moving down is transmitted (above $h$, moving
+  down, as on the path) or reflected (below $h$, moving up, the mirror path).
+  This needs $|w'| < |A|\Delta/2$, about $10^{-3}$ m s⁻¹ against $\sigma_w$ of
+  0.1–1 m s⁻¹ inside the boundary layer (argued).
+- *The clip first, then the correction.* The 4σ clip bounds the stored velocity,
+  which feeds the next sub-step's $(1 + w'^2/\sigma_w^2)$ factor, the snowball it
+  exists to stop; the displacement velocity feeds nothing back. Correcting after
+  the clip keeps the stored $w'$ (and with it $u'$, $v'$, the interface rule's
+  inputs and the next sub-step) bit-identical between the two options. The
+  displacement velocity can then exceed $4\sigma_w$ by $|A|\Delta/2$: in the
+  stable column of §8 at the clip,
+  $|A| \le \tfrac12 (1+16) |\partial_z\sigma_w^2| \approx 0.02$ m s⁻², so by
+  about 0.02 m s⁻¹ against $4\sigma_w \approx 2.6$ m s⁻¹ at the default
+  1.875 s sub-step (derived).
+- *The σ_w floor* (decision 0030). Where the floor binds the drift's gradient is
+  zero (analytic gradient) and its density part is
+  $\sigma_{\min}^2 \partial_z\ln\rho \approx 10^{-10}$ m s⁻², so the
+  correction vanishes there; nothing to treat.
+- *The free troposphere.* The closure's drift has the same form, so the same
+  derivation holds on that side and the correction applies there too (switching
+  it off above $h$ would put a step in the displacement rule at $h$ for no
+  reason). There $T_{Lw}$ can be short; where $\Delta > 0.5\ T_{Lw}$ (counted in
+  `runtime.substep_exceedance`) the diffusion-limit argument does not hold.
+- *Horizontal turbulence and meander: no change.* $u'$, $v'$ have no drift in
+  their OU update; decision 0035's rescale after each displacement is the exact
+  integral of Thomson's term $u'w'\ \partial_z\ln\sigma_u$. Even read as a kick,
+  that term has zero mean given $(z, w')$ and, for Hanna's independent
+  zero-mean Gaussian components,
+  $\langle u'^2 w'\rangle = \langle u' w'^2\rangle = 0$, so moving it into or out of the displacement changes no mean horizontal
+  displacement and no covariance with the vertical one at $O(\Delta^2)$; in a
+  horizontally uniform column the horizontal position does not feed back on the
+  coefficients at all. The meander is an OU process with a constant time scale
+  and no drift. Neither has a drift kick to move (derived).
+- *Every path.* The change is inside the one sub-step loop
+  (`_integrate_vertical_substeps`) that the dynamic CPU path, the static path,
+  the compiled CUDA-graph core and the forward (reciprocity-test) runs share; the
+  correction uses the drift of the direction of integration with the same
+  direction factor as the displacement. The option is a construction-time
+  constant, so the compiled step specialises on it once (no graph break,
+  `test_step_core_traces_as_one_graph_no_breaks`).
+
+The measured effect, the tests and the cost are in
+[validation/substep-error.md](validation/substep-error.md).
+
 ---
 
 ## 7. Footprint accumulation
@@ -1438,7 +1548,7 @@ Stated plainly, because they bound what the model can be trusted for.
 | Approximation | Consequence |
 | --- | --- |
 | Gaussian vertical velocity PDF everywhere — no skewed convective-boundary-layer PDF | Under-represents the updraft/downdraft asymmetry of a strongly convective BL. Thomson (1987, §5.2) found ground-level concentration relatively insensitive to skewness even where dispersion aloft is sensitive, so this is defensible for a surface-flux footprint model — but it is a modelling choice, not a free lunch. |
-| A fixed sub-step count, $n = 32$ at $\Delta t = 60$ s (1.875 s; 16 until 30 Nov 2026) | Near-surface well-mixed error, closed boundary layer, at $n = 32$: +2.1% / +2.2% (stable, lowest 5% / 0–40 m), +0.6% / +0.9% (neutral), −1.3% / −1.7% (convective), particle noise about ±1% (§6; at $n = 16$: +3.9% / +4.0%, +0.4% / +0.7%, −2.9% / −3.6%); the same first-order error leaves the top 50 m of a stable boundary layer 1.6% short (3.3% at 16). The predicted enhancement of an emission pulse is about 1% below the 128-sub-step result (decision 0027; [VALIDATION.md §3](VALIDATION.md#3-the-analytic-verification-tests)). In the free troposphere $T_{Lw}$ can fall below the sub-step; how often is recorded per run (`runtime.substep_exceedance`). Where it comes from (task A5a, 18-19 Dec 2026, reviewed; [dev/agent/progress/A5A-SUB.md](../dev/agent/progress/A5A-SUB.md)): each sub-step adds the drift kick $\Delta\,a$ to $w'$ and then moves the particle with the new $w'$, so the drift displaces it by $a\Delta^2$ where a constant acceleration gives $a\Delta^2/2$. To leading order in $\sigma_w T_{Lw}/H$ (the diffusion limit) this leaves $\partial \ln p/\partial z = (\Delta/2T_{Lw})(\partial \ln\sigma_w^2/\partial z + \partial \ln\rho/\partial z)$: first order in $\Delta$, a surplus near the ground where $\sigma_w$ falls with height (stable), a deficit where it rises (convective) (derived twice, independently; it reproduces the measured stable profile layer by layer, and is about 30% low in a review column with $\sigma_w T_{Lw}/H \approx 0.36$). Moving each particle with $w' - \Delta a/2$ (a diagnostic, not in the model) removed the sub-step dependence in closed columns and on a synthetic stable night (32 against 128: +1.87% to −0.01% ± 0.06%), and 88-89% of it at a 185 m inlet on two real nights, leaving +0.3-0.4% there, unexplained. The boundary-layer-top interface carries about 9% in the synthetic case; it is not excluded (measured; harness switches only) |
+| A fixed sub-step count, $n = 32$ at $\Delta t = 60$ s (1.875 s; 16 until 30 Nov 2026) | Near-surface well-mixed error, closed boundary layer, at $n = 32$: +2.1% / +2.2% (stable, lowest 5% / 0–40 m), +0.6% / +0.9% (neutral), −1.3% / −1.7% (convective), particle noise about ±1% (§6; at $n = 16$: +3.9% / +4.0%, +0.4% / +0.7%, −2.9% / −3.6%); the same first-order error leaves the top 50 m of a stable boundary layer 1.6% short (3.3% at 16). The predicted enhancement of an emission pulse is about 1% below the 128-sub-step result (decision 0027; [VALIDATION.md §3](VALIDATION.md#3-the-analytic-verification-tests)). In the free troposphere $T_{Lw}$ can fall below the sub-step; how often is recorded per run (`runtime.substep_exceedance`). Where it comes from (task A5a, 18-19 Dec 2026, reviewed; [dev/agent/progress/A5A-SUB.md](../dev/agent/progress/A5A-SUB.md)): each sub-step adds the drift kick $\Delta\,a$ to $w'$ and then moves the particle with the new $w'$, so the drift displaces it by $a\Delta^2$ where a constant acceleration gives $a\Delta^2/2$. To leading order in $\sigma_w T_{Lw}/H$ (the diffusion limit) this leaves $\partial \ln p/\partial z = (\Delta/2T_{Lw})(\partial \ln\sigma_w^2/\partial z + \partial \ln\rho/\partial z)$: first order in $\Delta$, a surplus near the ground where $\sigma_w$ falls with height (stable), a deficit where it rises (convective) (derived twice, independently; it reproduces the measured stable profile layer by layer, and is about 30% low in a review column with $\sigma_w T_{Lw}/H \approx 0.36$). Moving each particle with $w' - \Delta a/2$ removes it: `turbulence.drift_displacement: half` (§6, "The drift in the displacement"; off by default, proposed in [decision 0042](../dev/decisions/0042-half-kick-drift-displacement.md)). With it the closed columns are within 0.006 of well mixed at every count from 8 to 64 (stable 32: 1.001 against 1.030), the stable-top exchange ratio of the σ-floor gate falls from 1.16 to 1.07 at 16 sub-steps, and on six real nights and two days no sub-step dependence is resolved between 8 and 64 (pooled differences against 128 within 0.2%; differences that small are not resolved at one seed), against +1% to +2.7% for production at 32. The pre-stated interface test failed in 2 of 24 entries; the independent review attributes the change beside $h$ to the bulk correction, not the interface. Where the sub-step approaches $T_L$ the correction is not the right one (steep column, $\Delta/T_L$ up to 3.75: +0.12 left, production +1.07) (measured; [validation/substep-error.md](validation/substep-error.md)) |
 | The boundary-layer top is a jump of $\sigma_w$ and $T_{Lw}$ to the free-troposphere closure, treated as a Thomson–Physick–Maryon interface (§5, decision 0028) | Well-mixed-consistent for any sub-step if $\sigma$ were constant on each side; the interface does not smooth the jump, which is a property of the two parameterisations, not of the atmosphere. $h$ is fixed per particle within an outer step. Horizontal velocities are scaled on transmission like $w'$. The optional surface layer's seam at $0.1h$ is not treated as an interface. |
 | Turbulent exchange across a stable boundary-layer top is set by the numerical floor $\sigma_{\min}$ = 1 mm s⁻¹ (§3.3, decision 0030) | The Hanna profile vanishes at a stable $h$, so the floor, through the interface, passes $\sigma_{\min}/\sqrt{2\pi}$ (0.4 mm s⁻¹) each way; exchange scales with $\sigma_{\min}$ below about 10⁻² m s⁻¹. The value was chosen for numerical safety, not as a physical exchange rate; FLEXPART reflects at $h$ instead. Open question. |
 | Turbulence support fields ($\rho$, free-troposphere $\sigma/T_L$, meander $\sigma$) built once per meteorology hour at the window midpoint | A met-cadence approximation (<1%/hr drift), matching how FLEXPART-class models refresh turbulence fields. Per-particle interpolation through those fields is unchanged. |
