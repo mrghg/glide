@@ -40,7 +40,20 @@ GPUEngine.update_langevin_velocity = _update
 GPUEngine.apply_vertical_turbulence = _vert
 
 
+_per_test: dict[str, int] = {}
+
+
+def pytest_runtest_setup(item):
+    _count["at_start"] = _count["adjusted"]
+
+
+def pytest_runtest_teardown(item):
+    _per_test[item.nodeid] = _count["adjusted"] - _count.get("at_start", 0)
+
+
 def pytest_terminal_summary(terminalreporter):
+    for k, v in _per_test.items():
+        terminalreporter.write_line(f"halfkick_plugin: {v} adjusted calls in {k}")
     terminalreporter.write_line(
         f"halfkick_plugin: adjusted displacements in {_count['adjusted']} calls"
     )
