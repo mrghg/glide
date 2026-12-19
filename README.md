@@ -356,7 +356,8 @@ with the placeholder scheme and K = 10 with Hanna;
 than about 50%, not a small bias such as (1) might cause. The new config field
 appears as `output_grid.footprint_subsets: null` in the config echo of every
 run, with the option off too, so `resolved_config_sha256` differs from that of
-runs made before A7 (the golden harness prints a NOTE; outputs are unchanged).
+runs made before A7 (the golden harness lists it as a key the fixture predates;
+outputs are unchanged).
 
 ---
 
