@@ -144,6 +144,11 @@
   pass line is 0.9, `gates/pytest_convabove_off_8threads.log`). A pre-existing failure of an existing
   gate at this code (option off is bit-identical to main), borderline on its agreement fraction;
   not investigated further (STOP RULE: recorded, no physics change). For the human.
+- **Item 3, H1 (interface rule) REFUTED** (`item4/switch_free_interface_19jan.md`; 19 Jan, option on,
+  rule off by the `free_interface` switch in the run's process, member-paired with the rule-on
+  runs; GPU 16:08:46-16:19:24): TAC 185 m 32-vs-128 +0.30% ± 0.10% with the rule, +0.35% ± 0.08%
+  without, change +0.05% ± 0.07% (within 2 SE of 0; H1 needed a fall of at least half). The switch
+  did act: it moves the 128 footprint by +8.7% (TAC 185 m) and −21.7% (MHD).
 - **17 Jan night**: option runs at 32 and 128 reproduce A5A-SUB's plugin records bit for bit.
 
 ## Not done / incidents / regenerate
