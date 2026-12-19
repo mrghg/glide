@@ -435,7 +435,20 @@ boundary-layer air it came from.
 
 Each particle uses $P$ of its own column (§1). Sampling is a uniform draw and a
 cumulative-sum search over the row of $P$; a particle whose sampled destination is its own layer keeps its position, and a
-mover is placed at a uniformly random height within the destination layer. Only
+mover is placed at a uniformly random height within the destination layer. (Known issues, task A5A-GRID and its independent review; not fixed:
+(1) the code places a mover between levels `dest − 1` and `dest`, the interval
+below the destination level, while the layer mass and the host layer are centred
+on the level (FLEXPART's `redist` places it between the half levels), and a mover
+whose destination is level 0 lands at exactly z = 0; (2) the layer masses come from
+the per-column pressure on the height grid, which is constant-extrapolated below
+ERA5's lowest model level (about 10 m), so the bottom layer's mass is near zero
+and the next about half its true value (FLEXPART's bottom layer reaches the
+surface pressure). A well-mixed ensemble is not kept well mixed: offline, one
+event raises the 0–40 m share by +2.6% to +3.4% (January 2024 columns, against the
+true air mass). In 0–10 m the two errors happen to cancel, so correcting the
+placement alone drains 0–10 m by about 3.5% per event; a fix needs both the
+placement and the bottom-layer masses. No particle run with both corrected
+exists yet. See [validation/grid-sensitivity.md](validation/grid-sensitivity.md) §3.) Only
 altitude changes — longitude, latitude and weight are untouched, so the particle
 count and total mass are exactly conserved.
 
