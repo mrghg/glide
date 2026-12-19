@@ -1401,7 +1401,12 @@ Three parts, each measured with σ_m = 0 at 32 sub-steps (records in
   too (`near_uniform` −1.65% ± 0.23% upwind, −2.35% ± 0.60% downwind), the
   same in every row. It is HXREC's open issue (3) plus, downwind, the 32
   sub-step error of decision 0027 (32 against 64 moves the backward
-  prediction for this band by about +1%, RERUN above). Not resolved here.
+  prediction for this band by about +1%, RERUN above). It does not grow
+  toward $h$, so the boundary-layer top is not implicated at this resolution:
+  with the inlet at 300–400 m, −1.6% ± 0.6% upwind and −2.3% ± 0.5% downwind;
+  at 900–1,000 m, −0.9% ± 0.8% upwind (CPU, $h$ uniform, 8 × 25,000 backward
+  and 200,000–400,000 forward particles per band, one to three seeds). Not
+  resolved here.
 
 The harness now does both (`forward_rows` reads $h$ $U\Delta t$ upwind by
 default; `backward_run` spreads the releases over the forward's 600 m box,

@@ -74,8 +74,9 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     b = bwd_members(a.bwd)
     f = fwd_rows(a.fwd, a.shift)
-    print(f"{a.label} (shift {a.shift:g} m; {b[SOURCES[0]].size} members; "
-          f"forward {f[SOURCES[0]][2]:,} per band)")  # fmt: skip
+    k0 = next(k for k in SOURCES if k in f)
+    print(f"{a.label} (shift {a.shift:g} m; {b[k0].size} members; "
+          f"forward {f[k0][2]:,} per band)")  # fmt: skip
     print("| source | B (ppb) | F (ppb) | (B − F)/F |")
     print("|---|---|---|---|")
     for k in SOURCES:
