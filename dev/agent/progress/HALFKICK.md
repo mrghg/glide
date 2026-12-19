@@ -95,6 +95,12 @@
   Elsewhere the option removes production's stable deficit below h (h−50…h at 16: 0.975 → 0.998;
   at 8: 0.967 → 1.008). STOP RULE applied: no physics change follows (none was planned); the
   failure is reported as found.
+  - Post hoc (labelled so; does not change the verdict): 15 more seeds (6–20) at n = 16 in the
+    two columns (`interface/more_open2h_*`). With 20 seeds, stable h…h+50: production
+    0.982 ± 0.006, option 0.992 ± 0.007 (paired +0.010 ± 0.002): the first five seeds had put
+    production at 1.002 by chance, and the option is the nearer to 1. Neutral h−50…h: production
+    1.000 ± 0.005, option 1.007 ± 0.004 (paired +0.008 ± 0.002): the option is further from 1, by
+    less than 2 of its SEs.
 
 - **Gate values** (`gates/gate_values.md`; the gates' own harnesses imported unchanged, seeds
   1, 2 and the test's own; the option's loop count is 360 (near-surface) or 120 (σ-floor) in
@@ -105,6 +111,15 @@
   test's own seed reproduces the reviewer's A5A-SUB values to the last digit. σ-floor exchange
   ratio across a stable top (band 0.98–1.32; 1 in the short-sub-step limit), seeds 0–2, off → on:
   16: 1.161 ± 0.022 → 1.068 ± 0.018; 32: 1.096 → 1.055; 64: 1.072 → 1.030.
+
+- **Existing turbulence gates with the option forced on** (`gates/pytest_fast_on.log`, 13:16-13:37
+  UTC; `runner.py pytest`, per-test counts): 79 passed, 17 skipped (slow release checks, run
+  separately), 11 deselected; 5,462 option-on sub-step loops, 2.83e9 particle-sub-steps. The option
+  was exercised in 42 of the 79 passing tests: near-surface 3/3, BL-top 6/6 (3 slow skipped),
+  σ-floor 3/33, reciprocity 19/21 (+ moving h 5/8, pulse 3/6, meander 2/5, hx 1/6); 0 in the 30
+  σ-floor gradient-function checks, the reciprocity bookkeeping tests (`test_reciprocity_tools`,
+  verdict and empty-selection tests) and both `test_physics.py` well-mixed tests (they do not
+  build a `HannaScheme` loop).
 
 ## Not done / incidents / regenerate
 
