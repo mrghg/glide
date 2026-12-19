@@ -71,9 +71,11 @@ model as an option and tested it
 - Steady reciprocity at 128 is 1.026 ± 0.011 with the option (1.10 without);
   the remaining dependence is in the forward run and is not explained.
 - A +0.2% residual at the 185 m inlet at 32 sub-steps on real nights is
-  significant pooled but not monotone in the count; noise, the interface rule
-  and the inlet's position against $h$ were each tested and refuted as its
-  explanation.
+  significant pooled but not monotone in the count; the interface rule and the
+  inlet's position against $h$ were tested and refuted as its explanation, and
+  a seed replicate of its largest entry (19 Jan) did not reproduce it
+  (+0.30% ± 0.10% with seed 42, −0.26% ± 0.15% with seed 43), which also
+  questions the member-jackknife SEs of these comparisons.
 - Found on the way, not caused by the option: the slow gate
   `test_backward_footprint_equals_forward_concentration[convective_above_h]`
   fails on `main` (agreement 0.894 against 0.90); it passes with the option.

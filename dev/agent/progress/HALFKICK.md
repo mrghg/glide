@@ -141,10 +141,15 @@
 - **Item 3, 185 m:** H0 REFUTED by the rule (six nights 185 − 10 m at 32 +0.23% ± 0.07%, 3.3 SE),
   but not sub-step-like (pooled 8/16/32: +0.17, +0.05, +0.22%; first order would be 15 : 7 : 3).
   H1 REFUTED (above). H2 REFUTED (A/B +0.24% ± 0.09%, C +0.21% ± 0.12%). H3 untested.
+  **H0b (seed) SUPPORTED** (`item4/seed43_19jan.md`, GPU 18:31:40–18:44:59): 19 Jan seed 43, TAC
+  185 m 32 vs 128 −0.26% ± 0.15% (seed 42: +0.30% ± 0.10%; difference −0.56% ± 0.16%, 3.5 SE);
+  the 128 footprints agree (+0.18% ± 0.18%). The 19 Jan residual does not reproduce. Either the
+  seed-42 entry was a selected fluctuation, or the member jackknife underestimates run-to-run
+  spread (argued; one comparison cannot tell). So H0's refutation above is not secure.
 
 ## Not done / incidents
 
-- Not done: compiled-path cost; H3; why the 185 m residual at 32 is not monotone (seed test queued).
+- Not done: compiled-path cost; H3; a seed-replicate check of the member-jackknife SEs.
 - Incidents (own): GPU queue restarted three times before any hold (12:37–12:56, stops by PID, one
   stray flock stopped, no GPU used); two prefetches shared a tag (17 Jan rerun); the first gate
   run with the option was **invalid** (`pytest -p runner` loads pytest's built-in plugin; kept as

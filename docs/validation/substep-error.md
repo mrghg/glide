@@ -28,6 +28,18 @@ every table are under "Reproducing" at the end.
   columns, on a synthetic night and on real nights).
 - Displacing with the velocity less half the kick (`half`) removes that term. It
   is not a second-order scheme; what is left is set out below.
+- With the option (task HALFKICK, measured): closed columns are within 0.006 of
+  well mixed from 8 to 64 sub-steps; the existing gates pass with it forced on;
+  transient errors are 20–50 times smaller; on six real nights and two
+  convective days 32 against 128 pools to +0.18% ± 0.04% at Tacolneston 185 m
+  and within 0.07% at the 10 m inlets, and a seed replicate did not reproduce
+  the largest 185 m entry; its cost is not measurable. Against it: the
+  pre-stated interface test fails in 2 of 24 entries (a first-order change in
+  one band beside $h$), and the spread of a convective release at 3 minutes is
+  no better. Steady reciprocity is 1.026 ± 0.011 at 128, the rest unexplained.
+- Found on the way: the slow gate
+  `test_backward_footprint_equals_forward_concentration[convective_above_h]`
+  fails on `main`'s code (agreement fraction 0.894 against 0.90).
 
 ## Mechanism (derived)
 
@@ -354,10 +366,23 @@ reads) were 133–139, 206–211, 318–325, 491–503 and 770–863 s at 8, 16,
   +8.7% at 185 m and −21.7% at Mace Head), but not on the residual.
 - *Inlet position against $h$* (H2) is refuted: 185 m − 10 m at 32 is +0.24%
   ± 0.09% on the A/B nights and +0.21% ± 0.12% on the C nights.
+- *The seed* (H0b, stated after the table above and before its run): rerun
+  19 Jan, the most significant entry, with seed 43 at all five counts. The 185 m
+  32-vs-128 residual becomes −0.26% ± 0.15% (seed 42: +0.30% ± 0.10%; the
+  difference, −0.56% ± 0.16%, is 3.5 times its SE), while the two seeds' 128
+  footprints agree (+0.18% ± 0.18%). So the residual does not reproduce. Either
+  the seed-42 entry was a fluctuation picked out by its size, or the
+  member-jackknife SE understates the run-to-run spread of these paired
+  differences; one comparison cannot tell which (argued). Either way, H0's
+  refutation above rests on that SE and is not secure.
 - *Horizontal inhomogeneity* (H3) is what the pre-statement left if H0, H1 and
   H2 were refuted; it was not tested (argued only).
 
-<!-- more HALFKICK results -->
+What is left with the option on real nights is a few tenths of a percent at
+the 185 m inlet, at most, and not shown to be a sub-step error. Settling it
+needs seed replicates of the paired differences, which would also test the
+jackknife SEs used throughout A5, A5A-SUB and here.
+
 
 ## Reproducing
 
