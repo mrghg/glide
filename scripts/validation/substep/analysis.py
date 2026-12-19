@@ -1271,6 +1271,182 @@ def cmd_interface(argv: list[str]) -> int:
 
 
 # ---------------------------------------------------------------------------
+# HKLOOSE (19-20 Dec 2026): the 64-sub-step offset
+# ---------------------------------------------------------------------------
+
+_REALMET_FILE = re.compile(r"realmet_L40_dt060_n(\d{3})_p20000x16_h12_cuda_s(\d+)_(.+)\.json$")
+_SITES = ("TAC10", "TAC185", "MHD10")
+
+
+def realmet_groups(dirs: list[Path]) -> dict[tuple[int, str], dict[int, dict]]:
+    """Every real-meteorology record in ``dirs``, grouped by (seed, case): {count: members per
+    site}. The case is the tag without its ``_s<seed>`` suffix; ``hk`` in it marks the option
+    on. Diagnostic switches (``_free_interface``) are left out."""
+
+    groups: dict[tuple[int, str], dict[int, dict]] = defaultdict(dict)
+    for d in dirs:
+        for p in sorted(Path(d).glob("realmet_*.json")):
+            m = _REALMET_FILE.search(p.name)
+            if not m or "free_interface" in m.group(3):
+                continue
+            n, seed, tag = int(m.group(1)), int(m.group(2)), re.sub(r"_s\d+$", "", m.group(3))
+            groups[(seed, tag)][n] = load_realmet(p)[1]
+    return groups
+
+
+def _offset_fn(f: dict, site: str, lo: int, mid: int, hi: int | None):
+    """Member-selection function of the offset of the ``mid`` run: against the line in 1/n
+    through ``lo`` and ``hi`` (zero for any error linear in the sub-step), or, without ``hi``,
+    ln F(mid) − ln F(lo) (zero when the sub-step dependence is flat, as with the option)."""
+
+    if hi is None:
+        return lambda sel: math.log(f[mid][site][sel].mean() / f[lo][site][sel].mean())
+    w = (1 / mid - 1 / hi) / (1 / lo - 1 / hi)
+
+    def fn(sel):
+        y = {n: math.log(f[n][site][sel].mean()) for n in (lo, mid, hi)}
+        return y[mid] - y[hi] - w * (y[lo] - y[hi])
+
+    return fn
+
+
+def _member_offsets(f: dict, site: str, lo: int, mid: int, hi: int | None) -> np.ndarray:
+    """The same offset member by member (ln of each member's footprint), for correlations."""
+
+    y = {n: np.log(f[n][site]) for n in (lo, mid, hi) if n is not None}
+    if hi is None:
+        return y[mid] - y[lo]
+    w = (1 / mid - 1 / hi) / (1 / lo - 1 / hi)
+    return y[mid] - y[hi] - w * (y[lo] - y[hi])
+
+
+def cmd_count_offset(argv: list[str]) -> int:
+    """HKLOOSE: is one sub-step count offset from its neighbours, and is the offset a property
+    of the count or of one seed's noise?
+
+    ``count-offset DIR [DIR ...] [--lo 32] [--mid 64] [--hi 128 | --hi 0] [--site TAC10]``.
+    Reads every real-meteorology record in the DIRs (``realmet_groups``). Per case (seed, tag)
+    and site: the offset of the ``--mid`` run, δ = ln F(mid) − [ln F(hi) + (ln F(lo) − ln F(hi))
+    (1/mid − 1/hi)/(1/lo − 1/hi)] (zero for an error linear in the sub-step; ``--hi 0``: δ = ln
+    F(mid) − ln F(lo), for the option, where the dependence is flat), member jackknife SE.
+    Then, per option and seed class (42 or other), the inverse-variance pooled δ, the signs and
+    the naive z treating cases as independent; the member correlation of δ between cases run
+    with the SAME seed and between cases with different seeds; and the pooled SE inflated by
+    that same-seed correlation (cases sharing a seed share every normal drawn, particle for
+    particle, so they are not independent). Last, the member correlation of the footprint
+    itself between cases sharing a seed: at the same count and at different counts."""
+
+    import itertools
+
+    ap = argparse.ArgumentParser(prog="analysis.py count-offset")
+    ap.add_argument("dirs", type=Path, nargs="+")
+    ap.add_argument("--lo", type=int, default=32)
+    ap.add_argument("--mid", type=int, default=64)
+    ap.add_argument("--hi", type=int, default=128, help="0: no upper count (δ = ln F(mid/lo))")
+    ap.add_argument("--json", type=Path)
+    a = ap.parse_args(argv)
+    hi = a.hi or None
+    need = {a.lo, a.mid} | ({hi} if hi else set())
+    groups = {k: v for k, v in realmet_groups(a.dirs).items() if need <= set(v)}
+    form = (f"ln F({a.mid}) − line in 1/n through {a.lo}, {hi}" if hi
+            else f"ln F({a.mid}) − ln F({a.lo})")  # fmt: skip
+    print(f"Offset δ = {form}; member jackknife SE; {len(groups)} cases.\n")
+    print("| option | seed | case | " + " | ".join(_SITES) + " |")
+    print("|---|---|---|" + "---|" * len(_SITES))
+    rows = []
+    for (seed, tag), f in sorted(groups.items(), key=lambda kv: ("hk" in kv[0][1], kv[0])):
+        opt = "half" if "hk" in tag else "full"
+        cells = []
+        for s in _SITES:
+            if s not in f[a.mid]:
+                cells.append("—")
+                continue
+            v, se = jackknife(_offset_fn(f, s, a.lo, a.mid, hi), f[a.mid][s].size)
+            rows.append({"option": opt, "seed": seed, "case": tag, "site": s, "d": v, "se": se,
+                         "members": _member_offsets(f, s, a.lo, a.mid, hi)})  # fmt: skip
+            cells.append(pct((v, se)))
+        print(f"| {opt} | {seed} | {tag} | " + " | ".join(cells) + " |")
+
+    print("\nPooled (inverse variance), per option, seed class and site:\n")
+    print("| option | seeds | site | cases | δ < 0 | pooled δ, cases independent | z | "
+          "same-seed member r of δ | other-seed r | pooled SE with that r | z |")  # fmt: skip
+    print("|---|---|---|---|---|---|---|---|---|---|---|")
+    summary = []
+    for opt in ("full", "half"):
+        for cls in ("42", "other"):
+            for s in _SITES:
+                sel = [r for r in rows if r["option"] == opt and r["site"] == s
+                       and ((r["seed"] == 42) == (cls == "42"))]  # fmt: skip
+                if not sel:
+                    continue
+                w = np.array([1 / r["se"] ** 2 for r in sel])
+                e = np.array([r["d"] for r in sel])
+                pooled, se0 = float((w * e).sum() / w.sum()), float(1 / math.sqrt(w.sum()))
+                same, other = [], []
+                for r1, r2 in itertools.combinations(sel, 2):
+                    c = float(np.corrcoef(r1["members"], r2["members"])[0, 1])
+                    (same if r1["seed"] == r2["seed"] else other).append(c)
+                rho = float(np.mean(same)) if same else 0.0
+                # Var of the pooled mean with corr rho between cases sharing a seed.
+                sd = np.array([r["se"] for r in sel])
+                var = 0.0
+                for i, j in itertools.product(range(len(sel)), repeat=2):
+                    c = 1.0 if i == j else (rho if sel[i]["seed"] == sel[j]["seed"] else 0.0)
+                    var += w[i] * w[j] * c * sd[i] * sd[j]
+                se1 = math.sqrt(var) / w.sum()
+                neg = int((e < 0).sum())
+                summary.append({"option": opt, "seeds": cls, "site": s, "cases": len(sel),
+                                "negative": neg, "pooled": pooled, "se_indep": se0,
+                                "r_same_seed": rho if same else None,
+                                "r_other_seed": float(np.mean(other)) if other else None,
+                                "se_corr": se1})  # fmt: skip
+                rs = f"{rho:+.2f} ({len(same)})" if same else "—"
+                ro = f"{np.mean(other):+.2f} ({len(other)})" if other else "—"
+                print(f"| {opt} | {cls} | {s} | {len(sel)} | {neg} | {pct((pooled, se0))} | "
+                      f"{pooled / se0:+.1f} | {rs} | {ro} | {100 * se1:.3f}% | "
+                      f"{pooled / se1:+.1f} |")  # fmt: skip
+
+    print("\nMember correlation of the footprint between cases run with the same seed "
+          "(mean over case pairs and counts):\n")  # fmt: skip
+    print("| option | seed | site | cases | same count | different counts | same case, "
+          "different counts |")  # fmt: skip
+    print("|---|---|---|---|---|---|---|")
+    full = realmet_groups(a.dirs)
+    by_seed = defaultdict(list)
+    for (seed, tag), f in full.items():
+        by_seed[("half" if "hk" in tag else "full", seed)].append(f)
+    for (opt, seed), fs in sorted(by_seed.items()):
+        if len(fs) < 2:
+            continue
+        for s in _SITES:
+            same, cross, within = [], [], []
+            for f1, f2 in itertools.combinations(fs, 2):
+                for n1, n2 in itertools.product(sorted(f1), sorted(f2)):
+                    if s in f1[n1] and s in f2[n2]:
+                        c = float(np.corrcoef(f1[n1][s], f2[n2][s])[0, 1])
+                        (same if n1 == n2 else cross).append(c)
+            for f1 in fs:
+                for n1, n2 in itertools.combinations(sorted(f1), 2):
+                    within.append(float(np.corrcoef(f1[n1][s], f1[n2][s])[0, 1]))
+            cell = [f"{np.mean(x):+.2f} ({len(x)})" if x else "—" for x in (same, cross, within)]
+            print(f"| {opt} | {seed} | {s} | {len(fs)} | " + " | ".join(cell) + " |")
+    # The two options on the same night, seed and count draw the same normals too.
+    xo = defaultdict(list)
+    for (seed, tag), f in full.items():
+        g = full.get((seed, tag.replace("hk", "", 1))) if "hk" in tag else None
+        if g is None:
+            continue
+        for n in sorted(set(f) & set(g)):
+            for s in _SITES:
+                if s in f[n] and s in g[n]:
+                    xo[s].append(float(np.corrcoef(f[n][s], g[n][s])[0, 1]))
+    if xo:
+        print("\nMember correlation, option on against off, same case, seed and count: " +
+              "; ".join(f"{s} {np.mean(v):+.2f} ({len(v)})" for s, v in xo.items()))  # fmt: skip
+    if a.json:
+        a.json.write_text(json.dumps({"rows": [{k: v for k, v in r.items() if k != "members"}
+                                               for r in rows], "summary": summary}, indent=1))  # fmt: skip
+    return 0
 
 
 def main(argv=None) -> int:
@@ -1290,6 +1466,7 @@ def main(argv=None) -> int:
         "gate-values": cmd_gate_values,
         "transient": cmd_transient,
         "recip-coupled": cmd_recip_coupled,
+        "count-offset": cmd_count_offset,
     }
     argv = list(sys.argv[1:] if argv is None else argv)
     if not argv or argv[0] in ("-h", "--help"):

@@ -1,0 +1,56 @@
+# HKLOOSE — the 64-sub-step offset, and the half kick's cost on the compiled path
+
+- status: IN PROGRESS
+- model: claude-opus-5-5   branch: agent/HKLOOSE (from origin/main e14c6f2)
+- started: 2026-12-19 20:49 UTC   **final report due 2026-12-20 01:19 UTC** (4.5 h);
+  draft PR due 22:19 UTC
+- limits: 8 CPU threads, 20 GB, 2 GPU-hours (shared lock, holds < 25 min, logged in
+  `outputs/agents/HKLOOSE/gpu_holds.log`)
+- no change to model behaviour: no default, fixture or tolerance changed
+
+## A. Pre-stated hypotheses and tests (written 20:54 UTC, before any new run)
+
+Established from the records before this was written (see the docs page): with the option on,
+seed 42, TAC 10 m, the 64-run sits below the mean of the 32 and 128 runs in 8 of 8 cases; seed
+43 on 19 Jan does not show it. And (the observation that led to H1) member values of the same
+seed and count correlate across *different* cases (nights) at r = 0.45 (TAC 10 m), against
+0.13 between different counts. Hypotheses, each with the test that could refute it:
+
+- **H1, a shared realisation.** All 48 releases are one batch and the turbulence noise comes
+  from the device generator seeded with the run seed, drawn in a fixed order, so at one seed and
+  count particle j gets the same normals in every case; the count changes how the stream is
+  consumed, so each (seed, count) is its own realisation and it is shared by every case run with
+  that seed. 9 of 9 is then one draw, not nine. *Test:* runs at widely separated seeds, distinct
+  per case. H1 predicts the TAC 10 m offset d = ln F64 − ln F32 (option on, where 32 vs 128 is
+  flat) pools to within 2 SE of zero. **Refuted** if it pools to −0.08% or below at |z| > 2.
+  Second test: in SECHECK's production replicates (independent seeds per night), the 64 arm
+  against 32 and 128 shows no offset beyond 2 SE once the first-order trend is fitted.
+- **H2, a count-specific code path** (the static loop, a chunking, a loop bound, the draw
+  order, a dtype path differing at 64). *Tests:* code reading for every use of the count;
+  the seed test above (H2 predicts the offset persists at new seeds); a CPU closed column at
+  32, 48, 56, 64, 72, 80, 96, 128 with independent noise, option on (known answer 1): H2 on the
+  CPU path predicts a 64-specific departure beyond 2 SE. (CPU column cannot see a CUDA-only path;
+  the seed test can.)
+- **H3, batch layout / memory-driven batching** varying with the count. *Test:* the run logs:
+  the batch plan is the same at every count (config forces one batch of 48 releases).
+- **H4, output cadence / trapezoid** interacting with the sub-step length. *Test:* code reading
+  (does the footprint accumulation see the sub-steps at all?), and the seed test.
+- **H5, meteorology interpolation times** depending on the sub-step. *Test:* code reading (is
+  the met interpolated per outer step or per sub-step?), and the seed test.
+- **H6, something numerical about the 0.9375 s sub-step.** 60/32, 60/64, 60/128 are all exact in
+  binary; neighbour counts in the CPU column and (if GPU time allows) on real meteorology.
+
+**Expectation (stated before the runs):** H1. At independent seeds the 64-offset vanishes in the
+seed mean; single-seed count comparisons are then unresolved below about 2–3 member-jackknife SE
+*per seed*, however many cases share that seed. **Against my expectation:** the offset persists
+at new seeds (pooled ≤ −0.08%, |z| > 2), or the CPU column shows a 64-specific departure.
+
+GPU hold A1 (queued 20:55 UTC; option on, 12 h, 16 × 20,000, as HALFKICK item 4): 32 and 64 at seeds 100042,
+200042 (19 Jan 06 UTC) and 300042, 400042 (29 Jan 06 UTC); 4 slots.
+
+## B. Pre-stated
+
+Compiled CUDA path (`GLIDE_COMPILE=1`), inductor cache under `/scratch/u6za/chxmr.u6za/HKLOOSE/`.
+Expect the option's step-phase cost to be within run-to-run scatter (one multiply-subtract per
+particle and sub-step). Against: a difference above 2× the scatter, or a graph break / extra
+compile with the option only.
