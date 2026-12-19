@@ -135,11 +135,26 @@ def _patch_constructors(opts: tuple[str, ...]) -> None:
 
     orig_loop = H.HannaScheme._integrate_vertical_substeps
 
+    import torch
+
     def loop(self, **kw):
-        _bump(f"substep_loops_{self.drift_displacement}")
+        # Not while torch.compile traces the step core: a Python counter there would put a
+        # guard on its value in the graph and force a recompile at every call (the
+        # recompile tests would fail because of the plugin, not the options). Compiled
+        # steps are counted in `step` below, which runs eagerly around the core.
+        if not torch.compiler.is_compiling():
+            _bump(f"substep_loops_{self.drift_displacement}")
         return orig_loop(self, **kw)
 
     H.HannaScheme._integrate_vertical_substeps = loop
+
+    orig_step = H.HannaScheme.step
+
+    def step(self, *a, **kw):
+        _bump(f"hanna_steps_{self.drift_displacement}")
+        return orig_step(self, *a, **kw)
+
+    H.HannaScheme.step = step
 
     orig_draws = H.HannaScheme._meander_start_draws
 
@@ -198,15 +213,21 @@ def _patch_constructors(opts: tuple[str, ...]) -> None:
             d["generate_batch_particles"] = gen
 
 
-def pytest_configure(config):
+def pytest_configure(config):  # noqa: ARG001 (pytest hook)
+    activate()
+
+
+def activate() -> tuple[str, ...]:
+    """Apply ``ALLON_OPTIONS`` in this process (pytest, or ``run`` below)."""
+
     opts = _options()
     _STATE["options"] = opts
     _STATE["out"] = os.environ.get("ALLON_COUNTS", "")
     if not opts:
-        return
+        return opts
     _patch_config(opts)
     _patch_constructors(opts)
-    # Self-check: a config built from the shipped smoke YAML has the options on.
+    # Self-check: configs built the usual ways have the options on.
     from lpdm import config as C
 
     s = C.SimulationConfig(start_time="2024-01-01T00:00:00Z", length_seconds=60, dt_seconds=60)
@@ -225,6 +246,7 @@ def pytest_configure(config):
     if bad or off:
         raise SystemExit(f"allon_plugin: defaults not applied for {bad} (meander off: {off})")
     _STATE["selfcheck"] = got
+    return opts
 
 
 def pytest_report_header(config):  # noqa: ARG001
@@ -272,3 +294,33 @@ def pytest_terminal_summary(terminalreporter):
             f"{o}: used in {n_tests} of {len(rows)} tests; {used[o]} = {tot[used[o]]}"
         )
     terminalreporter.write_line(f"all counts: {dict(sorted(tot.items()))}")
+
+
+def run_script(argv: list[str]) -> int:
+    """``python allon_plugin.py run SCRIPT [ARGS]``: run a validation script (for example
+    ``scripts/validation/reciprocity/run_hx.py``) with ``ALLON_OPTIONS`` applied, and print
+    the option counts at the end (to ``ALLON_COUNTS`` as one JSON line too)."""
+
+    import runpy
+
+    opts = activate()
+    script = argv[0]
+    sys.argv = list(argv)
+    sys.path.insert(0, str(os.path.dirname(os.path.abspath(script))))
+    rc = 0
+    try:
+        runpy.run_path(script, run_name="__main__")
+    except SystemExit as e:  # the script's own exit status
+        rc = int(e.code or 0) if not isinstance(e.code, str) else 1
+    row = {"script": argv, "options": list(opts), "counts": dict(_STATE["counts"]), "rc": rc}
+    print("allon_plugin counts: " + json.dumps(row), flush=True)
+    if _STATE["out"]:
+        with open(_STATE["out"], "a") as fh:
+            fh.write(json.dumps(row) + "\n")
+    return rc
+
+
+if __name__ == "__main__":
+    if len(sys.argv) < 3 or sys.argv[1] != "run":
+        raise SystemExit("usage: allon_plugin.py run SCRIPT [ARGS]")
+    raise SystemExit(run_script(sys.argv[2:]))

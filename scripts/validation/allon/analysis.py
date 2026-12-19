@@ -211,14 +211,19 @@ def cmd_tests(counts: Path, junit: Path) -> dict:
     for res, _ in outcome.values():
         table["by_outcome"][res] = table["by_outcome"].get(res, 0) + 1
     by_id = {r["nodeid"]: r for r in rows}
-    for o, key in used.items():
-        table["options_used_in_tests"][o] = sum(
-            1 for r in rows if r.get("counts", {}).get(key, 0) > 0
-        )
+
+    def is_used(c: dict, o: str) -> bool:
+        # half: a sub-step loop run eagerly, or a step of a half scheme (a compiled core's
+        # loops are not counted while traced; see allon_plugin.loop)
+        extra = c.get("hanna_steps_half", 0) if o == "half" else 0
+        return c.get(used[o], 0) + extra > 0
+
+    for o in used:
+        table["options_used_in_tests"][o] = sum(1 for r in rows if is_used(r.get("counts", {}), o))
     combos: dict[str, int] = {}
     for r in rows:
         c = r.get("counts", {})
-        on = tuple(o for o, k in used.items() if c.get(k, 0) > 0)
+        on = tuple(o for o in used if is_used(c, o))
         combos["+".join(on) or "none"] = combos.get("+".join(on) or "none", 0) + 1
     table["option_combinations"] = dict(sorted(combos.items(), key=lambda kv: -kv[1]))
     for nid, (res, msg) in sorted(outcome.items()):
@@ -227,7 +232,7 @@ def cmd_tests(counts: Path, junit: Path) -> dict:
             c = r.get("counts", {})
             table["failures"].append({
                 "test": nid, "outcome": res, "message": msg,
-                "options_used": [o for o, k in used.items() if c.get(k, 0) > 0],
+                "options_used": [o for o in used if is_used(c, o)],
                 "counts": c,
             })  # fmt: skip
     return table
@@ -415,6 +420,75 @@ def cmd_additivity(real: Path) -> dict:
                 - sum(mu[a] / mu["off"] - 1 for a in phys))  # fmt: skip
         out["sites"][s] = {"rows": rows, "cells": cells}
     return out
+
+
+COMBOS = ("half+meander+conv", "half+meander", "half+conv")
+
+
+def cmd_combos(real: Path) -> dict:
+    """Interaction of each combination arm C on 17 January, all exactly paired with off (no
+    rng): I_C = (C − off) − Σ over the options in C of (single − off). And all on against
+    half+meander+conv, which isolates what rng adds on top of the three (its expectation is
+    the rng-alone change, about zero)."""
+
+    singles = ("off", "half", "meander", "conv")
+    paths = {a: grid_path(real, a) for a in (*singles, "on", *COMBOS)}
+    have = [c for c in COMBOS if paths[c] is not None]
+    if any(paths[a] is None for a in singles) or not have:
+        return {"missing": [a for a, p in paths.items() if p is None]}
+    R = {a: load(p) for a, p in paths.items() if p is not None}
+    out = {"paths": {a: str(p) for a, p in paths.items() if p}, "sites": {}}
+    for s in R["off"]["sites"]:
+        rows = {}
+        for q in (*QUANTS, "cell", "block3", "british_isles"):
+            if not all(q in R[a]["sites"][s] for a in R):
+                continue
+            x = {a: R[a]["sites"][s][q] for a in R}
+            m = x["off"].size
+            row = {}
+            for c in have:
+                parts = c.split("+")
+                row[c] = rel(x[c], x["off"])
+                row[f"I[{c}]"] = jackknife(
+                    lambda sel, x=x, c=c, parts=parts: (x[c][sel].mean() / x["off"][sel].mean())
+                    - 1 - sum(x[o][sel].mean() / x["off"][sel].mean() - 1 for o in parts), m)  # fmt: skip
+            if "half+meander+conv" in have and "on" in x:
+                row["on_vs_hmc"] = rel(x["on"], x["half+meander+conv"])
+            rows[q] = row
+        cells = {}
+        if all("box" in R[a]["sites"][s] for a in R):
+            b = {a: R[a]["sites"][s]["box"] for a in R}
+            for c in have:
+                parts = c.split("+")
+                sub = {a: b[a] for a in ("off", c, *parts)}
+                cells[f"I[{c}]"] = cell_stat(
+                    sub, lambda mu, c=c, parts=parts: (mu[c] / mu["off"] - 1)
+                    - sum(mu[o] / mu["off"] - 1 for o in parts))  # fmt: skip
+        out["sites"][s] = {"rows": rows, "cells": cells}
+    return out
+
+
+def md_combos(t: dict) -> str:
+    if "missing" in t:
+        return f"missing arms: {t['missing']}\n"
+    lines = ["| receptor | quantity | arm C | C vs off | I_C | I_C/SE |", "|" + "---|" * 6]
+    for s, d in t["sites"].items():
+        for q, r in d["rows"].items():
+            for c in COMBOS:
+                if c in r:
+                    i = r[f"I[{c}]"]
+                    lines.append(f"| {s} | {q} | {c} | {pct(r[c])} | {pct(i)} | {z(i):+.1f} |")
+            if "on_vs_hmc" in r:
+                lines.append(f"| {s} | {q} | all on vs half+meander+conv | "
+                             f"{pct(r['on_vs_hmc'])} | | {z(r['on_vs_hmc']):+.1f} |")  # fmt: skip
+    lines += ["", "| receptor | I_C per cell | cells | rms beyond noise | > 3 SE | largest |",
+              "|" + "---|" * 6]  # fmt: skip
+    for s, d in t["sites"].items():
+        for k, c in d["cells"].items():
+            if c.get("cells"):
+                lines.append(f"| {s} | {k} | {c['cells']} | {100 * c['rms_beyond_noise']:+.2f}% | "
+                             f"{c['n_over_3se']} | {pct(c['largest_z'])} |")  # fmt: skip
+    return "\n".join(lines) + "\n"
 
 
 def cmd_substep(real: Path) -> dict:
@@ -616,8 +690,9 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(cmd_confighash(rest), indent=1))
     elif cmd == "reuse":
         print(json.dumps(cmd_reuse(Path(rest[0]), Path(rest[1])), indent=1))
-    elif cmd in ("additivity", "substep", "grid", "total"):
-        fn = {"additivity": (cmd_additivity, md_additivity), "substep": (cmd_substep, md_substep),
+    elif cmd in ("additivity", "combos", "substep", "grid", "total"):
+        fn = {"additivity": (cmd_additivity, md_additivity), "combos": (cmd_combos, md_combos),
+              "substep": (cmd_substep, md_substep),
               "grid": (cmd_grid, md_grid), "total": (cmd_total, md_total)}[cmd]  # fmt: skip
         t = fn[0](Path(rest[0]))
         print(fn[1](t))
@@ -625,6 +700,7 @@ def main(argv: list[str] | None = None) -> int:
         real, out = Path(rest[0]), Path(rest[1])
         out.mkdir(parents=True, exist_ok=True)
         for name, (f, m) in {"additivity": (cmd_additivity, md_additivity),
+                             "combos": (cmd_combos, md_combos),
                              "substep": (cmd_substep, md_substep), "grid": (cmd_grid, md_grid),
                              "total": (cmd_total, md_total)}.items():  # fmt: skip
             t = f(real)

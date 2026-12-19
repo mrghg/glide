@@ -54,11 +54,25 @@
 - Grid with all on (40 vs 240): as conv alone (17 Jan −1.2, −0.9, −0.4%;
   19 Jan +0.7, −0.5, −0.4%); an interaction is a difference > 3 SE.
 
-## Status
+## Status (22:20 UTC)
 
-(filled in as the work proceeds)
+- CPU suite all on (plugin): 30 fail / 1106 pass / 32 skip; all 30 classified, none a model
+  fault (`tests/failure_classification.json`; checks with scratch copies of 5 tests).
+- 17 Jan grid, six arms: additive within 0.35% on 0–40 m (I/SE −2.0, −2.0, +0.1);
+  TACn `conc` I = −0.70% ± 0.17% (−4.1 SE). Combination arms queued to locate it.
+- Missed expectation: half in the day is +1.0% (MHD, TACd), not within ±0.7%.
+- Running: slow tier (CPU 8 thr), CPU smoke (2), meander reciprocity rng+half (4);
+  GPU queue: compiled smoke + CUDA tests, combos, nights, L240, day, bench.
 
 ## Incidents
+
+- 21:41 first GPU queue launch would have run 3 jobs × 2 threads beside the 12-thread suite
+  (over 16): I stopped my own waiting processes by PID before the lock was taken and relaunched
+  with 1 thread per job.
+- 21:47 stopped my CPU smoke (own PID) during a test rerun to stay within threads; restarted
+  21:59 at 2 threads.
+- My plugin's sub-step counter, inside the compiled region, caused the 12 recompile failures of
+  the first suite run (42 → 30 after the fix). Not an options issue.
 
 ## Regenerate
 

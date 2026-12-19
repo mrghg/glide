@@ -87,6 +87,11 @@ REGIONS = {
 BOX = 4  # half-width of the near-receptor box, cells (9 x 9; the grid is ~0.35 x 0.23 deg)
 
 
+def _arm(arm: str) -> str:
+    arm_options(arm)
+    return arm
+
+
 def arm_options(arm: str) -> tuple[str, ...]:
     if arm == "on":
         return tuple(OPTIONS)
@@ -94,7 +99,10 @@ def arm_options(arm: str) -> tuple[str, ...]:
         return ()
     if arm in OPTIONS:
         return (arm,)
-    raise SystemExit(f"unknown arm {arm!r}; one of {ARMS}")
+    parts = tuple(arm.split("+"))
+    if len(parts) > 1 and all(p in OPTIONS for p in parts) and len(set(parts)) == len(parts):
+        return parts  # a combination, e.g. half+meander (to locate an interaction)
+    raise SystemExit(f"unknown arm {arm!r}; one of {ARMS} or options joined by '+'")
 
 
 def apply_arm(cfg: dict, arm: str) -> dict:
@@ -246,7 +254,7 @@ def wrap_build(run_realmet, arm: str, seen: dict) -> None:
 def grid_main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="run_allon.py grid")
     ap.add_argument("out", type=Path)
-    ap.add_argument("--arm", choices=ARMS, required=True)
+    ap.add_argument("--arm", type=_arm, required=True)
     ap.add_argument("--levels", default="40")
     ap.add_argument("--case", choices=("jan17", "jan19"), default="jan17")
     ap.add_argument("--seed", type=int, default=42)
@@ -282,7 +290,7 @@ def grid_main(argv: list[str]) -> int:
 def night_main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="run_allon.py night")
     ap.add_argument("out", type=Path)
-    ap.add_argument("--arm", choices=ARMS, required=True)
+    ap.add_argument("--arm", type=_arm, required=True)
     ap.add_argument("--day", required=True)
     ap.add_argument("--hour", type=int, required=True)
     ap.add_argument("--n-substeps", type=int, required=True)
