@@ -414,6 +414,39 @@ def test_movers_land_in_their_cell_uniformly_in_air_mass(dest: int) -> None:
     assert abs(f.var() - 1.0 / 12.0) < 0.004
 
 
+def test_movers_use_their_own_columns_cells() -> None:
+    """Several columns with different heights and pressures: each mover lands in
+    its own column's cell, exactly as a one-column call places it."""
+
+    cols = [_reader_like_column(40, z1_ml) for z1_ml in (10.0, 23.0)]
+    heights = np.stack([c["height"] * f for c, f in zip(cols, (1.0, 1.07), strict=True)])
+    p = np.stack([c["p"] * f for c, f in zip(cols, (1.0, 0.93), strict=True)])
+    n_col, n_lev = heights.shape
+    n = 4000
+    rng = np.random.default_rng(5)
+    col = torch.as_tensor(rng.integers(0, n_col, n))
+    dest = torch.as_tensor(rng.integers(0, n_lev, n))
+    u = torch.as_tensor(rng.random(n))
+    h_t = torch.as_tensor(heights)
+    place = EmanuelReducedConvection._place_in_cell_by_mass
+    z = place(h_t[col], torch.as_tensor(p), col, dest, u).numpy()
+    for c in range(n_col):
+        sel = (col == c).numpy()
+        one = place(
+            h_t[c : c + 1].expand(int(sel.sum()), n_lev),
+            torch.as_tensor(p[c : c + 1]),
+            torch.zeros(int(sel.sum()), dtype=torch.long),
+            dest[sel],
+            u[sel],
+        ).numpy()
+        assert np.array_equal(z[sel], one)
+        h = heights[c]
+        d = dest[sel].numpy()
+        lo = np.where(d == 0, h[0], 0.5 * (h[np.maximum(d - 1, 0)] + h[d]))
+        hi = np.where(d == n_lev - 1, h[-1], 0.5 * (h[d] + h[np.minimum(d + 1, n_lev - 1)]))
+        assert np.all(z[sel] >= lo - 1e-9) and np.all(z[sel] <= hi + 1e-9)
+
+
 # ---------------------------------------------------------------------------
 # End to end through `maybe_convect`
 # ---------------------------------------------------------------------------
@@ -464,7 +497,7 @@ def test_maybe_convect_with_the_option_conserves_particles_and_stays_in_the_colu
         outs[on] = out
     moved = outs[True][:, 2] != particles[:, 2]
     assert int(moved.sum()) > 100
-    # Off: some movers land at exactly the ground; on: none does.
+    # On: no mover lands at exactly the ground (off, a mover to level 0 does).
     assert int((outs[True][:, 2] == 0.0).sum()) == 0
 
 

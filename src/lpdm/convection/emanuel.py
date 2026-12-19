@@ -1914,11 +1914,16 @@ class EmanuelReducedConvection(ConvectionScheme):
         """
 
         n_lev = heights.shape[1]
-        lp = torch.log(layer_pressure_col.double().clamp(min=P_MIN_PA)).reshape(-1)
+        flat = layer_pressure_col.reshape(-1)
         base = col * n_lev
         dm1 = (dest - 1).clamp(min=0)
         dp1 = (dest + 1).clamp(max=n_lev - 1)
-        lp_m, lp_d, lp_p = lp[base + dm1], lp[base + dest], lp[base + dp1]
+
+        def _lnp(idx: torch.Tensor) -> torch.Tensor:
+            # Gather first, then take the log: only the movers' values.
+            return torch.log(flat[idx].double().clamp(min=P_MIN_PA))
+
+        lp_m, lp_d, lp_p = _lnp(base + dm1), _lnp(base + dest), _lnp(base + dp1)
         z_m = heights.gather(1, dm1.unsqueeze(1)).squeeze(1).double()
         z_d = heights.gather(1, dest.unsqueeze(1)).squeeze(1).double()
         z_p = heights.gather(1, dp1.unsqueeze(1)).squeeze(1).double()
