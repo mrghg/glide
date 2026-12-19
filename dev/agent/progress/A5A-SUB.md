@@ -1,6 +1,6 @@
 # A5A-SUB — A5a items 1-4: where the stable-night sub-step error comes from
 
-- status: CLAIMED (runs in progress)
+- status: REVIEW (draft PR #103; all runs done)
 - queue: A   model: claude-opus-5-5   branch: agent/A5A-substep (stacked on agent/A5-convergence, PR #98)
 - started: 2026-12-18   updated: 2026-12-18
 - plan:
@@ -203,9 +203,19 @@
     +1.5% and +1.4%). MHD at 06 UTC is negative where its column is convective (4 and 19 Jan)
     and positive where stable (25 Jan), the sign the mechanism gives (argued; a 12-h footprint
     mixes regimes). The 32/64 ratios (about 3) are first order. The 25 Jan TAC 185 m footprint is
-    small (186 against 1,600-3,700) and its interval includes 0. GPU holds: 10 of 10-11 min
+    small (186 against 1,600-3,700) and its interval includes 0. GPU: 10 holds, 10-11 min
     (128 alone) and 6 min (32 and 64 together) per night, 00:20-01:44 UTC
     (`item4/gpu_holds.log`).
+  - **The half kick on the real night (measured; diagnostic, `run_nights.py --half-kick`, which
+    imports `halfkick_plugin`; 99,840 and 24,960 adjusted calls = every sub-step of the 128 and
+    32 runs; record `item4/realmet_*_night20240117hk.json`).** 17 Jan, sites as above, 12 h
+    back, 16 x 20,000, seed 42, 32 vs 128 with the half kick: **TAC 185 m +0.42% ± 0.18%** (95%
+    +0.05 to +0.80; production on A5's record +3.41% ± 0.35%), TAC 10 m +0.13% ± 0.09%, MHD 10 m
+    +0.04% ± 0.14%. The half kick removes about 88% of the real night's error at 185 m; a residual
+    of +0.4% remains (2.3σ; not diagnosed). The half-kick 128 value at TAC 185 m, 3215, is 1.5%
+    below A5's production 128 value, 3264 (different runs, not paired; the first-order
+    extrapolation puts production's 128 about 1.1% high, derived). One GPU hold, 10.7 min,
+    01:44-01:55 UTC.
 - verified:
   - No change under `src/`, so the CPU suite, golden fixtures, GPU parity and graph capture are
     not affected (not rerun). `ruff format`, `ruff check` and pre-commit (gitleaks) on every
@@ -276,7 +286,10 @@
     forward half-kick run still moves +3.1% ± 2% from 32 to 128 (the floor-set exchange across
     the top, decision 0030's first-order residual; argued).
   - Why the real night's 32-vs-128 error (+3.41%) is about twice the synthetic one (+1.88%):
-    not explained here (item 4 and the 17 Jan half-kick run below bear on it).
+    not explained. The half kick removes all but +0.4% of it on the real night, so the same term
+    carries most of it; the size depends on the meteorology along the 12-h paths (the other
+    stable nights give +1.0% to +2.7%). The +0.4% residual (TAC 185 m with the half kick) is
+    open.
 - reference issues: none
 - incidents:
   - own: the item-2c launcher chain did not start the first time (a shell chain failed silently);
