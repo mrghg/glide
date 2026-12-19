@@ -25,7 +25,7 @@ _Last updated: 2026-12-18._
 | **Multi-site releases** | `multi_point_periodic` — sites share meteorology windows, so per-window costs amortise across the whole network. |
 | **Streaming output** | `footprints.zarr` (5-D), `endpoint_particles.parquet`, `trajectory_diagnostics.parquet`, `run_metadata.json`, written per batch. |
 | **GPU execution** | Whole per-step body captured as one CUDA graph, device-gated; the eager CPU path is the numerical reference. ([docs/architecture.md](docs/architecture.md)) Particle positions are held in metres from the met domain's centre (task A4; a float32-rounding-level change, [docs/physics.md](docs/physics.md) §2); an optional bfloat16 wind gather exists and is off (no measurable gain; dev/agent/progress/A4.md). The venv must be built on uv's own Python, which ships `Python.h`; without it `torch.compile` silently falls back to eager, and `scripts/gpu_env.sh` warns and borrows the `cray-python` headers. |
-| **Tests** | 971 (939 passed, 32 skipped: the slow tier, and tests that need local data or the DATEM/ETEX archives) on `main` at ee2e7a1, 18 Dec 2026: 42 min on 16 CPU threads, no network. Includes analytic dispersion checks, well-mixed gates near the ground (60 s step) and across the boundary-layer top, and fault-injection-checked tests for backward convection, terrain slope and multi-site assignment. ([docs/VALIDATION.md](docs/VALIDATION.md)) |
+| **Tests** | 971 (939 passed, 32 skipped: the slow tier, and tests that need local data or the DATEM/ETEX archives) on `main` at ee2e7a1, 18 Dec 2026: 42 min on 16 CPU threads, no network. Task A5 adds 27 (998; 959 passed and 39 skipped in its worktree, which lacks some data stores). Includes analytic dispersion checks, well-mixed gates near the ground (60 s step) and across the boundary-layer top, and fault-injection-checked tests for backward convection, terrain slope and multi-site assignment. ([docs/VALIDATION.md](docs/VALIDATION.md)) |
 
 ---
 
@@ -171,8 +171,11 @@ scope and release gate, and the sequence. The tasks themselves are in
    fixes (decisions 0027, 0028); the residence-counting rule (A2: `trapezoid`
    with a float64 accumulator, the default since 30 Nov 2026, decision 0029);
    local coordinates and half-precision meteorology (A4). Next: sorting particles for memory locality
-   (A4b); convergence studies that set the defaults (A5); the reciprocity test
-   (A6); in-batch parameter ensembles (A7). Per-particle time steps (A3) are on
+   (A4b); the reciprocity test
+   (A6); in-batch parameter ensembles (A7). In review: the convergence studies
+   (A5, PR #98, [docs/validation/convergence.md](docs/validation/convergence.md),
+   [decision 0038](dev/decisions/0038-v1-numerical-defaults.md): no default
+   changed; the vertical grid is not shown to be converged). Per-particle time steps (A3) are on
    hold: a step length that depends on a particle's position biases the
    well-mixed state (decision 0027), so the spec needs revising first, and the
    step is only ~7–17% of wall time.
