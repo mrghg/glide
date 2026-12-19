@@ -101,6 +101,26 @@
   `resolved_config_sha256` 02d73850… → 0f03dc5d0675d45c3a4a43c78c83635b92c5b545db1a4ec93506501a5b2c4696
   (smoke config; dropping the new key restores the fixture's). `ab_multisite_perf` changes too
   (not measured). Fixtures not edited.
+- **Transient** (`transient/<case>.md`; release rows 175–195 m stable (trs185) and convective
+  (trc185), 0–10 m stable (trs005); 3 h backward, open interface; 2 x 25,000, coupled to 256):
+  with the option every mean-height and below-40 m error is smaller than off at every count and
+  age, or within noise (trs185 mean z at 32: −0.006 m against −0.18 m at 3 min, −0.04 m against
+  −2.0 m at 3 h; fraction below 40 m at 1 h +0.0005 ± 0.0009 against +0.0035 ± 0.0010). Against
+  (pre-stated, not quantified): the spread (sd z) of the convective release at 3 min changes sign
+  and is about as large with the option (n = 8: +0.092 ± 0.020 m against −0.076 ± 0.021 m off; n =
+  32: +0.022 against −0.020; spread 115 m). Short-age order: trs185 mean-z error halves per
+  doubling ×3.6, ×2.7, ×2.3 (8→64) with the option, ×2.1–2.3 off.
+- **Steady reciprocity** (`recip/recip.md`; new seeds, option on): B/F 1.048 ± 0.014 at 32,
+  1.025 ± 0.013 at 128, 1.015 ± 0.019 at 256. Item-2 requirement (this run at 128 within 2 SE of 1):
+  1.9 SE, PASS (weak, as stated). Pooled with A5A-SUB's option-on chunks (same column and
+  procedure, other seeds): 1.026 ± 0.011 at 128 (2.4 SE), 1.051 ± 0.011 at 32. Item-3 hypothesis
+  "the rest is noise": not refuted at the 3-SE line, not confirmed either. The forward run still
+  moves +3.2% ± 1.2% from 32 to 128 (backward +0.7% ± 1.0%), so the remaining dependence is in the
+  forward run (surface source, receptor 17 m above h).
+- **Slow gates with the option**: `test_reciprocity_fails_when_the_physics_is_broken[straddling_stencil]`
+  FAILS with the option on — and **also with it off** (`gates/pytest_straddling_off.log`: verdict
+  "insufficient", 32 cells tested, none in rows 0–3): a pre-existing failure of that planted-fault
+  test at this code (option off is bit-identical to main), not caused by the option.
 - **17 Jan night**: option runs at 32 and 128 reproduce A5A-SUB's plugin records bit for bit.
 
 ## Not done / incidents / regenerate
