@@ -92,14 +92,10 @@
   with ≥ 0.5%: 1.96% rms (MEANDER 2.00%), largest +5.93% ± 0.28% (+6.18%); MHD night nothing
   beyond noise. Inversion quantities ≤ 0.09% except the British Isles box for TAC, +0.319% ±
   0.036% (systematic; the box's east edge (2° E) is 60 km from Tacolneston). `outputs/agents/MEANDERFIX/real/2024-01-05/`.
-- 14:28 22 Jan pair done (MHD's highest-σ_m night; Storm Isha's strong winds): MHD night
-  0.27% rms beyond noise over 50 cells (largest −2.5% ± 0.6%), TAC night nothing beyond noise;
-  inversion quantities ≤ 0.07%. High σ_m at the receptor alone does not make the effect: in a
-  strong wind the plume is long and wide compared with σ_m τ_m (*argued*).
-- 14:28–14:32 GPU hold 4 (4 min): compiled smoke (CUDA graph, 4 sub-steps, 6 h) option on and
-  off: both `compiles=2`, no "WON'T CONVERT"; metadata echoes `stationary_start` true/false;
-  footprints finite, totals within 0.006%, 120 cells differ (the start changes the draws'
-  use, as expected). `outputs/agents/MEANDERFIX/golden/smoke_cuda_compiled_c4_{on,off}.log`.
+- 14:28 22 Jan pair done (MHD's highest-σ_m night): MHD 0.27% rms beyond noise over 50 cells
+  (largest −2.5% ± 0.6%), TAC none; inversion quantities ≤ 0.07%.
+- 14:28–14:32 GPU hold 4 (4 min): compiled smoke (4 sub-steps, 6 h) option on and off: both
+  `compiles=2`, no "WON'T CONVERT"; metadata echoes true/false; totals within 0.006%.
 - 14:44 15 Jan pair done (O night 1): MHD night 0.19% rms beyond noise over 54 cells, TAC
   none; inversion quantities ≤ 0.02%. GPU queue stopped to stay in budget (mine 64.6 min).
   27 Jan (O night 2) ran on the CPU (5 × 20,000 particles per release; the eager GPU step is
@@ -150,3 +146,8 @@ code or records before acting. Agreed with all; no disagreement to record.
   `initialize_state` wrappers in test_reciprocity_meander took `**kw` for the new argument, and
   the default-stream test now asserts "same release, same ξ" (it asserted the old batch
   counter). CPU smoke golden at af687aa (src as final): PASS, bit-identical.
+- 17:36–17:39 GPU hold (2.5 min, after 27 min waiting) at 15ca7df: option-on starts on CUDA =
+  CPU bitwise (seed 42, releases 0/3/7, 26,234 particles); compiled smoke (4 sub-steps, 6 h) on
+  and off: `compiles=2`, no "WON'T CONVERT", both completed. The on log has 71 zarr "cannot
+  schedule new futures after shutdown" tracebacks after "LPDM run complete" (met-prefetch
+  tasks at interpreter exit; outputs complete and finite). GPU total now 67.1 + 18.0 min.

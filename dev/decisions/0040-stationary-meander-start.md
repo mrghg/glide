@@ -64,8 +64,9 @@ the tag.
 - *Paths, batches, directions.* Both execution paths (the static, compiled path
   gets the marker as one more input; one graph, no recompile with the option on,
   tested on CPU; *measured* on CUDA: compiled smoke runs with the option on and off
-  each compile twice, as the default does, with no graph break; those runs used
-  the batch-keyed stream) and the scheme's forward mode. Each particle has its own
+  each compile twice, as the default does, with no graph break; rerun at the
+  release-keyed stream (head 15ca7df) with the same result, and the option-on
+  starts on CUDA are bitwise equal to the CPU's for the same seed and releases) and the scheme's forward mode. Each particle has its own
   draw, so members of a batch stay independent. The draws are made on the host
   once per batch, outside the step: about 0.5 s and 0.7 GB of transient host
   memory per 10 million particles (*measured* by the review), cast to the run's
@@ -181,8 +182,6 @@ shipped configurations have it on). Turning it on would need, before the tag:
 - the well-mixed gates rerun with the option on (`test_near_surface_well_mixed.py`,
   `test_bl_top_well_mixed.py`; they pass with it off);
 - the CPU/GPU and static/dynamic parity checks rerun with it on;
-- a compiled CUDA run with it on at the final stream (the compiled check above
-  used the batch-keyed stream);
 - the golden fixtures with the meander on regenerated, and the docs' numbers that
   depend on them updated.
 
