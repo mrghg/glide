@@ -446,6 +446,41 @@ def fmt_pct(r: dict) -> str:
     return f"{100 * r['rel']:+.2f}% ± {100 * r['se']:.2f}%"
 
 
+# This week's within-case statements (value, member SE, in %; where stated). Each is one case run
+# at one seed, so its SE scales by the within-case inflation λ.
+CLAIMS = (
+    ("A5 (#98)", "stable night 17 Jan TAC 185 m 06 UTC, 32 vs 128 sub-steps, 0-40 m", 3.41, 0.35),
+    ("A5A-SUB (#103)", "19 Jan TAC 185 m, 32 vs 128, production", 2.49, 0.12),
+    ("A5A-SUB (#103)", "185 m residual with the half kick, 17 Jan, 32 vs 128", 0.42, 0.18),
+    ("A5A-SUB (#103)", "185 m residual with the half kick, 19 Jan, 32 vs 128", 0.30, 0.10),
+    ("A5A-GRID (#102)", "Mace Head 13 UTC, 40 vs 240 levels, production", 1.04, 0.05),
+    ("A5A-GRID (#102)", "Tacolneston 13 UTC, 40 vs 240, production", 0.67, 0.05),
+    ("A5A-GRID (#102)", "Tacolneston 06 UTC, 40 vs 240, production", 0.23, 0.12),
+    ("A5A-GRID (#102)", "Tacolneston 06 UTC concentration, 40 vs 240, production", -0.24, 0.10),
+    ("A5A-GRID (#102)", "Tacolneston 13 UTC, 40 vs 240, convection off", 0.24, 0.04),
+    ("A5A-GRID (#102)", "Tacolneston 06 UTC, 40 vs 240, convection off", 0.38, 0.08),
+    ("A5A-GRID (#102)", "Tacolneston 06 UTC, 160 vs 240, placement only", -0.20, 0.07),
+    ("A5A-GRID (#102)", "Mace Head 13 UTC, 160 vs 240, placement only", 0.20, 0.07),
+    ("CONVFIX (#107)", "option vs production, Mace Head, 40 levels", -4.79, 0.04),
+    ("CONVFIX (#107)", "option vs production, Tacolneston 06 UTC, 40 levels", -1.61, 0.03),
+    ("CONVFIX (#107)", "option on, Mace Head, 40 vs 240", -1.23, 0.07),
+    ("CONVFIX (#107)", "option on, Tacolneston 06 UTC, 40 vs 240", -0.39, 0.11),
+    ("CONVFIX (#107)", "option on, Tacolneston 06 UTC, 160 vs 240", -0.15, 0.07),
+    ("CONVFIX (#107)", "option on, 19 Jan Mace Head, 40 vs 240", 0.70, 0.19),
+    ("CONVFIX (#107)", "convection off, 19 Jan Mace Head, 40 vs 240", 0.18, 0.17),
+)
+
+
+def claims_table(lam: float, lam_hi: float) -> list[str]:
+    rows = ["| study | statement | value ± SE as stated | z | z at λ̂ = "
+            f"{lam:.2f} | z at λ = {lam_hi:.2f} (95% upper) |", "|---|---|---|---|---|---|"]  # fmt: skip
+    for study, what, v, se in CLAIMS:
+        z = v / se
+        rows.append(f"| {study} | {what} | {v:+.2f}% ± {se:.2f}% | {z:+.1f} | {z / lam:+.1f} | "
+                    f"{z / lam_hi:+.1f} |")  # fmt: skip
+    return rows
+
+
 def grid_block() -> dict:
     """40 against 240 levels in A5's case at the new seeds (``run_seeds.py`` ``a5:`` jobs)."""
 
@@ -533,6 +568,10 @@ def render(res: dict) -> str:
         zs = " ".join(f"{z:+.1f}" for z in v["z"])
         L.append(f"| {k} | {v['cases']} | {100 * v['mean']:+.3f}% ± {100 * v['se']:.3f}% | "
                  f"{v['mean'] / v['se']:+.1f} | {zs} |")  # fmt: skip
+    t = res["tests"].get("production, all seeds", {})
+    if t.get("dof"):
+        L += ["", "## 7. Within-case statements under the production estimate of λ", ""]
+        L += claims_table(max(t["lambda"], 1.0), t["mc"]["lambda_ci"][1])
     if res.get("grid"):
         L += ["", "## 6. Vertical grid, 40 against 240 levels (A5's case, 12 h, 32 sub-steps)", "",
               "| site | seed: ratio ± member SE (pair r) |", "|---|---|"]  # fmt: skip
@@ -550,6 +589,16 @@ def build() -> dict:
     tests = {
         "all cases, all seeds": seed_test(table),
         "production, all seeds": seed_test(table, lambda k: k[0] == "prod"),
+        "production, TAC 185 m (and A5's TACn)": seed_test(
+            table, lambda k: k[0] == "prod" and k[2] in ("TAC185", "TACn")
+        ),
+        "production, TAC 10 m": seed_test(table, lambda k: k[0] == "prod" and k[2] == "TAC10"),
+        "production, MHD 10 m (and A5's MHD, TACd)": seed_test(
+            table, lambda k: k[0] == "prod" and k[2] in ("MHD10", "MHD", "TACd")
+        ),
+        "production, seed 42 left out (new seeds and 1042)": seed_test(
+            table, lambda k: k[0] == "prod", seeds=new | {1042}
+        ),
         "half kick, all seeds": seed_test(table, lambda k: k[0] == "hk"),
         "TAC 185 m": seed_test(table, lambda k: k[2] in ("TAC185", "TACn")),
         "TAC 10 m": seed_test(table, lambda k: k[2] == "TAC10"),
