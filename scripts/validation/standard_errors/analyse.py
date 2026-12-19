@@ -152,20 +152,32 @@ def seed_test(table: dict[tuple, dict], select=lambda key: True, seeds=None) -> 
     p_upper = float(1 - stats.chi2.cdf(q, dof))
     return {"Q": q, "dof": dof, "lambda2": lam2, "lambda": math.sqrt(lam2),
             "lambda_ci": [math.sqrt(q / hi), math.sqrt(q / lo)],
-            "p_inflated": p_upper, "mc": mc_interval(rows), "cases": rows}  # fmt: skip
+            "p_inflated": p_upper, "mc": mc_interval(rows),
+            "mc_corr": mc_interval(rows, rho=RHO_SEED42), "cases": rows}  # fmt: skip
 
 
-def mc_interval(rows: list[dict], n_sim: int = 20000, seed: int = 0) -> dict:
+# Correlation of the 32-vs-128 errors of two nights run at seed 42 (influence vectors, production,
+# `analysis.md` §3, rounded): the seed-42 entries of different cases are not independent.
+RHO_SEED42 = {"TAC185": 0.4, "TACn": 0.4, "TAC10": 0.3, "MHD10": 0.35, "MHD": 0.35, "TACd": 0.35}
+
+
+def mc_interval(rows: list[dict], n_sim: int = 20000, seed: int = 0, rho=None) -> dict:
     """The null of Q when each σ² is itself an estimate with 15 dof: simulate e ~ N(0, σ²) and
-    σ̂² ~ σ²·χ²(15)/15 with the cases' own σ ratios; give the null's 2.5/50/97.5% points of
-    ΣQ/Σdof and the λ interval obtained by inverting it (scale family in λ²)."""
+    σ̂² ~ σ²·χ²(15)/15; give the null's 2.5/50/97.5% points of ΣQ/Σdof and the λ interval
+    obtained by inverting it (scale family in λ²). With ``rho`` ({site: ρ}) the seed-42 entries
+    of all cases of one site share a common normal with correlation ρ (section 3)."""
 
     rng = np.random.default_rng(seed)
     total = np.zeros(n_sim)
     dof = 0
+    common = {site: rng.standard_normal(n_sim) for site in (rho or {})}
     for r in rows:
         k = r["dof"] + 1
         e = rng.standard_normal((n_sim, k))
+        site = r["case"][2]
+        if rho and site in rho and 42 in r["seeds"]:
+            j = r["seeds"].index(42)
+            e[:, j] = math.sqrt(rho[site]) * common[site] + math.sqrt(1 - rho[site]) * e[:, j]
         s2 = rng.chisquare(MEMBER_DOF, (n_sim, k)) / MEMBER_DOF
         w = 1 / s2
         mean = (w * e).sum(1, keepdims=True) / w.sum(1, keepdims=True)
@@ -466,15 +478,18 @@ def render(res: dict) -> str:
         L.append(f"| {key[0]} | {key[1]} | {key[2]} | {cells} |")
     L += ["", "## 2. Variance-ratio test (seed scatter against member SE)", "",
           "| selection | cases | dof | ΣQ | λ̂ = sqrt(ΣQ/dof) | 95% CI (χ²) | 95% CI (MC, σ̂ with 15 dof) "
-          "| P(Q ≥ obs) χ² / MC |", "|---|---|---|---|---|---|---|---|"]  # fmt: skip
+          "| 95% CI (MC, seed-42 entries correlated) | P(Q ≥ obs) χ² / MC / MC corr. |",
+          "|---|---|---|---|---|---|---|---|---|"]  # fmt: skip
     for name, t in res["tests"].items():
         if not t.get("dof"):
-            L.append(f"| {name} | 0 | 0 | — | — | — | — | — |")
+            L.append(f"| {name} | 0 | 0 | — | — | — | — | — | — |")
             continue
         L.append(f"| {name} | {len(t['cases'])} | {t['dof']} | {t['Q']:.1f} | {t['lambda']:.2f} | "
                  f"{t['lambda_ci'][0]:.2f}–{t['lambda_ci'][1]:.2f} | "
                  f"{t['mc']['lambda_ci'][0]:.2f}–{t['mc']['lambda_ci'][1]:.2f} | "
-                 f"{t['p_inflated']:.3f} / {t['mc']['p_inflated']:.3f} |")  # fmt: skip
+                 f"{t['mc_corr']['lambda_ci'][0]:.2f}–{t['mc_corr']['lambda_ci'][1]:.2f} | "
+                 f"{t['p_inflated']:.3f} / {t['mc']['p_inflated']:.3f} / "
+                 f"{t['mc_corr']['p_inflated']:.3f} |")  # fmt: skip
     t = res["tests"].get("all cases, all seeds", {})
     if t.get("dof"):
         L += ["", "Per case (all seeds): Q, dof, z of each seed about the case mean:", ""]
@@ -544,6 +559,12 @@ def build() -> dict:
         "stable": seed_test(table, lambda k: case_class(*k)["regime"] == "stable"),
         "other (not stable)": seed_test(table, lambda k: case_class(*k)["regime"] == "other"),
         "new seeds only (independent across cases)": seed_test(table, seeds=new),
+        "new seeds only, TAC 185 m": seed_test(table, lambda k: k[2] == "TAC185", seeds=new),
+        "new seeds only, TAC 10 m": seed_test(table, lambda k: k[2] == "TAC10", seeds=new),
+        "new seeds only, MHD 10 m": seed_test(table, lambda k: k[2] == "MHD10", seeds=new),
+        "all, without the selected entry (half kick 19 Jan)": seed_test(
+            table, lambda k: k[:2] != ("hk", "20240119")
+        ),
     }
     mt = means(recs)
     tests["run means at one count (all)"] = seed_test(mt)

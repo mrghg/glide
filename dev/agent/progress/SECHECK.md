@@ -51,6 +51,9 @@ then the offset δ = F64/[F128 + (F32 − F128)/3] − 1 pooled over independent
 48-h run used 29.5 GB host memory (over my 20 GB), so the grid replicates are A5's case at 12 h,
 40 vs 240 levels, 32 sub-steps, four new seeds (no seed-42 arm at 12 h), met cache on the device
 (`realmet_on_device.py`), paired by member within a seed.
+Power of the offset test: production per-case SE of δ at TAC 10 m is 0.078% (median, seed-42
+records), so six independent new-seed cases pool to about 0.032%: an offset of −0.10% to
+−0.15% would show at 3-5 SE; one of −0.06% or less would not be resolved.
 
 ## Done
 - **Identity check (measured):** 19 Jan, 32 sub-steps, seed 42, on main 4f1cfc9 (src tree

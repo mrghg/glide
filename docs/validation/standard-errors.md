@@ -104,7 +104,22 @@ independent confirmations of each other.
 
 ## 5. Recommendation
 
-(pending)
+1. **Within one case, keep the member-paired SE** (`grading.paired_ratio`) unless section 2
+   says otherwise; it is the right estimator given the code, and pairing by member between
+   settings is valid whatever correlation the shared draws give.
+2. **Never pool cases run at one seed as if they were independent.** Either give every case
+   (night, receptor batch) its own seed, at least 48 apart under the `legacy` release streams
+   (or use `simulation.rng_streams: independent` and seeds that differ), or compute the pooled
+   SE with the joint jackknife over the member index (`analyse.py`, `jackknife` with a function
+   of all runs). The same holds for any "k of n cases agree in sign" argument.
+3. **Replicate seeds must not overlap:** with `legacy` streams release `i` of seed `s` is
+   release `i + d` of seed `s − d`; seed 43 is not a replicate of seed 42. This task used
+   `100000 + 1000·day + 100·replicate` (and `300000 + …` for the grid runs), all `legacy`.
+4. **For a decision that rests on one entry near 2–3 SE**, run a second independent seed before
+   stating it; the member SE has 15 dof (±18%), and an entry selected as the largest of many is
+   not a 3σ result.
+5. **Report the seed design** with every table: which runs share a seed, and whether a pooled SE
+   allows for it.
 
 ## Regenerating
 
