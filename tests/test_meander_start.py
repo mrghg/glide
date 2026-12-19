@@ -1,13 +1,13 @@
-"""The test-only stationary start of the meander velocities (task MEANDER).
+"""The stationary start of the meander velocities (tasks MEANDER, MEANDERFIX).
 
-Production starts each particle's meander velocities (u_m, v_m) at zero
+By default each particle's meander velocities (u_m, v_m) start at zero
 (`HannaScheme.initialize_state`); they reach their stationary distribution
-N(0, σ_m²) over the meander timescale τ_m (docs/turbulence.md §7). The private
-`HannaScheme._meander_stationary_start` starts them from N(0, σ_m²) instead, with
-σ_m at the particle at its first step, so that the effect of the zero start can
-be measured (`scripts/validation/meander_start/`). No configuration sets it.
+N(0, σ_m²) over the meander timescale τ_m (docs/turbulence.md §7). The option
+``turbulence.meander.stationary_start`` (`HannaScheme(meander_stationary_start=True)`)
+starts them from N(0, σ_m²) instead, with σ_m at the particle at its first step,
+as the turbulent velocities start (decision 0037).
 
-Here σ_m is prescribed (a field that varies along longitude, so a wrong or
+In the first tests σ_m is prescribed (a field that varies along longitude, so a wrong or
 repeated scaling shows), the small-scale turbulence is replaced by the identity
 and the wind is zero, so the meander is the only thing that moves a particle.
 """
@@ -51,9 +51,11 @@ def _scheme(*, static: bool, stationary: bool, uniform_sigma: float | None = Non
 
     met = _window_with(T0, u=0.0, v=0.0, w=0.0)
     scheme = HannaScheme(
-        meander_enabled=True, meander_timescale_seconds=TAU_S, static_substeps=static
+        meander_enabled=True,
+        meander_timescale_seconds=TAU_S,
+        static_substeps=static,
+        meander_stationary_start=stationary,
     )
-    scheme._meander_stationary_start = stationary  # the instance only
     lon = torch.as_tensor(np.asarray(met.metadata.lon), dtype=torch.float32)
     shape = met.hour_start.shape[1:]
     if uniform_sigma is None:
@@ -209,13 +211,13 @@ def test_stationary_start_gives_the_stationary_ou_displacement_variance(static: 
 
 
 def test_the_default_start_and_the_default_random_stream_are_untouched() -> None:
-    """The flag is off unless a test sets it; with it off the state has zero
-    meander velocities and no marker; with it on or off the default generator
-    gives the same release velocities and the same next draws (the stationary
-    start draws from the scheme's own generator), and the stationary draws are
-    reproducible for a seed and differ from one batch to the next."""
+    """The option is off by default; with it off the state has zero meander
+    velocities and no marker; with it on or off the default generator gives the
+    same release velocities and the same next draws (the stationary start draws
+    from the scheme's own generator), and the stationary draws are reproducible
+    for a seed and differ from one batch to the next."""
 
-    assert HannaScheme._meander_stationary_start is False
+    assert HannaScheme(meander_enabled=True).meander_stationary_start is False
     n = 1_000
     out = {}
     for stationary in (False, True):
@@ -253,9 +255,11 @@ def test_the_start_changes_only_the_meander_in_a_full_step(static: bool) -> None
     results = {}
     for stationary in (False, True):
         scheme = HannaScheme(
-            meander_enabled=True, meander_timescale_seconds=TAU_S, static_substeps=static
+            meander_enabled=True,
+            meander_timescale_seconds=TAU_S,
+            static_substeps=static,
+            meander_stationary_start=stationary,
         )
-        scheme._meander_stationary_start = stationary
         fields = torch.full((2, *met.hour_start.shape[1:]), 0.25, dtype=torch.float32)
         scheme._meander_sigma_fields = lambda met_window, device, dtype, frame=DEGREES, f=fields: (
             f,
@@ -276,3 +280,141 @@ def test_the_start_changes_only_the_meander_in_a_full_step(static: bool) -> None
     # The same η in both: on − off = a ξ σ_m, exactly the carried start.
     diff = (s_on["u_meander"] - s_off["u_meander"]) / (A * 0.25)
     assert abs(float(diff.var()) - 1.0) < 0.15
+
+
+# ---------------------------------------------------------------------------
+# The option (task MEANDERFIX): configuration, random stream, and the analytic
+# displacement through the production run path.
+# ---------------------------------------------------------------------------
+
+
+def test_the_option_is_validated_passed_to_the_scheme_and_echoed() -> None:
+    """``turbulence.meander.stationary_start`` defaults to false, is refused without
+    the meander, reaches the scheme through `_scheme_kwargs`, and is echoed in the
+    run metadata's configuration."""
+
+    from pydantic import ValidationError
+
+    from lpdm.config import MeanderConfig, RunConfig
+    from lpdm.main import _config_metadata, _scheme_kwargs
+
+    assert MeanderConfig().stationary_start is False
+    with pytest.raises(ValidationError, match="needs turbulence.meander.enabled"):
+        MeanderConfig(stationary_start=True)
+    with pytest.raises(ValueError, match="needs meander_enabled"):
+        HannaScheme(meander_stationary_start=True)
+    base = RunConfig.from_yaml("configs/smoke_mhd_single_release.yaml").model_dump()
+    for on in (False, True):
+        d = base | {"turbulence": base["turbulence"] | {"meander": {"enabled": True}}}
+        d["turbulence"]["meander"]["stationary_start"] = on
+        cfg = RunConfig.model_validate(d)
+        assert _scheme_kwargs(cfg)["meander_stationary_start"] is on
+        meta = _config_metadata(cfg, T0, T0)
+        assert meta["turbulence"]["meander"]["stationary_start"] is on
+
+
+def test_the_start_stream_is_not_coupled_to_the_other_draws() -> None:
+    """The stationary start's standard normals are uncorrelated with the turbulent
+    start (u′, v′, w′ from the default generator), with the release-time draws of
+    the same seed (release k uses a CPU generator seeded seed + k), and between u
+    and v; its seed is derived, not seed + k. Tolerance: |r| < 4/√n (n = 200,000,
+    so 0.0089), for each of 3 seeds × 9 pairs."""
+
+    from lpdm.turbulence.hanna import derived_stream_seed
+
+    n = 200_000
+    tol = 4.0 / math.sqrt(n)
+    for seed in (0, 7, 42):
+        derived = derived_stream_seed(seed, HannaScheme.MEANDER_START_STREAM)
+        assert abs(derived - seed) > 10**9
+        assert derived != derived_stream_seed(seed + 1, HannaScheme.MEANDER_START_STREAM)
+        scheme = HannaScheme(meander_enabled=True, meander_stationary_start=True)
+        state = _init(scheme, n, seed=seed)
+        others = {k: state[k] for k in ("u_prime", "v_prime", "w_prime")}
+        for k in (0, 1):
+            gen = torch.Generator(device="cpu").manual_seed(seed + k)
+            others[f"release {k} times"] = torch.empty(n).uniform_(0.0, 3600.0, generator=gen)
+        others["v_meander"] = state["v_meander"]
+        for name, x in others.items():
+            for m in ("u_meander", "v_meander"):
+                if name == m:
+                    continue
+                r = float(torch.corrcoef(torch.stack([state[m], x]))[0, 1])
+                assert abs(r) < tol, (seed, m, name, r)
+
+
+def _ou_displacement_variance(sigma: float, k: int, *, stationary: bool) -> float:
+    """Var of X_k = Δt Σ_{i=1..k} u_i for the scheme's meander update
+    u_i = a u_{i−1} + σ (1 − a²)^½ η_i from u_0 = σ ξ (stationary) or 0 (zero):
+    Cov(u_i, u_j) = σ² a^|i−j| (1 − a^(2 min(i, j))) from zero, σ² a^|i−j| stationary."""
+
+    i = np.arange(1, k + 1, dtype=np.float64)
+    lag = np.abs(i[:, None] - i[None, :])
+    cov = A**lag
+    if not stationary:
+        cov = cov * (1.0 - A ** (2.0 * np.minimum(i[:, None], i[None, :])))
+    return DT_S**2 * sigma**2 * float(cov.sum())
+
+
+@pytest.mark.parametrize("case_name", ["stable_low", "unstable_uniform"])
+def test_run_meander_displacement_is_the_analytic_ou_one(tmp_path, case_name: str) -> None:
+    """Through the production run path (`lpdm.main._run`, the full sub-step loop and
+    the release at the nearest step boundary of decision 0036) in horizontally
+    uniform steady met with a prescribed uniform σ_m: nothing else a particle does
+    depends on x or y, and the meander noise is drawn whether σ_m is 0 or not, so a
+    run with σ_m and the same seed's run with σ_m = 0 differ per particle by exactly
+    the meander displacement. Its variance after the 90 steps every particle takes
+    must be the discrete OU one: from N(0, σ_m²) with the option, from rest without.
+    Two releases: one at the run's first node, one 10 steps later (it waits
+    inactive). Tolerance (stated before running): 4 standard errors of a variance
+    pooled over the two axes, 4/√n; the other start's formula is 22% away."""
+
+    from dataclasses import replace
+    from datetime import timedelta
+
+    import pandas as pd
+    from test_reciprocity_hx import hx_windows
+    from test_reciprocity_meander import (
+        MND_LOW,
+        MND_STABLE_LOW,
+        prescribed_meander,
+        with_meander_start,
+    )
+    from test_reciprocity_pulse import WindowReader, pulse_config
+
+    from lpdm.main import _run
+
+    base = {"stable_low": MND_STABLE_LOW, "unstable_uniform": replace(MND_LOW, h_amp=0.0)}
+    case = replace(base[case_name], receptor_t=(3 * 3600.0, 3 * 3600.0 + 20.0))
+    n, sigma, k_steps = 20_000, 0.3, 90
+    m_per_deg_lon = M_PER_DEG_LON * math.cos(math.radians(case.receptor_lat))
+
+    def run(sigma_m: float, start: str) -> pd.DataFrame:
+        out = tmp_path / f"{start}_{sigma_m}"
+        cfg = pulse_config(case, str(out), n_particles=n, n_members=2, seed=11, n_substeps=4)
+        d = cfg.model_dump()
+        d["release"]["samples"][1]["start_time"] -= timedelta(seconds=600)
+        cfg = with_meander_start(type(cfg).model_validate(d), start)
+        with prescribed_meander(sigma_m):
+            meta = _run(cfg, reader=WindowReader(hx_windows(case)))
+        assert meta["runtime"]["status"] == "completed"
+        return pd.read_parquet(out / "endpoint_particles.parquet")
+
+    still = run(0.0, "zero")
+    for start in ("stationary", "zero"):
+        moved = run(sigma, start)
+        assert np.array_equal(moved["release_idx"], still["release_idx"])
+        dx = (moved["lon"] - still["lon"]).to_numpy(np.float64) * m_per_deg_lon
+        dy = (moved["lat"] - still["lat"]).to_numpy(np.float64) * M_PER_DEG_LAT
+        # The meander moves nothing vertically: heights the same but for rounding.
+        assert np.quantile(np.abs(moved["alt"] - still["alt"]), 0.99) < 1.0
+        for r in (0, 1):
+            sel = moved["release_idx"].to_numpy() == r
+            var = 0.5 * (dx[sel].var() + dy[sel].var())
+            expected = _ou_displacement_variance(sigma, k_steps, stationary=start == "stationary")
+            other = _ou_displacement_variance(sigma, k_steps, stationary=start != "stationary")
+            assert abs(var / expected - 1.0) < 4.0 / math.sqrt(sel.sum()), (start, r, var, expected)
+            assert abs(var / other - 1.0) > 0.15, (start, r, var, other)
+            # The meander displacement is independent of the rest of the motion.
+            still_dy = (still["lat"].to_numpy(np.float64)[sel] - case.receptor_lat) * M_PER_DEG_LAT
+            assert abs(np.corrcoef(dy[sel], still_dy)[0, 1]) < 4.0 / math.sqrt(sel.sum())

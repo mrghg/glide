@@ -18,9 +18,9 @@ Hanna with the meander, Emanuel convection, the EUROPE output grid) with
 - hourly time-ago bins, on the configuration's output grid or, with ``--grid
   fine``, on cells of about 2.7 × 2.8 km over the British Isles (use a separate
   OUT_DIR: the two are never pooled);
-- the meander velocities started at zero (production) or, with ``--start
-  stationary``, from N(0, σ_m²) at each particle's first step (the private
-  ``HannaScheme._meander_stationary_start``; no configuration key).
+- the meander velocities started at zero (the default) or, with ``--start
+  stationary``, from N(0, σ_m²) at each particle's first step (the option
+  ``turbulence.meander.stationary_start``).
 
 The two starts of a seed share the release positions and times, the release
 velocities and the step noise (the stationary draws come from their own
@@ -125,6 +125,7 @@ def build_config(args: argparse.Namespace, out: Path):
         "seed": args.seed,
     }
     cfg["batch"] = {"max_releases_per_batch": len(samples)}
+    cfg["turbulence"]["meander"]["stationary_start"] = args.start == "stationary"
     cfg["output_grid"] |= {"n_time_bins": args.hours, "time_bin_seconds": 3600}
     cfg["output_grid"] |= GRIDS[args.grid] or {}
     cfg["memory"] |= {"met_cache_max_hours": 8, "log_every_steps": 500}
@@ -171,7 +172,6 @@ def ring_sums(store: Path) -> dict:
 def run(args: argparse.Namespace) -> int:
     import lpdm
     from lpdm.main import _run
-    from lpdm.turbulence import HannaScheme
 
     assert Path(lpdm.__file__).resolve().is_relative_to(REPO), (lpdm.__file__, REPO)
     logging.basicConfig(
@@ -183,8 +183,6 @@ def run(args: argparse.Namespace) -> int:
     name = f"{args.date}_s{args.seed}{members}_{args.start}"
     run_dir = out / f"run_{name}"
     cfg = build_config(args, run_dir)
-    assert not HannaScheme._meander_stationary_start
-    HannaScheme._meander_stationary_start = args.start == "stationary"
     t0 = time.time()
     reused = args.reuse_store and (run_dir / "footprints.zarr").exists()
     if reused:  # tabulate a finished run again (its metadata must match this request)
@@ -192,10 +190,7 @@ def run(args: argparse.Namespace) -> int:
         assert meta["runtime"]["rng_seed"] == args.seed, meta["runtime"]["rng_seed"]
         assert meta["runtime"]["device"] == args.device
     else:
-        try:
-            meta = _run(cfg)
-        finally:
-            HannaScheme._meander_stationary_start = False
+        meta = _run(cfg)
     assert meta["runtime"]["status"] == "completed", meta["runtime"]
     rec = {
         "args": vars(args) | {"dirs": [str(d) for d in args.dirs]},

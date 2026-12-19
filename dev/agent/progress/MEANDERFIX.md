@@ -1,0 +1,57 @@
+# MEANDERFIX — stationary start of the meander velocities, behind an option
+
+- status: IN PROGRESS
+- queue: ad hoc (19 Dec 2026 run; brief from the coordinating session)   model: claude-opus-5-5
+  branch: agent/MEANDERFIX (from origin/main 0d98143)
+- started: 2026-12-19 12:21 UTC. **Final report due 18:21 UTC** (draft PR due 13:51 UTC).
+- limits: 12 CPU threads, 20 GB, 1.5 GPU-hours (under the shared lock, holds < 25 min).
+- outputs: `outputs/agents/MEANDERFIX/` (main checkout); large files
+  `/scratch/u6za/chxmr.u6za/MEANDERFIX/`.
+
+## Plan and what I expect (written before running anything)
+
+1. **Option** `turbulence.meander.stationary_start` (default false; refused when the meander
+   is off). The private `_meander_stationary_start` of task MEANDER becomes this option;
+   behaviour as decision 0037: standard normals ξ stored at initialisation, multiplied at
+   the particle's first active step (the step boundary of decision 0036) by the σ_m that
+   step interpolates, on both paths and in forward mode. Draws: a CPU `torch.Generator` of
+   the scheme's own, seeded from a seed DERIVED (SHA-256) from `torch.initial_seed()` and a
+   fixed tag, so it is not `seed + k` for any small k (the release-time generators are
+   `seed + release_idx`), and it takes nothing from the default generators.
+   Expect: option off bit-identical to main (CPU smoke golden; CUDA compiled if budget);
+   `resolved_config_sha256` of every fixture changes (new key), reported, fixtures untouched.
+2. **Tests** (tolerances from sampling noise, stated in each test before running):
+   - first-step meander velocities N(0, σ_m²): |mean| < 5 s.e., |var − 1| < 5 s.e.
+     (s.e. of a variance √(2/n));
+   - |corr| < 4/√n with the turbulent start ξ, with the release-time draws of the same
+     seed (release 0 = seed), and between u and v;
+   - **sharper analytic test through `_run`**: in a horizontally uniform met the small-scale
+     turbulence does not depend on x, y, and the meander noise is drawn whether or not
+     σ_m = 0, so a run with σ_m > 0 and the same run with σ_m = 0 (same seed) differ per
+     particle by exactly the meander displacement. Its variance must equal the discrete OU
+     formula: stationary start for the option on, zero start for off. Expect agreement within
+     4 s.e. (√(2/n)), and the wrong start's formula rejected by > 10 s.e. at 1 h;
+   - static/dynamic paths; graph: one graph, no recompile, option on.
+   Would count against: the paired displacement variance off the formula beyond 4 s.e.
+3. **Harness residual** (no meander, up to −6.4% in `near` flank rows): investigated by a
+   sub-agent (Opus, own worktree); if the model, stop and report.
+4. **Real meteorology** (January 2024 EUROPE store only). Rule fixed before any result:
+   receptors MHD 10 m and TAC 185 m (the earlier study's); night releases 02:00–03:00 UTC,
+   24 h backward, 5 members × 100,000 particles per release, the smoke configuration, paired
+   runs option off/on with the same seed. Nights: set H = 5 Jan (the earlier study's high-σ_m
+   night) and the date of the highest σ_m at MHD 10 m (mean of the 00:00 and 03:00 windows
+   of the earlier σ_m record, `outputs/agents/MEANDER/sigma/jan2024`; if it is 5 Jan, the
+   next); set O = 15, 27, 9, 21 Jan in that order (fixed calendar dates, not chosen by σ_m;
+   a date already in H is replaced by the next in 3, 12, 24), run in the order H then O as
+   the GPU budget allows (at least as many O as H).
+   Expect (from MEANDER, 18 Dec): ring sums within 0.2% on ordinary nights, up to about
+   0.5% in the receptor cell on 5 Jan; single 25 km cells with ≥ 0.5% of the footprint:
+   ≤ 0.3% rms beyond noise on ordinary nights, about 2% rms (single cells to about 6%) on
+   high-σ_m nights, negative along the plume axis and positive beside it; domain and
+   regional sums and footprint × a smooth emission field (Gaussian of ≥ 100 km scale):
+   change ≤ 0.2%, below the particle noise of one production release.
+   Would count against "small for an inversion": a regional or smooth-field change > 0.5%
+   beyond noise, or per-cell changes with no axis/flank pattern.
+5. Decision record (proposed), docs, tidy of `MEANDER.md` and the scripts.
+
+## Log

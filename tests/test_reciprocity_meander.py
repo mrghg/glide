@@ -19,13 +19,13 @@ through the production step in forward mode).
   uniform σ_m the meander is an exact stationary Ornstein–Uhlenbeck velocity,
   identical under time reversal, so a forward tracer whose meander starts from
   N(0, σ_m²) is the reference for a backward run that does the same.
-- ``meander_start`` selects the backward releases' meander start: ``"zero"``
-  (production) or ``"stationary"`` (the private
-  ``HannaScheme._meander_stationary_start``), each checked at every particle's
-  first active step. The turbulent velocities start as in production (decision
+- ``backward_run(start=...)`` selects the backward releases' meander start:
+  ``"zero"`` (the default) or ``"stationary"`` (the option
+  ``turbulence.meander.stationary_start``), and ``meander_start`` checks it at
+  every particle's first active step. The turbulent velocities start as in production (decision
   0037) in both.
 - The forward tracer (``forward_rows``) starts its meander velocities from
-  N(0, σ_m²) directly, without the private option, so its agreement with the
+  N(0, σ_m²) directly, without the option, so its agreement with the
   stationary backward run also checks that option.
 - Sources. A patch 58 km wide across the wind integrates the cross-wind
   displacement out, so only the along-wind meander could change it. To see the
@@ -128,13 +128,13 @@ MEANDER_STARTS = ("zero", "stationary")
 
 @contextlib.contextmanager
 def meander_start(start: str, seen: dict | None = None):
-    """How the backward releases' meander velocities start within the block.
+    """Check how the backward releases' meander velocities start within the block.
 
-    ``"zero"``: production. ``"stationary"``: the private
-    ``HannaScheme._meander_stationary_start``. Either way each particle is checked
-    at its first active step: exactly zero and no marker, or marked unstarted
-    with a non-zero draw. ``seen`` collects the timescale the scheme used and the
-    number of particles checked."""
+    ``"zero"``: the default. ``"stationary"``: the option
+    ``turbulence.meander.stationary_start`` (set by `backward_run`). Each particle
+    is checked at its first active step: exactly zero and no marker, or marked
+    unstarted with a non-zero draw. ``seen`` collects the timescale the scheme
+    used and the number of particles checked."""
 
     if start not in MEANDER_STARTS:
         raise ValueError(f"start must be one of {MEANDER_STARTS}, not {start!r}")
@@ -160,15 +160,22 @@ def meander_start(start: str, seen: dict | None = None):
         seen["active"] = seen["active"] | active_mask
         return step(self, state=state, active_mask=active_mask, **kw)
 
-    flag = HannaScheme._meander_stationary_start
-    HannaScheme._meander_stationary_start = start == "stationary"
     HannaScheme.initialize_state, HannaScheme.step = checked_init, checked_step
     try:
         yield seen
     finally:
-        HannaScheme._meander_stationary_start = flag
         HannaScheme.initialize_state, HannaScheme.step = init, step
         seen.pop("active", None)
+
+
+def with_meander_start(cfg, start: str):
+    """``cfg`` with ``turbulence.meander.stationary_start`` set for ``start``."""
+
+    if start not in MEANDER_STARTS:
+        raise ValueError(f"start must be one of {MEANDER_STARTS}, not {start!r}")
+    d = cfg.model_dump()
+    d["turbulence"]["meander"]["stationary_start"] = start == "stationary"
+    return type(cfg).model_validate(d)
 
 
 def backward_run(
@@ -177,7 +184,7 @@ def backward_run(
     """GLIDE backward through ``lpdm.main._run`` with the prescribed σ_m and the
     given meander start; returns the footprint store."""
 
-    cfg = pulse_config(case, str(out), **kw)  # type: ignore[arg-type]
+    cfg = with_meander_start(pulse_config(case, str(out), **kw), start)  # type: ignore[arg-type]
     with prescribed_meander(sigma_m), meander_start(start, seen):
         meta = _run(cfg, reader=WindowReader(hx_windows(case)))
     assert meta["runtime"]["status"] == "completed"
@@ -349,9 +356,8 @@ def test_prescribed_meander_and_start_restore_the_scheme() -> None:
     original = HannaScheme._meander_sigma_fields
     init, step = HannaScheme.initialize_state, HannaScheme.step
     with prescribed_meander(0.3), meander_start("stationary"):
-        assert HannaScheme._meander_stationary_start is True
         assert HannaScheme._meander_sigma_fields is not original
-    assert HannaScheme._meander_stationary_start is False
+        assert HannaScheme.initialize_state is not init
     assert HannaScheme._meander_sigma_fields is original
     assert HannaScheme.initialize_state is init and HannaScheme.step is step
     with pytest.raises(ValueError, match="start must be one of"), meander_start("random"):
@@ -385,7 +391,6 @@ def test_backward_meander_starts_are_checked_reproducible_and_different(tmp_path
         for start in MEANDER_STARTS
     ]  # fmt: skip
     np.testing.assert_array_equal(still[0], still[1])
-    assert HannaScheme._meander_stationary_start is False
 
 
 def xr_footprint(store: Path) -> np.ndarray:

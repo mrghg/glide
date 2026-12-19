@@ -21,6 +21,7 @@ See `docs/turbulence.md` §4 (BL profiles) / §8 (surface-layer override).
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import os
 from collections.abc import Callable
@@ -585,6 +586,20 @@ def surface_layer_sigma_w(z: torch.Tensor, ustar: torch.Tensor, L: torch.Tensor)
     return torch.where(z_over_L < 0.0, sigma_unstable, sigma_stable_or_neutral)
 
 
+def derived_stream_seed(base_seed: int, stream: str) -> int:
+    """A 63-bit seed for a named random stream, derived from a run's seed.
+
+    SHA-256 of ``"<base_seed>/<stream>"``: different streams of one run, and the
+    same stream of different runs, get unrelated seeds, and none is ``base_seed + k``
+    for a small k (the release-time generators use ``seed + release_idx``,
+    `RunConfig.expand_to_batches`), so a stream seeded this way shares no draws
+    with them. Used by the stationary meander start (`HannaScheme._meander_start_draws`).
+    """
+
+    digest = hashlib.sha256(f"{int(base_seed)}/{stream}".encode()).digest()
+    return int.from_bytes(digest[:8], "little") & (2**63 - 1)
+
+
 # ---------------------------------------------------------------------------
 # Scheme class
 # ---------------------------------------------------------------------------
@@ -603,6 +618,7 @@ class HannaScheme(TurbulenceScheme):
         meander_coefficient: float = MEANDER_COEFFICIENT_DEFAULT,
         meander_stencil_radius: int = MEANDER_STENCIL_RADIUS_DEFAULT,
         meander_timescale_seconds: float | None = None,
+        meander_stationary_start: bool = False,
         blh_min_m: float = BLH_MIN_M_DEFAULT,
         blh_max_m: float | None = BLH_MAX_M_DEFAULT,
         n_substeps: int = N_SUBSTEPS_DEFAULT,
@@ -624,7 +640,10 @@ class HannaScheme(TurbulenceScheme):
 
         Meander (unresolved-mesoscale horizontal turbulence) is off by default so
         existing runs stay bit-identical; enable it via the YAML ``turbulence.meander``
-        block. See ``docs/turbulence.md`` §7.
+        block. See ``docs/turbulence.md`` §7. ``meander_stationary_start`` (default
+        False; YAML ``turbulence.meander.stationary_start``) starts each particle's
+        meander velocities from N(0, σ_m²) at its first step instead of at zero
+        (`initialize_state`; docs/turbulence.md §7); it needs ``meander_enabled``.
 
         ``n_substeps`` is the number of equal sub-steps of the OU + displacement +
         reflection that EVERY particle takes in each outer step (decision 0027,
@@ -677,6 +696,8 @@ class HannaScheme(TurbulenceScheme):
             raise ValueError("meander_stencil_radius must be >= 1")
         if meander_timescale_seconds is not None and meander_timescale_seconds <= 0:
             raise ValueError("meander_timescale_seconds must be > 0")
+        if meander_stationary_start and not meander_enabled:
+            raise ValueError("meander_stationary_start needs meander_enabled")
         if not blh_min_m > 0:
             raise ValueError("blh_min_m must be > 0")
         if blh_max_m is not None and not blh_max_m > blh_min_m:
@@ -695,6 +716,10 @@ class HannaScheme(TurbulenceScheme):
         self.meander_enabled = bool(meander_enabled)
         self.meander_coefficient = float(meander_coefficient)
         self.meander_stencil_radius = int(meander_stencil_radius)
+        # A construction-time constant: with it off no draw and no operation is added.
+        self.meander_stationary_start = bool(meander_stationary_start)
+        # The stationary start's own generator, made on first use (`_meander_start_draws`).
+        self._meander_start_generator: torch.Generator | None = None
         # Unset (None) => half the meteorology interval, bound by the runtime from
         # the store before the first step (`bind_met_interval`); until then the
         # hourly-ERA5 value. Explicit values are never overridden. Docs §7.
@@ -817,6 +842,16 @@ class HannaScheme(TurbulenceScheme):
         outside the step: no host sync, the same on the static and dynamic paths
         and in either direction. Before this decision every particle started at
         u′ = v′ = w′ = 0 (kept under the private ``_zero_start``, for tests).
+
+        **Meander start.** By default the meander velocities start at 0 and reach
+        N(0, σ_m²) over τ_m (docs/turbulence.md §7). With ``meander_stationary_start``
+        they follow the same convention as u′, v′, w′: the state holds standard
+        normals ξ in ``u_meander``, ``v_meander`` and a boolean ``meander_unstarted``
+        (True until the particle's first active step); that step replaces ξ by ξ·σ_m,
+        with the σ_m it interpolates at the particle for the meander's own update
+        (`_meander_started`), before the update, so the first displacement already
+        uses N(0, σ_m²). The ξ come from the scheme's own generator
+        (`_meander_start_draws`), not the default one.
         """
 
         if self._zero_start:
@@ -838,7 +873,7 @@ class HannaScheme(TurbulenceScheme):
         if self.meander_enabled:
             state["u_meander"] = torch.zeros(n_particles, device=device, dtype=dtype)
             state["v_meander"] = torch.zeros(n_particles, device=device, dtype=dtype)
-            if self._meander_stationary_start:
+            if self.meander_stationary_start:
                 xi = self._meander_start_draws(n_particles, device=device, dtype=dtype)
                 state["u_meander"], state["v_meander"] = xi[0].contiguous(), xi[1].contiguous()
                 state["meander_unstarted"] = torch.ones(
@@ -849,32 +884,27 @@ class HannaScheme(TurbulenceScheme):
     # PRIVATE, for A/B tests only (no configuration sets it): True starts every
     # particle at u′ = v′ = w′ = 0, as before decision 0037.
     _zero_start: bool = False
-    # PRIVATE, for A/B tests only (no configuration sets it; task MEANDER): False
-    # (production) starts the meander velocities at 0. True starts them from the
-    # local stationary distribution: `initialize_state` stores standard normals ξ in
-    # `u_meander`, `v_meander` and marks every particle in `meander_unstarted`; a
-    # particle's first active step replaces them by ξ·σ_m, with the σ_m that step
-    # interpolates at the particle, before the meander's velocity update, so the
-    # first displacement already uses N(0, σ_m²) (`_meander_started`). The ξ come
-    # from the scheme's own generator (`_meander_start_draws`), not the default one,
-    # so the release velocities and the step noise of a run are the same draws
-    # whether this is on or off.
-    _meander_stationary_start: bool = False
-    _meander_start_generator: torch.Generator | None = None
+    # Tag of the stationary meander start's random stream (`_meander_start_draws`).
+    MEANDER_START_STREAM: ClassVar[str] = "glide/turbulence/meander-start"
 
     def _meander_start_draws(
         self, n_particles: int, *, device: torch.device, dtype: torch.dtype
     ) -> torch.Tensor:
-        """[2, N] standard normals for the stationary meander start (tests only).
+        """[2, N] standard normals for the stationary meander start (option
+        ``meander_stationary_start``).
 
-        Drawn on the CPU from a generator kept on the scheme, seeded on first use
-        from the default generator's seed (the run's, decision 0021): reproducible
-        per seed, different for each batch of a run, and no draw is taken from the
-        default generator of any device."""
+        Drawn on the CPU from a generator kept on the scheme and made on first use,
+        seeded with `derived_stream_seed` of the default CPU generator's seed (the
+        run's, decision 0021) and `MEANDER_START_STREAM`. So the draws are
+        reproducible per run seed, differ for each batch of a run, are the same on
+        every device, take no draw from any default generator (the release
+        velocities and the step noise are the same draws with the option on or off),
+        and come from a stream that is not ``seed + k`` for a small k, as the
+        release-time generators are (``seed + release_idx``)."""
 
         if self._meander_start_generator is None:
             self._meander_start_generator = torch.Generator().manual_seed(
-                (torch.initial_seed() + 0x6D65616E) % (2**63)
+                derived_stream_seed(torch.initial_seed(), self.MEANDER_START_STREAM)
             )
         xi = torch.randn(2, n_particles, generator=self._meander_start_generator, dtype=dtype)
         return xi.to(device)
@@ -955,8 +985,8 @@ class HannaScheme(TurbulenceScheme):
                 frame=engine.frame,
                 wind_dtype=engine.wind_dtype,
             )
-            # Tests only (`_meander_stationary_start`): absent in production, so the
-            # core's inputs and graph are unchanged there.
+            # Option `meander_stationary_start` only: absent by default, so the core's
+            # inputs and graph are unchanged then.
             meander_unstarted = state.get("meander_unstarted")
             if meander_unstarted is not None:
                 inputs["meander_unstarted"] = meander_unstarted
@@ -1136,7 +1166,7 @@ class HannaScheme(TurbulenceScheme):
             sm = self._interp_3d_field(meander_fields, meander_bounds, x, y, z_eval, engine)
             u_meander_in = state["u_meander"][active_mask]
             v_meander_in = state["v_meander"][active_mask]
-            if "meander_unstarted" in state:  # tests only (`_meander_stationary_start`)
+            if "meander_unstarted" in state:  # option `meander_stationary_start`
                 u_meander_in, v_meander_in = self._meander_started(
                     u_meander_in, v_meander_in, state["meander_unstarted"][active_mask], sm
                 )
@@ -1630,7 +1660,7 @@ class HannaScheme(TurbulenceScheme):
                 ascending=ascending,
             )
             u_meander_in, v_meander_in = u_meander, v_meander
-            if meander_unstarted is not None:  # tests only (`_meander_stationary_start`)
+            if meander_unstarted is not None:  # option `meander_stationary_start`
                 u_meander_in, v_meander_in = self._meander_started(
                     u_meander, v_meander, meander_unstarted, sm
                 )

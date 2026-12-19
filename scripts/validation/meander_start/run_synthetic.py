@@ -8,8 +8,8 @@
 
 One run (``tests/test_reciprocity_meander.py``): the backward prediction through
 the production run path twice from the same seed, with the meander velocities
-started at zero (production) and from N(0, σ_m²) (the private
-``HannaScheme._meander_stationary_start``), and the steady forward tracer whose
+started at zero (the default) and from N(0, σ_m²) (the option
+``turbulence.meander.stationary_start``), and the steady forward tracer whose
 meander starts from N(0, σ_m²), for each band of longitude. σ_m is prescribed,
 uniform, in both directions. Writes ``OUT_DIR/<case>_sm<σ>_n<N>_s<S>.json`` with
 the per-member predictions of both starts for every source, the forward
