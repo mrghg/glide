@@ -66,6 +66,19 @@ calibration of the criterion as coded (`run_cases.py --null`), half-kick reruns 
 their maps), seeds 6-9 off/on, moving-h seeds 3-5. hx and pulse have no slow test variants (study scripts at
 millions of particles, GPU-scale): not run.
 
+## Hypothesis for what remains (stated 21:58 UTC, before the test runs)
+
+Measured so far (main and half kick, seeds 0-1/0-3, the maps): with the half kick the sums are right but the
+surface cases still have more cells outside than the exact null, and they are not scattered: pooled over seeds,
+backward/forward summed by column is +2% at the receptor's own and next column (k = 0-1) and 4-9% low 33-39 km
+upwind (k = 11-13), in both surface receptors and with the option off and on; the exact nulls are flat.
+Hypothesis: an along-wind error of the outer step, first order in Δt (operator splitting: each step advects with
+the wind at the height before the vertical move, which in physical time is the start of the step forward and its
+end backward; and the residence is counted at one end of the step), not a sub-step error. Test (run_cases.py
+--dt 30 --n-substeps 16: half the outer step, the same 1.875 s sub-step; main, seeds 0-2, all receptors).
+Prediction if true: the k = 0-1 excess and the far-upwind deficit roughly halve (about +1% and 2-4% low).
+Refuted if they stay as at 60 s (within noise), since the sub-step length is unchanged.
+
 ## Done
 (in progress)
 

@@ -57,7 +57,9 @@ import test_reciprocity as tr  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import provenance  # noqa: E402
 
-_RUN_NAME = re.compile(r"^(?P<case>.+?)(?:_n(?P<n>\d+))?(?:_s(?P<seed>\d+))?$")
+_RUN_NAME = re.compile(
+    r"^(?P<case>.+?)(?:_n(?P<n>\d+))?(?:_s(?P<seed>\d+))?$"
+)  # "_dt30" stays in the case
 
 
 def _save(out: Path, name: str, res: tr.Result, extra: dict) -> None:
@@ -212,9 +214,10 @@ def table(dirs: list[Path], jsonl_substeps: int | None = None) -> None:
               f"{r['n_selected_forward']} | {r['n_tested']} | {r['frac_agree']:.4f} | "
               f"{_fmt_sum(r)} | {r['excluded_fraction']:.3f} | {r['verdict']} |")  # fmt: skip
     print()
-    print("| Case | Sub-steps | Seeds | Agree mean ± sd (min–max) | Sum ratio mean ± sd "
-          "(min–max) | Mean sum half-range | Pass |")  # fmt: skip
-    print("| --- | --- | --- | --- | --- | --- | --- |")
+    print("| Case | Sub-steps | Seeds | Selected bwd / fwd | Tested | Agree mean ± sd (min–max) "
+          "| Sum ratio mean ± sd (min–max) | Mean sum half-range | Fails: sum / cells / verdict "
+          "| Pass |")  # fmt: skip
+    print("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
     groups: dict[tuple, list[dict]] = {}
     for r in runs:
         groups.setdefault((r["_name"], r["_n"]), []).append(r)
@@ -225,9 +228,19 @@ def table(dirs: list[Path], jsonl_substeps: int | None = None) -> None:
         sd_a = a.std(ddof=1) if a.size > 1 else float("nan")
         sd_s = s.std(ddof=1) if s.size > 1 else float("nan")
         npass = sum(r["verdict"] == "pass" for r in rs)
-        print(f"| {name} | {n} | {len(rs)} | {a.mean():.4f} ± {sd_a:.4f} ({a.min():.3f}–"
-              f"{a.max():.3f}) | {s.mean():.4f} ± {sd_s:.4f} ({s.min():.4f}–{s.max():.4f}) | "
-              f"±{half:.4f} | {npass}/{len(rs)} |")  # fmt: skip
+        n_sum = sum(not r["sum_ok"] for r in rs if "sum_ok" in r)
+        n_cell = int((a < 0.90).sum())
+        n_fail = sum(r["verdict"] != "pass" for r in rs)
+
+        def span(key: str, rs: list[dict] = rs) -> str:
+            v = [r[key] for r in rs]
+            return f"{min(v)}–{max(v)}" if min(v) != max(v) else f"{v[0]}"
+
+        print(f"| {name} | {n} | {len(rs)} | {span('n_selected_backward')} / "
+              f"{span('n_selected_forward')} | {span('n_tested')} | {a.mean():.4f} ± {sd_a:.4f} "
+              f"({a.min():.3f}–{a.max():.3f}) | {s.mean():.4f} ± {sd_s:.4f} ({s.min():.4f}–"
+              f"{s.max():.4f}) | ±{half:.4f} | {n_sum} / {n_cell} / {n_fail} | "
+              f"{npass}/{len(rs)} |")  # fmt: skip
 
 
 def paired(base: list[Path], other: list[Path], jsonl_substeps: int | None = None) -> None:
@@ -264,6 +277,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--teeth", nargs="*", default=list(tr.TEETH_CASES))
     ap.add_argument("--n-substeps", type=int, default=None)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--dt", type=float, default=None,
+                    help="outer step in seconds, keeping the case's duration (n_steps scaled)")  # fmt: skip
     ap.add_argument("--threads", type=int, default=8)
     ap.add_argument("--scheme-option", action="append", default=[], metavar="KEY=VALUE",
                     help="extra HannaScheme keyword for every variant (both directions)")  # fmt: skip
@@ -313,10 +328,17 @@ def main(argv: list[str] | None = None) -> int:
 
     def case(name: str) -> tr.Case:
         c = dataclasses.replace(tr.CASES[name], seed=a.seed)
+        if a.dt is not None:
+            n_steps = round(c.n_steps * c.dt / a.dt)
+            if abs(n_steps * a.dt - c.n_steps * c.dt) > 1e-6:
+                raise SystemExit(f"--dt {a.dt} does not divide the case's {c.n_steps * c.dt} s")
+            c = dataclasses.replace(c, dt=a.dt, n_steps=n_steps)
         return c if a.n_substeps is None else dataclasses.replace(c, n_substeps=a.n_substeps)
 
-    suffix = ("" if a.n_substeps is None else f"_n{a.n_substeps}") + (
-        "" if a.seed == 0 else f"_s{a.seed}"
+    suffix = (
+        ("" if a.dt is None else f"_dt{a.dt:g}")
+        + ("" if a.n_substeps is None else f"_n{a.n_substeps}")
+        + ("" if a.seed == 0 else f"_s{a.seed}")
     )
     for name in a.cases:
         t0 = time.perf_counter()
