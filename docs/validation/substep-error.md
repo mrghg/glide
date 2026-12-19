@@ -241,13 +241,17 @@ seeds, off → on):
 | | 32 | 1.096 ± 0.025 | 1.055 ± 0.020 |
 | | 64 | 1.072 ± 0.012 | 1.030 ± 0.011 |
 
-The fast selection excludes the slow release checks; run separately with the
-option forced on, one of them,
-`test_reciprocity_fails_when_the_physics_is_broken[straddling_stencil]`, fails.
-It fails the same way with the option off (verdict "insufficient": 32 cells
-tested, none in the four lowest rows), so it is a failure of that planted-fault
-test at this code, not an effect of the option (measured; the code with the
-option off is bit-identical to `main`).
+The fast selection excludes the slow release checks (`GLIDE_SLOW_TESTS=1`).
+With the option forced on, 16 of the 17 pass, the option active in all;
+`test_reciprocity_fails_when_the_physics_is_broken[straddling_stencil]` fails
+(its planted fault is not detected: verdict "pass"). With the option off, on
+code bit-identical to `main`, that test fails too (verdict "insufficient", 32
+cells tested), and so does the gate it perturbs,
+`test_backward_footprint_equals_forward_concentration[convective_above_h]`
+(agreement fraction 0.894 against the gate's 0.90, at 4 and at 8 threads; with
+the option 0.906, a pass). So an existing gate fails on `main` here, by a
+small margin; that is not caused by the option, and was not investigated
+further (measured).
 
 **Transient** (backward releases, 3 h, interface open, 2 × 25,000 coupled to
 256; paired differences from 256 of the same option; measured). Release row
@@ -290,7 +294,7 @@ and the old commands they replace (`scripts/validation/substep/runner.py`,
   then `python scripts/validation/substep/runner.py launch $O/SET/specs.jsonl $O/SET $P/SET --jobs N`.
   Sets: A5A-SUB's `item1`, `item2`, `item2b`–`item2f`, `item2f_forward`,
   `more_forward`, `more_steady`, `rz010` (regenerated identical to the old spec
-  scripts); HALFKICK's `wm`, `wm_pilot`, `transient`, `recip`.
+  scripts); HALFKICK's `wm`, `wm_pilot`, `transient`, `recip`, `recip_coupled`.
 - Real meteorology (GPU, under the shared lock):
   `python scripts/validation/substep/runner.py gpu $O DAY HOUR COUNT ... [--drift-displacement half]`.
 - Gate values: `python scripts/validation/substep/runner.py gate-values OUT.jsonl GATE REGIME N off|on SEED`;
