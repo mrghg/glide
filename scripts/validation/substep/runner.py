@@ -12,8 +12,9 @@ Commands
 - ``specs SET``: the spec lines (JSONL, one ``RunSpec`` per line with its ``name``) of a named
   set (``SPEC_SETS``: A5A-SUB's ``item1``, ``item2``, ``item2b``, ``item2c``, ``item2d``, ...,
   and HALFKICK's ``wm``, ``transient``, ``interface``, ``recip``, ...).
-- ``launch SPECS OUT PARTICLE_DIR [--jobs N] [--max-total N]``: run a spec file, N at a time,
-  one thread each; a spec whose summary exists is skipped (resumable).
+- ``launch SPECS OUT PARTICLE_DIR [--jobs N] [--max-total N] [--skip-started]``: run a spec
+  file, N at a time, one thread each; a spec whose summary exists is skipped (resumable);
+  ``--skip-started`` also skips specs with a log, to replace a running launcher.
 - ``night OUT --night YYYY-MM-DD [--release-hour 6] [--drift-displacement full|half]
   [run_realmet options]``: one real-meteorology run of the three receptors (Tacolneston 185 m
   and 10 m, Mace Head 10 m) released for an hour from ``--release-hour`` UTC on the given day
@@ -924,7 +925,8 @@ def _n_harness() -> int:
     return len(out.stdout.split())
 
 
-def launch(specs: Path, out: Path, particles: Path, jobs: int, max_total: int = 0) -> int:
+def launch(specs: Path, out: Path, particles: Path, jobs: int, max_total: int = 0,
+           skip_started: bool = False) -> int:  # fmt: skip
     import json
     import os
     import subprocess
@@ -935,8 +937,11 @@ def launch(specs: Path, out: Path, particles: Path, jobs: int, max_total: int = 
             continue
         d = json.loads(line)
         name = d.pop("name")
-        if not (out / f"{name}.json").exists():
-            todo.append((name, d))
+        if (out / f"{name}.json").exists():
+            continue
+        if skip_started and (out / "logs" / f"{name}.log").exists():
+            continue  # started by an earlier launcher that is still running it
+        todo.append((name, d))
     # Longest first (sub-steps x steps x particles), so the pool drains evenly.
     todo.sort(key=lambda t: -t[1]["n_substeps"] * t[1]["hours"] * t[1]["n_particles"])
     env = dict(os.environ, OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", CUDA_VISIBLE_DEVICES="")
@@ -1263,8 +1268,10 @@ def main(argv=None) -> int:
         ap.add_argument("particles", type=Path)
         ap.add_argument("--jobs", type=int, default=20)
         ap.add_argument("--max-total", type=int, default=0)
+        ap.add_argument("--skip-started", action="store_true",
+                        help="also skip specs with a log (another launcher is running them)")  # fmt: skip
         a = ap.parse_args(rest)
-        return launch(a.specs, a.out, a.particles, a.jobs, a.max_total)
+        return launch(a.specs, a.out, a.particles, a.jobs, a.max_total, a.skip_started)
     if cmd == "night":
         return night(rest)
     if cmd == "gpu":
