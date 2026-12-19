@@ -188,8 +188,9 @@ interface and the velocity carry shared. The column is steady and horizontally
 uniform (Hanna profile below $h$, the free-troposphere closure above, a
 hydrostatic density, a westerly wind from 3 m s⁻¹ at the ground to 6 m s⁻¹ at
 $h$); cells are rows $h/10$ deep up to $1.3h$ and 3 km columns. Both
-directions count $\Delta t/\rho_d$ for 2 h at $\Delta t$ = 60 s and 16
-sub-steps and follow validation plan §3: two selection runs, one backward and
+directions count $\Delta t/\rho_d$ for 2 h at $\Delta t$ = 60 s and the
+default sub-step count (32 since 30 Nov 2026, decision 0027; 16 before)
+and follow validation plan §3: two selection runs, one backward and
 one forward, each with its own seeds, keep the cells that at least 50
 different particles pass through in both (the plan states the rule for the
 backward run; it is applied to the forward map too); both maps are
