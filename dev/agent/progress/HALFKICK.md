@@ -91,6 +91,16 @@
   reach the row): with the rule off, the paired forward 32 − 128 falls by at least half; refuted
   if the change is within 2 SE of 0.
 
+- **Item 3, the 185 m residual, seed test (stated 17:50 UTC, before the run).** Observation
+  (measured, 17, 19, 25, 29 Jan): TAC 185 m with the option is not monotone in the count — at 32
+  it is +0.42, +0.30, −0.86 (± 0.77), +0.27% against 128, but at 16 +0.73, +0.03, +0.59, −0.08% and
+  at 8 +0.97, +0.27, +1.09, +0.01%. A first-order error would give e8 : e16 : e32 = 15 : 7 : 3
+  against 128. Hypothesis H0b: the 32-vs-128 residual on 19 Jan is tied to the seed-42 streams (the
+  two runs share releases and draws), not a sub-step error. Test: 19 Jan, option on, seed 43,
+  counts 8, 16, 32, 64, 128 (one hold). H0b refuted if seed 43's TAC 185 m 32-vs-128 is beyond 2 SE
+  of 0 and within 2 SE of seed 42's +0.30%; supported if within 2 SE of 0 and more than 2 SE (of
+  the difference) from +0.30%; otherwise undecided.
+
 ## Results (measured unless marked; tables and detail in docs/validation/substep-error.md)
 
 - **Closed columns: PASS** all three pre-stated tests (`wm/wm_*.md`); worst option-on error 0.0055

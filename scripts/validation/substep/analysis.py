@@ -915,7 +915,19 @@ def cmd_wm(argv: list[str]) -> int:
 # HALFKICK (19 Dec 2026)
 # ---------------------------------------------------------------------------
 
-REALMET_NAME = "realmet_L40_dt060_n{n:03d}_p20000x16_h12_cuda_s42_{tag}.json"
+
+class _RealmetName:
+    """``realmet_L40_dt060_n<count>_p20000x16_h12_cuda_s<seed>_<tag>.json``; the seed is 42 unless
+    the tag ends in ``_s<seed>`` (``runner.py gpu --seed``)."""
+
+    @staticmethod
+    def format(n: int, tag: str) -> str:
+        m = re.search(r"_s(\d+)$", tag)
+        seed = m.group(1) if m else "42"
+        return f"realmet_L40_dt060_n{n:03d}_p20000x16_h12_cuda_s{seed}_{tag}.json"
+
+
+REALMET_NAME = _RealmetName()
 
 
 def jackknife(fn, n: int) -> tuple[float, float]:

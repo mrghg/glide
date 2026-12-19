@@ -21,7 +21,7 @@ Commands
   (A5's ``run_realmet.py`` physics and observables, imported). ``--switch NAME`` (one of the
   column switches below, e.g. ``free_interface``) sets that switch's methods on the production
   class in the run's process: a diagnostic, tagged ``_NAME``.
-- ``gpu OUT DAY HOUR COUNT [COUNT ...] [--drift-displacement half] [--switch NAME]
+- ``gpu OUT DAY HOUR COUNT [COUNT ...] [--drift-displacement half] [--switch NAME] [--seed S]
   [--timeout S]``: one GPU hold under the shared lock (``flock`` + ``timeout``), the counts
   run together, eager, logged to ``OUT/gpu_holds.log``.
 - ``gate-values OUT.jsonl near_surface|sigma_floor REGIME N off|on SEED``: the value the
@@ -1048,6 +1048,8 @@ def night(argv: list[str]) -> int:
         tag = stem + day.replace("-", "") + ("" if hour == 6 else f"h{hour:02d}")
         tag += "hk" if drift == "half" else ""
         tag += "" if switch == "production" else "_" + switch
+        if "--seed" in argv and argv[argv.index("--seed") + 1] != "42":
+            tag += "_s" + argv[argv.index("--seed") + 1]
         argv += ["--tag", tag]
     if "--levels" not in argv:
         argv += ["--levels", "40"]
@@ -1055,7 +1057,8 @@ def night(argv: list[str]) -> int:
 
 
 def gpu_hold(out: Path, day: str, hour: int, counts: list[int], drift: str, timeout_s: int,
-             met_cache: Path, hours: int = 12, switch: str = "production") -> int:  # fmt: skip
+             met_cache: Path, hours: int = 12, switch: str = "production",
+             seed: int = 42) -> int:  # fmt: skip
     """One hold of the shared GPU: wait for the lock, then run ``counts`` together (eager),
     each a ``night`` run, under ``timeout``; start and end logged to OUT/gpu_holds.log."""
 
@@ -1064,14 +1067,17 @@ def gpu_hold(out: Path, day: str, hour: int, counts: list[int], drift: str, time
 
     out.mkdir(parents=True, exist_ok=True)
     log = out / "gpu_holds.log"
-    what = f"{day} {hour:02d}h {drift} {switch} n={counts}"
+    what = f"{day} {hour:02d}h {drift} {switch} n={counts}" + (
+        "" if seed == 42 else f" seed {seed}"
+    )
     inner = [f'echo "$(date -u +%FT%T) hold start: {what}" >> {log}']
     for c in counts:
         tag = f"{day.replace('-', '')}h{hour:02d}{'hk' if drift == 'half' else ''}_{switch}_n{c}"
+        tag += "" if seed == 42 else f"_s{seed}"
         inner.append(
             f"{PY} {Path(__file__).resolve()} night {out} --night {day} --release-hour {hour} "
             f"--drift-displacement {drift} --switch {switch} --n-substeps {c} --hours {hours} "
-            "--device cuda "
+            f"--device cuda --seed {seed} "
             f"--met-cache {met_cache} > {out}/run_{tag}.log 2>&1 &"
         )
     inner += [
@@ -1300,11 +1306,12 @@ def main(argv=None) -> int:
         ap.add_argument("--timeout", type=int, default=1440)
         ap.add_argument("--hours", type=int, default=12)
         ap.add_argument("--switch", default="production", help="diagnostic switch (column's)")
+        ap.add_argument("--seed", type=int, default=42, help="run_realmet seed (tag _s<seed>)")
         ap.add_argument("--met-cache", type=Path,
                         default=Path("/scratch/u6za/chxmr.u6za/HALFKICK/met"))  # fmt: skip
         a = ap.parse_args(rest)
         return gpu_hold(a.out, a.day, a.hour, a.counts, a.drift_displacement, a.timeout,
-                        a.met_cache, a.hours, a.switch)  # fmt: skip
+                        a.met_cache, a.hours, a.switch, a.seed)  # fmt: skip
     if cmd == "gate-values":
         ap = argparse.ArgumentParser(prog="runner.py gate-values")
         ap.add_argument("out", type=Path, help="JSONL file to append to")
