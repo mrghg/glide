@@ -3,6 +3,10 @@
     PYTHONPATH=src python scripts/validation/standard_errors/run_seeds.py OUT_DIR \\
         JOB [JOB ...] [--slots 3] [--met-cache DIR] [--checkout DIR] [--log FILE]
 
+A JOB ``a5:LEVELS:SEED`` is instead one run of A5's own case (``run_realmet.py``, 17 Jan:
+MHD and TAC 185 m at 13 UTC, TAC 185 m at 06 UTC) at 32 sub-steps, 12 h back, on the
+``LEVELS`` grid, through ``realmet_on_device.py`` (met cache on the device; see there).
+
 Each JOB is ``NIGHT:N_SUBSTEPS:SEED`` (for example ``2024-01-19:128:119100``) and is one run
 of the existing runner ``scripts/validation/substep/run_nights.py`` (A5a item 4; itself
 ``scripts/validation/convergence/run_realmet.py`` with the three 06 UTC receptors TAC 185 m,
@@ -83,13 +87,19 @@ def main(argv: list[str] | None = None) -> int:
     todo = []
     for j in a.jobs:
         night, n, seed = j.split(":")
-        n, seed = int(n), int(seed)
-        name = record_name(night, n, seed, a.tag)
+        seed = int(seed)
+        if night == "a5":
+            name = f"realmet_L{n}_dt060_n032_p20000x16_h12_cuda_s{seed}_a5dev"
+            cost = 10 * int(n)  # grids: the 240-level run first
+        else:
+            n = int(n)
+            name = record_name(night, n, seed, a.tag)
+            cost = n
         if (a.out / f"{name}.json").exists():
             log(f"skip {name} (record exists)")
             continue
-        todo.append((night, n, seed, name))
-    todo.sort(key=lambda t: -t[1])  # longest first
+        todo.append((night, n, seed, name, cost))
+    todo.sort(key=lambda t: -t[4])  # longest first
     env = dict(os.environ, PYTHONPATH=str(a.checkout / "src"), OMP_NUM_THREADS="2",
                MKL_NUM_THREADS="2")  # fmt: skip
     env.pop("GLIDE_COMPILE", None)
@@ -99,9 +109,15 @@ def main(argv: list[str] | None = None) -> int:
     rc_all = 0
     while todo or running:
         while todo and len(running) < a.slots:
-            night, n, seed, name = todo.pop(0)
-            cmd = [sys.executable, str(script), str(a.out), "--night", night, "--n-substeps",
-                   str(n), "--hours", "12", "--device", "cuda", "--seed", str(seed)]  # fmt: skip
+            night, n, seed, name, _ = todo.pop(0)
+            if night == "a5":
+                cmd = [sys.executable, str(HERE / "realmet_on_device.py"), str(a.out),
+                       "--levels", str(n), "--n-substeps", "32", "--hours", "12",
+                       "--device", "cuda", "--seed", str(seed), "--family", "secheck_grid"]  # fmt: skip
+            else:
+                cmd = [sys.executable, str(script), str(a.out), "--night", night,
+                       "--n-substeps", str(n), "--hours", "12", "--device", "cuda",
+                       "--seed", str(seed)]  # fmt: skip
             if a.met_cache:
                 cmd += ["--met-cache", str(a.met_cache)]
             if a.extra:

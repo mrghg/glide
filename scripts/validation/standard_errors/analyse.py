@@ -54,10 +54,12 @@ SOURCES = {
     "SECHECK hk": AG / "SECHECK" / "records_hk",
 }
 NAME = re.compile(
-    r"realmet_L40_dt060_n(?P<n>\d{3})_p20000x16_h12_cuda_s(?P<seed>\d+)_night(?P<night>\d{8})"
-    r"(?P<hk>hk)?(?P<rest>.*)\.json$"
+    r"realmet_L40_dt060_n(?P<n>\d{3})_p20000x16_h12_cuda_s(?P<seed>\d+)_(?P<kind>night|day)"
+    r"(?P<night>\d{8})(?P<h12>h12)?(?P<hk>hk)?(?P<rest>.*)\.json$"
 )
 SITES = ("TAC185", "TAC10", "MHD10")
+A5_SOURCES = (AG / "A5" / "records" / "realmet", AG / "A5" / "review" / "rerun")
+A5_NIGHT = "20240117A5"  # A5's batch: TACn (185 m, 06 UTC), TACd (185 m, 13 UTC), MHD (13 UTC)
 STABLE_MHD = {"20240102", "20240125"}  # MHD h/L > 1 at 06 UTC (nights_table.md); else not stable
 MEMBER_DOF = 15
 
@@ -81,8 +83,16 @@ def find_records() -> dict[tuple, Path]:
             m = NAME.search(Path(p).name)
             if not m or m["rest"] not in ("", f"_s{m['seed']}"):
                 continue  # switch runs (free_interface) and other variants are not replicates
-            key = ("hk" if m["hk"] else "prod", m["night"], int(m["seed"]), int(m["n"]))
+            night = m["night"] + ("d" if m["kind"] == "day" else "")  # day cases: 13 UTC
+            key = ("hk" if m["hk"] else "prod", night, int(m["seed"]), int(m["n"]))
             recs.setdefault(key, Path(p))
+    # A5's 17 Jan sub-step runs (sites MHD and TACd at 13 UTC, TACn at 06 UTC; one batch) and
+    # the A5 review's reruns of them at seeds 1042 and 2042: a case group of their own.
+    for d in A5_SOURCES:
+        for p in sorted(glob.glob(str(d / "realmet_L40_dt060_n*_p20000x16_h12_cuda_s*.json"))):
+            m = re.search(r"_n(\d{3})_p20000x16_h12_cuda_s(\d+)\.json$", p)
+            if m:
+                recs.setdefault(("prod", A5_NIGHT, int(m[2]), int(m[1])), Path(p))
     return recs
 
 
@@ -101,7 +111,7 @@ def ratios(recs: dict[tuple, Path], n_a: int = 32, n_b: int = 128) -> dict[tuple
         if n != n_a or (scheme, night, seed, n_b) not in recs:
             continue
         fa, fb = load_members(p), load_members(recs[(scheme, night, seed, n_b)])
-        for site in SITES:
+        for site in sorted(fa):
             r = grading.paired_ratio(fa[site], fb[site])
             r["infl"] = influence(fa[site], fb[site])
             r["source"] = str(p.parent.relative_to(AG))
@@ -110,7 +120,9 @@ def ratios(recs: dict[tuple, Path], n_a: int = 32, n_b: int = 128) -> dict[tuple
 
 
 def case_class(scheme: str, night: str, site: str) -> dict[str, str]:
-    stable = site.startswith("TAC") or night in STABLE_MHD
+    if night.endswith("d"):  # the 13 UTC (day) cases
+        return {"site": site, "regime": "other", "scheme": scheme}
+    stable = site in ("TAC185", "TAC10", "TACn") or night in STABLE_MHD
     return {"site": site, "regime": "stable" if stable else "other", "scheme": scheme}
 
 
@@ -167,6 +179,27 @@ def mc_interval(rows: list[dict], n_sim: int = 20000, seed: int = 0) -> dict:
             "p_inflated": float((ratio >= q_obs).mean())}  # fmt: skip
 
 
+def means(recs: dict[tuple, Path]) -> dict[tuple, dict]:
+    """{(scheme, night, site, n): {seed: {rel, se}}}: each run's mean at one count, as a
+    relative deviation from the first seed's mean, with its member SE (sd/√16 over the mean).
+    The test of the plain member SE of a run mean (no ratio)."""
+
+    out: dict[tuple, dict] = defaultdict(dict)
+    for (scheme, night, seed, n), p in sorted(recs.items()):
+        f = load_members(p)
+        for site, v in f.items():
+            out[(scheme, night, site, n)][seed] = {"mean": float(v.mean()),
+                                                   "sd": float(v.std(ddof=1)), "k": v.size}  # fmt: skip
+    table: dict[tuple, dict] = {}
+    for key, by_seed in out.items():
+        if len(by_seed) < 2:
+            continue
+        ref = by_seed[min(by_seed)]["mean"]
+        table[key] = {s: {"rel": r["mean"] / ref - 1, "se": r["sd"] / math.sqrt(r["k"]) / ref,
+                          "source": ""} for s, r in by_seed.items()}  # fmt: skip
+    return table
+
+
 def cross_case(recs: dict[tuple, Path]) -> dict:
     """Member correlation between nights at one seed and count (and between nights at
     different seeds, control); and the influence correlation of the 32-vs-128 ratio."""
@@ -185,7 +218,7 @@ def cross_case(recs: dict[tuple, Path]) -> dict:
     for (scheme, _seed, n), nights in by.items():
         for a, b in itertools.combinations(sorted(nights), 2):
             fa, fb = mem(nights[a]), mem(nights[b])
-            for site in SITES:
+            for site in sorted(set(fa) & set(fb)):
                 out["same_seed"][(scheme, site, n)].append(np.corrcoef(fa[site], fb[site])[0, 1])
     keys = sorted(by)
     for k1, k2 in itertools.combinations(keys, 2):
@@ -196,7 +229,7 @@ def cross_case(recs: dict[tuple, Path]) -> dict:
                 if a == b:
                     continue
                 fa, fb = mem(by[k1][a]), mem(by[k2][b])
-                for site in SITES:
+                for site in sorted(set(fa) & set(fb)):
                     out["different_seed"][(k1[0], site, k1[2])].append(
                         np.corrcoef(fa[site], fb[site])[0, 1]
                     )
@@ -231,6 +264,74 @@ def summarise_corr(d: dict) -> list[dict]:
 
 def pooled_inflation(k: int, rho: float) -> float:
     return math.sqrt(1 + (k - 1) * rho)
+
+
+def pooled(table: dict[tuple, dict], select=lambda key: True) -> dict:
+    """Inverse-variance mean of the ratio over the selected (case, seed) entries, with two SEs:
+    ``se_indep`` = 1/sqrt(Σw) (cases independent, as the studies pooled), and ``se_member``,
+    which keeps the members as the unit across cases: entries that share a seed share their
+    random numbers member by member, so their weighted influence vectors are summed member by
+    member before the variance is taken; groups of different seeds add as independent."""
+
+    items = [(key, seed, r) for key, by_seed in sorted(table.items()) if select(key)
+             for seed, r in by_seed.items()]  # fmt: skip
+    if not items:
+        return {}
+    w = np.array([1 / r["se"] ** 2 for _, _, r in items])
+    e = np.array([r["rel"] for _, _, r in items])
+    big_w = w.sum()
+    mean = float((w * e).sum() / big_w)
+    by_seed: dict[int, np.ndarray] = {}
+    for (_, seed, r), wi in zip(items, w, strict=True):
+        by_seed[seed] = by_seed.get(seed, 0) + wi * r["infl"] / big_w
+    var = sum(float(d.var(ddof=1) / d.size) for d in by_seed.values())
+    chi2 = float((w * (e - mean) ** 2).sum())
+    return {"mean": mean, "se_indep": float(1 / math.sqrt(big_w)), "se_member": math.sqrt(var),
+            "entries": len(items), "seeds": sorted(by_seed), "chi2_about_mean": chi2}  # fmt: skip
+
+
+def jackknife(fn, k: int = 16) -> tuple[float, float]:
+    """``fn(sel)`` with all members, and its leave-one-member-out jackknife SE."""
+
+    full = fn(np.ones(k, bool))
+    loo = np.array([fn(np.arange(k) != i) for i in range(k)])
+    return float(full), float(math.sqrt((k - 1) / k * ((loo - loo.mean()) ** 2).sum()))
+
+
+def pooled_order(recs: dict[tuple, Path]) -> dict:
+    """A5A-SUB's pooled order statistic R = (e32 − e128)/(e64 − e128) over the TAC rows with
+    jackknife SE < 5 (`scripts/validation/substep/order_pool.py`), production, seed 42: the
+    study's SE (rows independent: 1/sqrt(Σw)) against the joint jackknife, which deletes
+    member k from every run of every row at once (member k shares its random numbers across
+    the nights of one seed)."""
+
+    rows = []
+    for night in sorted({k[1] for k in recs if k[0] == "prod"}):
+        fs = {n: recs.get(("prod", night, 42, n)) for n in (32, 64, 128)}
+        if any(v is None for v in fs.values()):
+            continue
+        f = {n: load_members(p) for n, p in fs.items()}
+        for site in sorted(f[32]):
+            if site not in ("TAC185", "TAC10", "TACn"):
+                continue
+
+            def r_of(sel, f=f, site=site):
+                m = {n: f[n][site][sel].mean() for n in f}
+                return (m[32] / m[128] - 1) / (m[64] / m[128] - 1)
+
+            r, se = jackknife(r_of)
+            if se < 5:
+                rows.append((night, site, r, se, r_of))
+    w = np.array([1 / se**2 for *_, se, _ in rows])
+    w = w / w.sum()
+
+    def pooled(sel):
+        return float(sum(wi * fn(sel) for wi, (*_, fn) in zip(w, rows, strict=True)))
+
+    m, se_joint = jackknife(pooled)
+    se_indep = float(1 / math.sqrt(sum(1 / se**2 for *_, se, _ in rows)))
+    return {"rows": [(n, s, r, se) for n, s, r, se, _ in rows], "R": m, "se_indep": se_indep,
+            "se_joint": se_joint}  # fmt: skip
 
 
 def fmt_pct(r: dict) -> str:
@@ -288,13 +389,20 @@ def build() -> dict:
         "all cases, all seeds": seed_test(table),
         "production, all seeds": seed_test(table, lambda k: k[0] == "prod"),
         "half kick, all seeds": seed_test(table, lambda k: k[0] == "hk"),
-        "TAC 185 m": seed_test(table, lambda k: k[2] == "TAC185"),
+        "TAC 185 m": seed_test(table, lambda k: k[2] in ("TAC185", "TACn")),
         "TAC 10 m": seed_test(table, lambda k: k[2] == "TAC10"),
-        "MHD 10 m": seed_test(table, lambda k: k[2] == "MHD10"),
+        "MHD 10 m (and A5's MHD, TACd at 13 UTC)": seed_test(
+            table, lambda k: k[2] in ("MHD10", "MHD", "TACd")
+        ),
         "stable": seed_test(table, lambda k: case_class(*k)["regime"] == "stable"),
         "other (not stable)": seed_test(table, lambda k: case_class(*k)["regime"] == "other"),
         "new seeds only (independent across cases)": seed_test(table, seeds=new),
     }
+    mt = means(recs)
+    tests["run means at one count (all)"] = seed_test(mt)
+    tests["run means at one count, TAC 185 m"] = seed_test(mt, lambda k: k[2] in ("TAC185", "TACn"))
+    tests["run means at one count, TAC 10 m"] = seed_test(mt, lambda k: k[2] == "TAC10")
+    tests["run means at one count, new seeds only"] = seed_test(mt, seeds=new)
     cm = cross_case(recs)
     ci = influence_corr(table)
     return {"records": {"/".join(map(str, k)): str(v) for k, v in sorted(recs.items())},
