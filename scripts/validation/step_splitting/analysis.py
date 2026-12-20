@@ -1,7 +1,7 @@
 """Tables of the step-splitting study (task SPLITORDER; docs/validation/step-splitting.md).
 
     python scripts/validation/step_splitting/analysis.py recip RECIP_DIR [--json OUT]
-    python scripts/validation/step_splitting/analysis.py realmet RECORD_DIR MAPS_DIR [--json OUT]
+    python scripts/validation/step_splitting/analysis.py realmet MAPS_DIR [--max-age-h 12] [--json OUT]
 
 ``recip``: the records of ``runner.py recip`` (one ``.json`` + ``.npz`` per case, seed,
 outer step and backward:forward pair). Per case, step and pair: the agreement fraction and
@@ -235,7 +235,17 @@ def _stats(f: np.ndarray, d: np.ndarray, east: np.ndarray, north: np.ndarray) ->
     }
 
 
-def realmet(maps_dir: Path) -> dict:
+def _maps(x, idx: list[int], max_age_h: float | None) -> np.ndarray:
+    """The members' 0-40 m maps, summed over every age, or over the ages below
+    ``max_age_h`` (from the per-age maps)."""
+
+    if max_age_h is None:
+        return x["sfc"][idx].astype(np.float64)
+    keep = x["time_ago_start_h"] < max_age_h - 1e-9
+    return x["sfc_bins"][idx][:, keep].astype(np.float64).sum(axis=1)
+
+
+def realmet(maps_dir: Path, max_age_h: float | None = None) -> dict:
     runs: dict[tuple, Path] = {}
     for p in sorted(maps_dir.glob("realmet_*.npz")):
         m = _RUN.match(p.stem)
@@ -252,8 +262,8 @@ def realmet(maps_dir: Path) -> dict:
         lon2, lat2 = np.meshgrid(lon, lat)
         for site in sorted({n.rsplit("_", 1)[0] for n in names}):
             idx = [i for i, n in enumerate(names) if n.rsplit("_", 1)[0] == site]
-            a = xa["sfc"][idx].astype(np.float64)
-            b = xb["sfc"][idx].astype(np.float64)
+            a = _maps(xa, idx, max_age_h)
+            b = _maps(xb, idx, max_age_h)
             lon0, lat0 = SITES[site]
             d = _haversine_m(lon0, lat0, lon2, lat2)
             east = np.radians(lon2 - lon0) * EARTH_RADIUS_M * np.cos(np.radians(lat0))
@@ -311,6 +321,8 @@ def main() -> int:
     ap.add_argument("kind", choices=["recip", "realmet"])
     ap.add_argument("dirs", nargs="+", type=Path)
     ap.add_argument("--json", type=Path, default=None)
+    ap.add_argument("--max-age-h", type=float, default=None,
+                    help="realmet: only the ages below this (per-age maps)")  # fmt: skip
     a = ap.parse_args()
     if a.kind == "recip":
         table = recip(a.dirs[0])
@@ -319,7 +331,7 @@ def main() -> int:
         print_predict(pred)
         table = {"pairs": table, "predicted_from_mirror": pred}
     else:
-        table = realmet(a.dirs[-1])
+        table = realmet(a.dirs[-1], a.max_age_h)
         print_realmet(table)
     if a.json is not None:
         a.json.write_text(json.dumps(table, indent=1, default=float) + "\n")
