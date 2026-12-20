@@ -18,6 +18,9 @@ Variants:
 - ``noconv``: production with ``convection.scheme: none``;
 - ``convfix``: production with ``convection.emanuel.mass_consistent_layers: true``
   (task CONVFIX);
+- ``diag240``: ``convfix`` with the per-column cloud diagnosis (fires, m_b, cloud base and
+  top) taken from the matching 240-level window (task CONVDAYS's diagnosis swap,
+  ``reference_diagnosis_column_state``; test-only wrapper, no configuration key);
 - ``cellconv``: placement only (task A5A-GRID's private switch, removed by task
   CONVFIX; its records stay, and the run needs main at 0d98143).
 
@@ -33,8 +36,8 @@ The met windows come from A5's cache (read only); a window not there is read fro
 the store and saved under ``--own-cache`` (never into A5's directory). The variant,
 the case, the reference windows used and the store are added to the record.
 
-A sweep runs each job as ``flock <lock> timeout -k 30 1500 run_grid.py ...`` (one run
-per hold, under 25 minutes), skips a job whose record exists, and appends every
+A sweep runs each job or ``+`` group as ``flock <lock> timeout -k 30 1500 run_grid.py ...``
+(one hold per job or group, under 25 minutes), skips a job whose record exists, and appends every
 hold's start and end to ``LOG_DIR/holds.log`` (formerly ``sweep.sh``).
 """
 
@@ -61,6 +64,8 @@ import run_realmet  # noqa: E402
 A5_CACHE = Path("/scratch/u6za/chxmr.u6za/glide-A5-metcache")
 OWN_CACHE = Path("/scratch/u6za/chxmr.u6za/glide-A5A-GRID-cache")
 JAN_STORE = "data/era5-arco/EUROPE_20240101-20240131_ERA5-ARCO.zarr"
+# Task CONVFIX's met cache (19 January), read only, for the diag240 reference windows.
+CONVFIX_CACHES = [Path("/scratch/u6za/chxmr.u6za/CONVFIX/metcache")]
 
 
 # Free-troposphere variants (task A5A-GRID; formerly ft_variants.py), installed through the
@@ -131,6 +136,67 @@ def constant_override(k_m2_s: float = 0.1, t_l_s: float = 100.0):
     return override
 
 
+def reference_diagnosis_column_state(cache_dirs: list[Path], levels: int, stats: dict):
+    """A wrapper of ``EmanuelReducedConvection.column_state`` (task CONVDAYS, variant
+    ``diag240``): the run's own diagnosis, with the per-column cloud diagnosis replaced
+    by the one on the matching ``levels``-level cached window (the same scheme
+    configuration, the same ``t_alpha``). ``fires``, ``m_b``, ``cape``, the buoyancy
+    excess and the cloud depth are taken as they are; the cloud-base (LCL) and
+    neutral-buoyancy (LNB) levels are mapped to the run's nearest level by height in
+    each column. Where the mapping puts the LNB at or below the LCL, the LNB is moved
+    one level above it (counted in ``stats``). The run's own profiles, layer pressures,
+    detrainment and placement are unchanged, so this separates the diagnosed values
+    from their representation on the run's levels. Test-only: no configuration key."""
+
+    from lpdm.convection.emanuel import EmanuelReducedConvection
+
+    original = EmanuelReducedConvection.column_state
+    held: dict = {}  # the last reference window by start time
+
+    def column_state(self, met_window, *, t_alpha, device, dtype):
+        own = original(self, met_window, t_alpha=t_alpha, device=device, dtype=dtype)
+        t0 = met_window.metadata.time_start
+        if t0 not in held:
+            path = find_window(cache_dirs, levels, t0)
+            ref_window = torch.load(path, weights_only=False)
+            if (not np.allclose(ref_window.metadata.lon, met_window.metadata.lon)
+                    or not np.allclose(ref_window.metadata.lat, met_window.metadata.lat)
+                    or ref_window.metadata.time_end != met_window.metadata.time_end):  # fmt: skip
+                raise RuntimeError(f"reference window {path} does not match the run's window")
+            held.clear()
+            held[t0] = ref_window
+            stats["windows"].append(path.name)
+        ref = original(self, held[t0], t_alpha=t_alpha, device=device, dtype=dtype)
+        h_ref = ref.height_m.to(own.height_m.dtype)
+        n_ref, n_own = h_ref.shape[1], own.height_m.shape[1]
+
+        def to_own(i_ref: torch.Tensor) -> torch.Tensor:
+            h = h_ref.gather(1, i_ref.clamp(0, n_ref - 1).unsqueeze(1))  # [C, 1]
+            i = (own.height_m - h).abs().argmin(dim=1)
+            return torch.where(i_ref >= 0, i, i_ref)
+
+        i_lcl, i_lnb = to_own(ref.i_lcl), to_own(ref.i_lnb)
+        bump = ref.fires & (i_lnb <= i_lcl)
+        i_lnb = torch.where(bump, (i_lcl + 1).clamp(max=n_own - 1), i_lnb)
+        fires = ref.fires & (i_lnb > i_lcl)
+        stats["calls"] += 1
+        stats["fires_ref"] += int(ref.fires.sum())
+        stats["fires_own"] += int(own.fires.sum())
+        stats["lnb_bumped"] += int(bump.sum())
+        stats["dropped"] += int((ref.fires & ~fires).sum())
+        return own._replace(
+            i_lcl=i_lcl,
+            i_lnb=i_lnb,
+            cape=ref.cape.to(own.cape.dtype),
+            dtv_lcl_plus_1=ref.dtv_lcl_plus_1.to(own.dtv_lcl_plus_1.dtype),
+            cloud_depth_m=ref.cloud_depth_m.to(own.cloud_depth_m.dtype),
+            fires=fires,
+            m_b=torch.where(fires, ref.m_b, torch.zeros_like(ref.m_b)).to(own.m_b.dtype),
+        )
+
+    return column_state
+
+
 def install_two_level_cache(a5: Path, own: Path) -> dict:
     """``run_realmet.install_met_cache`` with A5's directory read only: the same key,
     looked up in A5's cache first, then in ours; misses are written to ours."""
@@ -176,7 +242,7 @@ CASES = {
     for d in range(3, 32)
 }  # fmt: skip
 TAGS = {"closure": "", "ref40": "ftref40", "const": "ftconst", "noconv": "noconv",
-        "cellconv": "cellconv", "convfix": "convfix"}  # fmt: skip
+        "cellconv": "cellconv", "convfix": "convfix", "diag240": "convfix_diag240"}  # fmt: skip
 
 
 LOCK = "/home/u6za/chxmr.u6za/code/glide/outputs/agents/gpu.lock"
@@ -316,7 +382,16 @@ def main(argv: list[str] | None = None) -> int:
             "convection.emanuel.mass_consistent_layers (variant convfix); run it from "
             "main at 0d98143"
         )
-    if args.variant == "convfix":  # task CONVFIX: convection.emanuel.mass_consistent_layers on
+    diag: dict = {}
+    if args.variant == "diag240":  # task CONVDAYS: the option on, the 240-level cloud diagnosis
+        from lpdm.convection.emanuel import EmanuelReducedConvection
+
+        diag = {"windows": [], "calls": 0, "fires_ref": 0, "fires_own": 0, "lnb_bumped": 0,
+                "dropped": 0}  # fmt: skip
+        EmanuelReducedConvection.column_state = reference_diagnosis_column_state(
+            [A5_CACHE, args.own_cache, *CONVFIX_CACHES], 240, diag
+        )
+    if args.variant in ("convfix", "diag240"):  # convection.emanuel.mass_consistent_layers on
         prev_fix = run_realmet.build_config
 
         def build_config_convfix(a, out):
@@ -373,6 +448,8 @@ def main(argv: list[str] | None = None) -> int:
                            "levels_file": str(args.levels_file) if args.levels_file else None,
                            "convection": seen.get("convection"),
                            "vertical_levels": seen.get("vertical_levels")}  # fmt: skip
+        if diag:
+            rec["a5a_grid"]["diagnosis_swap"] = dict(diag, windows=sorted(set(diag["windows"])))
         common.write_record(rec_path, rec)
         print(
             f"{rec_path.name}: variant {args.variant}, cache {stats}, "

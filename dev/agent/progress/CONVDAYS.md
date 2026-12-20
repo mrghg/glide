@@ -178,3 +178,17 @@ about −0.86% and −0.18%. *Against* "the night-time sign changes by day": R(5
 difference beyond 2 combined SE. The sign change is called established only if the
 inverse-variance mean of the two seeds is below 0 by more than 3 SE; otherwise the
 night-time production entry is a best estimate.
+
+**Diagnosis swap (reviewer's proposal, first in the queue), prediction before running.**
+`run_grid.py --variant diag240`: the option on at 40 levels, with fires, m_b, CAPE and cloud
+depth from the matching 240-level window, LCL and LNB mapped to the nearest 40-level index
+by height (LNB moved one level above the LCL where they coincide: 24–39% of firing columns
+in two test windows). Profiles, layer masses, detrainment and placement stay on 40 levels.
+17 and 19 Jan, seed 42, paired with the existing 240-level option-on runs: R_swap.
+- *If the remainder comes from the diagnosed values*, R_swap falls to within noise of the
+  convection-off error on both days: |R_swap − R_off| < 3 SE (R_off at Mace Head −0.02% and
+  +0.18%), i.e. Mace Head about 0 rather than −1.23% and +0.70%.
+- *Refuted* if R_swap stays within 2 SE of R_on on both days at Mace Head (the values are
+  not the cause, and what is left is the representation on 40 levels: quantised LCL/LNB,
+  index-linear detrainment). Between: the values carry part, stated as the fraction
+  (R_on − R_swap)/(R_on − R_off) per receptor-time.
