@@ -2,6 +2,8 @@
 
 - status: REVIEW FIXES + 185 m runs (draft PR #110); first report 2026-12-19 ~23:45 UTC
 - **review round: started 2026-12-20 00:02 UTC, report due 02:32 UTC** (lock wait bounded to 01:32)
+- lock not obtained 00:04-01:55 (queue4); coordinator extension at 02:45: one waiter until 03:32
+  (queue5), report by 04:15 UTC
 - model: claude-opus-5-5   branch: agent/SECHECK (from origin/main 4f1cfc9)
 - started: 2026-12-19 19:43 UTC   **final report due: 2026-12-20 00:43 UTC**
 - scope: a study; no change under `src/`. Limits: 8 CPU threads, 20 GB host, 3 GPU-hours.
