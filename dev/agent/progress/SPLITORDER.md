@@ -54,46 +54,11 @@ stable night; 16 members paired; arrangement minus today).
   1164 passed, 32 skipped, 16 deselected.
 - [x] CPU golden at 5332eb1: bit-identical (`golden/smoke_cpu_2.out`)
 
-## Results against the expectations (filled as they come)
+## Results against the expectations (phase 1)
 
-- fwd TF equals the review's `cf_VA`: bit for bit at seed 1 (4 threads); at seeds 4 and 7
-  (run with 2 threads) equal to 1e-11 relative, not bitwise (thread count, argued).
-- Mirrors and SYM/SYM flat against each other (≤ 0.1% paired), AV/AV the review's pattern,
-  TF/TF reversed at the same size, the sums unchanged, the stable low-row far deficit
-  left in the mirror (−3.2 ± 1.5%), the AV/AV pattern halved at 30 s: all as expected.
-- TF/TF agreement is NOT ≈ AV/AV's (expectation wrong): 0.926 ± 0.012 against 0.872 ±
-  0.025 (convective), 0.916 against 0.898 (stable).
-- Real met jan17 at 30 s (12 h): all changes small; TAC night total +0.42 ± 0.11% (TF),
-  +0.18 ± 0.08% (SYM); first moments within 0.11 km.
-
-- Real met jan25n (night, 60 s, 16 members, 24 h; measured 01:45): MHD 10 m TF−AV first
-  moment +2.44 ± 0.15 km (+0.35%), share < 100 km −1.33 ± 0.04% rel, total −0.07 ± 0.03%;
-  SYM−AV about half (+1.07 km). Prediction (MHD ≈ 0, near/far ≤ 0.1 pp) FAILED. TACn 185 m
-  TF−AV first moment −0.41 ± 0.14 km (predicted 100–350 m toward the receptor: agrees),
-  total −0.42 ± 0.09% (predicted |Δ| < 0.2%: FAILED).
-- Expectation for hold 4 (jan25n at 30 s, 12 h; written 01:50 before it ran): if the MHD
-  shift is a first-order splitting term, TF−AV first moment over ages < 12 h halves from
-  +1.59 ± 0.09 km (60 s) to about +0.8 km; SYM−AV from +0.63 to about +0.3 km. Counts
-  against: a 30 s value above 3/4 of the 60 s one, beyond 3 s.e.
-
-- DEFECT OF THE OPTION FOUND (measured 01:50, `diag/below_ground.py`, `.json`): under
-  `turbulence_first`, and the second half leg of `symmetric`, the advection comes after the
-  turbulence step's ground reflection, so the resolved w can leave a node below the ground,
-  where the gridder drops it from the footprint (layers [0, 40) m ...). Reciprocity column
-  with w added, 20 steps of 60 s from 0–40 m: below ground at the nodes 0 (AV) / 1.1% (TF)
-  / 0.6% (SYM) at w = 0.01 m/s, 0 / 4.2% / 2.1% at 0.03 m/s (stable); 0 / 0.4% / 0.2% and
-  0 / 1.4% / 0.7% (convective). None at w ≤ 0 and none in the reciprocity runs (w = 0). So
-  the real-met TF and SYM differences mix the order's effect with this loss. STOP RULE (my
-  pre-stated real-met expectations failed): physics not changed; the fix (reflect at the
-  ground after the last leg, as the turbulence step does) is left for the human.
-  Hold 4 cancelled before it ran, so its expectation was not tested.
-- My mistake: before the first commit I ran only tests/test_reciprocity.py and
-  tests/test_hanna.py, not tests/test_main_config.py, so the forwarding test failure was
-  found only by the full suite.
-
-- Second defect (fresh-context review, 03:05): static `_half_leg_alphas` gives no
-  shift when the midpoint weight is exactly 0/1 (midpoint on a met timestamp,
-  7200/dt odd), so it disagrees with the runtime path. It does not touch dt = 60 or 30 s. Not fixed (stop rule).
+Written out in docs/validation/step-splitting.md §4–5 (the phase-1 notes are in this
+file's history at commit 285712f); the pre-fix real-met numbers there are labelled as
+affected by defect 1.
 
 ## Incidents
 
