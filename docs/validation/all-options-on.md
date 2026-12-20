@@ -28,39 +28,85 @@ combine runs with different seeds.
 ## Summary
 
 - **The four options run together without trouble** (measured). With the four as
-  defaults, 30 tests fail of 1,168. Every failure is a test that asserts today's default,
+  defaults, 30 tests fail of 1,168. Every failure is caused by one option alone (the
+  review of PR #113 reran them per option). Each is a test that asserts today's default,
   a reference built on the old behaviour, a test helper, or one of two small adoption
-  items (below); none is a fault in the model. The slow tier passes as on `main`
-  (`[straddling_stencil]` fails as it does on `main`, for lack of power). The compiled
-  CUDA core is one graph (`compiles=2`, no graph break or recompile), and CPU and CUDA
-  agree within seed noise.
-- **They are additive** (measured, 17 January, three receptor-times). The all-on change
-  is the sum of the single changes to within 0.36% on every layer total, where the
-  changes themselves are 2–5% (0–40 m) and 6–14% (1–5 km). The one pre-registered
-  entry beyond 3 SE (TACn `conc`, −4.1 SE) splits into a physics part under 3 SE and a
-  difference between loosely paired release-time realisations. Among the exactly paired
-  interaction terms one entry is beyond 3 SE: half × conv at Mace Head. It reproduces
-  at a second seed (pooled −0.15% ± 0.03%), so it is a real interaction, of a tenth of a
-  per cent in a −3.9% change. The other candidate (half × meander at TACn) changes sign
-  at the second seed: noise.
-- **With all four on, the sub-step dependence is half alone's and the grid dependence is
-  conv alone's** (measured; one exception at 3.5 SE in the grid test, the stable night at
-  Tacolneston on 17 January, +0.56% ± 0.16%). At 32 sub-steps the footprint is within
-  0.3% of 128 sub-steps at every receptor on two stable nights and a convective day,
-  against +2.0% to +3.7% in production at Tacolneston at night.
-- **The total change** from today's defaults at 0–40 m is −2% to −6% over 48 hours (−3.0% to −4.6% at
-  Tacolneston at night, −2.1% to −5.8% in the day), and −0.3% to −4.2% over the 12-hour
-  cases. At 1–5 km it is +4% to +14%. Near the
-  receptor the changes are 1–5% per cell (measured; "How far default footprints move").
-- **Adopting them** needs four small code or fixture changes first: a conditional
-  meander default, the scope of a warning, `sp` in a fixture, and test helpers. Then one
-  pull request flipping all four with one fixture regeneration
+  items (below); none is a fault in the model. In the slow tier, 16 pass and
+  `[straddling_stencil]` fails, as on `main`, for lack of power. Only hx and pulse
+  exercise more than half there; the other gates run half alone by construction. The
+  compiled CUDA core is one graph (`compiles=2`, no graph break or recompile). CPU and CUDA
+  agree within seed noise at the power of three seeds per device.
+- **They are additive, with one small real interaction** (measured, 17 January, three
+  receptor-times). On every layer total, the all-on change is the sum of the single changes
+  to within 0.36%, where the changes themselves are 2–5% (0–40 m) and 6–14% (1–5 km). The
+  concentration-like number at TACn misses by 0.71%: the pre-registered test flagged it at
+  −4.1 SE. Its physics component did not reproduce at a second seed (the two seeds disagree
+  at 3.0 SE, at the receptor where task SECHECK puts member SEs 1.5–2 times too small), and
+  its rng component is argued to be noise and was not replicated. Half × conv at Mace Head
+  is real: −0.13% ± 0.04% and −0.21% ± 0.06% at two seeds, pooled −0.15% ± 0.03%, in a
+  −3.9% change.
+- **Sub-steps and grid with all four on** (measured). At 32 sub-steps the 0–40 m footprint
+  is within 0.3% of 128 at every receptor on two stable nights and a convective day, as
+  point estimates, against +2.0% to +3.7% in production at Tacolneston at night. This is
+  one seed (42) shared by the three cases, whose members correlate across nights at r 0.54–0.64.
+  The pre-stated sub-step interaction criterion *is met* at Mace Head in the day: all on
+  minus half alone is −0.44% ± 0.09% (−5.1 SE) at 32 sub-steps and −4.0 SE at 8.
+  Conv is the likely partner (argued, as at the same receptor over 48 hours); the sub-step
+  case has no arms that could tell. The grid dependence is conv alone's in five of six
+  receptor-days. The exception, Tacolneston on the 17 January night (+0.56% ± 0.15%,
+  3.8 SE), is about 2 SE after SECHECK's caveat for that receptor.
+- **The total change** from today's defaults at 0–40 m is −2% to −6% over 48 hours. At
+  1–5 km it is +4% to +14%. Conv supplies most of it: 57–147% of the 0–40 m fall in five of
+  six receptor-days, and 90–99% of the 1–5 km rise in all six. The 12-hour night falls of
+  −2.6% to −4.2% at Tacolneston are mostly half removing production's own sub-step error.
+  Against production at 128 sub-steps, all on is −0.7% to −0.9% there. Near the receptor
+  the changes are 1–5% per cell ("How far default footprints move").
+- **Adopting them** needs four small code or fixture changes first: a conditional meander
+  default, the scope of a warning, `sp` in a fixture, and test helpers. After that, one
+  pull request per regeneration
   ([decision 0043](../../dev/decisions/0043-adopting-the-four-proposed-options.md),
-  proposed). Nothing found argues for adopting some but not others. rng should go with
-  whichever flip happens first, because it changes nothing physical and only churns
-  fixtures.
-- **Missed expectation:** half moves the daytime 0–40 m footprints by +1.0% (MHD, TACd),
-  where I had expected within ±0.7%.
+  proposed). The per-option balance is below. *The interaction evidence does not argue for
+  splitting the four. The maturity of the evidence for conv does.* Adopting all four, and
+  adopting three while holding conv, are both defensible. The choice is the human's.
+- **Missed expectation:** half moves the daytime 0–40 m footprints by +1.0% on 17 January
+  (MHD, TACd, both seeds), where I had expected within ±0.7%. On 19 January the non-conv
+  remainder at TACd is −1.8%, so the daytime sign is not constant.
+
+### Per-option balance
+
+Shares are of the all-on 0–40 m change on the 48-hour grid cases (`tables/shares.md`,
+member-paired); "est." = established, M = measured, A = argued.
+
+| option | share of the 0–40 m change | established | not established |
+| --- | --- | --- | --- |
+| rng (0039) | none expected; on CUDA its totals are zero within 1.2 SE (M) | Removes a CPU-only coupling of release times and starting velocities; runs on the compiled path (M) | Nothing physical. Its cost is fixture churn. It does not stop the sharing of turbulence draws across cases that use one seed: cases must still differ in seed (SECHECK). |
+| meander (0040) | ≤ 0.2% on totals (M) | Removes the start-up bias in the synthetic reciprocity rows with half and rng on, at CPU size (axis +8–13% → within 2%; flank −22 to −48% → within 3%) (M) | GPU-size harness rerun; the stable_low and `near` downwind differences at about 2 SE; golden fixtures; needs a code change (§1.1 of 0043). |
+| half (0042) | 64% at TACn on the 17 January night; −26% and −49% (opposite sign) at the daytime receptors (M) | Removes a first-order well-mixed error (HALFKICK). Sub-step convergence at night goes from +2.5–3.7% to under 0.3% at 32 sub-steps (M, one seed) | The daytime sign: +1.0% on 17 January, a −1.8% non-conv remainder at TACd on 19 January. Single-seed sub-step evidence. `[convective_above_h]` (seed noise) and `[straddling_stencil]` (no power) carry over. |
+| conv (0041) | 35% (TACn, 17 Jan night); 57–147% in the other five receptor-days; 90–99% of the 1–5 km rise (M) | The placement and bottom-layer mass defects are real. The operator's exact well-mixed test passes, with an independent 137-level reference (0041, the review of PR #107) | Whether its footprints are closer to the truth: no evidence anywhere tonight (no tracer or observation comparison is possible here). Its 40-against-240-level remainder is unexplained, changes sign with the day, and builds up at ages over 12 h (CONVDAYS review); the 240-level production run is not a converged reference either. Its cloud diagnosis still uses the production pressure (0041 measured 11–15% on M_b if switched). The `sp` dependence. |
+
+So, argued: rng, meander and half are small or well understood on totals. Without conv,
+half+meander moves the 17 January 0–40 m totals by −2.96%, +1.07% and +0.99%, and 1–5 km by
+under 1%. Conv is the largest change and the one whose footprint-level correctness is
+least established. In its favour, its operator-level correctness is the best established
+of the four, and holding it keeps a demonstrated well-mixedness defect in the frozen
+baseline. Adopting it later would also cost one more fixture regeneration and one more
+change to every downstream footprint.
+
+### What all-on does not fix
+
+1. **The step-order asymmetry** between advection and turbulence: the main cause of the
+   remaining surface reciprocity cell failures (the review of PR #109). It is now behind
+   draft PR #114 (proposed decision 0044, an option off by default). If that option is
+   adopted after the four, it is a second default flip and a second fixture regeneration,
+   so the order of the decisions matters.
+2. **Conv's grid remainder** and the cloud diagnosis on grid levels (production pressure,
+   grid-level cloud base and top; 0041's open points).
+3. **Cross-case correlation from shared seeds** (SECHECK): rng does not stop it.
+4. **The gates' power and seed noise.** `[straddling_stencil]` has no power;
+   `[convective_above_h]` fails on `main` at its seed through seed noise; the gates run at
+   one seed.
+5. **The cold compile time** of the default graph, against 16.7 min with all four on: not
+   measured.
 
 ## Where the options could interact (read from the code before any run; argued)
 
@@ -205,28 +251,35 @@ seeds (the slow tests' counts with only the seed changed, no planted faults,
 upwind), −1.82% (hx downwind) and −0.60% (pulse); each seed is within its noise of
 those means.
 
-Every steady and moving-h value is identical to half alone at the same seed. In hx and
-pulse, rng and the meander start do run, so the backward runs differ from half alone
-(the forward runs, which use neither, are identical: the same forward values to every
-digit). The differences, +0.98% (hx upwind), −1.2% (hx downwind) and +0.2% (pulse) in
-the backward/forward ratio, are 1.4, 0.9 and 0.3 of their combined SE. These
-harnesses build their particles and scheme without the config's release streams, the
-meander or convection, so with all four on they run half alone, and A6TABLE's three-seed
-half-alone tables (`outputs/agents/A6TABLE/`, PR #109) are also the all-on tables. For
-the same reason the near-ground well-mixed gates (`test_near_surface_well_mixed.py`, in
-the default suite) and the boundary-layer-top gate are half alone (counts: only half's
-sub-step loops ran), so HALFKICK's values stand for them. `[convective_above_h]` passes at
-seed 0 with 0.906, as with half alone. The surface reciprocity cases that fail on cells at
-some seeds with half (A6TABLE's tables, for example the moving-h steady control at seed
-0) have a known cause that none of the four options touches: each outer step advects at
-the height before the turbulence step in both directions, so the backward run is not the
-time reverse of the forward one (the review of PR #109,
-`outputs/agents/A6TABLE/review/REVIEW.md`; reversing the forward order raises agreement
-from 0.886 to 0.935). At seed 0 with all four on, no surface case failed. Where such
-failures appear with all on they are that asymmetry, the same as with half alone, not
-an interaction of the options. It fails on `main` at that seed (0.894) by seed
-noise (HALFKICK's reviewer: seeds 0–5 fail once each way); all four on do not change
-that.
+**Reading.** The steady and moving-h harnesses build their particles and scheme directly,
+without the config's release streams, the meander or convection. With all four on they
+therefore run half alone, and the counts confirm it (only half's sub-step loops ran). Their
+values are identical to half alone at the same seed by construction (derived): that
+identity tests the plugin, not the other three options. For the same reason A6TABLE's
+three-seed half-alone tables (`outputs/agents/A6TABLE/`, PR #109) are also the all-on
+tables for these cases, and HALFKICK's values stand for the near-ground well-mixed gates
+(`test_near_surface_well_mixed.py`, in the default suite) and the boundary-layer-top gate.
+
+hx and pulse are the only slow tests in which rng and the meander start also run (their
+backward runs go through `lpdm.main._run`). Their forward runs use neither, so the forward
+values are identical to half alone's to every digit, and the backward runs differ. The
+differences from half alone in the backward/forward ratio are +0.98% (hx upwind), −1.2% (hx
+downwind) and +0.2% (pulse). Taking the two SEs in quadrature they are 1.4, 0.9 and 0.3 SE,
+but that double-counts the noise of the shared forward run, so these z values are lower
+bounds. The records keep only the ratio's total SE, so a paired value cannot be given.
+
+`[convective_above_h]` passes at seed 0 (agreement 0.906), as with half alone. On `main`
+the same test fails at seed 0 (0.894) through seed noise: HALFKICK's reviewer found that
+over seeds 0–5 it fails once in each direction. Turning on all four does not change that.
+
+Some surface reciprocity cases fail on cells at some seeds with half (A6TABLE's tables,
+for example the moving-h steady control at seed 0). They have a known cause that none of
+the four options touches. Each outer step advects at the height from before the turbulence
+step, in both directions, so the backward run is not the time reverse of the forward one
+(the review of PR #109, `outputs/agents/A6TABLE/review/REVIEW.md`; reversing the forward
+order raises agreement from 0.886 to 0.935; draft PR #114, proposed decision 0044). At
+seed 0 with all four on, no surface case failed. Where such failures appear with all on,
+they are that asymmetry, as with half alone, and not an interaction of the options.
 
 **Meander reciprocity** (measured; `meander_recip/`). The meander gate has no slow test:
 it is task MEANDER's harness, `scripts/validation/meander_start/run_synthetic.py`, which
@@ -310,7 +363,14 @@ CPU eager against CUDA compiled, smoke configuration, seeds 42, 1042 and 2042 on
 
 Cell-wise, the lowest layer differs between a CPU and a CUDA run by 0.0415 of its total
 (L1, 9 pairs), the same as between two seeds on one device (0.0416, 6 pairs). With all
-four on, CPU eager and CUDA compiled give the same footprints within seed noise.
+four on, CPU eager and CUDA compiled agree within seed noise *at the power of three seeds
+per device*. The SEs come from 2 degrees of freedom per device, so they are themselves
+uncertain by about ±50%, and the 95% band is about 2.8 SE. The test can detect only
+layer-sum differences above about 1%. The cell-wise L1 is dominated by noise, so a
+systematic device difference smaller than seed noise would not show in it. The s2042
+compiled log ends in 49 asyncio "Event loop is closed" tracebacks. They are emitted at
+interpreter shutdown, after `run_metadata.json` was written (23:42:04), and the outputs
+are complete.
 
 **Cost** (measured; `scripts/agent/benchmark.py`, HALFKICK's configuration, eager, phase
 timers synchronised, off, on, off, on in one hold; `bench/eager_{off,on}_{1,2}.md`):
@@ -322,10 +382,12 @@ timers synchronised, off, on, off, on in one hold; `bench/eager_{off,on}_{1,2}.m
 | off 2 | 338.0 s | 329.7 s | 301.1 s | 3.2 s |
 | on 2 | 353.9 s | 345.3 s | 315.0 s | 3.5 s |
 
-All on costs about 4% more (step phase +4.3%, wall +3.8%; derived from the means). Two
-runs of the same arm differ by 1.4% (off) and 2.2% (on), and HALFKICK's half-against-full
-pairs differed by −3.8% to +1.5% on this benchmark, so the cost is a few per cent, of the
-same order as run-to-run spread. The convection phases are unchanged within noise. A
+All on costs a few per cent more. The step phase is +4.3% on the means, with a crude SE
+of about 1.3% from 2 runs per arm (about 3 SE on 2 degrees of freedom; derived). The runs
+were interleaved off, on, off, on, and both arms slowed on the second run (by 4.3 s and
+6.7 s). A linear drift of that size accounts for about 2.5 s of the 12.7 s difference.
+HALFKICK's half-against-full pairs differed by −3.8% to +1.5% on this benchmark. So the
+cost is "a few per cent, comparable to run-to-run drift", not a measured 4%. The convection phases are unchanged within noise. A
 compiled benchmark was not run: the cold compile does not fit beside it in one hold.
 
 ## Real meteorology: are the changes additive?
@@ -386,6 +448,7 @@ each comparison the error of the pairing it actually has.
 
 - *Additive to a few tenths of a per cent.* On every layer total at every receptor, the
   all-on change is the sum of the four single changes to within 0.36% (measured). The
+  concentration-like number at TACn is the exception, at 0.71% (next point). The
   changes themselves are 2–5% at 0–40 m and 6–14% at 1–5 km. Per cell, no interaction is
   beyond noise anywhere in the boxes: the rms of I beyond noise is negative (that is,
   inside the noise) or under 1.2%, and one cell in 10 is beyond 3 SE at TACd
@@ -396,9 +459,10 @@ each comparison the error of the pairing it actually has.
   −0.18% ± 0.13%) minus rng alone against off (+0.22% ± 0.11%). That is −0.40% ± 0.17%,
   a difference between two loosely paired realisations of the release times. rng changes
   no expected value on CUDA (decision 0039, where its only effect is a CPU-only coupling
-  and this case ran on CUDA), so that part is noise, and the physics part is under 3 SE.
-  The candidate is half × meander at the night receptor (−0.34% ± 0.14%, against a
-  product of the single changes of about −0.01%).
+  and this case ran on CUDA), so that part is argued to be noise; it was not replicated
+  (there are no rng or all-on arms at the second seed). The physics part is under 3 SE.
+  The candidate in it is half × meander at the night receptor (−0.34% ± 0.14%, against a
+  product of the single changes of about −0.01%), tested at a second seed below.
 - *One clean entry beyond 3 SE: half × conv at MHD, 0–40 m, −0.13% ± 0.04%* (the same
   in `conc`, which at MHD equals 0–40 m). It is one of about 70 entries, and the product
   of the single changes (−4.79% × +1.02%) is −0.05%, so a real second-order term of this
@@ -415,10 +479,19 @@ each comparison the error of the pairing it actually has.
   | MHD | British Isles | half × conv | −0.11% ± 0.05% | −0.26% ± 0.07% | **−0.16% ± 0.04% (4.1 SE)** |
   | TACd | 0–40 m | half × conv | −0.08% ± 0.09% | +0.09% ± 0.06% | +0.05% ± 0.05% |
 
-  The TACn half × meander signal was noise: it changes sign at the second seed. The
+  The TACn half × meander signal is not established. The two seeds are mutually
+  inconsistent at 3.0 SE (−0.34% ± 0.14% against +0.24% ± 0.13%), so at least one is a
+  large fluctuation or the SEs are too small. TACn is Tacolneston 185 m at night, where
+  SECHECK puts member SEs 1.5–2 times too small. With a factor of 2, the pre-registered
+  −4.1 SE becomes about −2 SE and its physics part −1.2 SE. The pooled value, −0.02% ±
+  0.10% (± 0.2% with the factor of 2), bounds any half × meander interaction there to a few
+  tenths of a per cent. Over all 35 pooled entries with SEs, the two seeds agree with
+  χ² = 48.9 on 35 degrees of freedom (P ≈ 0.06, treating the entries as independent; the
+  review of PR #113), a hint that the member SEs are about 1.2 times too small overall. The
   half × conv term at Mace Head is real (measured): it has the same sign and size at
   both seeds. It is −0.15%, about three times the product of the two single changes,
-  in a total change of −3.9%. Of the 36 pooled entries, none beyond 2.1 SE except Mace Head's half × conv (0–40 m, its equal `conc`, and the British Isles sum). The
+  in a total change of −3.9%. Each seed alone is beyond 3 SE, the receptor is not the one of
+  SECHECK's caveat, and even with the 1.2 inflation the pooled value is about 4 SE. Of the 36 pooled entries, none beyond 2.1 SE except Mace Head's half × conv (0–40 m, its equal `conc`, and the British Isles sum). The
   single changes reproduce at the second seed (half −3.14%, +1.05% and +0.90% at TACn,
   MHD and TACd, against −2.90%, +1.02% and +1.03%). A plausible mechanism (argued): in
   the daytime convective column at Mace Head, half reshapes the near-ground profile
@@ -435,82 +508,119 @@ been expected, because half moves the daytime receptors by +1.0% rather than abo
 **Sub-steps** (measured; task A5A-SUB's night case through `substep/runner.py`: 12 h
 backward from 06 UTC (nights) or 12 UTC (day), receptors Tacolneston 185 m and 10 m and
 Mace Head 10 m, 40 levels, 16 members × 20,000, seed 42, CUDA eager; 0–40 m at n
-sub-steps against 128, member-paired; `tables/substep.md`). Half alone is HALFKICK's
+sub-steps against 128, member-paired; `tables/substep.md`). "All on − half alone" is
+paired: one joint jackknife over the members of the four runs. They share seed 42, and
+the per-member ratios of all on and half alone correlate at r 0.25–0.90. An earlier version
+of this page added the two SEs in quadrature, as if the runs were independent, and so
+overstated that column's errors by up to a factor of 2.6. Half alone is HALFKICK's
 records (`HALFKICK/item4`); production (all off) is A5A-SUB's (config hashes reproduced).
 
 *17 January, 06 UTC (stable night):*
 
 | receptor | n | all on | half alone | all on − half alone | production (all off) |
 | --- | --- | --- | --- | --- | --- |
-| TAC 185 m | 8 | +0.69% ± 0.31% | +0.97% ± 0.24% | −0.27% ± 0.39% | |
-| | 16 | +0.08% ± 0.28% | +0.73% ± 0.27% | −0.65% ± 0.39% | |
-| | 32 | +0.14% ± 0.23% | +0.42% ± 0.18% | −0.29% ± 0.29% | +3.74% ± 0.25% |
-| TAC 10 m | 8 | +0.35% ± 0.12% | +0.35% ± 0.11% | +0.00% ± 0.16% | |
-| | 16 | +0.04% ± 0.11% | −0.01% ± 0.11% | +0.05% ± 0.15% | |
-| | 32 | +0.27% ± 0.09% | +0.13% ± 0.09% | +0.14% ± 0.13% | +2.55% ± 0.10% |
-| MHD 10 m | 8 | +0.16% ± 0.15% | −0.00% ± 0.21% | +0.17% ± 0.26% | |
-| | 16 | +0.02% ± 0.14% | −0.15% ± 0.15% | +0.18% ± 0.20% | |
-| | 32 | −0.11% ± 0.18% | +0.04% ± 0.14% | −0.14% ± 0.23% | −0.04% ± 0.14% |
+| TAC 185 m | 8 | +0.69% ± 0.31% | +0.97% ± 0.24% | −0.27% ± 0.19% | |
+| | 16 | +0.08% ± 0.28% | +0.73% ± 0.27% | −0.65% ± 0.18% (−3.6) | |
+| | 32 | +0.14% ± 0.23% | +0.42% ± 0.18% | −0.29% ± 0.22% | +3.74% ± 0.25% |
+| TAC 10 m | 8 | +0.35% ± 0.12% | +0.35% ± 0.11% | +0.00% ± 0.07% | |
+| | 16 | +0.04% ± 0.11% | −0.01% ± 0.11% | +0.05% ± 0.05% | |
+| | 32 | +0.27% ± 0.09% | +0.13% ± 0.09% | +0.14% ± 0.06% (+2.2) | +2.55% ± 0.10% |
+| MHD 10 m | 8 | +0.16% ± 0.15% | −0.00% ± 0.21% | +0.17% ± 0.19% | |
+| | 16 | +0.02% ± 0.14% | −0.15% ± 0.15% | +0.18% ± 0.11% | |
+| | 32 | −0.11% ± 0.18% | +0.04% ± 0.14% | −0.14% ± 0.20% | −0.04% ± 0.14% |
 
 *19 January, 06 UTC (stable night):*
 
 | receptor | n | all on | half alone | all on − half alone | production (all off) |
 | --- | --- | --- | --- | --- | --- |
-| TAC 185 m | 8 | +0.14% ± 0.16% | +0.27% ± 0.16% | −0.13% ± 0.23% | |
-| | 16 | −0.09% ± 0.10% | +0.03% ± 0.13% | −0.12% ± 0.16% | |
-| | 32 | +0.28% ± 0.10% | +0.30% ± 0.10% | −0.01% ± 0.14% | +2.49% ± 0.12% |
-| TAC 10 m | 8 | +0.03% ± 0.13% | +0.02% ± 0.14% | +0.01% ± 0.19% | |
-| | 16 | −0.06% ± 0.11% | −0.14% ± 0.12% | +0.09% ± 0.16% | |
-| | 32 | +0.04% ± 0.10% | +0.02% ± 0.09% | +0.03% ± 0.13% | +1.95% ± 0.10% |
-| MHD 10 m | 8 | −0.10% ± 0.14% | +0.10% ± 0.20% | −0.20% ± 0.25% | |
-| | 16 | −0.02% ± 0.17% | +0.13% ± 0.19% | −0.15% ± 0.26% | |
-| | 32 | +0.04% ± 0.18% | +0.18% ± 0.17% | −0.14% ± 0.25% | −0.52% ± 0.14% |
+| TAC 185 m | 8 | +0.14% ± 0.16% | +0.27% ± 0.16% | −0.13% ± 0.09% | |
+| | 16 | −0.09% ± 0.10% | +0.03% ± 0.13% | −0.12% ± 0.07% | |
+| | 32 | +0.28% ± 0.10% | +0.30% ± 0.10% | −0.01% ± 0.08% | +2.49% ± 0.12% |
+| TAC 10 m | 8 | +0.03% ± 0.13% | +0.02% ± 0.14% | +0.01% ± 0.06% | |
+| | 16 | −0.06% ± 0.11% | −0.14% ± 0.12% | +0.09% ± 0.04% (+2.2) | |
+| | 32 | +0.04% ± 0.10% | +0.02% ± 0.09% | +0.03% ± 0.04% | +1.95% ± 0.10% |
+| MHD 10 m | 8 | −0.10% ± 0.14% | +0.10% ± 0.20% | −0.20% ± 0.13% | |
+| | 16 | −0.02% ± 0.17% | +0.13% ± 0.19% | −0.15% ± 0.12% | |
+| | 32 | +0.04% ± 0.18% | +0.18% ± 0.17% | −0.14% ± 0.13% | −0.52% ± 0.14% |
 
 *17 January, 12 UTC (convective day; the all-off record at 32 sub-steps is a new run,
 the day case having no production record):*
 
 | receptor | n | all on | half alone | all on − half alone |
 | --- | --- | --- | --- | --- |
-| TAC 185 m | 8 | +0.09% ± 0.15% | +0.04% ± 0.14% | +0.05% ± 0.21% |
-| | 16 | +0.06% ± 0.14% | +0.10% ± 0.12% | −0.04% ± 0.18% |
-| | 32 | +0.08% ± 0.10% | +0.04% ± 0.10% | +0.04% ± 0.15% |
-| TAC 10 m | 8 | −0.10% ± 0.12% | −0.10% ± 0.11% | −0.00% ± 0.17% |
-| | 16 | −0.11% ± 0.12% | −0.12% ± 0.12% | +0.01% ± 0.17% |
-| | 32 | −0.02% ± 0.12% | −0.04% ± 0.11% | +0.02% ± 0.16% |
-| MHD 10 m | 8 | −0.32% ± 0.18% | +0.23% ± 0.16% | −0.55% ± 0.24% |
-| | 16 | −0.17% ± 0.23% | +0.14% ± 0.23% | −0.30% ± 0.32% |
-| | 32 | −0.28% ± 0.12% | +0.15% ± 0.12% | −0.44% ± 0.17% |
+| TAC 185 m | 8 | +0.09% ± 0.15% | +0.04% ± 0.14% | +0.05% ± 0.09%
+| | 16 | +0.06% ± 0.14% | +0.10% ± 0.12% | −0.04% ± 0.07%
+| | 32 | +0.08% ± 0.10% | +0.04% ± 0.10% | +0.04% ± 0.08%
+| TAC 10 m | 8 | −0.10% ± 0.12% | −0.10% ± 0.11% | −0.00% ± 0.05%
+| | 16 | −0.11% ± 0.12% | −0.12% ± 0.12% | +0.01% ± 0.05%
+| | 32 | −0.02% ± 0.12% | −0.04% ± 0.11% | +0.02% ± 0.05%
+| MHD 10 m | 8 | −0.32% ± 0.18% | +0.23% ± 0.16% | **−0.55% ± 0.14% (−4.0)**
+| | 16 | −0.17% ± 0.23% | +0.14% ± 0.23% | −0.30% ± 0.14% (−2.2)
+| | 32 | −0.28% ± 0.12% | +0.15% ± 0.12% | **−0.44% ± 0.09% (−5.1)**
 
-**Reading** (measured). With all four on, 32 sub-steps are within 0.3% of 128 at every
-receptor of the three cases, as with half alone; production's +2.0% to +3.7% at
-Tacolneston at night is gone. All on minus half alone is under 3 SE in all 27 entries.
-The largest, Mace Head in the day, is −0.44% ± 0.17% (2.6 SE) at 32 sub-steps and
-−0.55% ± 0.24% (2.3 SE) at 8: same sign at all three counts, so possibly a small
-convection × sub-step term at the one receptor where the day case convects. It is
-not established, and at 0.3–0.5% it is below the sub-step error production carries.
+**Reading** (measured, with the caveats below).
+
+- *Convergence.* With all four on, 32 sub-steps are within 0.3% of 128 at every receptor
+  of the three cases, as point estimates; production's +2.0% to +3.7% at Tacolneston at
+  night is gone. Several entries are 2.3–3 SE from zero (+0.28% ± 0.10%, +0.27% ± 0.09%,
+  −0.28% ± 0.12%), so the 95% upper bounds reach about 0.5%.
+- *The pre-stated interaction criterion is met at Mace Head in the day.* All on minus half
+  alone is −0.44% ± 0.09% (−5.1 SE) at 32 sub-steps and −0.55% ± 0.14% (−4.0 SE) at 8
+  (−0.30% ± 0.14% at 16). Before running, I had set an interaction as all on − half alone
+  (n against 128) beyond 3 SE. So "the sub-step dependence with all four on is half
+  alone's" does not hold there. The runs cannot say which option is involved, because
+  there are no combination arms in the sub-step case. Conv is the candidate (argued). It
+  is the only option that acts at Mace Head in the day, and the 48-hour case has a
+  half × conv term at the same receptor (−0.15% ± 0.03%, above). Its size: 0.4–0.5% in the
+  sub-step dependence, against a total 0–40 m change of −0.66% in this case and production's
+  own 32-against-128 error of up to 3.7% at Tacolneston. 32 sub-steps are still within 0.3%
+  of 128 there (−0.28%).
+- *Elsewhere* all on minus half alone is under 3 SE, except Tacolneston 185 m on the
+  17 January night at 16 sub-steps (−0.65% ± 0.18%, −3.6 SE). That is the receptor where
+  task SECHECK finds member SEs 1.5–2 times too small, so it is about 2 SE after that
+  caveat. Its neighbours at 8 and 32 sub-steps are −1.2 and −1.3 SE.
+- *One seed.* All three cases use seed 42, so member k shares its random numbers across
+  cases. With all four on at 32 sub-steps, the member footprints correlate between the two
+  nights at r 0.64, 0.54 and 0.56 (TAC 185 m, TAC 10 m, MHD), and the per-member
+  32/128 ratios at 0.35, 0.09 and 0.24 (measured; the review of PR #113 found the same).
+  "Two nights and a day" is therefore less than three independent replications. Turning on
+  `rng_streams: independent` does not stop this sharing: it changes how release times are
+  drawn, but the turbulence draws still come from the run seed, so cases must use
+  different seeds to be independent.
 
 **Grid** (measured; the grid case above at 40 and 240 levels, 17 and 19 January; the
 240-level all-off and conv records and the 19 January 40-level ones are A5's and
 CONVFIX's, config hashes reproduced; `tables/grid.md`). 0–40 m at 40 levels against 240
-levels, then 1–5 km:
+levels, then 1–5 km. The last column is paired (joint jackknife over the four runs' members):
 
 | day | receptor | all on | conv alone | production (all off) | all on − conv alone (0–40 m) |
 | --- | --- | --- | --- | --- | --- |
-| 17 Jan | TACn | +0.17% ± 0.12%; −0.09% ± 0.15% | −0.39% ± 0.11%; +0.29% ± 0.13% | +0.23% ± 0.12%; −2.30% ± 0.14% | **+0.56% ± 0.16% (3.5 SE)** |
+| 17 Jan | TACn | +0.17% ± 0.12%; −0.09% ± 0.15% | −0.39% ± 0.11%; +0.29% ± 0.13% | +0.23% ± 0.12%; −2.30% ± 0.14% | **+0.56% ± 0.15% (3.8 SE)** |
 | | MHD | −1.17% ± 0.05%; +3.98% ± 0.09% | −1.23% ± 0.07%; +4.12% ± 0.10% | +1.04% ± 0.05%; −1.90% ± 0.10% | +0.06% ± 0.09% |
-| | TACd | −0.91% ± 0.05%; +3.39% ± 0.13% | −0.92% ± 0.04%; +3.52% ± 0.12% | +0.67% ± 0.05%; −0.62% ± 0.12% | +0.01% ± 0.07% |
+| | TACd | −0.91% ± 0.05%; +3.39% ± 0.13% | −0.92% ± 0.04%; +3.52% ± 0.12% | +0.67% ± 0.05%; −0.62% ± 0.12% | +0.01% ± 0.04% |
 | 19 Jan | TACn | −0.37% ± 0.04%; +1.40% ± 0.10% | −0.36% ± 0.04%; +1.27% ± 0.09% | +0.44% ± 0.04%; −1.14% ± 0.09% | −0.02% ± 0.06% |
-| | MHD | +0.24% ± 0.21%; −0.17% ± 0.06% | +0.70% ± 0.19%; −0.32% ± 0.08% | +4.39% ± 0.21%; −2.85% ± 0.07% | −0.45% ± 0.28% |
+| | MHD | +0.24% ± 0.21%; −0.17% ± 0.06% | +0.70% ± 0.19%; −0.32% ± 0.08% | +4.39% ± 0.21%; −2.85% ± 0.07% | −0.45% ± 0.23% (−2.0) |
 | | TACd | −0.74% ± 0.20%; +1.96% ± 0.12% | −0.53% ± 0.14%; +1.93% ± 0.22% | +0.79% ± 0.15%; −2.20% ± 0.20% | −0.21% ± 0.25% |
 
 With all four on, the grid sensitivity is conv alone's in five of six receptor-days.
 That is CONVFIX's result: production's 1–5 km differences (−0.6% to −2.9%) become −0.3% to
 +4.1%, and at most 1.2% is left at 0–40 m. The exception is the stable night at Tacolneston
-on 17 January: +0.17% against −0.39% (3.5 SE), back at production's +0.23%. There conv
-does not touch the particles near the receptor (its near-receptor cells are identical
-with conv on and off, above), so the candidate is half's own grid dependence on a stable
-night. Half alone at 240 levels was not run, so that is not established. On 19 January
-the same receptor agrees to 0.02%.
+on 17 January: +0.17% against −0.39% (paired, +0.56% ± 0.15%, 3.8 SE), back at production's
++0.23%. This is Tacolneston 185 m at night, where SECHECK puts member SEs 1.5–2 times too
+small, so it is about 1.9–2.5 SE after that caveat, and one entry of six: not a robust
+interaction. There conv does not touch the particles near the receptor (its near-receptor
+cells are identical with conv on and off, above), so the candidate is half's own grid
+dependence on a stable night. Half alone at 240 levels was not run, so that is not
+established. On 19 January the same receptor agrees to 0.02%.
+
+The 240-level production run is not a converged reference for conv (argued). It carries
+the same placement defect conv removes: the option still moves the 240-level 0–40 m
+footprint by −0.55% to −4.50% (measured in the review of PR #113 from these records). 0041
+records that the placement error does not vanish with refinement, and the review of task
+CONVDAYS (`outputs/agents/CONVDAYS/review/REVIEW.md`) finds the remaining 40-against-240
+difference unexplained and building up at ages over 12 hours. All on at 40 levels is
+further from production at 240 levels than production at 40 levels is, in 5 of 6
+receptor-days. That shows neither that conv is wrong nor that it is right.
 
 ## How far default footprints move
 
@@ -528,26 +638,58 @@ over the cells holding at least 1% of the box's largest:
 | 19 Jan, 48 h | TACn (night) | −2.98% ± 0.04% | −2.49% ± 0.05% | +5.57% ± 0.10% | — | — | — | — | — |
 | | MHD (day) | −5.83% ± 0.19% | −7.84% ± 0.14% | +4.27% ± 0.09% | — | — | — | — | — |
 | | TACd (day) | −4.13% ± 0.20% | −2.59% ± 0.05% | +8.17% ± 0.17% | — | — | — | — | — |
-| 17 Jan night, 12 h | TAC 185 m | −4.23% ± 0.15% | +0.47% ± 0.02% | — | — | — | — | — | — |
-| | TAC 10 m | −3.07% ± 0.05% | +0.86% ± 0.02% | — | — | — | — | — | — |
-| | MHD 10 m | −0.26% ± 0.15% | −0.24% ± 0.01% | — | — | — | — | — | — |
+| 17 Jan night, 12 h | TAC 185 m | −4.23% ± 0.15% | +0.47% ± 0.02% | (masked) | — | — | — | — | — |
+| | TAC 10 m | −3.07% ± 0.05% | +0.86% ± 0.02% | (masked) | — | — | — | — | — |
+| | MHD 10 m | −0.26% ± 0.15% | −0.24% ± 0.01% | (masked) | — | — | — | — | — |
 | 19 Jan night, 12 h | TAC 185 m | −2.85% ± 0.06% | +0.21% ± 0.01% | +6.32% ± 0.17% | — | — | — | — | — |
 | | TAC 10 m | −2.56% ± 0.03% | +0.33% ± 0.01% | +6.64% ± 0.15% | — | — | — | — | — |
 | | MHD 10 m | −0.65% ± 0.08% | −2.17% ± 0.03% | +3.51% ± 0.06% | — | — | — | — | — |
-| 17 Jan day, 12 h | TAC 185 m | −1.61% ± 0.07% | −0.53% ± 0.01% | ×4.0 (small base) | +0.11% ± 0.39% | −0.17% ± 0.19% | −1.61% ± 0.07% | −1.61% ± 0.07% | 0.8% (11 cells, 2 > 3 SE) |
-| | TAC 10 m | −1.26% ± 0.05% | −0.49% ± 0.01% | ×4.2 (small base) | +0.26% ± 0.11% | +0.19% ± 0.08% | −1.26% ± 0.05% | −1.26% ± 0.05% | 1.1% (11 cells, 2 > 3 SE) |
+| 17 Jan day, 12 h | TAC 185 m | −1.61% ± 0.07% | −0.53% ± 0.01% | (masked) | +0.11% ± 0.39% | −0.17% ± 0.19% | −1.61% ± 0.07% | −1.61% ± 0.07% | 0.8% (11 cells, 2 > 3 SE) |
+| | TAC 10 m | −1.26% ± 0.05% | −0.49% ± 0.01% | (masked) | +0.26% ± 0.11% | +0.19% ± 0.08% | −1.26% ± 0.05% | −1.26% ± 0.05% | 1.1% (11 cells, 2 > 3 SE) |
 | | MHD 10 m | −0.66% ± 0.10% | −0.52% ± 0.02% | +28.5% ± 0.8% | +0.42% ± 0.11% | −0.29% ± 0.13% | −0.66% ± 0.10% | −0.66% ± 0.10% | 1.4% (7 cells, 5 > 3 SE) |
+| 17 Jan night, 12 h, all on and production both at 128 sub-steps | TAC 185 m | −0.78% ± 0.13% | +0.08% ± 0.02% | (masked) | — | — | — | — | — |
+| | TAC 10 m | −0.87% ± 0.04% | +0.24% ± 0.01% | (masked) | — | — | — | — | — |
+| | MHD 10 m | −0.20% ± 0.11% | −0.23% ± 0.01% | (masked) | — | — | — | — | — |
+| 19 Jan night, 12 h, both at 128 sub-steps | TAC 185 m | −0.71% ± 0.06% | −0.03% ± 0.01% | +4.59% ± 0.13% | — | — | — | — | — |
+| | TAC 10 m | −0.71% ± 0.04% | +0.03% ± 0.01% | +4.57% ± 0.18% | — | — | — | — | — |
+| | MHD 10 m | −1.21% ± 0.09% | −2.03% ± 0.08% | +3.35% ± 0.14% | — | — | — | — | — |
 
-(The 19 January all-off record is CONVFIX's, which predates the near-receptor box and
-regional sums, so those columns are empty there. The 12-hour night case has almost no
-footprint in 1–5 km on 17 January; in the 17 January day case the Tacolneston 1–5 km
-footprint is 0.2% of the column in production and 0.9% with all four on, from conv. At TACn on 17 January the whole 48-hour 0–40 m footprint lies inside
-both regions.)
+(*Mask rule:* a layer whose all-off footprint is under 1% of the column's total (the three
+layers summed) has a near-zero denominator, and its relative change is shown as
+"(masked)". In the 17 January day case, for example, the Tacolneston 1–5 km footprint is
+0.2% of the column in production and 0.9% with all four on, from conv. The 19 January
+all-off record is CONVFIX's, which predates the near-receptor box and regional sums, so
+those columns are empty there. At TACn on 17 January the whole 48-hour 0–40 m footprint
+lies inside both regions.)
+
+**Who makes the change** (measured; `tables/shares.md`; ratios of member-paired changes):
+
+| receptor-day | all on, 0–40 m | conv alone / all on | half alone / all on | half+meander / all on | conv alone / all on, 1–5 km |
+| --- | --- | --- | --- | --- | --- |
+| 17 Jan TACn (night) | −4.57% | 0.35 ± 0.01 | 0.64 ± 0.02 | 0.65 ± 0.02 | 0.90 ± 0.01 |
+| 17 Jan MHD | −3.91% | 1.22 ± 0.03 | −0.26 ± 0.02 | −0.27 ± 0.02 | 0.99 ± 0.01 |
+| 17 Jan TACd | −2.10% | 1.47 ± 0.03 | −0.49 ± 0.04 | −0.47 ± 0.04 | 0.99 ± 0.02 |
+| 19 Jan TACn | −2.98% | 0.59 ± 0.01 | — | — | 0.93 ± 0.02 |
+| 19 Jan MHD | −5.83% | 1.04 ± 0.03 | — | — | 0.96 ± 0.02 |
+| 19 Jan TACd | −4.13% | 0.57 ± 0.03 | — | — | 0.94 ± 0.03 |
+
+(19 January has no half-alone arm. There, all on minus conv alone is 0.41, −0.04 and 0.43
+of the change.) So, for footprints, "adopt all four" is mostly "adopt conv". Conv supplies
+57–147% of the 0–40 m fall in five of six receptor-days, and 90–99% of the 1–5 km rise in
+all six. Only on the 17 January night at Tacolneston does half supply most of it.
+
+**The 12-hour night totals need that context.** At 32 sub-steps, the −4.23% and −3.07% at
+Tacolneston on 17 January (−2.85% and −2.56% on 19 January) are mostly half removing
+production's own +2.5% to +3.7% sub-step error. With both arms at 128 sub-steps, all on
+against production is −0.78% ± 0.13% and −0.87% ± 0.04% (17 January) and −0.71% and −0.71%
+(19 January). That is the change of physics; the rest is a change of discretisation
+error.
 
 **Size by regime** (measured, these cases): near the ground (0–40 m), the default
 footprint falls with all four on. Over 48 hours it falls by 2–6%: 3.0–4.6% at Tacolneston
 at night, 2.1–5.8% at the daytime receptors. Over the 12-hour cases it falls by 2.6–4.2%
-at Tacolneston at night and by 0.3–1.6% elsewhere. The 1–5 km footprint rises by 4–14%, mostly from conv, which moves
+at Tacolneston at night (0.7–0.9% with both arms at 128 sub-steps) and by 0.3–1.6%
+elsewhere. The 1–5 km footprint rises by 4–14%, 90–99% of it from conv, which moves
 convected air higher. Near the receptor the change is smaller and noisier: the receptor
 cell moves −3% ± 2% (night) and −1% to +0.6% (day), with per-cell changes of 2–5% rms
 beyond noise in the near-receptor box. The regional sums follow the 0–40 m totals,
@@ -559,13 +701,30 @@ sensitivities, before any change in the inferred fluxes.
 
 - January 2024 only (the development store), three receptor-times for the additivity
   test, two stable nights and one convective day for the sub-step test, two days for the
-  grid test, one seed per configuration on real meteorology (16 members). No other
-  month, season or site; no tracer experiment.
+  grid test. One seed (42) per configuration on real meteorology (16 members), except the
+  17 January replicate at 90001 of six arms (not rng and not all on). The sub-step cases
+  share that seed, so they are not independent replications. No other month, season or
+  site; no tracer experiment, so nothing here shows which option's footprints are closer
+  to the truth.
+- Member SEs at Tacolneston 185 m at night may be 1.5–2 times too small (SECHECK), and the
+  seed χ² of the replicate hints at about 1.2 overall. Entries near 3 SE should be read
+  with that in mind.
 - Real-meteorology arms that include rng pair only loosely with arms without it
   (different release times), so rng's own effect is tested only for a zero mean.
 - The meander reciprocity harness ran at a tenth of MEANDER's sizes on CPU.
 - CUDA was run eager for every real-meteorology record (as the earlier studies did) and
   compiled only for the smoke configuration; the compiled benchmark was not run.
+- The CUDA smoke golden comparison with every option at its default: GOLDEN-NOTCOVERED
+- Exit statuses: until the revision after the review of PR #113, my hold logs recorded the
+  status of `date`, not of the job (`"$(date) … $?"`), so every logged "exit 0" or "rc 0"
+  for a job was meaningless. I re-read every run I relied on from its own log or outputs.
+  Every real-meteorology run log ends in its result line and has no traceback. The three
+  compiled all-on smoke runs wrote complete outputs (the s2042 log's 49 tracebacks are
+  asyncio shutdown noise after the outputs were written). The CUDA-gated tests log
+  "2 passed", and the CPU golden comparison logs "PASS (bit-identical)". Two runs actually
+  failed or were stopped: the compiled all-off smoke at seed 42 (I stopped it) and so the
+  CUDA golden comparison of 22:44, a `FileNotFoundError`. No reported result depended on
+  either. The runner now records each job's own status.
 - No default, golden fixture, test, tolerance or shipped config was changed; the test
   suite ran with the defaults changed in the test process only (the plugin), which is
   close to, but not the same as, editing the defaults (a test helper that builds its own
@@ -590,6 +749,8 @@ Records are under `outputs/agents/ALLON/` of the main checkout (maps and caches 
   `grid:ARM:LEVELS:jan17|jan19` and `night:ARM:DAY:HOUR:N`; arms `off`, `on`, one option,
   or options joined by `+`.
 - Tables: `python scripts/validation/allon/analysis.py all outputs/agents/ALLON/real
-  outputs/agents/ALLON/tables`; `analysis.py tests COUNTS JUNIT`; `analysis.py
+  outputs/agents/ALLON/tables` (also writes `shares.md` and `member_correlation.json`;
+  `analysis.py replicate REAL 90001` writes the replicate table, `corr REAL` and
+  `shares REAL` print those alone); `analysis.py tests COUNTS JUNIT`; `analysis.py
   confighash RECORD` (reproduces a reused record's `config_hash` with the four keys and
   A7's key dropped).

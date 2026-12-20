@@ -26,7 +26,14 @@ Commands
 - ``total REAL_DIR``: all on against all off in every case run: layer totals, the
   receptor's cell, its 3 × 3 block, the 9 × 9 box (rms of per-cell changes beyond noise),
   regional sums.
-- ``all REAL_DIR OUT_DIR``: every table above, as markdown and JSON in OUT_DIR.
+- ``shares REAL_DIR``: each option's share of the all-on change on the 40-level grid cases.
+- ``corr REAL_DIR``: member correlations between arms (17 January grid case).
+- ``all REAL_DIR OUT_DIR``: every table above, as markdown and JSON in OUT_DIR, and
+  ``member_correlation.json``.
+
+Differences between two comparisons (all on − half alone, n against 128; all on − conv
+alone, 40 against 240 levels) are member-paired: one joint jackknife over the member index
+of all four runs (they share seed 42), not the two SEs in quadrature.
 
 Standard errors: jackknife over the 16 members (the release index; the same member index
 in every arm), the convention of tasks A5A-SUB, HALFKICK and CONVFIX, which the HALFKICK
@@ -134,9 +141,14 @@ def rel(a: np.ndarray, b: np.ndarray):
     return jackknife(lambda s: a[s].mean() / b[s].mean() - 1.0, a.size)
 
 
+MASK_FRAC = 0.01
+
+
 def pct(v, digits: int = 2) -> str:
     if v is None:
         return "—"
+    if isinstance(v, str):
+        return f"({v})"
     return f"{100 * v[0]:+.{digits}f}% ± {100 * v[1]:.{digits}f}%"
 
 
@@ -561,8 +573,13 @@ def cmd_substep(real: Path) -> dict:
                 e_on = rel(Pon["sites"][s]["0-40 m"], Ron["sites"][s]["0-40 m"]) if Pon else None
                 e_hk = (rel(Phk["sites"][s]["0-40 m"], Rhk["sites"][s]["0-40 m"])
                         if Phk and Rhk else None)  # fmt: skip
-                diff = ((e_on[0] - e_hk[0], math.hypot(e_on[1], e_hk[1]))
-                        if e_on and e_hk else None)  # fmt: skip
+                diff = None
+                if e_on and e_hk:  # paired: the arms share seed 42 and the member index
+                    xa, xb = Pon["sites"][s]["0-40 m"], Ron["sites"][s]["0-40 m"]
+                    ya, yb = Phk["sites"][s]["0-40 m"], Rhk["sites"][s]["0-40 m"]
+                    diff = jackknife(
+                        lambda sel, xa=xa, xb=xb, ya=ya, yb=yb: xa[sel].mean() / xb[sel].mean()
+                        - ya[sel].mean() / yb[sel].mean(), xa.size)  # fmt: skip
                 rows.setdefault(s, {})[n] = {"on": e_on, "half": e_hk, "on_minus_half": diff}
         # production 32 vs 128 where the records exist
         p32, p128 = night_path(real, "off", case, 32), night_path(real, "off", case, 128)
@@ -578,23 +595,104 @@ def cmd_substep(real: Path) -> dict:
 def cmd_grid(real: Path) -> dict:
     out = {}
     for case in ("jan17", "jan19"):
-        res = {}
+        res, loaded = {}, {}
         for arm in ("on", "conv", "off"):
             p40, p240 = grid_path(real, arm, "40", case), grid_path(real, arm, "240", case)
             if not (p40 and p240):
                 res[arm] = None
                 continue
             A, B = load(p40), load(p240)
+            loaded[arm] = (A, B)
             res[arm] = {s: {q: rel(A["sites"][s][q], B["sites"][s][q]) for q in QUANTS}
                         for s in A["sites"]}  # fmt: skip
             res[arm]["paths"] = [str(p40), str(p240)]
         if res.get("on") and res.get("conv"):
-            res["on_minus_conv"] = {
-                s: {q: (res["on"][s][q][0] - res["conv"][s][q][0],
-                        math.hypot(res["on"][s][q][1], res["conv"][s][q][1])) for q in QUANTS}
-                for s in res["on"] if s != "paths"
-            }  # fmt: skip
+            # paired: all four runs share seed 42 and the member index (joint jackknife)
+            (A1, B1), (A2, B2) = loaded["on"], loaded["conv"]
+            res["on_minus_conv"] = {}
+            for s in A1["sites"]:
+                row = {}
+                for q in QUANTS:
+                    xa, xb = A1["sites"][s][q], B1["sites"][s][q]
+                    ya, yb = A2["sites"][s][q], B2["sites"][s][q]
+                    row[q] = jackknife(
+                        lambda sel, xa=xa, xb=xb, ya=ya, yb=yb: xa[sel].mean() / xb[sel].mean()
+                        - ya[sel].mean() / yb[sel].mean(), xa.size)  # fmt: skip
+                res["on_minus_conv"][s] = row
         out[case] = res
+    return out
+
+
+def cmd_shares(real: Path) -> dict:
+    """Share of the all-on change (against off) supplied by conv alone, half alone and
+    half+meander, and the remainder all on − conv alone, on the 40-level grid cases. Ratios of
+    member-paired changes, joint jackknife."""
+
+    out = {}
+    for case in ("jan17", "jan19"):
+        arms = {a: grid_path(real, a, "40", case) for a in ("off", "on", "conv", "half",
+                                                           "half+meander")}  # fmt: skip
+        R = {a: load(p) for a, p in arms.items() if p is not None}
+        if "on" not in R or "off" not in R or "conv" not in R:
+            out[case] = {"missing": [a for a in arms if a not in R]}
+            continue
+        res = {}
+        for site in R["off"]["sites"]:
+            row = {}
+            for q in ("0-40 m", "1-5 km"):
+                x = {a: R[a]["sites"][site][q] for a in R}
+                on = x["on"]
+                row[q] = {"on": rel(on, x["off"])}
+                for a in ("conv", "half", "half+meander"):
+                    if a in x:
+                        row[q][f"{a}/on"] = jackknife(
+                            lambda sel, x=x, a=a: (x[a][sel].mean() / x["off"][sel].mean() - 1)
+                            / (x["on"][sel].mean() / x["off"][sel].mean() - 1), on.size)  # fmt: skip
+                row[q]["(on-conv)/on"] = jackknife(
+                    lambda sel, x=x: 1 - (x["conv"][sel].mean() / x["off"][sel].mean() - 1)
+                    / (x["on"][sel].mean() / x["off"][sel].mean() - 1), on.size)  # fmt: skip
+            res[site] = row
+        out[case] = res
+    return out
+
+
+def md_shares(t: dict) -> str:
+    lines = ["| case | receptor | quantity | all on vs off | conv alone / all on |"
+             " half alone / all on | half+meander / all on | (all on − conv alone) / all on |",
+             "|" + "---|" * 8]  # fmt: skip
+
+    def f(v):
+        return "—" if v is None else f"{v[0]:+.2f} ± {v[1]:.2f}"
+
+    for case, d in t.items():
+        if "missing" in d:
+            lines.append(f"| {case} | missing {d['missing']} |" + " |" * 6)
+            continue
+        for site, row in d.items():
+            for q, r in row.items():
+                lines.append(f"| {case} | {site} | {q} | {pct(r['on'])} | {f(r.get('conv/on'))} | "
+                             f"{f(r.get('half/on'))} | {f(r.get('half+meander/on'))} | "
+                             f"{f(r.get('(on-conv)/on'))} |")  # fmt: skip
+    return "\n".join(lines) + "\n"
+
+
+def cmd_corr(real: Path) -> dict:
+    """Member correlation (16 members) between arms of the 17 January 40-level grid case, for
+    0–40 m and 1–5 km: how well each comparison is paired (tables/member_correlation.json)."""
+
+    arms = ("off", "on", "rng", "half", "meander", "conv", "half+meander+conv")
+    L = {a: load(grid_path(real, a)) for a in arms}
+    pairs = [("half", "off"), ("meander", "off"), ("conv", "off"), ("half+meander+conv", "off"),
+             ("rng", "off"), ("on", "off"), ("on", "rng"), ("on", "half+meander+conv")]  # fmt: skip
+    out = {}
+    for site in L["off"]["sites"]:
+        out[site] = {}
+        for q in ("0-40 m", "1-5 km"):
+            out[site][q] = {
+                f"{a}~{b}": round(float(np.corrcoef(L[a]["sites"][site][q],
+                                                    L[b]["sites"][site][q])[0, 1]), 3)
+                for a, b in pairs
+            }  # fmt: skip
     return out
 
 
@@ -607,6 +705,10 @@ def cmd_total(real: Path) -> dict:
     for case in NIGHT_CASES:
         cases.append((f"{case} n32", night_path(real, "on", case, 32),
                       night_path(real, "off", case, 32)))  # fmt: skip
+    for case in NIGHT_CASES:  # against production at 128 sub-steps (its own sub-step error out)
+        p128 = night_path(real, "off", case, 128)
+        if p128:
+            cases.append((f"{case} n128", night_path(real, "on", case, 128), p128))
     out = {}
     for label, p_on, p_off in cases:
         if not (p_on and p_off):
@@ -617,6 +719,11 @@ def cmd_total(real: Path) -> dict:
         for s in A["sites"]:
             a, b = A["sites"][s], B["sites"][s]
             row = {q: rel(a[q], b[q]) for q in (*QUANTS, "total")}
+            # Mask rule: a layer whose all-off footprint is under MASK_FRAC of the column total
+            # has a near-zero denominator; its relative change is not reported.
+            for q in LAYERS:
+                if b[q].mean() < MASK_FRAC * b["total"].mean():
+                    row[q] = "masked"
             for q in ("cell", "block3", "british_isles", "nw_europe"):
                 if q in a and q in b:
                     row[q] = rel(a[q], b[q])
@@ -742,6 +849,10 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(cmd_confighash(rest), indent=1))
     elif cmd == "reuse":
         print(json.dumps(cmd_reuse(Path(rest[0]), Path(rest[1])), indent=1))
+    elif cmd == "corr":
+        print(json.dumps(cmd_corr(Path(rest[0])), indent=1))
+    elif cmd == "shares":
+        print(md_shares(cmd_shares(Path(rest[0]))))
     elif cmd == "replicate":
         print(md_replicate(cmd_replicate(Path(rest[0]), int(rest[1]))))
     elif cmd in ("additivity", "combos", "substep", "grid", "total"):
@@ -756,11 +867,14 @@ def main(argv: list[str] | None = None) -> int:
         for name, (f, m) in {"additivity": (cmd_additivity, md_additivity),
                              "combos": (cmd_combos, md_combos),
                              "substep": (cmd_substep, md_substep), "grid": (cmd_grid, md_grid),
-                             "total": (cmd_total, md_total)}.items():  # fmt: skip
+                             "total": (cmd_total, md_total),
+                             "shares": (cmd_shares, md_shares)}.items():  # fmt: skip
             t = f(real)
             (out / f"{name}.json").write_text(json.dumps(_jsonable(t), indent=1) + "\n")
             (out / f"{name}.md").write_text(m(t))
             print(f"wrote {out / name}.md", flush=True)
+        (out / "member_correlation.json").write_text(json.dumps(cmd_corr(real), indent=1) + "\n")
+        print(f"wrote {out / 'member_correlation.json'}", flush=True)
     else:
         raise SystemExit(f"unknown command {cmd!r}")
     return 0

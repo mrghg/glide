@@ -357,7 +357,7 @@ def hold_main(argv: list[str]) -> int:
         print("all records exist", flush=True)
         return 0
     what = " ".join(todo)
-    lines = [f'echo "$(date -u +%FT%TZ) hold start: {what}" >> {log}']
+    lines = [f'echo "$(date -u +%FT%TZ) hold start: {what}" >> {log}', "pids=()"]
     for j in todo:
         kind, arm, *rest = j.split(":")
         if kind == "grid":
@@ -368,8 +368,17 @@ def hold_main(argv: list[str]) -> int:
             args = (f"night {a.out} --arm {arm} --day {rest[0]} --hour {rest[1]} "
                     f"--n-substeps {rest[2]}")  # fmt: skip
         jl = a.out / "logs" / f"run_{j.replace(':', '_')}.log"
-        lines.append(f"{PY} {Path(__file__).resolve()} {args} > {jl} 2>&1 &")
-    lines += ["wait", f'echo "$(date -u +%FT%TZ) hold end: {what}" >> {log}']
+        lines.append(f"{PY} {Path(__file__).resolve()} {args} > {jl} 2>&1 & pids+=($!)")
+    # Each job's own exit status, captured before anything else runs (a "$(date) ... $?" in
+    # one echo would record the status of the date substitution, not of the job).
+    jobs_words = " ".join(todo)
+    lines += [
+        f"jobs_=({jobs_words}); worst=0",
+        'for i in "${!pids[@]}"; do wait "${pids[$i]}"; rc=$?; [ $rc -gt $worst ] && worst=$rc',
+        f'  echo "$(date -u +%FT%TZ) job ${{jobs_[$i]}} rc=$rc" >> {log}; done',
+        f'echo "$(date -u +%FT%TZ) hold end: {what}" >> {log}',
+        "exit $worst",
+    ]
     env = dict(os.environ, PYTHONPATH=str(REPO / "src"), OMP_NUM_THREADS=str(a.threads))
     env.pop("GLIDE_COMPILE", None)
     env.pop("CUDA_VISIBLE_DEVICES", None)

@@ -54,26 +54,41 @@
 - Grid with all on (40 vs 240): as conv alone (17 Jan −1.2, −0.9, −0.4%;
   19 Jan +0.7, −0.5, −0.4%); an interaction is a difference > 3 SE.
 
-## Status (02:32 UTC, final)
+## Status (revised after the review of PR #113; times in the commit log)
 
-- CPU suite all on: 30 fail / 1106 pass / 32 skip; all classified, none a model fault.
-- Slow tier all on: 16 pass, 1 fail ([straddling_stencil], no power, known). Steady and
-  moving-h identical to half alone; hx/pulse pass at 3 seeds; meander harness: stationary
-  start within 3% of forward (2 seeds).
-- 17 Jan grid: additive within 0.36%; clean interaction terms: one entry > 3 SE (half×conv,
-  MHD 0–40 m, −0.13% ± 0.04%); the pre-registered TACn conc −4.1 SE splits into a physics
-  part −0.32% ± 0.14% and an rng-pairing part (noise). Replicate seed 90001: half×conv at MHD reproduces (pooled −0.15% ± 0.03%,
-  5.0 SE: real, small); the TACn half×meander signal changes sign (noise).
-- CUDA: compiles=2, no breaks, 3 compiled seeds; CPU/CUDA parity within noise. Cold compile
-  16.7 min (default not timed). Eager cost about +4%.
-- Sub-steps all on (two nights, one day): = half alone, 27/27 under 3 SE.
-- Grid all on: = conv alone in 5/6; TACn 17 Jan +0.56% ± 0.16% (3.5 SE).
-- Total change 0–40 m −2% to −6% (48 h); 1–5 km +4% to +14%.
-- GPU used 186 min in 10 holds (all under 25 min). All queued GPU work done 02:30.
-- Expectation missed: half in the day +1.0%, not within ±0.7%.
-- Coordinator notes (SECHECK pooling; PR #109 splitting asymmetry) addressed in the docs.
+- CPU suite all on: 30 fail / 1106 pass / 32 skip; each failure from one option alone.
+- Slow tier all on: 16 pass, 1 fail ([straddling_stencil], known). Steady/moving-h = half
+  alone by construction; hx/pulse pass at 3 seeds.
+- 17 Jan grid: additive within 0.36% on layer totals (TACn conc 0.71%). half×conv at MHD
+  real (pooled −0.15% ± 0.03%). TACn half×meander: seeds disagree at 3.0 SE, at the
+  SECHECK receptor: not established.
+- Sub-steps (paired SEs now): 32 within 0.3% of 128 (one seed); all on − half alone at
+  MHD day −0.44% ± 0.09% (−5.1 SE): pre-stated criterion MET. Grid exception 3.8 SE paired.
+- Total change: conv 57–147% of the 0–40 m fall (5 of 6), 90–99% of the 1–5 km rise;
+  12 h nights at 128 vs 128: −0.7% to −0.9% at TAC.
+- GPU used 186 min in 10 holds before the review; golden hold after it: see the page.
+
+## Review of PR #113: response per finding
+
+All findings checked against my records; I agree with every one.
+- B1 (paired SEs): reproduced; `analysis.py` now uses one joint jackknife for both
+  differences (no other unpaired combination in the module: the replicate pools
+  independent seeds). Tables regenerated; page and 0043 rewritten. Added: the hx/pulse
+  "combined SE" against half alone double-counts the shared forward run (lower-bound z).
+- B2 (subset): per-option balance and "What all-on does not fix" added to page and 0043;
+  no recommendation between all four and three-without-conv.
+- Should-fix: TACn reading, 0043 checklist items (legacy regression test, migration note,
+  PR #108, 0044 order, forward_rows, generate_batch_particles), cost and parity wording,
+  0.71% caveat, mask rule, hold-log exit statuses (runner fixed; runs re-read), the
+  `corr` command, the unclear gates paragraph, OU label: all done.
+- One nuance: the reviewer's 12 h "−0.7% to −0.9%" compares all on at 128 with production
+  at 128; I report that (all on at 32 against production at 128 is −0.4% to −0.7%).
 
 ## Incidents
+
+- My `analysis.py` combined two member-paired SEs in quadrature (sub-step and grid
+  difference columns), so "27/27 under 3 SE" was wrong; found by the review. My mistake.
+- My hold logs recorded `date`'s exit status, not the job's (found by the review).
 
 - 21:41 first GPU queue launch would have run 3 jobs × 2 threads beside the 12-thread suite
   (over 16): I stopped my own waiting processes by PID before the lock was taken and relaunched
