@@ -88,6 +88,16 @@ stable night; 16 members paired; arrangement minus today).
 - TF/TF pattern reversed as predicted. Its agreement is NOT ≈ AV/AV's (expectation wrong):
   seed 1 convective 0.930 against AV/AV 0.832 and the mirror 0.895.
 
+- Real met jan25n (night, 60 s, 16 members, 24 h; measured 01:45): MHD 10 m TF−AV first
+  moment +2.44 ± 0.15 km (+0.35%), share < 100 km −1.33 ± 0.04% rel, total −0.07 ± 0.03%;
+  SYM−AV about half (+1.07 km). Prediction (MHD ≈ 0, near/far ≤ 0.1 pp) FAILED. TACn 185 m
+  TF−AV first moment −0.41 ± 0.14 km (predicted 100–350 m toward the receptor: agrees),
+  total −0.42 ± 0.09% (predicted |Δ| < 0.2%: FAILED).
+- Expectation for hold 4 (jan25n at 30 s, 12 h; written 01:50 before it ran): if the MHD
+  shift is a first-order splitting term, TF−AV first moment over ages < 12 h halves from
+  +1.59 ± 0.09 km (60 s) to about +0.8 km; SYM−AV from +0.63 to about +0.3 km. Counts
+  against: a 30 s value above 3/4 of the 60 s one, beyond 3 s.e.
+
 ## Incidents
 
 - 23:4x Launched a third reciprocity process past the 12-thread limit; killed by PID at once.
