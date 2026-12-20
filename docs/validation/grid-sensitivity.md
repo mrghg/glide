@@ -870,6 +870,68 @@ with the option on, and the RMS is 0.73% against 0.62%. With it, those figures a
   order the production errors: 19 January has a lower index than 17 or 15 January and the
   largest error.
 
+### Addition, 20 December 2026 (task CONVDAYS, second phase)
+
+New runs are in `$GLIDE_AGENT_OUTPUTS/CONVDAYS/records2/` and their holds in `logs2/`. New
+rows are marked *(20 Dec)*. Tables: `tables2.md` (all days) and `tables2_first4.md`
+(the first four days, with the new analyses). Each new case has its own seed, at least 48
+from every other, so members do not share random numbers across cases:
+- 25 January 2042, 29 January 3042;
+- second seeds 4042 (15 January, option on) and 5042 (18 January, production).
+
+Convection off at 240 levels on 15 and 18 January uses seed 42, to pair with the existing
+40-level arms. The prediction for each test was committed before its run
+(`dev/agent/progress/CONVDAYS.md`).
+
+**Diagnosis swap: is the option-on remainder in the diagnosed cloud values?** (measured;
+reviewer's proposal, run first.)
+- *The run.* `run_grid.py --variant diag240` runs the option at 40 levels with the
+  per-column cloud diagnosis of the matching 240-level window: whether a column fires,
+  its m_b, CAPE and cloud depth. Cloud base (LCL) and top (LNB) are mapped to the nearest
+  40-level index by height.
+- *What stays on 40 levels:* the profiles, layer masses, detrainment and placement.
+- *A limit of the mapping.* Where a cloud is shallower than a 40-level layer, its LNB is
+  moved one level above its LCL. That happened in 31% of firing column-events. So
+  quantisation remains, and the swap tests the diagnosed *values*, not their
+  representation.
+- *Pairing.* 17 and 19 January, seed 42, against the existing 240-level option-on runs.
+  R_on − R_swap is paired within the 40-level pair, with a jackknife error.
+
+| day | receptor | R_on | R_swap *(20 Dec)* | R_on − R_swap | R_swap − R_off | share of R_on − R_off removed |
+|---|---|---|---|---|---|---|
+| 17 Jan | MHD | −1.23 ± 0.07 | −0.16 ± 0.08 | −1.07 ± 0.02 | −0.14 ± 0.08 | 0.88 ± 0.06 |
+| 17 Jan | TACd | −0.92 ± 0.04 | −0.29 ± 0.06 | −0.62 ± 0.04 | −0.53 ± 0.06 | 0.54 ± 0.04 |
+| 17 Jan | TACn | −0.39 ± 0.11 | −0.47 ± 0.11 | +0.08 ± 0.02 | −0.86 ± 0.14 | −0.10 ± 0.03 |
+| 19 Jan | MHD | +0.70 ± 0.19 | +0.75 ± 0.18 | −0.05 ± 0.09 | +0.56 ± 0.31 | (R_on − R_off only +0.51 ± 0.32) |
+| 19 Jan | TACd | −0.53 ± 0.14 | +0.20 ± 0.14 | −0.73 ± 0.04 | +0.02 ± 0.17 | 1.03 ± 0.26 |
+| 19 Jan | TACn | −0.36 ± 0.04 | +0.02 ± 0.04 | −0.37 ± 0.02 | +0.02 ± 0.05 | 1.07 ± 0.15 |
+
+**Against the prediction.**
+- *Prediction:* R_swap within noise of R_off.
+  - Met at 17 January Mace Head and at both 19 January Tacolneston entries.
+  - Met at 19 January Mace Head too (1.8 SE). But that entry had no clear remainder to
+    remove, so it does not discriminate.
+  - Not met at 17 January Tacolneston.
+- *Refutation:* R_swap ≈ R_on at Mace Head on both days. Not met: 17 January moves by
+  −1.07 ± 0.02 points.
+- *Other layers.* In the same entries the swap also removes most of the option's
+  40–1,000 m deficit and its 1–5 km excess. At 17 January Mace Head the 1–5 km R falls
+  from +4.12% to +1.02% (`tables2_first4.md`).
+
+**So the diagnosed cloud values carry most of the option-on remainder in four of the
+five informative entries** (measured). That moves the attribution from argued to
+measured for those entries.
+
+The rest is not explained by the values: half of 17 January Tacolneston by day, and all
+of it at night. It is **argued** to come from representation on 40 levels (quantised
+LCL and LNB, index-linear detrainment). The 17 January night-time R_on is itself in
+doubt: seed 1042 gives −0.07% ± 0.10%.
+
+This was a test-only wrapper. A configuration option that diagnoses the cloud on a fixed
+reference grid would be a `src/` change (§5, option 4).
+
+ADDITION_NEW_DAYS
+
 ## Appendix: working details of task A5A-GRID
 
 Moved here from `dev/agent/progress/A5A-GRID.md` when that file was cut to a
