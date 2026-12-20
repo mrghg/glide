@@ -201,7 +201,9 @@ def mc_interval(rows: list[dict], n_sim: int = 20000, seed: int = 0, rho=None) -
     lo, med, hi = np.quantile(ratio, [0.025, 0.5, 0.975])
     return {"null_q": [float(lo), float(med), float(hi)],
             "lambda_ci": [math.sqrt(q_obs / hi), math.sqrt(q_obs / lo)],
-            "p_inflated": float((ratio >= q_obs).mean())}  # fmt: skip
+            "p_inflated": float((ratio >= q_obs).mean()),
+            # power of the one-sided 5% test if the true inflation is λ = 2 (ΣQ scales by λ²)
+            "power_lam2": float((4 * ratio >= np.quantile(ratio, 0.95)).mean())}  # fmt: skip
 
 
 def means(recs: dict[tuple, Path]) -> dict[tuple, dict]:
@@ -802,9 +804,12 @@ def render(res: dict) -> str:
             news = "; ".join(
                 f"{sd}: {100 * a:+.2f}% ± {100 * b:.2f}%" for sd, (a, b) in v["new"].items()
             )
+            off = v["seed42"] - v["new_mean"]
+            se_off = math.sqrt(v["se42"] ** 2 + v["new_se"] ** 2)
             L.append(f"- {night}: seed 42 {100 * v['seed42']:+.2f}% ± {100 * v['se42']:.2f}%; new "
                      f"seeds ({v['n_new']}) {news}; new-seed mean {100 * v['new_mean']:+.2f}% ± "
-                     f"{100 * v['new_se']:.2f}%")  # fmt: skip
+                     f"{100 * v['new_se']:.2f}%; seed 42 − new mean {100 * off:+.2f}% ± "
+                     f"{100 * se_off:.2f}% (z {off / se_off:+.1f})")  # fmt: skip
         d = tc["d42"]
         L.append(
             f"- d42 (seed 42 minus the new-seed mean, averaged over the nights): "
@@ -817,7 +822,8 @@ def render(res: dict) -> str:
             if x.get("dof"):
                 mc = x["mc_corr"] if key != "new_only" else x["mc"]
                 L.append(f"- {name}: dof {x['dof']}, λ̂ {x['lambda']:.2f}, MC 95% "
-                         f"{mc['lambda_ci'][0]:.2f}–{mc['lambda_ci'][1]:.2f}, P {mc['p_inflated']:.3f}")  # fmt: skip
+                         f"{mc['lambda_ci'][0]:.2f}–{mc['lambda_ci'][1]:.2f}, P {mc['p_inflated']:.3f}, "
+                         f"power at λ = 2 {mc['power_lam2']:.2f}")  # fmt: skip
     return "\n".join(L) + "\n"
 
 
