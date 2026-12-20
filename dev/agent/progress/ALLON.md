@@ -95,7 +95,7 @@ All findings checked against my records; I agree with every one.
   fixture's"; threads 4 against 8). Of my three candidate causes (a main.py change after
   the fixture; compiled against eager; CUDA atomics) the second was right, and I should
   have acted on the NOTE instead of listing it as one candidate. The coordinator's compiled
-  run at main passes bit for bit. Page, 0043 and PR corrected at about 04:30.
+  run at main passes bit for bit. Page, 0043 and PR corrected at 04:25.
 
 - My `analysis.py` combined two member-paired SEs in quadrature (sub-step and grid
   difference columns), so "27/27 under 3 SE" was wrong; found by the review. My mistake.
