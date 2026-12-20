@@ -162,3 +162,19 @@ revisions were for time and memory, none chosen from footprints.
   1 skipped (CUDA), CPU. No src change, so no golden comparison.
 - `scripts/check_docs_math.py` on the touched docs: OK. Regenerate commands: page,
   "Regenerating".
+
+## Addition, 20 Dec (second phase: 3 h 30 min from 01:52 UTC, 2 GPU-hours, 36 GiB)
+
+Seeds, written before any run of this phase (release streams seed + i, i < 16; every pair
+≥ 48 apart; distinct per new case so members do not share random numbers across cases):
+- 25 Jan 2042, 29 Jan 3042 (new cases, both variants, 40 and 240 levels);
+- convection off at 240 levels on 15 and 18 Jan: seed 42, to pair with the existing 40-level arms;
+- second seed on 15 Jan: 4042 (option on); second seed on 18 Jan: 5042 (production).
+Records `records2/`, logs `logs2/`; expectations for 25 and 29 Jan unchanged (above).
+
+**Expectation for item (4), before running it.** 18 Jan Tacolneston 06 UTC, production,
+seed 5042: R within 2 combined SE of the seed-42 value (−0.52% ± 0.12%), i.e. between
+about −0.86% and −0.18%. *Against* "the night-time sign changes by day": R(5042) ≥ 0, or a
+difference beyond 2 combined SE. The sign change is called established only if the
+inverse-variance mean of the two seeds is below 0 by more than 3 SE; otherwise the
+night-time production entry is a best estimate.
