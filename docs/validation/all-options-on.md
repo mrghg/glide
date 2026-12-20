@@ -62,8 +62,9 @@ combine runs with different seeds.
   Against production at 128 sub-steps, all on is −0.7% to −0.9% there. Near the receptor
   the changes are 1–5% per cell ("How far default footprints move").
 - **Adopting them** needs four small code or fixture changes first: a conditional meander
-  default, the scope of a warning, `sp` in a fixture, and test helpers. After that, one
-  pull request per regeneration
+  default, the scope of a warning, `sp` in a fixture, and test helpers. Then one pull
+  request flips the options adopted and regenerates the fixtures once; each option
+  adopted later costs another regeneration
   ([decision 0043](../../dev/decisions/0043-adopting-the-four-proposed-options.md),
   proposed). The per-option balance is below. *The interaction evidence does not argue for
   splitting the four. The maturity of the evidence for conv does.* Adopting all four, and
@@ -75,7 +76,7 @@ combine runs with different seeds.
 ### Per-option balance
 
 Shares are of the all-on 0–40 m change on the 48-hour grid cases (`tables/shares.md`,
-member-paired); "est." = established, M = measured, A = argued.
+member-paired); M = measured, A = argued.
 
 | option | share of the 0–40 m change | established | not established |
 | --- | --- | --- | --- |
@@ -107,6 +108,9 @@ change to every downstream footprint.
    one seed.
 5. **The cold compile time** of the default graph, against 16.7 min with all four on: not
    measured.
+6. **The CUDA smoke golden comparison fails with today's defaults** at a head whose `src/`
+   is `main`'s (a trajectory divergence of unestablished cause; "What this study does not
+   cover"). It predates the options and needs resolving before any regeneration.
 
 ## Where the options could interact (read from the code before any run; argued)
 
@@ -344,7 +348,9 @@ settle them; not done.
   and `test_footprint_subsets.py::test_cuda_static_path_matches_and_assignment_is_device_independent`
   pass (2 of 2; rng and conv active by the counts).
 - *Default path unchanged.* All off on the CPU reproduces the CPU golden fixture
-  bit for bit (`cuda/golden_cpu_off_s42.txt`). My all-off rerun of the 17 January grid
+  bit for bit (`cuda/golden_cpu_off_s42.txt`). The CUDA smoke golden comparison at the
+  branch head, with every option at its default, fails through a trajectory divergence of
+  unestablished cause, with `src/` identical to `main` ("What this study does not cover"). My all-off rerun of the 17 January grid
   case on CUDA (eager) reproduces A5A-GRID's record exactly (largest relative difference
   0.0 on every observable).
 
@@ -714,7 +720,20 @@ sensitivities, before any change in the inferred fluxes.
 - The meander reciprocity harness ran at a tenth of MEANDER's sizes on CPU.
 - CUDA was run eager for every real-meteorology record (as the earlier studies did) and
   compiled only for the smoke configuration; the compiled benchmark was not run.
-- The CUDA smoke golden comparison with every option at its default: GOLDEN-NOTCOVERED
+- The CUDA smoke golden comparison with every option at its default was run after the review of PR #113, one hold of 6.7 min (03:32:55–03:39:38 UTC,
+`cuda/golden_head_hold.sh`, `cuda/golden_cuda_head.txt`). The fixture's config was copied
+with only the store path made absolute, run eager on CUDA at branch head ffbdf8a (nothing
+under `src/` or `tests/` differs from `main` e14c6f2), then `compare_golden.py --output`.
+**It fails** (measured): the release total differs by 8.3e-4 relative (limit 1e-6), 982
+cells differ, and the endpoints differ by up to 10° in longitude, a full trajectory
+divergence. Since `src/` is `main`'s, this is the state of `main`, not of the options. The
+cause is not established. Candidates: the fixture was made at f6788391 (30 Nov), before a
+`src/lpdm/main.py` change (383fb57, a trapezoid node on a met-window edge) that left the
+CPU fixture unchanged but was not checked against the CUDA one; the fixture may have been
+made compiled rather than eager; and CUDA float32 atomics are not bit-reproducible run to
+run (task A04's note). A difference of 0.08% in the total is the size of the seed-to-seed
+spread of the total (0.03–0.05%, above), so a trajectory divergence fits all three. The
+CPU fixture at the same head passes bit for bit.
 - Exit statuses: until the revision after the review of PR #113, my hold logs recorded the
   status of `date`, not of the job (`"$(date) … $?"`), so every logged "exit 0" or "rc 0"
   for a job was meaningless. I re-read every run I relied on from its own log or outputs.

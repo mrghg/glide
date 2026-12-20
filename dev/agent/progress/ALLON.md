@@ -66,7 +66,9 @@
   MHD day −0.44% ± 0.09% (−5.1 SE): pre-stated criterion MET. Grid exception 3.8 SE paired.
 - Total change: conv 57–147% of the 0–40 m fall (5 of 6), 90–99% of the 1–5 km rise;
   12 h nights at 128 vs 128: −0.7% to −0.9% at TAC.
-- GPU used 186 min in 10 holds before the review; golden hold after it: see the page.
+- GPU: 186 min in 10 holds before the review; after it one golden hold 03:32:55–03:39:38
+  (lock asked 03:10:09): total 193 min. CUDA smoke golden at head (src = main), defaults,
+  eager: FAIL, total 8.3e-4, trajectories diverge; cause not established (pre-existing).
 
 ## Review of PR #113: response per finding
 

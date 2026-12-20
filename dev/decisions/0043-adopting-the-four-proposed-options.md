@@ -126,7 +126,11 @@ more.
 turbulence within a step) first, or decide that it waits. Adopting it later is a second
 default flip and a second regeneration of every fixture and footprint. (2) Run the CUDA
 golden comparisons with today's defaults before the flip, as the baseline that the
-regeneration replaces. (3) §1. (4) The flip PR. (5) After the flip, rerun the slow tier
+regeneration replaces. ALLON ran the smoke one, eager, at a head whose `src/` is `main`'s
+(M): it **fails**, with a 0.08% total difference and diverged trajectories, cause not
+established (fixture made at f6788391 before a `main.py` change; possibly compiled against
+eager; CUDA atomics). That needs resolving first, or a CUDA regeneration at the flip would
+hide whether the flip alone explains the change. (3) §1. (4) The flip PR. (5) After the flip, rerun the slow tier
 and the meander reciprocity harness at GPU size on the new defaults.
 
 ## 3. Evidence still missing, per option
@@ -251,6 +255,8 @@ both defensible. This record recommends neither: the choice is the human's.
    runs one seed per gate.
 5. **The cold compile time** of the default graph is not measured (all four on: 16.7 min
    with an empty cache).
+6. **The CUDA smoke golden comparison fails with today's defaults** (§2, order of the
+   work): a pre-existing state of `main`, to resolve before any regeneration.
 
 ## Decisions for the human
 
@@ -268,7 +274,9 @@ both defensible. This record recommends neither: the choice is the human's.
    on `main`) and `[straddling_stencil]` (no power).
 7. Whether to spend one GPU hold on the default graph's cold compile time (§3, last
    point) before the flip.
-8. Whether the one grid exception (Tacolneston, 17 January night, all on against conv
+8. Why the CUDA smoke golden comparison fails with today's defaults (§2, order of the
+   work, step 2), before any regeneration.
+9. Whether the one grid exception (Tacolneston, 17 January night, all on against conv
    alone, 3.8 SE paired, about 2 SE after SECHECK's caveat) needs half alone at 240 levels
    before the flip (one GPU hold).
 
