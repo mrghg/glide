@@ -281,9 +281,9 @@ settle them; not done.
   graph's cold compile was not timed on this node: the hold that would have done it ran
   out of time, and I stopped that run myself (see the progress file). A CPU probe, Inductor
   compiling `_step_core` at 32 sub-steps with a fresh cache per run
-  (`/scratch/u6za/chxmr.u6za/ALLON/compile_probe/probe.py`, one thread), did not finish
-  within its 25-minute limit with either `full` or `half`, so it could not separate them
-  either. Whether the options lengthen the cold compile is open. It matters only for
+  (`/scratch/u6za/chxmr.u6za/ALLON/compile_probe/probe.py`), failed for both `full` and
+  `half` because the node's system `g++` does not accept `-std=c++20`, so it measured
+  nothing. Whether the options lengthen the cold compile is open. It matters only for
   the first run on a node with an empty cache.
 - *CUDA-gated tests with all four on.* `test_convection_mass_layers.py::test_cpu_and_cuda_agree_with_the_option`
   and `test_footprint_subsets.py::test_cuda_static_path_matches_and_assignment_is_device_independent`

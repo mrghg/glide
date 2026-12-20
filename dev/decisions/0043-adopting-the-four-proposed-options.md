@@ -116,8 +116,8 @@ What each decision said it still needed, what ALLON added, and what is still ope
 - **All four together (new).** The compiled CUDA core with all four took 16.7 min to
   compile with a cold Inductor cache on the GPU node (M), and about 1 min warm. The
   default graph's cold compile time on the same node was not measured, so whether the
-  options lengthen the compile is not known (a CPU probe of the core did not finish
-  within 25 minutes with `full` or with `half`). Timing the default graph's cold compile
+  options lengthen the compile is not known (a CPU probe of the core failed: the node's
+  `g++` is too old for Inductor's CPU backend). Timing the default graph's cold compile
   on a node with an empty cache would settle it; one GPU hold.
 
 ## 4. For and against adopting some but not others

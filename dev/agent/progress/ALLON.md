@@ -54,18 +54,22 @@
 - Grid with all on (40 vs 240): as conv alone (17 Jan −1.2, −0.9, −0.4%;
   19 Jan +0.7, −0.5, −0.4%); an interaction is a difference > 3 SE.
 
-## Status (23:52 UTC)
+## Status (01:50 UTC)
 
 - CPU suite all on: 30 fail / 1106 pass / 32 skip; all classified, none a model fault.
 - Slow tier all on: 16 pass, 1 fail ([straddling_stencil], no power, known). Steady and
-  moving-h identical to half alone; hx/pulse pass at 3 seeds; meander harness passes (2 seeds).
+  moving-h identical to half alone; hx/pulse pass at 3 seeds; meander harness: stationary
+  start within 3% of forward (2 seeds).
 - 17 Jan grid: additive within 0.36%; clean interaction terms: one entry > 3 SE (half×conv,
   MHD 0–40 m, −0.13% ± 0.04%); the pre-registered TACn conc −4.1 SE splits into a physics
-  part −0.32% ± 0.14% and an rng-pairing part (noise). Replicate seed 90001 queued.
+  part −0.32% ± 0.14% and an rng-pairing part (noise). Replicate seed 90001 running.
 - CUDA: compiles=2, no breaks, 3 compiled seeds; CPU/CUDA parity within noise. Cold compile
-  16.7 min (default not timed).
-- Night 17 Jan sub-steps: all on = half alone within noise.
-- GPU used ~91 min. Queue: grid (L240 ×2, L40 jan19), bench, day17+night19, replicate ×2.
+  16.7 min (default not timed). Eager cost about +4%.
+- Sub-steps all on (two nights, one day): = half alone, 27/27 under 3 SE.
+- Grid all on: = conv alone in 5/6; TACn 17 Jan +0.56% ± 0.16% (3.5 SE).
+- Total change 0–40 m −2% to −6% (48 h); 1–5 km +4% to +14%.
+- GPU used ~151 min before the replicate holds.
+- Expectation missed: half in the day +1.0%, not within ±0.7%.
 - Coordinator notes (SECHECK pooling; PR #109 splitting asymmetry) addressed in the docs.
 
 ## Incidents
@@ -77,7 +81,9 @@
   21:59 at 2 threads.
 - 22:44 stopped my compiled off_s42 run (own PID) in the compiled hold: a cold compile would
   not fit; the hold then timed out during on_s1042 (rerun in a later hold).
-- CPU compile probes (2 threads) ran to their 25-min timeout without result.
+- CPU compile probes failed at 22:40 (system g++ rejects -std=c++20); I read only the last
+  line of their logs (blank) and wrote into the docs that they had timed out. Corrected
+  at 01:50 after reading the logs in full. My mistake.
 - My plugin's sub-step counter, inside the compiled region, caused the 12 recompile failures of
   the first suite run (42 → 30 after the fix). Not an options issue.
 
@@ -86,4 +92,6 @@
 - CPU suite all on: `ALLON_OPTIONS=all ALLON_COUNTS=<jsonl> PYTHONPATH=src:scripts/validation/allon
   python -m pytest -p allon_plugin --deselect tests/test_shipped_configs_preflight.py`
 - GPU runs: `python scripts/validation/allon/run_allon.py hold OUT JOB ...`
-  (jobs `grid:ARM:LEVELS:CASE`, `night:ARM:DAY:HOUR:N`).
+  (jobs `grid:ARM:LEVELS:CASE[:SEED]`, `night:ARM:DAY:HOUR:N`).
+- Tables: `python scripts/validation/allon/analysis.py all REAL TABLES`; replicate:
+  `analysis.py replicate REAL 90001`.
