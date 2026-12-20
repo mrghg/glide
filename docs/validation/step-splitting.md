@@ -99,13 +99,15 @@ $$
   $O(\Delta t^2)$. Its legs take the wind at their own midpoint times and the
   turbulence column at the half-advected position, which makes the column read
   second order too (first order, of opposite sign, for the two one-sided
-  orders where $h$ varies along the wind).
+  orders where $h$ varies along the wind; argued).
 - With $U(x, z, t)$ the same holds at leading order: RK2 handles the horizontal
   and time variation inside each leg; the splitting error is the vertical
   increment of $U$ across the turbulence step, $\mp\tfrac12\Delta t\ \delta_z U$
   per step, whose sum is the wind difference between the current and the
-  release height less the slow change of the profile along the path (argued;
-  bounded by the shear across the heights visited).
+  release height less the change of the profile along the path, integrated at
+  the particle's height (argued). That second part does not telescope; where
+  the profile changes along the path it need not be small (see the MHD night
+  in §5).
 - Reciprocity test: forward `advect_first` errs by
   $-\tfrac12\Delta t\ [U(z_R) - U(z_S)]$ in its own direction, so the two
   directions differ by $\Delta t\ [U(z_S) - U(z_R)]$ (the review's number);
@@ -143,7 +145,7 @@ Tests (`tests/test_step_splitting.py`, 28 tests, all in the default suite):
 - **Convergence order.** A smooth known path
   $z(s) = 700 + 500 \sin(2\pi s/4800)$ m backward over an hour against
   $-\int U(z(s))\ ds$: the `advect_first` and `turbulence_first` errors are
-  $\pm	frac12\Delta t\ [U(z(T)) - U(z(0))]$ (±60, ±30, ±15 m at 240, 120,
+  $\pm\tfrac12\Delta t\ [U(z(T)) - U(z(0))]$ (±60, ±30, ±15 m at 240, 120,
   60 s; ratio 2.0 per halving), their difference exactly
   $\Delta t\ [U(z(T)) - U(z(0))]$, and the `symmetric` error falls 4 times per
   halving (6.3 m at 240 s), on both paths.
@@ -152,12 +154,15 @@ Tests (`tests/test_step_splitting.py`, 28 tests, all in the default suite):
 - The static core traces as one graph with the option on.
 - `main._run` advects once per step in every arrangement, on both paths, for a
   folding (Hanna) and a non-folding scheme.
-- With the option at its default every existing test passes unchanged and the
-  CPU smoke golden is bit-identical (measured: `compare_golden.py
-  tests/golden/smoke_mhd_single_release/cpu`, record
-  `outputs/agents/SPLITORDER/golden/smoke_cpu_1.out`). The forward
-  `turbulence_first` reciprocity maps equal the A6TABLE review's hand-reordered
-  forward runs (`cf_VA`) bit for bit at every seed compared (measured).
+- With the option at its default the CPU smoke golden is bit-identical
+  (measured: `compare_golden.py tests/golden/smoke_mhd_single_release/cpu`,
+  records `outputs/agents/SPLITORDER/golden/smoke_cpu_*.out`) and every
+  existing test passes; one, which lists every keyword forwarded to the scheme
+  (`tests/test_main_config.py::test_scheme_kwargs_forwards_meander_only_for_hanna`),
+  gained the new key with its default. The forward `turbulence_first`
+  reciprocity maps equal the A6TABLE review's hand-reordered forward runs
+  (`cf_VA`) bit for bit at seed 1 (run with 4 threads, as the review) and to
+  $10^{-11}$ relative at seeds 4 and 7 (run with 2 threads; measured).
 
 ## 4. The reciprocity cases
 
@@ -406,8 +411,12 @@ error (argued).
 
 **Which arrangement for v1, at what cost?** Keep `advect_first` for now.
 `symmetric` is the principled arrangement: second order, its own time reverse,
-centred column read, and cheap (+1.7 ± 0.9% per step on the CPU static path (50 000 particles, 2 threads, five interleaved repeats; `outputs/agents/SPLITORDER/cost/cpu_static_n50k.json`) in
-the column, measured; four wind evaluations per step against two). It should
+centred column read, and cheap: +1.7 ± 0.9% per step on the CPU static path in
+the column (measured; 50 000 particles, 2 threads, five interleaved repeats,
+`outputs/agents/SPLITORDER/cost/cpu_static_n50k.json`), four wind evaluations
+per step against two. On the GPU the three arrangements' runs, sharing the
+device in one hold, took the same wall time (563, 561, 562 s), which does not
+isolate the cost. It should
 not become the default before its last leg is followed by the ground
 reflection and the real-meteorology comparison is repeated. `turbulence_first`
 has no advantage over `advect_first`: the same error with the other sign.
