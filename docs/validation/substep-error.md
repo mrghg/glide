@@ -765,9 +765,10 @@ before this report for a second hold.
 - *Not done.* The timed runs. The hold was set to start them only if one would
   end within 23 min of its start, and the cold compile used 18.5 min. Because the
   warm inductor cache is kept, a next hold can run the interleaved timing
-  directly: `bash outputs/agents/HKLOOSE/bench/hold_b1_block.sh b2`, which skips
-  nothing but now meets a warm cache. How long a warm start takes (dynamo still
-  traces) was not measured.
+  soon: `bash outputs/agents/HKLOOSE/bench/hold_b1_block.sh b2`. Its first phase,
+  the 2-h runs, then measures the warm start (dynamo still traces). After that
+  come the interleaved 12-h timed runs while the hold has time. How long a warm
+  start takes was not measured.
 
 ## Reproducing
 
