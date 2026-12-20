@@ -1,6 +1,6 @@
 # SECHECK — are the member-based standard errors of the real-meteorology studies sound?
 
-- status: REVIEW FIXES + 185 m runs (draft PR #110); first report 2026-12-19 ~23:45 UTC
+- status: DONE, review round (draft PR #110); report 2026-12-20 ~03:50 UTC
 - **review round: started 2026-12-20 00:02 UTC, report due 02:32 UTC** (lock wait bounded to 01:32)
 - lock not obtained 00:04-01:55 (queue4); coordinator extension at 02:45: one waiter until 03:32
   (queue5), report by 04:15 UTC
@@ -79,19 +79,34 @@ from main in 11 files), compared bit for bit with A5A-SUB's record; then new see
   jackknife). Seed test, pre-stated nights: λ̂ 1.37 (0.92-2.21); run means 1.07 (0.85-1.28);
   TAC 185 m 2.04 (1.13-5.73, P 0.007). Grid (12 h): 0.63 (0.34-2.25). Detail: the page.
 
+## 185 m runs after the review (measured; hold 03:13-03:33 UTC, 20 Dec)
+- (f) 19 Jan, n128, s42, 12 h, at the exported tree e145f29e: **bit-identical** to A5A-SUB's
+  record in all 8 observables (`/scratch/u6za/chxmr.u6za/SECHECK/rerun_f/`). No code difference.
+- Third seeds 119300, 129300 at 32 and 128. TAC 185 m: λ̂_new 1.26 (MC 0.70-3.54, 4 dof);
+  d42 +0.33% ± 0.13% (z 2.6). Pre-stated outcome: **"seed 42 was a high draw"** (CI contains 1,
+  d42 > 2 SE); "member SE understates" not met. Weak: power about 0.65 at λ = 2.
+- Primary row now 1.16 (0.81-1.67, 18 dof); run means 0.98 (0.79-1.15); §4 upper bound 1.67;
+  24 entries below 2σ at it (was 38 at 2.21).
+- Not run (lock): 4th-6th seeds. Commands (each one hold, under the lock, from the worktree):
+  `run_seeds.py outputs/agents/SECHECK/records --checkout <worktree> --slots 3 --met-cache
+  /scratch/u6za/chxmr.u6za/SECHECK/met 2024-01-19:128:119400 2024-01-29:128:129400
+  2024-01-19:128:119500 2024-01-19:32:119400 2024-01-29:32:129400 2024-01-19:32:119500`, then
+  `... 2024-01-29:128:129500 2024-01-19:128:119600 2024-01-29:128:129600 2024-01-29:32:129500
+  2024-01-19:32:119600 2024-01-29:32:129600` (as in `outputs/agents/SECHECK/queue4.sh`).
+
 ## Review response (20 Dec; review `outputs/agents/SECHECK/review/REVIEW.md`)
 Each finding rechecked here before changing the page (measured unless said).
 1. Primary row: agreed. Recomputed 1.37 (MC 0.92-2.21, P 0.065) on 19+29 Jan; relabelled, A5's
-   batch shown as added afterwards; §4 now uses 2.21. (My plan named 4 and 17 Jan too; I
+   batch shown as added afterwards; §4 uses the primary's upper bound (2.21, then 1.67 with the
+   third seeds). (My plan named 4 and 17 Jan too; I
    wrongly let A5's batch stand in for 17 Jan.)
 2. 64 test: agreed, z +2.04 fails "within 2 SE": now "inconclusive by its own rule". Same-night
    −0.17% ± 0.08%, MHD new seeds −0.134% ± 0.071% reproduced. HKLOOSE recomputed from its raw
    records: TAC 10 m +0.023% ± 0.051% (4 seeds), −0.028% ± 0.035% with seed 43, against seed
    42 −0.153% ± 0.060%: matches the review. K_eff recomputed: r 0.37 (hk, 8) and 0.29 (prod, 5),
    2.2 and 2.3; prod-vs-hk δ r 0.84-0.96. Page cites HKLOOSE as the stronger evidence.
-3. 185 m leaning: agreed. r of the 19/29 Jan seed-42 influence 0.85 (measured); correlated null
-   P 0.010, ρ = 1 P 0.011 on the pre-stated nights (0.014 with TACn, as the review). Page now
-   says it leans towards an underestimate (λ about 1.5-2) and names the runs that test it.
+3. 185 m leaning: agreed on the data then (r 0.85 measured; ρ = 1 P 0.011, 0.014 with TACn).
+   The third seeds and (f) then moved the reading the other way (above); the page says so.
 4. Jackknife SE uncertainty: agreed; z ranges and t15 P added (2.2 → 1.4-3.0). HALFKICK's rule
    checked in `dev/agent/progress/HALFKICK.md` on main: "confirmed-as-noise if within 2 SE":
    page now says confirmed as noise.
@@ -130,8 +145,9 @@ before §7. Also fixed the incomplete run example. No disagreements.
   hidden the GPU from the runs); stopped it by PID within 15 s, before it had the lock; restarted.
 
 ## GPU holds (`outputs/agents/SECHECK/gpu_holds.log`)
-19:48 (failed, 10 s); 20:02-20:17 (19 Jan); 20:35-20:55 (29 Jan); 21:11-21:22 (grid). About
-47 GPU-minutes.
+19:48 (failed, 10 s); 20:02-20:17 (19 Jan); 20:35-20:55 (29 Jan); 21:11-21:22 (grid);
+20 Dec 03:13-03:33 (f + third seeds). About 67 GPU-minutes. Lock waits without a hold: 00:04-01:55
+and 02:47-03:13.
 
 ## Regenerate
 - `CUDA_VISIBLE_DEVICES="" python scripts/validation/standard_errors/analyse.py` (writes the main

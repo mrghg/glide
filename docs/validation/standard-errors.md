@@ -11,13 +11,16 @@ progress file.
 **In short.**
 - Within one case the member-based SE is the right estimator given the code (derived): the 16
   members are independent and identically distributed, with nothing random shared per batch.
-  Measured: for run means it predicts the seed scatter (inflation λ̂ 1.07, 95% upper 1.28). For
-  the 32-vs-128 ratio the pre-stated test (19 and 29 Jan) gives λ̂ 1.37 (95% 0.92–2.21, P 0.065):
-  no inflation is shown, but up to about 2.2 is not excluded.
-- Tacolneston 185 m alone shows an excess (λ̂ 2.0, 1.1–5.7, P 0.007) from its seed-42 entries.
-  Treating those two entries as one shared draw does not explain it (P 0.011 even at
-  correlation 1). The evidence leans towards the member SE understating the seed scatter there,
-  by a factor of about 1.5–2; section 2 gives the runs that test this.
+  Measured: for run means it predicts the seed scatter (inflation λ̂ 0.98, 95% 0.79–1.15). For
+  the 32-vs-128 ratio the pre-stated test (19 and 29 Jan, three new seeds each) gives λ̂ 1.16
+  (95% 0.81–1.67, P 0.24): no inflation is shown, and more than about 1.7 is excluded.
+- Tacolneston 185 m: the excess there (all seeds λ̂ 1.71, 1.01–3.68, P 0.023) comes from the
+  seed-42 entries. The seed-42 128-sub-step record reproduces bit for bit at its own source
+  tree, so it is not a code difference. The new seeds alone show no inflation (λ̂ 1.26,
+  0.70–3.54), and seed 42 sits +0.33% ± 0.13% (z 2.6) above the new-seed mean on both nights:
+  by the reading stated before these runs, seed 42 drew high (one draw shared by the two
+  nights, about a 1-in-35 event), not an inflated member SE. Not settled: the new-seed test has
+  4 dof.
 - Between cases the studies' pooled errors are too small (measured): every night was run at
   seed 42, and the same device random numbers drive member k on every night (member
   correlation 0.3–0.6). Pooled SEs grow by 1.5–2.2 when the members are kept as the unit. The
@@ -82,7 +85,8 @@ for bit (`outputs/agents/SECHECK/check/`, measured).
 
 **What ran (measured; `outputs/agents/SECHECK/records/`, holds in `gpu_holds.log`).** Production,
 TAC 185 m, TAC 10 m and MHD 10 m together, 16 x 20,000 each, 12 h back, 40 levels, Δt 60 s:
-19 Jan and 29 Jan 2024 at two new seeds each (32 and 128 sub-steps; 29 Jan also 64). Also A5's
+19 Jan and 29 Jan 2024 at three new seeds each (32 and 128 sub-steps; 29 Jan also 64 at two;
+the third seeds ran on 20 Dec, after the review). Also A5's
 case (17 Jan) at 40 and 240 levels, 12 h, two new seeds (section 2b). The plan named 4 Jan and
 17 Jan production as well; the GPU lock went to other agents from 21:23 to 23:40 and those
 nights were withdrawn unrun. A5's own 17 Jan batch (seeds 42 and 1042, from task A5 and its
@@ -90,19 +94,19 @@ review) was added to the test afterwards; it is reported separately below.
 
 | selection (32 vs 128, 0–40 m) | cases | dof | λ̂ | 95% CI (MC) | P(no inflation) |
 |---|---|---|---|---|---|
-| **production, pre-stated nights (19 and 29 Jan): primary** | 6 | 12 | **1.37** | **0.92–2.21** | 0.065 |
-| production, with A5's 17 Jan batch (added after the plan) | 9 | 15 | 1.26 | 0.87–1.91 | 0.13 |
-| production, TAC 185 m, pre-stated nights | 2 | 4 | 2.04 | 1.13–5.73 | 0.007 |
-| production, TAC 185 m, with A5's TACn | 3 | 5 | 1.88 | 1.10–4.56 | 0.010 |
-| production, TAC 10 m | 2 | 4 | 0.76 | 0.42–2.12 | 0.71 |
-| production, MHD 10 m (with A5's MHD and TAC 13 UTC) | 4 | 6 | 0.79 | 0.47–1.71 | 0.73 |
-| production, seed 42 left out (new seeds only) | 6 | 6 | 1.16 | 0.71–2.45 | 0.27 |
-| new seeds only, TAC 185 m | 2 | 2 | 1.49 | 0.73–8.90 | 0.13 |
-| stable cases (TAC both inlets; with half kick 19 Jan) | 7 | 11 | 1.65 | 1.10–2.75 | 0.007 |
-| other cases (MHD on convective mornings, 13 UTC cases) | 5 | 7 | 0.76 | 0.47–1.52 | 0.80 |
-| run means at one count, all (each seed's mean at 8–128 sub-steps) | 36 | 54 | 1.07 | 0.85–1.28 | 0.38 |
-| run means at one count, new seeds only | 15 | 15 | 0.88 | 0.62–1.34 | 0.74 |
-| run means at one count, TAC 185 m | 12 | 18 | 1.29 | 0.92–1.87 | 0.08 |
+| **production, pre-stated nights (19 and 29 Jan): primary** | 6 | 18 | **1.16** | **0.81–1.67** | 0.24 |
+| production, with A5's 17 Jan batch (added after the plan) | 9 | 21 | 1.10 | 0.79–1.53 | 0.34 |
+| production, TAC 185 m, pre-stated nights | 2 | 6 | 1.71 | 1.01–3.68 | 0.023 |
+| production, TAC 185 m, with A5's TACn | 3 | 7 | 1.63 | 1.00–3.21 | 0.026 |
+| production, TAC 10 m | 2 | 6 | 0.71 | 0.42–1.52 | 0.83 |
+| production, MHD 10 m (with A5's MHD and TAC 13 UTC) | 4 | 8 | 0.70 | 0.44–1.31 | 0.88 |
+| production, seed 42 left out (new seeds only) | 6 | 12 | 0.95 | 0.64–1.53 | 0.61 |
+| new seeds only, TAC 185 m | 2 | 4 | 1.26 | 0.70–3.54 | 0.21 |
+| stable cases (TAC both inlets; with half kick 19 Jan) | 7 | 15 | 1.45 | 0.99–2.19 | 0.028 |
+| other cases (MHD on convective mornings, 13 UTC cases) | 5 | 9 | 0.69 | 0.44–1.22 | 0.91 |
+| run means at one count, all (each seed's mean at 8–128 sub-steps) | 36 | 66 | 0.98 | 0.79–1.15 | 0.72 |
+| run means at one count, new seeds only | 15 | 27 | 0.79 | 0.59–1.05 | 0.95 |
+| run means at one count, TAC 185 m | 12 | 22 | 1.20 | 0.87–1.64 | 0.16 |
 | vertical grid 40 vs 240 (section 2b) | 3 | 3 | 0.63 | 0.34–2.25 | 0.77 |
 
 (Full table, per-case z and the χ² and correlated-null intervals: `outputs/agents/SECHECK/
@@ -110,40 +114,44 @@ analysis.md` §2. "P(no inflation)" is the Monte Carlo probability of a ΣQ this
 The "stable" row includes the half-kick 19 Jan pair, 42 against 43, which is the entry that
 prompted this task. Production and half kick at seed 42 on the same night are nearly
 duplicates: member footprints correlate at r 0.84–0.98 at Tacolneston and 0.55–0.99 at Mace
-Head, measured. The run-means interval holds when the members of one seed are allowed to
-correlate across counts at the measured 0.25: the review's Monte Carlo gives the same
-0.85–1.28.)
+Head, measured. Before the third seeds the run-means interval was 1.07 (0.85–1.28), and the
+review's Monte Carlo with members of one seed correlated across counts at the measured 0.25
+gave the same interval.)
 
 Per case, TAC 185 m, 32 vs 128 (measured): 19 Jan +2.49% ± 0.12% (seed 42), +2.50% ± 0.17%,
-+2.04% ± 0.16%; 29 Jan +2.37% ± 0.11% (seed 42), +1.81% ± 0.14%, +1.98% ± 0.22%; A5's 17 Jan
-+3.41% ± 0.35% (42), +2.94% ± 0.31% (1042). The seed-42 entry is the highest in all three.
++2.04% ± 0.16%, +2.24% ± 0.12%; 29 Jan +2.37% ± 0.11% (seed 42), +1.81% ± 0.14%, +1.98% ±
+0.22%, +2.12% ± 0.15%; A5's 17 Jan +3.41% ± 0.35% (42), +2.94% ± 0.31% (1042). The seed-42
+entry is the highest or equal highest in all three.
 
 **Reading.**
-- *Plain run means:* the member SE of a run mean predicts the seed scatter (λ̂ 1.07, 95%
-  0.85–1.28 over 54 dof; new seeds alone 0.88). This is the tighter bound the HALFKICK
+- *Plain run means:* the member SE of a run mean predicts the seed scatter (λ̂ 0.98, 95%
+  0.79–1.15 over 66 dof; new seeds alone 0.79). This is the tighter bound the HALFKICK
   reviewer's 1.5 asked for, for means.
-- *The 32-vs-128 ratio, pre-stated primary test:* λ̂ 1.37, 95% 0.92–2.21 (12 dof, P 0.065).
-  λ = 1 is not rejected; an inflation up to about 2.2 is not excluded. The data bound the
-  factor, they do not measure it. Adding A5's batch, which the plan did not name, gives 1.26
-  (0.87–1.91); section 4 uses the pre-stated 2.21 as the upper bound.
-- *By site:* at TAC 10 m and Mace Head λ̂ is below 1 (upper bounds 2.1 and 1.7). At TAC 185 m
-  it is 2.04 on the pre-stated nights (1.13–5.73, P 0.007; the split by inlet was pre-stated,
-  as one of about four secondary splits, which weakens P to about 0.03). The excess comes from
-  the seed-42 entries, the highest on all three nights.
-- *Does the shared seed explain it? No (measured, `analysis.md` §8).* The two seed-42 entries
-  (19 and 29 Jan) have 32-vs-128 influence vectors correlated at r 0.85, more than the 0.4 site
-  mean first used. With that correlation the correlated null gives P 0.010; with the two
-  entries as one draw (ρ = 1), P 0.011 (0.014 with A5's TACn, the review's figure). A shared draw
-  removes independent information; it does not make Q large. So "seed 42 drew one high common
-  value" is itself about a 1-in-90 event. Seed 42 sits +0.38% ± 0.14% above the new-seed mean
-  of its night (averaged over the two nights, z 2.8).
-- *So the evidence leans towards a real underestimate at TAC 185 m*, by a factor of about
-  1.5–2, with two caveats: the new seeds alone are too few to show it (2 dof, 0.73–8.9), and
-  the seed-42 128-sub-step records had not been rerun on the present code. The code gives no
-  mechanism for an excess at one inlet (section 1). One more pointer (from the review, not
-  repeated here): of the 21 different-seed control cells of section 3, one is not near zero,
-  and it is production TAC 185 m at 128 sub-steps (r +0.21; run-wise permutation P 0.006;
-  about 0.13 after allowing for 21 cells).
+- *The 32-vs-128 ratio, pre-stated primary test:* λ̂ 1.16, 95% 0.81–1.67 (18 dof, P 0.24).
+  λ = 1 is not rejected and an inflation above about 1.7 is excluded. Adding A5's batch, which
+  the plan did not name, gives 1.10 (0.79–1.53); section 4 uses the pre-stated 1.67 as the
+  upper bound. (Before the third seeds, with 12 dof, the primary row was 1.37, 0.92–2.21.)
+- *By site:* at TAC 10 m and Mace Head λ̂ is below 1 (upper bounds 1.5 and 1.3). At TAC 185 m
+  it is 1.71 on the pre-stated nights (1.01–3.68, P 0.023; the split by inlet was pre-stated,
+  as one of about four secondary splits). The excess comes from the seed-42 entries.
+- *Is it a code difference? No (measured).* The 19 Jan seed-42 128-sub-step record, rerun at
+  its own source tree (e145f29e, exported; `src/` differs from main in 11 files), is bit for bit
+  identical to A5A-SUB's record in every observable (`/scratch/u6za/chxmr.u6za/SECHECK/rerun_f/`).
+- *Does the shared seed explain it? Per the pre-stated reading, yes (measured, `analysis.md`
+  §8).* With seed 42 left out, the three new seeds of each night agree within their member SEs
+  (λ̂ 1.26, 0.70–3.54, P 0.21, 4 dof). Seed 42 sits +0.33% ± 0.13% above the new-seed mean of
+  its night, averaged over the two nights with the two seed-42 errors correlated at their
+  measured r 0.85 (z 2.6). The pre-stated rule for "seed 42 was a high draw" (new-seed CI
+  contains 1, d42 > 0 beyond 2 SE) is met; that for "member SE understates" (new-seed lower
+  bound above 1) is not. A shared draw this high has P about 0.03 at λ = 1 (the all-seeds test
+  with the seed-42 entries as one draw, ρ = 1: P 0.029). Before the third seeds the review read
+  the evidence as leaning the other way; the third seeds moved it.
+- *Not settled.* The new-seed test has 4 dof: at λ = 2 its power is about 0.65, so an
+  inflation of 1.5–2 at TAC 185 m is not excluded (upper bound 3.5). The code gives no
+  mechanism for an excess at one inlet (section 1). The one different-seed control cell of
+  section 3 that is not near zero is production TAC 185 m at 128 sub-steps (now r +0.13 ± 0.04
+  over 39 pairs; the review's run-wise permutation on the earlier 24 pairs gave P 0.006, about
+  0.13 after allowing for 21 cells).
 - *The 19 Jan half-kick discrepancy* (+0.30% ± 0.10% against −0.26% ± 0.15%): for this purpose
   seed 43 is an independent replicate. It shares 47 of seed 42's 48 release streams, shifted by
   one release, but release times carry no measurable member correlation: member k of seed 43
@@ -153,10 +161,9 @@ Per case, TAC 185 m, 32 vs 128 (measured): 19 Jan +2.49% ± 0.12% (seed 42), +2.
   the high seed-42 entry of 19 Jan, influence r 0.88), and seed 43 lies about 2σ below what
   seed 42 implies (argued, from the review). It is consistent with the TAC 185 m reading.
 
-**Runs to settle TAC 185 m (added after the review; reading pre-stated in the progress file
-before the runs).** (f) The 19 Jan seed-42 128-sub-step record rerun at its own source tree,
-compared bit for bit; then further new seeds on 19 and 29 Jan at 32 and 128. Outcome: see the
-progress file and `analysis.md` §8.
+**Runs after the review (reading pre-stated in the progress file before the runs).** One GPU
+hold, 20 Dec 03:13–03:33 UTC: the seed-42 rerun above, and the third seeds (119300, 129300) at 32
+and 128. Fourth to sixth seeds did not get the lock; their commands are in the progress file.
 
 ### 2b. The vertical grid (40 against 240 levels)
 
@@ -198,7 +205,7 @@ the spread of the pair values over √pairs, which treats overlapping pairs as i
 is optimistic. The review's permutation null, which keeps that dependence, gives z +5.6 to
 +12.8 for every seed-42 cell.) Nights run at different seeds show no comparable correlation
 (mean r between −0.18 and +0.25), with one exception: production TAC 185 m at 128 sub-steps,
-r +0.21 ± 0.06 over 24 pairs (section 2).
+r +0.13 ± 0.04 over 39 pairs (+0.21 over the first 24; section 2).
 
 **Mechanism.** Derived from the code (the review, `REVIEW.md` §a): on the GPU every sub-step
 draws full-buffer tensors whether a particle is active or not, and particle j sits at the same
@@ -238,25 +245,26 @@ the records it is 3.1. Across all pooled statements of `analysis.md` §4 the SE 
 
 Two different corrections apply. **Within one case** (one night, one seed) the SE scales by λ:
 `analysis.md` §7 gives every within-case entry with z as stated (recomputed from the rounded
-value and SE), at the primary λ̂ = 1.37 and at its 95% upper bound 2.21. The λ of the sub-step
+value and SE), at the primary λ̂ = 1.16 and at its 95% upper bound 1.67. The λ of the sub-step
 test is applied to the grid and option entries by extrapolation (the grid replicates, section
-2b, neither support nor refute that). **Pooled over nights run at one seed**, the SE scales by
+2b, neither support nor refute that), and at TAC 185 m the site's own bound is wider
+(section 2). **Pooled over nights run at one seed**, the SE scales by
 the cross-case factor of section 3 (1.5–2.2, measured from the records), and by λ on top.
 
 Selected entries (all 50 are in `analysis.md` §7):
 
-| study | statement | value ± SE as stated | z | z at λ̂ = 1.37 | z at λ = 2.21 |
+| study | statement | value ± SE as stated | z | z at λ̂ = 1.16 | z at λ = 1.67 |
 |---|---|---|---|---|---|
-| A5 (#98) | stable night 17 Jan TAC 185 m 06 UTC, 32 vs 128 sub-steps, 0–40 m | +3.41% ± 0.35% | +9.7 | +7.1 | +4.4 |
-| A5A-SUB (#103) | 19 Jan TAC 185 m, 32 vs 128, production | +2.49% ± 0.12% | +20.8 | +15.2 | +9.4 |
-| A5A-GRID (#102) | Mace Head 13 UTC, 40 vs 240 levels, production | +1.04% ± 0.05% | +20.8 | +15.2 | +9.4 |
-| A5A-GRID (#102) | Tacolneston 13 UTC, 40 vs 240, production | +0.67% ± 0.05% | +13.4 | +9.8 | +6.1 |
-| A5A-GRID (#102) | Tacolneston 13 UTC, 40 vs 240, convection off | +0.24% ± 0.04% | +6.0 | +4.4 | +2.7 |
-| A5A-GRID (#102) | Tacolneston 06 UTC, 40 vs 240, convection off | +0.38% ± 0.08% | +4.8 | +3.5 | +2.1 |
-| CONVFIX (#107) | option vs production, Mace Head, 40 levels | −4.79% ± 0.04% | −119.8 | −87.4 | −54.2 |
-| CONVFIX (#107) | option vs production, Tacolneston 06 UTC, 40 levels | −1.61% ± 0.03% | −53.7 | −39.2 | −24.3 |
-| CONVFIX (#107) | option on, Mace Head, 40 vs 240 | −1.23% ± 0.07% | −17.6 | −12.8 | −8.0 |
-| A5A-GRID (#102) | Tacolneston 06 UTC, 40 vs 240, production (never a 2σ result) | +0.23% ± 0.12% | +1.9 | +1.4 | +0.9 |
+| A5 (#98) | stable night 17 Jan TAC 185 m 06 UTC, 32 vs 128 sub-steps, 0–40 m | +3.41% ± 0.35% | +9.7 | +8.4 | +5.8 |
+| A5A-SUB (#103) | 19 Jan TAC 185 m, 32 vs 128, production | +2.49% ± 0.12% | +20.8 | +17.8 | +12.4 |
+| A5A-GRID (#102) | Mace Head 13 UTC, 40 vs 240 levels, production | +1.04% ± 0.05% | +20.8 | +17.9 | +12.4 |
+| A5A-GRID (#102) | Tacolneston 13 UTC, 40 vs 240, production | +0.67% ± 0.05% | +13.4 | +11.5 | +8.0 |
+| A5A-GRID (#102) | Tacolneston 13 UTC, 40 vs 240, convection off | +0.24% ± 0.04% | +6.0 | +5.2 | +3.6 |
+| A5A-GRID (#102) | Tacolneston 06 UTC, 40 vs 240, convection off | +0.38% ± 0.08% | +4.8 | +4.1 | +2.8 |
+| CONVFIX (#107) | option vs production, Mace Head, 40 levels | −4.79% ± 0.04% | −119.8 | −102.9 | −71.5 |
+| CONVFIX (#107) | option vs production, Tacolneston 06 UTC, 40 levels | −1.61% ± 0.03% | −53.7 | −46.1 | −32.1 |
+| CONVFIX (#107) | option on, Mace Head, 40 vs 240 | −1.23% ± 0.07% | −17.6 | −15.1 | −10.5 |
+| A5A-GRID (#102) | Tacolneston 06 UTC, 40 vs 240, production (never a 2σ result) | +0.23% ± 0.12% | +1.9 | +1.6 | +1.1 |
 
 Pooled statements (section 3, joint jackknife; λ = 1):
 
@@ -269,26 +277,25 @@ Pooled statements (section 3, joint jackknife; λ = 1):
 
 **What stands, what does not (derived from the tables):**
 - The stable-night sub-step error (+3.4% at 32 against 128 on 17 Jan, +2.5% on 19 Jan) stands
-  at any λ the data allow (z ≥ 4.4 at the upper bound).
+  at any λ the data allow (z ≥ 5.8 at the upper bound; z ≥ 2.7 even at TAC 185 m's own new-seed
+  upper bound of 3.5).
 - The large grid and convection-option entries (Mace Head and Tacolneston by day 40 vs 240, the
-  option's footprint change, the option's reversed sensitivity at Mace Head) stand. The
-  smallest that stands is Tacolneston 06 UTC with convection off, 40 vs 240, at z 2.1.
-- **38 within-case entries are 2σ results as stated (z 2.0 to 4.4) but not at λ = 2.21**
-  (`analysis.md` §7, last column; the list was generated from every particle-run entry of the
-  tables and "more measured pairs" of `substep-error.md` and `grid-sensitivity.md` on main; it
-  excludes offline probes, the idealised 4-member moving-h night and diagnostics). By study:
-  - A5A-SUB: the 185 m residual with the half kick on 17 and 19 Jan; Mace Head 32 vs 128 on
-    19, 4 and 2 Jan.
-  - HALFKICK: 17 Jan TAC 185 m at 8 and 16, 29 Jan at 32, 19 Jan with the interface rule off
-    (+0.35% ± 0.08%, z 4.4, at the boundary), and its seed test, 42 against 43 (−0.56% ±
-    0.16%, z 3.5).
-  - A5A-GRID: Tacolneston 06 UTC concentration 40 vs 240; both 160-vs-240 placement-only steps
-    at 06 UTC and Mace Head, and Tacolneston 13 UTC (+0.10%); variants (a) and (b) at TACn and
-    the closure effect at Mace Head; convection off at Mace Head 1–5 km, TACn concentration and
-    against production at one grid; placement only at TACn (40 vs 240 and 40 vs 160); six of
-    the FLEXPART-style grid comparisons.
-  - CONVFIX: option on, Tacolneston 06 UTC 40 vs 240 and 160 vs 240; Mace Head and Tacolneston
-    13 UTC 160 vs 240; 19 Jan Mace Head and Tacolneston 13 UTC 40 vs 240.
+  option's footprint change, the option's reversed sensitivity at Mace Head) stand, as do all
+  entries above z 3.4 as stated. The smallest that stand are at z 2.1 (4 Jan Mace Head 32 vs
+  128; option on, Tacolneston 06 UTC, 40 vs 240).
+- **24 within-case entries are 2σ results as stated (z 2.0 to 3.3) but not at λ = 1.67**
+  (`analysis.md` §7, last column; generated from every particle-run entry of the tables and
+  "more measured pairs" of `substep-error.md` and `grid-sensitivity.md` on main; it excludes
+  offline probes, the idealised 4-member moving-h night and diagnostics). By study:
+  - A5A-SUB: the 185 m residual with the half kick on 17 and 19 Jan; 2 Jan Mace Head 32 vs 128.
+  - HALFKICK: 17 Jan TAC 185 m at 16; 29 Jan at 32. (Its seed test, 42 against 43, −0.56% ±
+    0.16%, z 3.5, stands at 1.67 but not at TAC 185 m's own upper bound.)
+  - A5A-GRID: Tacolneston 06 UTC concentration 40 vs 240; the three 160-vs-240 placement-only
+    steps; variant (a) at TACn and the closure effect at Mace Head; variant (b) minus production
+    at TACn concentration; convection off at Mace Head 1–5 km, at TACn concentration and the
+    three against production at one grid; placement only at TACn 40 vs 160; four of the
+    FLEXPART-style grid comparisons.
+  - CONVFIX: option on, 160 vs 240, at Tacolneston 06 UTC and 13 UTC.
   They remain the best estimates; their significance is not established by one seed.
 - The pooled half-kick statements (the "185 m residual" at +0.18% and the TAC 10 m 64-run
   offset) are below 2.3σ once the members are kept as the unit across nights. HALFKICK's H0
@@ -324,8 +331,8 @@ Pooled statements (section 3, joint jackknife; λ = 1):
 
 1. **Within one case, keep the member-paired SE** (`grading.paired_ratio`); it is the right
    estimator given the code, and pairing by member between settings is valid whatever
-   correlation the shared draws give. At Tacolneston 185 m treat it as possibly optimistic by
-   up to a factor of 2 until section 2's runs settle it.
+   correlation the shared draws give. At Tacolneston 185 m an inflation up to about 2 is not
+   yet excluded (4 new-seed dof); a decision that rests on a 185 m entry needs more seeds.
 2. **Never pool cases run at one seed as if they were independent.** Either give every case
    (night, receptor batch) its own seed, or compute the pooled SE with the joint jackknife over
    the member index (`analyse.py`, `jackknife` with a function of all runs), and state that
