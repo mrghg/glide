@@ -138,3 +138,16 @@ stable night; 16 members paired; arrangement minus today).
   stopped my own waiting chains by PID, requeued as three holds of several runs side by side.
 - 01:12 The first hold had waited an hour for the lock (other agents' holds). Stopped my
   queue script (not its waiting hold) and queued holds 2 and 3 at once as separate waiters.
+
+## Second round (from 03:10 UTC; limit 05:39 UTC, 60 GPU-min)
+
+Fixes in 36fbc83 (both defects); tests fail on the unfixed hanna.py/main.py (6 of 10).
+Expectations for the post-fix real-met runs (written 03:18, before they ran; same cases,
+seed 42, AV runs unchanged by construction so not rerun):
+- The fix only restores node deposits lost below the ground, so totals can only rise
+  against the pre-fix TF/SYM runs. TAC jan17 night total TF−AV stays ≥ +0.6% (it was
+  +0.78 ± 0.10%); TAC jan25n TF−AV (−0.42%) moves up toward 0 or above.
+- MHD jan25n 0–3 h total (−0.90%) moves toward 0.
+- The MHD jan25n first-moment shift (+2.44 km) survives at more than half its size: the
+  loss was at most a few % of near-ground deposits, too little to move the first moment
+  by 0.35% unless strongly biased in space. Counts against: TF−AV below +1.2 km.
