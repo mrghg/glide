@@ -1,6 +1,7 @@
 # SECHECK — are the member-based standard errors of the real-meteorology studies sound?
 
-- status: DONE (draft PR #110); report 2026-12-19 ~23:45 UTC
+- status: REVIEW FIXES + 185 m runs (draft PR #110); first report 2026-12-19 ~23:45 UTC
+- **review round: started 2026-12-20 00:02 UTC, report due 02:32 UTC** (lock wait bounded to 01:32)
 - model: claude-opus-5-5   branch: agent/SECHECK (from origin/main 4f1cfc9)
 - started: 2026-12-19 19:43 UTC   **final report due: 2026-12-20 00:43 UTC**
 - scope: a study; no change under `src/`. Limits: 8 CPU threads, 20 GB host, 3 GPU-hours.
@@ -54,6 +55,21 @@ then the offset δ = F64/[F128 + (F32 − F128)/3] − 1 pooled over independent
 Power of the offset test: production per-case SE of δ at TAC 10 m is 0.078% (median, seed-42
 records), so six independent new-seed cases pool to about 0.032%: an offset of −0.10% to
 −0.15% would show at 3-5 SE; one of −0.06% or less would not be resolved.
+
+**Added 00:10 UTC 20 Dec, after the review and before the runs it concerns: Tacolneston 185 m.**
+Runs: (f) 19 Jan, 128 sub-steps, seed 42, 12 h, at the record's own tree e145f29e (src differs
+from main in 11 files), compared bit for bit with A5A-SUB's record; then new seeds 1x9300 ...
+1x9600 on 19 and 29 Jan at 32 and 128 (as many as the lock allows). Statistic: TAC 185 m,
+0-40 m, 32 vs 128, member-paired. Pre-stated reading:
+- λ̂_new = the variance-ratio λ̂ over the *new seeds only* (seed 42 left out), MC 95% CI.
+  d42 = seed 42's entry minus the new-seed mean of its night, averaged over 19 and 29 Jan, its SE
+  with the two seed-42 errors correlated at the measured 0.85.
+- "Member SE understates at 185 m": λ̂_new's 95% lower bound above 1.
+- "Seed 42 was a high draw": λ̂_new's CI contains 1 and d42 > 0 beyond 2 SE.
+- Neither: CI contains 1 and d42 within 2 SE: the excess is not reproduced (chance among the
+  pre-stated subgroups). If (f) is not bit-identical: a code difference; the rerun replaces
+  the record as the seed-42 arm and the test is redone.
+- Power (χ²): new-seed dof 4 (one hold) gives about 0.65 at λ = 2; dof 8 about 0.87.
 
 ## Done
 - **Identity check (measured):** 19 Jan, 32 sub-steps, seed 42, on main 4f1cfc9 (src tree
