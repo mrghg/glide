@@ -97,3 +97,40 @@ crossed over (100042 on 29 Jan, 300042 on 19 Jan; 32 and 64), run inside hold B1
 compile is CPU-bound, two at a time. Same predictions and same criteria against H1.
 A2 dropped at 23:42 UTC, not run: the lock had not come back since 21:12, and the coordinator
 advised closing A (SECHECK reached the same reading independently) and giving the hold to B.
+
+## B
+B_PROGRESS
+
+## GPU time
+Hold A1 20:55:36–21:11:52 UTC (16.3 min: eight eager real-meteorology runs, option on, four at
+once; `outputs/agents/HKLOOSE/a1/gpu_holds.log`). B_GPU
+
+## Not done
+- A2 (new seeds crossed over between nights): dropped, see above.
+- GPU neighbour counts 48–96 on real meteorology: dropped before running (no power at one seed).
+- The CPU column with each count's own noise is coarse (SE about 0.002); the coupled HALFKICK
+  columns carry the 0.001-level statement.
+- SECHECK's production arms for 4, 17 and 19 Jan were not yet recorded; only 29 Jan is used.
+- A5A-SUB's pooled order interval was not recomputed with the same-seed correlation.
+
+## Incidents
+- The GPU lock is on NFS (/home is nfs4). My hold B1 waited from 21:12 and lost every race
+  to other agents' newer waiters (SECHECK starved too, from 21:22). A 2 s non-blocking poll
+  (22:49–23:30) did no better. Recorded for the operators: blocked flock on NFS is not FIFO.
+- A first A2 waiter, launched in a backgrounded `&&` list, ran twice in parallel. I killed
+  the duplicate by PID before it acted.
+- I overwrote `hold_b1.sh` while a bash process was still executing it (bash reads scripts
+  incrementally); that process then exited without logging. No GPU work was affected.
+- Progress-file times: I first wrote 21:20 and 22:27 for things done at 20:54 and 22:25;
+  corrected.
+
+## Regenerate
+- Offset tables: `PYTHONPATH=src python scripts/validation/substep/analysis.py count-offset
+  $M/HALFKICK/item4 $M/A5A-SUB/item4 $M/SECHECK/records [--hi 0]` and with `$M/HKLOOSE/a1
+  --hi 0` (M = outputs/agents of the main checkout); `--lo 128 --mid n --hi 0` gives the
+  corrected pooled e(n).
+- New-seed runs: `runner.py gpu-runs $M/HKLOOSE/a1 2024-01-19:6:32:100042 ... --slots 4
+  --drift-displacement half --met-cache /scratch/u6za/chxmr.u6za/HKLOOSE/met`.
+- Column: `runner.py specs wm_counts`, `launch` (3 jobs), `analysis.py wm ... wmn_stable_on`;
+  coupled: `analysis.py wm $M/HALFKICK/wm /scratch/u6za/chxmr.u6za/HALFKICK/particles/wm
+  wm_<regime>_on`.

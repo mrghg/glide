@@ -730,7 +730,25 @@ where marked):
   belong in the column harness, whose coupled noise pairs the counts particle by
   particle. The model has no such coupling.
 
-HKLOOSE_COST
+**The option's cost on the compiled CUDA path** (task HKLOOSE, 20 Dec 2026):
+**not measured.** The hold was prepared before it could run, so the next attempt
+needs none of this work:
+- the benchmark of the HALFKICK eager comparison (`bench_full.yaml`,
+  `bench_half.yaml`), with the January store named explicitly;
+- 2-hour copies with the same particle buffer for the cold compile;
+- the inductor and triton caches under `/scratch/u6za/chxmr.u6za/HKLOOSE/`;
+- the Isambard toolchain from `scripts/gpu_env.sh`;
+- `TORCH_LOGS=graph_breaks,recompiles`;
+- a monitor of the cache's growth;
+- then interleaved timed runs from the warm cache
+  (`outputs/agents/HKLOOSE/bench/hold_b1*.sh`).
+
+The run never got the shared GPU lock: B_WAIT. One point, from reading the
+records, may explain the 19 Dec attempt ("had not left torch.compile after 13
+min"). That hold did not source `scripts/gpu_env.sh`, so it ran with the
+system's GCC 7.5 and without the CUDA toolkit module. docs/architecture.md says
+the compiler then falls back to eager silently. Whether it would also stall
+was not tested (argued).
 
 ## Reproducing
 
