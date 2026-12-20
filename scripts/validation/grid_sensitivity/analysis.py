@@ -1859,6 +1859,9 @@ def cmd_convdays_tables(args) -> int:
 
     extra = [Path(d) for d in args.extra_records.split(",") if d]
     dirs = [*extra, *(Path(d) for d in (args.records, CONVFIX_RECORDS, A5_RECORDS, A5A_RECORDS))]
+    missing = [str(d) for d in dirs if not d.is_dir()]
+    if missing:  # a table of dashes would look like a result
+        raise SystemExit(f"convdays-tables: record directories not found: {missing}")
     names = ("0–40 m", "concentration")
 
     def _day_seeds(spec: str) -> dict[int, int]:
@@ -1871,9 +1874,12 @@ def cmd_convdays_tables(args) -> int:
         if seed is None:
             # The day's first seed; convection off stays on 42 where its 40-level arm is.
             seed = first_seed.get(day, 42) if variant != "convection off" else 42
-        tag = {**CONVDAYS_VARIANTS, "diagnosis swap": "_convfix_diag240"}[variant] + (
-            "" if day == 17 else f"_jan{day:02d}"
-        )
+        tag = {
+            **CONVDAYS_VARIANTS,
+            "diagnosis swap": "_convfix_diag240",
+            "swap, own rule": "_convfix_diag240rule",
+            "240-level m_b only": "_convfix_diag240mb",
+        }[variant] + ("" if day == 17 else f"_jan{day:02d}")
         f = BASE.format(g=g, tag=tag).replace("_s42", f"_s{seed}")
         for d in dirs:
             if (d / f).exists():
@@ -2259,6 +2265,51 @@ def cmd_convdays_tables(args) -> int:
                 + ("—" if f is None else f"{f[0]:+.2f} ± {f[1]:.2f}") + " | "
                 + f"{cell(row['R_on 40–1,000 m'])} / {cell(row['R_swap 40–1,000 m'])} | {cell(row['R_on 1–5 km'])} / {cell(row['R_swap 1–5 km'])} |"
             )  # fmt: skip
+    # Runs C and D of review 2: the 240-level values under the scheme's own level rule, and
+    # the 240-level m_b alone; each paired with the option-on 40-level run and the swap.
+    res["swap_cd"] = {}
+    rows_cd = []
+    for day in days:
+        obs = all_obs[day]
+        o_sw = load(day, "diagnosis swap", "40")[0]
+        for v in ("swap, own rule", "240-level m_b only"):
+            o_v, _f = load(day, v, "40")
+            if o_v is None or ("option on", "240") not in obs or ("option on", "40") not in obs:
+                continue
+            res["files"][f"{day}/{v}/40"] = _f
+            for s_ in SITES:
+                x, on40, on240 = (
+                    o_v[s_]["0–40 m"],
+                    obs[("option on", "40")][s_]["0–40 m"],
+                    obs[("option on", "240")][s_]["0–40 m"],
+                )
+                row = {"R": grading.paired_ratio(x, on240),
+                       "minus_R_on": _jackknife(lambda a, b, c: _ratio(a, c) - _ratio(b, c), x, on40, on240)}  # fmt: skip
+                if o_sw is not None:
+                    sw = o_sw[s_]["0–40 m"]
+                    row["minus_R_swap"] = _jackknife(
+                        lambda a, b, c: _ratio(a, c) - _ratio(b, c), x, sw, on240
+                    )
+                    # Share of the swap's change that this run reproduces.
+                    row["share_of_swap"] = _jackknife(
+                        lambda a, b, d, c: (_ratio(b, c) - _ratio(a, c)) / (_ratio(b, c) - _ratio(d, c)),
+                        x, on40, sw, on240)  # fmt: skip
+                res["swap_cd"][f"{day}/{v}/{s_}"] = row
+                rows_cd.append((day, v, s_, row))
+    if rows_cd:
+        md.append(
+            "\n## Runs C and D (review 2): 0–40 m R against the 240-level option-on run, % (paired jackknife SE)\n"
+        )
+        md.append(
+            "| day | run | receptor | R | minus R_on | minus R_swap | share of the swap's change |"
+        )
+        md.append("|---|---|---|---|---|---|---|")
+        for day, v, s_, row in rows_cd:
+            jc = lambda t: cell({"rel": t[0], "se": t[1]})  # noqa: E731
+            sh = row.get("share_of_swap")
+            md.append(f"| {day} Jan | {v} | {s_} | {cell(row['R'])} | {jc(row['minus_R_on'])} | "
+                      + (jc(row["minus_R_swap"]) if "minus_R_swap" in row else "—") + " | "
+                      + ("—" if sh is None else f"{sh[0]:+.2f} ± {sh[1]:.2f}") + " |")  # fmt: skip
     # The ventilation prediction.
     if args.ventilation and Path(args.ventilation).exists():
         vent = json.loads(Path(args.ventilation).read_text())["days"]
