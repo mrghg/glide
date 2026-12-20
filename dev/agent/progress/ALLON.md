@@ -54,7 +54,7 @@
 - Grid with all on (40 vs 240): as conv alone (17 Jan −1.2, −0.9, −0.4%;
   19 Jan +0.7, −0.5, −0.4%); an interaction is a difference > 3 SE.
 
-## Status (01:50 UTC)
+## Status (02:35 UTC, final)
 
 - CPU suite all on: 30 fail / 1106 pass / 32 skip; all classified, none a model fault.
 - Slow tier all on: 16 pass, 1 fail ([straddling_stencil], no power, known). Steady and
@@ -62,13 +62,14 @@
   start within 3% of forward (2 seeds).
 - 17 Jan grid: additive within 0.36%; clean interaction terms: one entry > 3 SE (half×conv,
   MHD 0–40 m, −0.13% ± 0.04%); the pre-registered TACn conc −4.1 SE splits into a physics
-  part −0.32% ± 0.14% and an rng-pairing part (noise). Replicate seed 90001 running.
+  part −0.32% ± 0.14% and an rng-pairing part (noise). Replicate seed 90001: half×conv at MHD reproduces (pooled −0.15% ± 0.03%,
+  5.0 SE: real, small); the TACn half×meander signal changes sign (noise).
 - CUDA: compiles=2, no breaks, 3 compiled seeds; CPU/CUDA parity within noise. Cold compile
   16.7 min (default not timed). Eager cost about +4%.
 - Sub-steps all on (two nights, one day): = half alone, 27/27 under 3 SE.
 - Grid all on: = conv alone in 5/6; TACn 17 Jan +0.56% ± 0.16% (3.5 SE).
 - Total change 0–40 m −2% to −6% (48 h); 1–5 km +4% to +14%.
-- GPU used ~151 min before the replicate holds.
+- GPU used 186 min in 10 holds (all under 25 min). All queued GPU work done 02:30.
 - Expectation missed: half in the day +1.0%, not within ±0.7%.
 - Coordinator notes (SECHECK pooling; PR #109 splitting asymmetry) addressed in the docs.
 
@@ -83,7 +84,7 @@
   not fit; the hold then timed out during on_s1042 (rerun in a later hold).
 - CPU compile probes failed at 22:40 (system g++ rejects -std=c++20); I read only the last
   line of their logs (blank) and wrote into the docs that they had timed out. Corrected
-  at 01:50 after reading the logs in full. My mistake.
+  at 01:47 after reading the logs in full. My mistake.
 - My plugin's sub-step counter, inside the compiled region, caused the 12 recompile failures of
   the first suite run (42 → 30 after the fix). Not an options issue.
 

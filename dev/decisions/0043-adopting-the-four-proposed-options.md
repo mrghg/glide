@@ -99,8 +99,10 @@ What each decision said it still needed, what ALLON added, and what is still ope
   boundary-layer-top well-mixed gates do not exercise the meander (horizontally uniform
   columns; the counts show no start draws), so for them "rerun with it on" is vacuous
   (A). The static path freezes inactive particles exactly with it on (M, scratch copy).
-  The compiled CUDA run with all four has `compiles=2` and no graph break (M). The meander
-  reciprocity harness passes with half and rng on (M, CPU, two seeds). CPU/CUDA parity:
+  The compiled CUDA run with all four has `compiles=2` and no graph break (M). In the meander
+  reciprocity harness with half and rng on, the stationary start brings the upwind rows
+  to within about 3% of the forward run, where the zero start is off by +8% to −22% (M,
+  CPU, two seeds). CPU/CUDA parity:
   with all four on, CPU eager and CUDA compiled agree within seed noise (three seeds each, every summary within 1.7 SE, cell-wise L1 across devices equal to that between seeds; M). *Open:* the golden fixtures; a GPU-size rerun of the meander harness with
   all on (the stable_low and downwind differences in the validation page are 2 SE and
   unresolved).
@@ -125,9 +127,11 @@ What each decision said it still needed, what ALLON added, and what is still ope
 - **Interactions do not argue for splitting them (M).** On 17 January, the all-on change
   is the sum of the single changes to within 0.36% on every layer total. The exactly
   paired interaction terms have one entry beyond 3 SE, half × conv at Mace Head, 0–40 m,
-  −0.13% ± 0.04%; TBD-REPLICATE-SHORT. With all four on, the grid sensitivity is conv
+  −0.13% ± 0.04%. It reproduces at a second seed (pooled −0.15% ± 0.03%), so it is real.
+  It is a tenth of a per cent of a −3.9% change, and only at the receptor that convects. With all four on, the grid sensitivity is conv
   alone's and the sub-step sensitivity is half alone's (one exception each at
-  3.5 SE or less, validation page). Nothing found depends on which subset is on.
+  3.5 SE or less, validation page). The one real interaction is too small to change the
+  case for or against either option.
 - **rng goes with whichever flip happens first (A).** It changes no physics and no
   expected value (its 17 January totals are zero within 1.2 SE). Its whole cost is that
   every fixture and every exact reference that redraws release times changes, and any
@@ -142,7 +146,7 @@ What each decision said it still needed, what ALLON added, and what is still ope
   half to all of the all-on change. It needs `sp` handling (§1.3), and 0041 leaves part
   of the grid dependence open. If one option were held back for more evidence, this is
   the one whose change is biggest; but it is also the one whose evidence (CONVFIX's
-  well-mixed and grid tests) addresses a defect that otherwise stays in the tagged model.
+  well-mixed and grid tests) addresses a defect that otherwise stays in the frozen model.
 - **half changes footprints by regime (M).** −2.9% on the stable night at TACn, +1.0% in
   the day at MHD and TACd (0–40 m, 17 January). 0042's open question is the v1 default
   itself; the sub-step evidence is the case for it: with all four on, 32 sub-steps are within 0.3% of 128 at every receptor on the nights of 17 and 19 January and the day of 17 January; production is +2.0% to +3.7% at Tacolneston on those nights (M).
@@ -165,6 +169,8 @@ What each decision said it still needed, what ALLON added, and what is still ope
    on `main`) and `[straddling_stencil]` (no power).
 6. Whether to spend one GPU hold on the default graph's cold compile time (§3, last
    point) before the flip.
+7. Whether the one grid exception (Tacolneston, 17 January night, all on against conv
+   alone, 3.5 SE) needs half alone at 240 levels before the flip (one GPU hold).
 
 **Status.** Proposed, 20 Dec 2026 (task ALLON). Number 0043 was the next free one on
 `main` and on the open pull requests when written; renumber if another record takes it

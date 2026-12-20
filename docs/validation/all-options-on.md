@@ -39,8 +39,10 @@ combine runs with different seeds.
   changes themselves are 2–5% (0–40 m) and 6–14% (1–5 km). The one pre-registered
   entry beyond 3 SE (TACn `conc`, −4.1 SE) splits into a physics part under 3 SE and a
   difference between loosely paired release-time realisations. Among the exactly paired
-  interaction terms one entry is beyond 3 SE: half × conv at Mace Head, −0.13% ± 0.04%.
-  TBD-SUMREP
+  interaction terms one entry is beyond 3 SE: half × conv at Mace Head. It reproduces
+  at a second seed (pooled −0.15% ± 0.03%), so it is a real interaction, of a tenth of a
+  per cent in a −3.9% change. The other candidate (half × meander at TACn) changes sign
+  at the second seed: noise.
 - **With all four on, the sub-step dependence is half alone's and the grid dependence is
   conv alone's** (measured; one exception at 3.5 SE in the grid test, the stable night at
   Tacolneston on 17 January, +0.56% ± 0.16%). At 32 sub-steps the footprint is within
@@ -401,8 +403,27 @@ each comparison the error of the pairing it actually has.
   in `conc`, which at MHD equals 0–40 m). It is one of about 70 entries, and the product
   of the single changes (−4.79% × +1.02%) is −0.05%, so a real second-order term of this
   size is plausible. Either way it is a tenth of a per cent.
-- A replicate at a second seed was queued for the two candidates:
-  TBD-REPLICATE
+- **Replicate** (measured; the six arms off, half, meander, conv, half+meander and
+  half+conv rerun at seed 90001, far from 42 under either release-stream scheme;
+  `tables/replicate_s90001.md`; independent runs, so pooled by inverse variance):
+
+  | receptor | quantity | term | seed 42 | seed 90001 | pooled |
+  | --- | --- | --- | --- | --- | --- |
+  | TACn | `conc` | half × meander | −0.34% ± 0.14% | +0.24% ± 0.13% | −0.02% ± 0.10% |
+  | TACn | 0–40 m | half × meander | −0.24% ± 0.13% | +0.01% ± 0.15% | −0.12% ± 0.10% |
+  | MHD | 0–40 m | half × conv | −0.13% ± 0.04% | −0.21% ± 0.06% | **−0.15% ± 0.03% (5.0 SE)** |
+  | MHD | British Isles | half × conv | −0.11% ± 0.05% | −0.26% ± 0.07% | **−0.16% ± 0.04% (4.1 SE)** |
+  | TACd | 0–40 m | half × conv | −0.08% ± 0.09% | +0.09% ± 0.06% | +0.05% ± 0.05% |
+
+  The TACn half × meander signal was noise: it changes sign at the second seed. The
+  half × conv term at Mace Head is real (measured): it has the same sign and size at
+  both seeds. It is −0.15%, about three times the product of the two single changes,
+  in a total change of −3.9%. Of the 36 pooled entries, none beyond 2.1 SE except Mace Head's half × conv (0–40 m, its equal `conc`, and the British Isles sum). The
+  single changes reproduce at the second seed (half −3.14%, +1.05% and +0.90% at TACn,
+  MHD and TACd, against −2.90%, +1.02% and +1.03%). A plausible mechanism (argued): in
+  the daytime convective column at Mace Head, half reshapes the near-ground profile
+  the turbulence keeps between convective events, and conv's mass-weighted placement
+  then mixes from a slightly different starting profile.
 
 The pre-registered expectation (additive within a few tenths of a per cent) held. Its
 numbers held for TACn and TACd within 0.5%, and MHD came out at −3.9% where −4.5% had
