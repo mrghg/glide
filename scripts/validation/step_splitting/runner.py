@@ -29,9 +29,9 @@ run), bit for bit.
 ``realmet``: A5's real-meteorology run (``scripts/validation/convergence/run_realmet.py``,
 imported: its configuration, receptors, observables) with ``simulation.step_splitting``
 set, ``--case jan17`` (its three receptor-hours on 17 January 2024) or ``jan25n`` (a
-stable night: Mace Head 10 m and Tacolneston 185 m, 06:00-07:00 UTC 25 January 2024).
+stable night at TAC: Mace Head 10 m and Tacolneston 185 m, 06:00-07:00 UTC 25 January 2024).
 Besides the record it saves each member's 0-40 m footprint summed over ages, ``[member,
-lat, lon]``, to ``--maps`` (scratch). Met windows are read from the read-only caches in
+lat, lon]``, and per age bin, ``[member, age, lat, lon]``, to ``--maps`` (scratch). Met windows are read from the read-only caches in
 ``READ_CACHES`` when there, else from the store into ``--own-cache``.
 
 ``gpu``: several realmet runs side by side in one hold of the shared GPU lock (``flock``

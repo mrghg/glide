@@ -60,6 +60,12 @@ advection and turbulence"; numbers in the validation page).
   backward `symmetric` in the same column at 60 s: −1.0% (convective) and
   −1.7% (stable) in the far columns over all rows, +4.5% and +7.8% in the
   upper rows' near columns, 0.1–0.8% in the lowest three rows; half at 30 s.
+- Real footprints (January 2024, 16 paired members, MHD 10 m and TAC 185 m,
+  day and night): from `advect_first` to `symmetric` the 0–40 m total changes
+  by at most 0.5% and the first moment by at most 0.2%, systematic per-cell
+  changes up to 0.7%, halving at 30 s; `turbulence_first` about twice that. Two
+  of the pre-stated expectations failed (a 2.4 km shift of the MHD footprint on
+  one night, totals up to 0.8%); these numbers include the defect above.
 - `symmetric` costs one extra RK2 advection per step (two extra wind
   evaluations): +1.7% per step on the CPU static path in the reciprocity
   column (measured); not resolved on the GPU in runs that shared the device.

@@ -39,9 +39,10 @@ under "Reproducing". The expectations were committed before any run
 - **Real footprints** (January 2024; 16 paired members): TAC 185 m shifts
   toward the receptor at night by 0.1–0.4 km, as predicted. Contrary to the
   prediction, MHD 10 m on the 25 January night moves 2.4 km further away under
-  `turbulence_first` (half under `symmetric`), and totals change by up to 0.4%
-  (predicted under 0.2%). Changes from `advect_first` to `symmetric` stay within
-  0.25% in total and first moment in every case. A **defect of the new
+  `turbulence_first` (half under `symmetric`), and totals change by up to 0.8%
+  (predicted under 0.2%). The differences halve from 60 s to 30 s.
+  Changes from `advect_first` to `symmetric` stay within 0.5% in the total
+  and 0.2% in the first moment in every case. A **defect of the new
   option** found on the way: under `turbulence_first` and `symmetric` the
   resolved $w$ can leave a node below the ground, uncounted (up to 4% of
   near-ground particles in a test column). The real-met numbers for those two
@@ -287,9 +288,13 @@ levels, 32 sub-steps, 16 members of 20 000 particles each, seed 42, CUDA,
 eager), with `simulation.step_splitting` set; the members are paired across
 arrangements (same seeds, same batch layout). Cases: `jan17`, MHD 10 m and
 TAC 185 m released 13–14 UTC 17 January (day) and TAC 185 m 06–07 UTC (night);
-`jan25n`, MHD 10 m and TAC 185 m released 06–07 UTC 25 January (a stable night
-at TAC). 24 h back at 60 s; at 30 s 12 h back, compared with the 60 s runs over
-the ages below 12 h (per-age maps). Observables of the 0–40 m footprint per
+`jan25n`, MHD 10 m and TAC 185 m released 06–07 UTC 25 January (the stable night: at 06 UTC the nearest grid
+point has an upward heat flux of −11 W m⁻², $h$ = 103 m and $u_\ast$ = 0.18 m s⁻¹
+at TAC, and −44 W m⁻², $h$ = 990 m and $u_\ast$ = 0.60 m s⁻¹, windy and near
+neutral, at MHD; on 17 January at 06 UTC TAC had −12 W m⁻² and $h$ = 168 m, at
+13 UTC +14 W m⁻² and $h$ = 690 m; read from the cached met windows). 24 h back at 60 s; jan17 also at 30 s,
+12 h back, compared with the 60 s runs over the ages below 12 h (per-age maps;
+the jan25n runs at 30 s were cancelled). Observables of the 0–40 m footprint per
 member, as the arrangement minus `advect_first`: the total, the first moment
 (mean distance from the receptor), the centroid (east, north), the share within
 100 km, and over the cells holding 90% of the mean `advect_first` footprint the
@@ -364,7 +369,38 @@ jan17 at 30 s over ages below 12 h (MHD and TAC by day, TAC at night):
 | TAC 185 m, 06 UTC | `turbulence_first` | +0.42 ± 0.11% | −0.11 ± 0.04 km (−0.08%) | 0.5% (noise 0.3%) |
 | TAC 185 m, 06 UTC | `symmetric` | +0.18 ± 0.08% | −0.08 ± 0.04 km (−0.06%) | 0.1% (noise 0.4%) |
 
-RESULTS-REALMET-JAN17-60
+jan17 at 60 s, all ages (24 h):
+
+| receptor | arrangement | 0–40 m total | first moment | systematic cell rms |
+| --- | --- | --- | --- | --- |
+| MHD 10 m, 13 UTC | `turbulence_first` | −0.05 ± 0.07% | +0.08 ± 0.18 km (+0.04%) | 0.4% (noise 0.7%) |
+| MHD 10 m, 13 UTC | `symmetric` | −0.10 ± 0.06% | +0.29 ± 0.16 km (+0.14%) | 0.2% (noise 0.6%) |
+| TAC 185 m, 13 UTC | `turbulence_first` | +0.09 ± 0.05% | −0.49 ± 0.15 km (−0.17%) | 0.7% (noise 0.5%) |
+| TAC 185 m, 13 UTC | `symmetric` | −0.02 ± 0.04% | −0.48 ± 0.13 km (−0.17%) | 0.4% (noise 0.5%) |
+| TAC 185 m, 06 UTC | `turbulence_first` | +0.78 ± 0.10% | −0.38 ± 0.04 km (−0.19%) | 1.0% (noise 0.4%) |
+| TAC 185 m, 06 UTC | `symmetric` | +0.41 ± 0.10% | −0.19 ± 0.04 km (−0.09%) | 0.6% (noise 0.4%) |
+
+**Δt, jan17 over ages below 12 h** (the 60 s runs cut at 12 h against the
+30 s runs; measured):
+
+| receptor | arrangement − `advect_first` | total, 60 s → 30 s | first moment, 60 s → 30 s |
+| --- | --- | --- | --- |
+| TAC 185 m, 06 UTC | `turbulence_first` | +0.97 ± 0.10% → +0.42 ± 0.11% | −0.22 ± 0.04 → −0.11 ± 0.04 km |
+| TAC 185 m, 06 UTC | `symmetric` | +0.48 ± 0.11% → +0.18 ± 0.08% | −0.12 ± 0.05 → −0.08 ± 0.04 km |
+| TAC 185 m, 13 UTC | `turbulence_first` | +0.24 ± 0.03% → +0.13 ± 0.04% | −0.01 ± 0.02 → −0.02 ± 0.02 km |
+| TAC 185 m, 13 UTC | `symmetric` | +0.14 ± 0.03% → +0.05 ± 0.03% | +0.04 ± 0.02 → +0.01 ± 0.01 km |
+| MHD 10 m, 13 UTC | `turbulence_first` | −0.03 ± 0.11% → +0.04 ± 0.08% | +0.12 ± 0.04 → +0.05 ± 0.03 km |
+| MHD 10 m, 13 UTC | `symmetric` | −0.17 ± 0.09% → +0.04 ± 0.10% | +0.09 ± 0.04 → +0.04 ± 0.03 km |
+
+The resolved differences roughly halve with the step (expected), so they are
+first-order terms of the splitting. In every case `symmetric` sits about
+halfway between `advect_first` and `turbulence_first`, as a first-order
+difference between the one-sided orders requires (argued). If `symmetric` is
+close to the Δt → 0 limit, the error of production's `advect_first` at 60 s is
+minus the `symmetric` column: at most 0.5% in a total (TAC at night) and 0.2%
+in a first moment (largest −0.17%, TAC by day on 17 January), with systematic
+per-cell changes up to 0.7% (argued from the halving; the `symmetric` column
+includes half of the below-ground loss).
 
 Against the expectations:
 
@@ -384,14 +420,17 @@ Against the expectations:
   the wind profile changes along the path, and the below-ground loss above;
   the reciprocity column has none of the three, which is why it shows only the
   derived shift.
-- **Totals:** predicted |Δ| < 0.2%; resolved changes of −0.42 ± 0.09% (TAC,
-  jan25n, `turbulence_first`), +0.42 ± 0.11% (TAC, jan17 night, 30 s) and
-  −0.90 ± 0.05% (MHD jan25n, ages 0–3 h). **The prediction failed** for
-  `turbulence_first`; for `symmetric` the totals are within 0.23%. The
+- **Totals:** predicted |Δ| < 0.2%; resolved changes of +0.78 ± 0.10% (TAC,
+  jan17 night, 60 s; +0.42 ± 0.11% at 30 s over 12 h), −0.42 ± 0.09% (TAC,
+  jan25n) and −0.90 ± 0.05% (MHD jan25n, ages 0–3 h), all
+  `turbulence_first`. **The prediction failed**; for `symmetric` the largest is
+  +0.41 ± 0.10% (TAC, jan17 night). The
   below-ground loss can only lower a total, so it does not explain the
   positive changes; the column read is the other candidate (argued).
 - No change in the first moment reaches 0.5% (largest +0.35%, MHD jan25n,
-  `turbulence_first`; +0.15% for `symmetric`).
+  `turbulence_first`; −0.17% for `symmetric`, TAC by day).
+- **At 30 s** the differences halve (expected): TAC at night
+  `turbulence_first` total +0.97% → +0.42%, `symmetric` +0.48% → +0.18%.
 
 ## 6. Conclusions
 
@@ -403,8 +442,9 @@ error of `advect_first` from the order is measured in the column against the
 second-order `symmetric` at 60 s: about −1% to −1.7% in the far columns and up
 to +8% in the upper rows' near columns, under 1% in the lowest rows, half at
 30 s (measured). On real footprints the changes of the 0–40 m total and first
-moment from `advect_first` to `symmetric` stay within 0.25% in every case
-measured, with systematic per-cell changes up to 0.7% (measured), but these
+moment from `advect_first` to `symmetric` stay within 0.5% and 0.2% in every
+case measured, with systematic per-cell changes up to 0.7%, halving at 30 s
+(measured), but these
 include the below-ground loss of the option and an MHD night shift whose
 mechanism is unknown; they are an indication, not the size of production's
 error (argued).
