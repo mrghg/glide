@@ -22,7 +22,12 @@ studies' own estimator). Sections of the output (``analysis.md``, ``analysis.jso
    the ratio (``(a_k − R·b_k) / mean b``, whose sd/√n is the paired SE); the same for cases at
    different seeds (control).
 4. What the cross-case correlation does to pooled statements: the SE of an equally weighted mean
-   of K cases with mean pairwise correlation ρ is ``SE_indep·sqrt(1 + (K − 1)ρ)``.
+   of K cases with mean pairwise correlation ρ is ``SE_indep·sqrt(1 + (K − 1)ρ)``; the joint
+   jackknife over the member index, with the z range its own 15 dof allow.
+5. The 64-sub-step offset: seed 42, the new seeds, seed 42 against the new seeds on the same
+   night, and task HKLOOSE's independent half-kick seeds (``F(64)/F(32) − 1``).
+6. The vertical-grid replicates. 7. Every within-case statement of this week's pages under the
+   primary λ̂ and its upper bound. 8. Tacolneston 185 m, the reading pre-stated after the review.
 """
 
 from __future__ import annotations
@@ -33,6 +38,7 @@ import itertools
 import json
 import math
 import re
+import subprocess
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -44,7 +50,10 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "convergence"))
 import grading  # noqa: E402
 
-MAIN = Path("/home/u6za/chxmr.u6za/code/glide")
+# The main checkout (where the shared ``outputs/agents`` records live), from any worktree: the
+# parent of the repository's common git directory.
+MAIN = Path(subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                           cwd=HERE, capture_output=True, text=True, check=True).stdout.strip()).parent  # fmt: skip
 AG = MAIN / "outputs" / "agents"
 SOURCES = {
     "A5A-SUB": AG / "A5A-SUB" / "item4",
@@ -62,6 +71,8 @@ A5_SOURCES = (AG / "A5" / "records" / "realmet", AG / "A5" / "review" / "rerun")
 A5_NIGHT = "20240117A5"  # A5's batch: TACn (185 m, 06 UTC), TACd (185 m, 13 UTC), MHD (13 UTC)
 STABLE_MHD = {"20240102", "20240125"}  # MHD h/L > 1 at 06 UTC (nights_table.md); else not stable
 MEMBER_DOF = 15
+PRESTATED = ("20240119", "20240129")  # the nights of the plan that ran (4 and 17 Jan did not)
+PRIMARY = "production, pre-stated nights (19 and 29 Jan; primary)"
 
 
 def load_members(path: Path, layer: int = 0) -> dict[str, np.ndarray]:
@@ -126,8 +137,9 @@ def case_class(scheme: str, night: str, site: str) -> dict[str, str]:
     return {"site": site, "regime": "stable" if stable else "other", "scheme": scheme}
 
 
-def seed_test(table: dict[tuple, dict], select=lambda key: True, seeds=None) -> dict:
-    """Pooled variance-ratio test over the cases with two or more seeds."""
+def seed_test(table: dict[tuple, dict], select=lambda key: True, seeds=None, rho=None) -> dict:
+    """Pooled variance-ratio test over the cases with two or more seeds. ``rho`` ({site: ρ},
+    default ``RHO_SEED42``) sets the correlated null's seed-42 correlation."""
 
     q, dof, rows = 0.0, 0, []
     for key, by_seed in sorted(table.items()):
@@ -153,7 +165,8 @@ def seed_test(table: dict[tuple, dict], select=lambda key: True, seeds=None) -> 
     return {"Q": q, "dof": dof, "lambda2": lam2, "lambda": math.sqrt(lam2),
             "lambda_ci": [math.sqrt(q / hi), math.sqrt(q / lo)],
             "p_inflated": p_upper, "mc": mc_interval(rows),
-            "mc_corr": mc_interval(rows, rho=RHO_SEED42), "cases": rows}  # fmt: skip
+            "mc_corr": mc_interval(rows, rho=RHO_SEED42 if rho is None else rho),
+            "cases": rows}  # fmt: skip
 
 
 # Correlation of the 32-vs-128 errors of two nights run at seed 42 (influence vectors, production,
@@ -439,7 +452,135 @@ def offset64(recs: dict[tuple, Path]) -> dict:
                     "mean": mean, "se": se, "cases": len(keys),
                     "se_indep": float(1 / math.sqrt(w.sum())),
                     "z": [per[k]["rel"] / per[k]["se"] for k in keys]}  # fmt: skip
-    return {"per_case": per, "pooled": pooled_out}
+    # Like for like: on each night with new seeds, seed 42 against the pool of the new seeds.
+    same_night = {}
+    for scheme, night, site, seed in sorted(per):
+        if seed != 42 or scheme != "prod":
+            continue
+        news = [per[k] for k in per if k[:3] == (scheme, night, site) and k[3] >= 100_000]
+        if not news:
+            continue
+        w = np.array([1 / r["se"] ** 2 for r in news])
+        m_new = float(sum(wi * r["rel"] for wi, r in zip(w, news, strict=True)) / w.sum())
+        se_new = float(1 / math.sqrt(w.sum()))
+        e42 = per[(scheme, night, site, 42)]
+        d = e42["rel"] - m_new
+        se_d = math.sqrt(e42["se"] ** 2 + se_new**2)
+        same_night[f"{night} {site}"] = {"seed42": e42, "new": {"rel": m_new, "se": se_new},
+                                         "diff": {"rel": d, "se": se_d}, "n_new": len(news)}  # fmt: skip
+    return {"per_case": per, "pooled": pooled_out, "same_night": same_night}
+
+
+HKLOOSE = AG / "HKLOOSE" / "a1"
+
+
+def hkloose(recs: dict[tuple, Path]) -> dict:
+    """The 64-sub-step offset from task HKLOOSE's independent half-kick seeds (19 and 29 Jan, 32
+    and 64 sub-steps only): d = F(64)/F(32) − 1, member-paired (``grading.paired_ratio``), per
+    seed and pooled (inverse variance; the seeds are independent), against the same statistic at
+    seed 43 (HALFKICK, 19 Jan) and at seed 42 (HALFKICK; joint jackknife over its cases)."""
+
+    def d_of(f32, f64, site):
+        return lambda sel: f64[site][sel].mean() / f32[site][sel].mean() - 1
+
+    per: dict[str, dict] = {}
+    for p32 in sorted(
+        HKLOOSE.glob("realmet_L40_dt060_n032_p20000x16_h12_cuda_s*_night*hk_s*.json")
+    ):
+        p64 = Path(str(p32).replace("_n032_", "_n064_"))
+        if not p64.exists():
+            continue
+        m = re.search(r"_s(\d+)_night(\d{8})hk", p32.name)
+        f32, f64 = load_members(p32), load_members(p64)
+        for site in f32:
+            r = grading.paired_ratio(f64[site], f32[site])
+            per[f"{site} {m[2]} s{m[1]}"] = {"rel": r["rel"], "se": r["se"], "site": site,
+                                             "night": m[2], "seed": int(m[1])}  # fmt: skip
+    out: dict[str, dict] = {"per_seed": per, "pooled": {}}
+    for site in SITES:
+        rows = [r for r in per.values() if r["site"] == site]
+        if rows:
+            w = np.array([1 / r["se"] ** 2 for r in rows])
+            out["pooled"][f"{site} HKLOOSE seeds"] = {
+                "rel": float(sum(wi * r["rel"] for wi, r in zip(w, rows, strict=True)) / w.sum()),
+                "se": float(1 / math.sqrt(w.sum())), "cases": len(rows)}  # fmt: skip
+        for seed, label in ((43, "seed 43"), (42, "seed 42")):
+            keys = sorted(k for k in recs if k[0] == "hk" and k[2] == seed and k[3] == 32
+                          and ("hk", k[1], seed, 64) in recs)  # fmt: skip
+            if not keys:
+                continue
+            fns, ses = [], []
+            for k in keys:
+                f32, f64 = load_members(recs[k]), load_members(recs[("hk", k[1], seed, 64)])
+                fn = d_of(f32, f64, site)
+                fns.append(fn)
+                ses.append(jackknife(fn)[1])
+                if seed == 42 and k[1] in {r["night"] for r in rows}:
+                    v, se = jackknife(fn)
+                    out["pooled"][f"{site} seed 42, {k[1]}"] = {"rel": v, "se": se, "cases": 1}
+            w = np.array([1 / se**2 for se in ses])
+            w = w / w.sum()
+            v, se = jackknife(lambda sel, fns=fns, w=w: sum(wi * fn(sel) for wi, fn in
+                                                             zip(w, fns, strict=True)))  # fmt: skip
+            out["pooled"][f"{site} {label}" + (f", {len(keys)} cases (joint jackknife)"
+                                                 if seed == 42 else "")] = {
+                "rel": v, "se": se, "cases": len(keys)}  # fmt: skip
+        a, b = out["pooled"].get(f"{site} HKLOOSE seeds"), out["pooled"].get(f"{site} seed 43")
+        if a and b:  # seed 43 shares only release times with 42 (no measurable correlation)
+            w = np.array([1 / a["se"] ** 2, 1 / b["se"] ** 2])
+            out["pooled"][f"{site} HKLOOSE seeds and seed 43"] = {
+                "rel": float((w * [a["rel"], b["rel"]]).sum() / w.sum()),
+                "se": float(1 / math.sqrt(w.sum())), "cases": a["cases"] + 1}  # fmt: skip
+    return out
+
+
+def tac185(table: dict[tuple, dict], nights=("20240119", "20240129")) -> dict:
+    """Tacolneston 185 m, the reading pre-stated in the progress file (20 Dec, 00:10 UTC):
+    λ̂ over the new seeds only (seed 42 left out), and d42 = seed 42's entry minus the new-seed
+    mean of its night, averaged over the nights, with the seed-42 errors of the two nights
+    correlated at their measured influence correlation. Also the test with all seeds on these
+    nights under the correlated null at that correlation and at ρ = 1 (one shared draw)."""
+
+    pick = lambda k: k[0] == "prod" and k[2] == "TAC185" and k[1] in nights  # noqa: E731
+    keys = [k for k in sorted(table) if pick(k)]
+    new = {s for k in keys for s in table[k] if s >= 100_000}
+    infl = [table[k][42]["infl"] for k in keys if 42 in table[k]]
+    r = float(np.corrcoef(infl[0], infl[1])[0, 1]) if len(infl) == 2 else 0.0
+    ds, vs, s42 = [], [], []
+    per_night = {}
+    for k in keys:
+        if 42 not in table[k]:
+            continue
+        news = [table[k][s] for s in sorted(table[k]) if s >= 100_000]
+        w = np.array([1 / x["se"] ** 2 for x in news])
+        m_new = float(sum(wi * x["rel"] for wi, x in zip(w, news, strict=True)) / w.sum())
+        e42 = table[k][42]
+        ds.append(e42["rel"] - m_new)
+        vs.append(1 / w.sum())
+        s42.append(e42["se"])
+        per_night[k[1]] = {"seed42": e42["rel"], "se42": e42["se"], "new_mean": m_new,
+                           "new_se": float(1 / math.sqrt(w.sum())), "n_new": len(news),
+                           "new": {s: (table[k][s]["rel"], table[k][s]["se"])
+                                   for s in sorted(table[k]) if s >= 100_000}}  # fmt: skip
+    n = len(ds)
+    var = (sum(vs) + sum(x**2 for x in s42)) / n**2
+    if n == 2:
+        var += 2 * r * s42[0] * s42[1] / 4
+    d42 = {"rel": float(np.mean(ds)), "se": math.sqrt(var)}
+    return {"r_seed42": r, "per_night": per_night, "d42": d42,
+            "new_only": seed_test(table, pick, seeds=new),
+            "all_pair_r": seed_test(table, pick, rho={"TAC185": max(r, 0.0)}),
+            "all_rho1": seed_test(table, pick, rho={"TAC185": 1.0})}  # fmt: skip
+
+
+def jk_range(value: float, se: float, dof: int = MEMBER_DOF) -> dict:
+    """The joint-jackknife SE is itself an estimate with ``dof`` (16 members: 15): the 95% range
+    of z that its own uncertainty allows, and the two-sided P of the value from t(dof)."""
+
+    lo, hi = stats.chi2.ppf([0.025, 0.975], dof)
+    z = value / se
+    return {"z": z, "z_lo": z * math.sqrt(lo / dof), "z_hi": z * math.sqrt(hi / dof),
+            "p_t": float(2 * stats.t.sf(abs(z), dof))}  # fmt: skip
 
 
 def fmt_pct(r: dict) -> str:
@@ -468,16 +609,68 @@ CLAIMS = (
     ("CONVFIX (#107)", "option on, Tacolneston 06 UTC, 160 vs 240", -0.15, 0.07),
     ("CONVFIX (#107)", "option on, 19 Jan Mace Head, 40 vs 240", 0.70, 0.19),
     ("CONVFIX (#107)", "convection off, 19 Jan Mace Head, 40 vs 240", 0.18, 0.17),
+    # Added after the review of PR #110: every other within-case particle-run entry with
+    # 2 <= |z| < 4.5 as stated in the tables and "more measured pairs" of substep-error.md and
+    # grid-sensitivity.md on main (e14c6f2). Not included: offline probes (no members), the
+    # idealised moving-h night (4 members), pooled statements (section 4), diagnostics.
+    ("A5A-SUB (#103)", "19 Jan MHD 10 m (convective), 32 vs 128, production", -0.52, 0.14),
+    ("A5A-SUB (#103)", "4 Jan MHD 10 m (convective), 32 vs 128, production", -0.46, 0.13),
+    ("A5A-SUB (#103)", "2 Jan MHD 10 m (stable), 32 vs 128, production", 0.26, 0.12),
+    ("HALFKICK (#105)", "17 Jan TAC 185 m, half kick, 8 vs 128", 0.97, 0.24),
+    ("HALFKICK (#105)", "17 Jan TAC 185 m, half kick, 16 vs 128", 0.73, 0.27),
+    ("HALFKICK (#105)", "29 Jan TAC 185 m, half kick, 32 vs 128", 0.27, 0.11),
+    ("HALFKICK (#105)", "19 Jan TAC 185 m, half kick, interface rule off, 32 vs 128", 0.35, 0.08),
+    (
+        "HALFKICK (#105)",
+        "19 Jan TAC 185 m, half kick, seed 42 against seed 43 (32 vs 128)",
+        -0.56,
+        0.16,
+    ),
+    ("A5A-GRID (#102)", "TACn, 40 vs 240, variant (a) closure", 0.31, 0.12),
+    ("A5A-GRID (#102)", "TACn, 40 vs 240, variant (b) constant K", 0.38, 0.09),
+    (
+        "A5A-GRID (#102)",
+        "closure effect at 40 levels, Mace Head (variant (b) minus production)",
+        0.11,
+        0.04,
+    ),
+    ("A5A-GRID (#102)", "variant (b) minus production, TACn concentration, 40 vs 240", 0.29, 0.09),
+    ("A5A-GRID (#102)", "convection off, Mace Head 1-5 km, 40 vs 240", 0.19, 0.08),
+    ("A5A-GRID (#102)", "convection off, TACn concentration, 40 vs 240", 0.18, 0.08),
+    ("A5A-GRID (#102)", "convection off against production at 240 levels, TACd", 0.30, 0.09),
+    ("A5A-GRID (#102)", "convection off against production at 40 levels, TACn", -0.59, 0.18),
+    ("A5A-GRID (#102)", "convection off against production at 240 levels, TACn", -0.74, 0.24),
+    ("A5A-GRID (#102)", "placement only, TACn, 40 vs 240", -0.42, 0.10),
+    ("A5A-GRID (#102)", "placement only, TACn concentration, 40 vs 240", -0.44, 0.10),
+    ("A5A-GRID (#102)", "placement only, TACn, 40 vs 160", -0.22, 0.10),
+    ("A5A-GRID (#102)", "placement only, Tacolneston 13 UTC, 160 vs 240", 0.10, 0.05),
+    ("A5A-GRID (#102)", "FLEXPART-style grid vs 40, TACn", 0.16, 0.07),
+    ("A5A-GRID (#102)", "FLEXPART-style grid vs 160, TACn", 0.39, 0.09),
+    ("A5A-GRID (#102)", "FLEXPART-style grid vs 240, TACn", 0.39, 0.12),
+    ("A5A-GRID (#102)", "FLEXPART-style grid vs 40, TACd", -0.16, 0.06),
+    ("A5A-GRID (#102)", "FLEXPART-style grid vs 80, TACd", 0.16, 0.04),
+    ("A5A-GRID (#102)", "FLEXPART-style grid vs 80, Mace Head", -0.13, 0.04),
+    ("CONVFIX (#107)", "option on, Mace Head, 160 vs 240", 0.24, 0.06),
+    ("CONVFIX (#107)", "option on, Tacolneston 13 UTC, 160 vs 240", 0.13, 0.05),
+    ("CONVFIX (#107)", "option on, 19 Jan Tacolneston 13 UTC, 40 vs 240", -0.53, 0.14),
 )
 
 
+def below_two(lam_hi: float) -> list[tuple]:
+    """The CLAIMS entries that are 2σ results as stated (|z| >= 2) but not at λ = lam_hi."""
+
+    return [c for c in CLAIMS if abs(c[2] / c[3]) >= 2 and abs(c[2] / c[3]) / lam_hi < 2]
+
+
 def claims_table(lam: float, lam_hi: float) -> list[str]:
-    rows = ["| study | statement | value ± SE as stated | z | z at λ̂ = "
-            f"{lam:.2f} | z at λ = {lam_hi:.2f} (95% upper) |", "|---|---|---|---|---|---|"]  # fmt: skip
+    rows = ["| study | statement | value ± SE as stated | z (recomputed) | z at λ̂ = "
+            f"{lam:.2f} | z at λ = {lam_hi:.2f} (95% upper) | 2σ as stated, not at the upper "
+            "bound |", "|---|---|---|---|---|---|---|"]  # fmt: skip
     for study, what, v, se in CLAIMS:
         z = v / se
+        flag = "yes" if abs(z) >= 2 and abs(z) / lam_hi < 2 else ""
         rows.append(f"| {study} | {what} | {v:+.2f}% ± {se:.2f}% | {z:+.1f} | {z / lam:+.1f} | "
-                    f"{z / lam_hi:+.1f} |")  # fmt: skip
+                    f"{z / lam_hi:+.1f} | {flag} |")  # fmt: skip
     return rows
 
 
@@ -549,17 +742,19 @@ def render(res: dict) -> str:
     L += ["", "## 4. Pooled statements over nights run at one seed", "",
           "SE as the studies formed it (cases independent) and with the joint jackknife (member k "
           "deleted from every run at once).", "",
-          "| statement | cases | value | SE (indep) | z | SE (joint) | ratio | z |",
-          "|---|---|---|---|---|---|---|---|"]  # fmt: skip
+          "| statement | cases | value | SE (indep) | z | SE (joint) | ratio | z | z range "
+          "(SE with 15 dof, 95%) | P (t15, two-sided) |",
+          "|---|---|---|---|---|---|---|---|---|---|"]  # fmt: skip
     for k, v in res["hk_pooled"].items():
+        j = jk_range(v["mean"], v["se_joint"])
         L.append(f"| half kick, {k} | {v['cases']} | {100 * v['mean']:+.3f}% | "
                  f"{100 * v['se_indep']:.3f}% | {v['mean'] / v['se_indep']:+.1f} | "
                  f"{100 * v['se_joint']:.3f}% | {v['se_joint'] / v['se_indep']:.2f} | "
-                 f"{v['mean'] / v['se_joint']:+.1f} |")  # fmt: skip
+                 f"{j['z']:+.1f} | {j['z_lo']:+.1f} to {j['z_hi']:+.1f} | {j['p_t']:.3f} |")  # fmt: skip
     po = res["pooled_order"]
     L.append(f"| production, order R = (e32 − e128)/(e64 − e128), TAC rows | {len(po['rows'])} | "
              f"{po['R']:.2f} | {po['se_indep']:.2f} | — | {po['se_joint']:.2f} | "
-             f"{po['se_joint'] / po['se_indep']:.2f} | — |")  # fmt: skip
+             f"{po['se_joint'] / po['se_indep']:.2f} | — | — | — |")  # fmt: skip
     L += ["", "## 5. The 64-sub-step offset", "",
           "δ = F(64) / [F(128) + (F(32) − F(128))/3] − 1 (0 for a first-order error); pooled "
           "inverse-variance. Seed 42: joint jackknife (shared streams); new seeds: independent.",
@@ -568,10 +763,22 @@ def render(res: dict) -> str:
         zs = " ".join(f"{z:+.1f}" for z in v["z"])
         L.append(f"| {k} | {v['cases']} | {100 * v['mean']:+.3f}% ± {100 * v['se']:.3f}% | "
                  f"{v['mean'] / v['se']:+.1f} | {zs} |")  # fmt: skip
-    t = res["tests"].get("production, all seeds", {})
-    if t.get("dof"):
-        L += ["", "## 7. Within-case statements under the production estimate of λ", ""]
-        L += claims_table(max(t["lambda"], 1.0), t["mc"]["lambda_ci"][1])
+    L += ["", "Same night, like for like: production seed 42 against the pool of the new seeds "
+          "(independent):", "", "| night, site | seed 42 | new seeds (n) | seed 42 − new | z |",
+          "|---|---|---|---|---|"]  # fmt: skip
+    for k, v in res["offset64"]["same_night"].items():
+        L.append(f"| {k} | {fmt_pct(v['seed42'])} | {fmt_pct(v['new'])} ({v['n_new']}) | "
+                 f"{fmt_pct(v['diff'])} | {v['diff']['rel'] / v['diff']['se']:+.1f} |")  # fmt: skip
+    hl = res.get("hkloose", {})
+    if hl.get("per_seed"):
+        L += ["", "Task HKLOOSE's independent half-kick seeds (records `outputs/agents/HKLOOSE/a1`, "
+              "32 and 64 only): d = F(64)/F(32) − 1, member-paired; against seed 43 and seed 42 "
+              "(HALFKICK records). Relies on 32 ≈ 128 with the half kick.", "",
+              "| site, runs | cases | d ± SE | z |", "|---|---|---|---|"]  # fmt: skip
+        for k, v in hl["per_seed"].items():
+            L.append(f"| {k} | 1 | {fmt_pct(v)} | {v['rel'] / v['se']:+.1f} |")
+        for k, v in hl["pooled"].items():
+            L.append(f"| {k} | {v['cases']} | {fmt_pct(v)} | {v['rel'] / v['se']:+.1f} |")
     if res.get("grid"):
         L += ["", "## 6. Vertical grid, 40 against 240 levels (A5's case, 12 h, 32 sub-steps)", "",
               "| site | seed: ratio ± member SE (pair r) |", "|---|---|"]  # fmt: skip
@@ -579,6 +786,38 @@ def render(res: dict) -> str:
             cells = "; ".join(f"{sd}: {fmt_pct(r)} (r {r['corr']:.2f})"
                               for sd, r in sorted(by_seed.items()))  # fmt: skip
             L.append(f"| {site} | {cells} |")
+    t = res["tests"].get(PRIMARY, {})
+    if t.get("dof"):
+        hi = t["mc"]["lambda_ci"][1]
+        L += ["", "## 7. Within-case statements under the primary estimate of λ", "",
+              "(z recomputed from the rounded value and SE; λ̂ floored at 1; the grid and option "
+              "entries take the sub-step λ by extrapolation.)", ""]  # fmt: skip
+        L += claims_table(max(t["lambda"], 1.0), hi)
+        L += ["", f"{len(below_two(hi))} entries are 2σ results as stated but not at λ = {hi:.2f}."]
+    tc = res.get("tac185")
+    if tc:
+        L += ["", "## 8. Tacolneston 185 m (the reading pre-stated on 20 Dec, 00:10 UTC)", "",
+              f"Seed-42 influence correlation between the two nights: r = {tc['r_seed42']:.2f}.", ""]  # fmt: skip
+        for night, v in tc["per_night"].items():
+            news = "; ".join(
+                f"{sd}: {100 * a:+.2f}% ± {100 * b:.2f}%" for sd, (a, b) in v["new"].items()
+            )
+            L.append(f"- {night}: seed 42 {100 * v['seed42']:+.2f}% ± {100 * v['se42']:.2f}%; new "
+                     f"seeds ({v['n_new']}) {news}; new-seed mean {100 * v['new_mean']:+.2f}% ± "
+                     f"{100 * v['new_se']:.2f}%")  # fmt: skip
+        d = tc["d42"]
+        L.append(
+            f"- d42 (seed 42 minus the new-seed mean, averaged over the nights): "
+            f"{100 * d['rel']:+.2f}% ± {100 * d['se']:.2f}% (z {d['rel'] / d['se']:+.1f})"
+        )
+        for name, key in (("new seeds only", "new_only"),
+                          ("all seeds, correlated null at the pair's r", "all_pair_r"),
+                          ("all seeds, seed-42 entries one draw (ρ = 1)", "all_rho1")):  # fmt: skip
+            x = tc[key]
+            if x.get("dof"):
+                mc = x["mc_corr"] if key != "new_only" else x["mc"]
+                L.append(f"- {name}: dof {x['dof']}, λ̂ {x['lambda']:.2f}, MC 95% "
+                         f"{mc['lambda_ci'][0]:.2f}–{mc['lambda_ci'][1]:.2f}, P {mc['p_inflated']:.3f}")  # fmt: skip
     return "\n".join(L) + "\n"
 
 
@@ -587,8 +826,16 @@ def build() -> dict:
     table = ratios(recs)
     new = {s for key in table for s in table[key] if s >= 100_000}
     tests = {
+        "production, pre-stated nights (19 and 29 Jan; primary)": seed_test(
+            table, lambda k: k[0] == "prod" and k[1] in PRESTATED
+        ),
+        "production, TAC 185 m, pre-stated nights": seed_test(
+            table, lambda k: k[0] == "prod" and k[1] in PRESTATED and k[2] == "TAC185"
+        ),
         "all cases, all seeds": seed_test(table),
-        "production, all seeds": seed_test(table, lambda k: k[0] == "prod"),
+        "production, with A5's 17 Jan batch (added after the plan)": seed_test(
+            table, lambda k: k[0] == "prod"
+        ),
         "production, TAC 185 m (and A5's TACn)": seed_test(
             table, lambda k: k[0] == "prod" and k[2] in ("TAC185", "TACn")
         ),
@@ -630,7 +877,8 @@ def build() -> dict:
             "cross_members": {k: summarise_corr(v) for k, v in cm.items()},
             "cross_influence": {k: summarise_corr(v) for k, v in ci.items()},
             "hk_pooled": hk_pooled_claims(recs), "pooled_order": pooled_order(recs),
-            "offset64": offset64(recs), "grid": grid}  # fmt: skip
+            "offset64": offset64(recs), "grid": grid, "hkloose": hkloose(recs),
+            "tac185": tac185(table)}  # fmt: skip
 
 
 def main(argv: list[str] | None = None) -> int:

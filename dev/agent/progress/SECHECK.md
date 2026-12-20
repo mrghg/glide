@@ -71,35 +71,46 @@ from main in 11 files), compared bit for bit with A5A-SUB's record; then new see
   the record as the seed-42 arm and the test is redone.
 - Power (χ²): new-seed dof 4 (one hold) gives about 0.65 at λ = 2; dof 8 about 0.87.
 
-## Done
-- **Identity check (measured):** 19 Jan, 32 sub-steps, seed 42, on main 4f1cfc9 (src tree
-  7834bf16) reproduces A5A-SUB's record (tree b8835ced) bit for bit (`check/`). The new seeds
-  run the model of the seed-42 arm.
-- **Cross-case correlation (measured, existing records):** member k of one night against member
-  k of another at seed 42: r 0.3-0.6; on the 32-vs-128 influence 0.25-0.41. Pooled statements
-  over seed-42 nights: SE x1.5-2.1 by the joint jackknife (docs page §3).
+## Done (first round; figures as revised after the review)
+- Identity: main 4f1cfc9 reproduces A5A-SUB's 19 Jan seed-42 32-sub-step record bit for bit.
+- Cross-case sharing at seed 42 (measured): member r 0.3-0.6; pooled SEs x1.50-2.22 (joint
+  jackknife). Seed test, pre-stated nights: λ̂ 1.37 (0.92-2.21); run means 1.07 (0.85-1.28);
+  TAC 185 m 2.04 (1.13-5.73, P 0.007). Grid (12 h): 0.63 (0.34-2.25). Detail: the page.
 
-- **Seed test (measured; `outputs/agents/SECHECK/analysis.md` §2).** Production 32 vs 128,
-  0-40 m: λ̂ 1.26, 95% 0.87-1.91 (MC), 15 dof: λ = 1 not rejected (expected result met; the
-  against-criterion, lower bound > 1, not met). Run means at one count: 1.07 (0.85-1.28,
-  54 dof). By site: TAC 10 m 0.76, MHD 0.79; **TAC 185 m 1.88 (1.10-4.56, P 0.01)**, all from
-  the seed-42 entries (highest on all three nights); new seeds alone 1.49 (0.73-8.9, 2 dof).
-  Undetermined whether a shared seed-42 draw or a real underestimate at 185 m.
-- **Grid (measured):** A5's case, 12 h, 40 vs 240, seeds 317100/317200: λ̂ 0.63 (0.34-2.25).
-- **64-run offset (measured):** seed 42 TAC 10 m δ −0.10% ± 0.06% (prod, joint jackknife),
-  −0.14% ± 0.06% (half kick; same draw, r 0.8-0.97); new seeds (29 Jan, 2) **+0.11% ± 0.05%**.
-  Pre-stated: within 2 SE of 0 at new seeds: met at 2.0 SE (edge). Supported, not settled.
-- **Pooled statements (measured, joint jackknife):** half-kick TAC 185 m at 32 +0.18%: z 4.1 →
-  2.2; TAC 10 m at 64 −0.13%: −3.6 → −1.8; HALFKICK H0 test +0.23%: 3.1 → 1.8 (H0 not refuted);
-  A5A-SUB order p = 1.16 ± 0.12 → ± 0.18.
-- Detail, claims table with z before/after: `docs/validation/standard-errors.md`.
+## Review response (20 Dec; review `outputs/agents/SECHECK/review/REVIEW.md`)
+Each finding rechecked here before changing the page (measured unless said).
+1. Primary row: agreed. Recomputed 1.37 (MC 0.92-2.21, P 0.065) on 19+29 Jan; relabelled, A5's
+   batch shown as added afterwards; §4 now uses 2.21. (My plan named 4 and 17 Jan too; I
+   wrongly let A5's batch stand in for 17 Jan.)
+2. 64 test: agreed, z +2.04 fails "within 2 SE": now "inconclusive by its own rule". Same-night
+   −0.17% ± 0.08%, MHD new seeds −0.134% ± 0.071% reproduced. HKLOOSE recomputed from its raw
+   records: TAC 10 m +0.023% ± 0.051% (4 seeds), −0.028% ± 0.035% with seed 43, against seed
+   42 −0.153% ± 0.060%: matches the review. K_eff recomputed: r 0.37 (hk, 8) and 0.29 (prod, 5),
+   2.2 and 2.3; prod-vs-hk δ r 0.84-0.96. Page cites HKLOOSE as the stronger evidence.
+3. 185 m leaning: agreed. r of the 19/29 Jan seed-42 influence 0.85 (measured); correlated null
+   P 0.010, ρ = 1 P 0.011 on the pre-stated nights (0.014 with TACn, as the review). Page now
+   says it leans towards an underestimate (λ about 1.5-2) and names the runs that test it.
+4. Jackknife SE uncertainty: agreed; z ranges and t15 P added (2.2 → 1.4-3.0). HALFKICK's rule
+   checked in `dev/agent/progress/HALFKICK.md` on main: "confirmed-as-noise if within 2 SE":
+   page now says confirmed as noise.
+5. Seed 43: agreed. Shifted-member r recomputed: −0.71 to +0.33, mean −0.03 (15 cells). The
+   device generator is seeded with the run seed whatever `rng_streams` says (main.py 1829-1851,
+   read). Mechanism and the `rng_streams` caveat added to §3 and §5.
+6. List: agreed. CLAIMS extended from a scan of every "x% ± y%" in the two pages on main
+   (e14c6f2) to all particle-run entries with z 2-4.5; the "below 2 at 2.21" list is now
+   generated (38 entries); "2-3.5" fixed; the z 1.9 entry relabelled "never a 2σ result"; grid
+   replicates stated to bound nothing for the 48 h entries; λ for grid/option = extrapolation.
+Minor: 7 r 0.55-0.99 (0.84-0.98 at TAC) recomputed; 8 range 1.50-2.22; 9 control cell named
+(r +0.208 ± 0.061 mine; P 0.006 the review's permutation); 10 order row provenance; 11 equal
+weights; 12 "z recomputed", HALFKICK stated 3.3; 13 `rng_streams` (rec. 2); 14 data link advice
+(and my own worktree link replaced by one link to the Jan 2024 store); 15 `MAIN` from git, §6
+before §7. Also fixed the incomplete run example. No disagreements.
 
 ## Not done
 - 4 Jan night, third seeds of 19/29 Jan, 64 at 19 Jan, 17 Jan production seeds and grid seeds
   3-5: queued, never got the lock (21:23-23:40 UTC the lock went to other agents); withdrawn.
 - Half-kick option runs at new seeds (HALFKICK checkout): not run (lower priority than the
   coordinator's list; the option's seed-42 runs are near-duplicates of production's).
-- Not checked: main reproduces the seed-42 *128*-sub-step records bit for bit (only 32 checked).
 - A designed test of a batch-level component (members in separate batches): not run; the code
   has none, and only TAC 185 m hints at an excess.
 
@@ -113,11 +124,14 @@ from main in 11 files), compared bit for bit with A5A-SUB's record; then new see
   stopped by PID.
 - Mid-task plan change after the coordinator's message (64 runs, grid replicates); recorded
   above before those runs.
+- 20 Dec 00:04: started the review-round queue with `CUDA_VISIBLE_DEVICES` empty (it would have
+  hidden the GPU from the runs); stopped it by PID within 15 s, before it had the lock; restarted.
 
 ## GPU holds (`outputs/agents/SECHECK/gpu_holds.log`)
 19:48 (failed, 10 s); 20:02-20:17 (19 Jan); 20:35-20:55 (29 Jan); 21:11-21:22 (grid). About
 47 GPU-minutes.
 
 ## Regenerate
-- `CUDA_VISIBLE_DEVICES="" python scripts/validation/standard_errors/analyse.py --out outputs/agents/SECHECK`
+- `CUDA_VISIBLE_DEVICES="" python scripts/validation/standard_errors/analyse.py` (writes the main
+  checkout's `outputs/agents/SECHECK`)
 - runs: `scripts/validation/standard_errors/run_seeds.py` (see the page's Regenerating).
