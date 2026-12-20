@@ -1,6 +1,6 @@
 # HKLOOSE — the 64-sub-step offset, and the half kick's cost on the compiled path
 
-- status: IN PROGRESS
+- status: DONE (draft PR #112; decisions for the human in the PR and the final report)
 - model: claude-opus-5-5   branch: agent/HKLOOSE (from origin/main e14c6f2)
 - started: 2026-12-19 20:49 UTC   **final report due 2026-12-20 01:19 UTC** (4.5 h);
   draft PR due 22:19 UTC
@@ -106,7 +106,8 @@ finished in about 16 min (half) and 17.5 min (full); `compiles=2`, no graph brea
 26.6 / 28.0 ms per compiled step (half / full), against 325 ms eager. That is indicative only; it
 is NOT the requested interleaved measurement, which did not fit in the hold. Against the
 pre-statement: no graph break and no extra compile with the option; the cost is not measured.
-A warm-cache hold B2 was queued at 00:38 with a cutoff (see the PR / final report).
+A warm-cache hold B2 was queued at 00:38 and stopped by me at 00:46 without having got the lock
+(the report deadline).
 
 ## GPU time
 Hold A1 20:55:36–21:11:52 UTC (16.3 min: eight eager real-meteorology runs, option on, four at
