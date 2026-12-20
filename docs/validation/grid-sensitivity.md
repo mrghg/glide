@@ -877,8 +877,8 @@ with the option on, and the RMS is 0.73% against 0.62%. With it, those figures a
 ### Addition, 20 December 2026 (task CONVDAYS, second and third phases)
 
 New runs are in `$GLIDE_AGENT_OUTPUTS/CONVDAYS/records2/` and their holds in `logs2/`. New
-rows are marked *(20 Dec)*. Tables: `tables3.md` (all six days, third phase, with runs C
-and D), `tables2.md` (second phase) and `tables2_first4.md`
+rows are marked *(20 Dec)*. Tables: `tables4.md` (all six days, with runs C and D on 17 and
+19 January), `tables3.md` (third phase, before the 19 January C and D), `tables2.md` (second phase) and `tables2_first4.md`
 (the first four days, with the new analyses). Each new case has its own seed, at least 48
 from every other, so members do not share random numbers across cases:
 - 25 January 2042, 29 January 3042;
@@ -975,7 +975,8 @@ day; R_C − R_swap is −0.95 ± 0.03 and −0.48 ± 0.04.)
 - *Pre-stated criteria.* C is not within 2 paired SE of R_on, since the paired SE is only
   0.01. It is far from R_swap, so the outcome is the "between" case, with the rule
   dominant.
-- *Scope.* One day and one seed. 19 January was not rerun.
+- *Scope.* One day and one seed. 19 January was rerun afterwards (below), and there the
+  values carry more.
 - *What it means* (argued):
   - On 17 January the option-on remainder is mostly a matter of assigning the cloud base
     and top to 40-level host cells. The scheme takes the first level above; the remainder
@@ -986,6 +987,45 @@ day; R_C − R_swap is −0.95 ± 0.03 and −0.48 ± 0.04.)
   - The swap therefore estimates that candidate's effect on 17 January better than a
     reference-grid diagnosis's. This is argued, not tested: the top in the swap still came
     from the 240-level crossing.
+
+**Runs C and D on 19 January** (measured; seed 42, option on, 40 levels, against the
+existing 19 January 240-level option-on run; one hold 07:46–08:00 on 20 December;
+prediction committed before the run, 20cce13; reproduced from the raw records).
+
+| receptor | R_on | R_swap | R_C (own rule) *(20 Dec)* | R_D (m_b only) *(20 Dec)* | share of the swap's change: C | D |
+|---|---|---|---|---|---|---|
+| MHD | +0.70 ± 0.19 | +0.75 ± 0.18 | +0.84 ± 0.17 | +0.80 ± 0.17 | (swap change only −0.05 ± 0.09) | |
+| TACd | −0.53 ± 0.14 | +0.20 ± 0.14 | −0.15 ± 0.13 | −0.48 ± 0.14 | 0.52 ± 0.03 | 0.07 ± 0.02 |
+| TACn | −0.36 ± 0.04 | +0.02 ± 0.04 | −0.22 ± 0.04 | −0.32 ± 0.04 | 0.35 ± 0.03 | 0.10 ± 0.02 |
+
+- *Against the prediction:* the split case. C is neither within 2 paired SE of R_on nor of
+  R_swap at either Tacolneston entry. The expected share for C (0.1–0.3, from 17 January)
+  was **missed**: 0.52 by day and 0.35 at night. D is within the predicted 0.15 points
+  (+0.05 and +0.04).
+- *On 19 January the values carry more:* about half the swap's effect by day and a third at
+  night. The assignment rule carries the rest, 48% and 65%.
+- *Mace Head* stays uninformative: the swap did not move it.
+
+**Two days, four informative entries** (measured; seed 42; 17 January Mace Head and
+Tacolneston by day, 19 January Tacolneston by day and at night):
+
+| part of the swap's change | 17 Jan MHD | 17 Jan TACd | 19 Jan TACd | 19 Jan TACn | range | mean |
+|---|---|---|---|---|---|---|
+| carried by the 240-level values (C) | 0.11 | 0.23 | 0.52 | 0.35 | 0.11–0.52 | 0.30 |
+| of which m_b amplitude (D) | 0.10 | 0.10 | 0.07 | 0.10 | 0.07–0.10 | 0.09 |
+| carried by the assignment rule (1 − C) | 0.89 | 0.77 | 0.48 | 0.65 | 0.48–0.89 | 0.70 |
+
+(Each share has a jackknife SE of 0.01–0.03, so the scatter is between entries, not noise.)
+
+- *The rule carries about two-thirds on average.* That is the nearest-level assignment of
+  base and top in place of the first level above (measured).
+- *The scatter is large and runs by day:* 0.77–0.89 on 17 January, 0.48–0.65 on 19 January.
+- *The values' part is not amplitude.* m_b alone gives a steady 0.07–0.10. The rest of the
+  values' part (0.01–0.45) comes from which columns fire and how far up the cloud goes on
+  240 levels.
+- *So "most of the remainder lies in the assignment rule" holds on 17 January only.* Over
+  both days the rule is the larger part in all four entries, and about half at 19 January
+  Tacolneston by day. Two days, one seed, winter.
 
 **For a fix, two candidates** (argued). Either one changes the 240-level reference
 too, so both grids would be rerun with the option on, and the remainder re-measured.
@@ -999,9 +1039,9 @@ too, so both grids would be rerun with the option on, and the remainder re-measu
   buoyancy crossing, each to the nearest host cell.
   - It needs no second met read.
   - It is untested as such. In the swap the whole cloud-base change was this assignment,
-    and on 17 January run C puts about 90% (Mace Head) and 77% (Tacolneston by day) of
-    the swap's effect on the assignment rule. It is the cheaper and, on this evidence,
-    the more promising candidate.
+    and runs C put 48–89% of the swap's effect on the assignment rule over four entries
+    on two days (mean 70%). It is the cheaper candidate, and on this evidence it would
+    remove the larger part of the remainder, though not all of it.
 
 **The non-convective day, 25 January** (measured; seed 2042; south-westerly flow; index
 0.0024 and 0.0018, ranked 29th of 29 at Mace Head).
@@ -1169,9 +1209,9 @@ R_on is −1.09%, so |R_on| − |R_prod| = +1.07 ± 0.12 points.
   This replaces "measured on two days only" in §7.
 - *The night-time production sign change* is established on 18 January (two seeds).
   There, the non-convective part of R is negative.
-- *Where the remainder comes from.* On 17 January the option-on remainder is carried
-  mostly by how base and top are assigned to 40-level cells, not by the diagnosed values
-  (runs C and D). That is one day; 19 January was not rerun.
+- *Where the remainder comes from.* Over two days (four entries), the assignment of base
+  and top to 40-level cells carries 48–89% of the swap's effect (mean 70%). The 240-level
+  values carry 11–52%, of which m_b amplitude is 7–10% (runs C and D).
 - *The option is not a fix for the grid error.* It changes the error's sign in most
   entries. On 29 January at Mace Head it creates a −1.1% error where production had none.
   The candidate fix to test is the cheap one above: assign base and top by interpolated
@@ -1348,6 +1388,11 @@ python $G/run_grid.py sweep $D/records2 $D/logs2 --own-cache DIR --threads 8 clo
 python $G/analysis.py convdays-tables --extra-records $D/records2 --seeds 25:2042,29:3042 \
     --second-seeds 17:1042,15:4042,18:5042 --days 17,19,15,18,25,29 \
     --ventilation $D/offline/ventilation.json --out-json $D/tables3.json --out-md $D/tables3.md
+# 19 January C and D (queue logs2/driver14.sh), then the same table as tables4:
+python $G/run_grid.py sweep $D/records2 $D/logs2 --own-cache DIR --threads 4 diag240rule:40@jan19+diag240mb:40@jan19
+python $G/analysis.py convdays-tables --extra-records $D/records2 --seeds 25:2042,29:3042 \
+    --second-seeds 17:1042,15:4042,18:5042 --days 17,19,15,18,25,29 \
+    --ventilation $D/offline/ventilation.json --out-json $D/tables4.json --out-md $D/tables4.md
 ```
 
 The `cellconv` runs (placement only) need task A5A-GRID's private switch, which

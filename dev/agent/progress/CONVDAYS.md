@@ -172,3 +172,8 @@ swap's change.
   days.
 - *Expected, from 17 Jan:* s_C 0.1–0.3 at TACd and TACn. D (240-level m_b only): |R_D − R_on|
   < 0.15 points.
+- *19 Jan C and D outcome* (measured; hold 07:46–08:00, 14.5 min; reproduced from raw JSON).
+  R_C: TACd −0.15, TACn −0.22; R_D: −0.48, −0.32. s_C is 0.52 ± 0.03 and 0.35 ± 0.03: a split
+  result, and the expected 0.1–0.3 was **missed**. D is within 0.15. Two days, four entries:
+  the values carry 0.11–0.52 (mean 0.30; amplitude 0.07–0.10), the rule 0.48–0.89 (mean 0.70).
+  The scatter runs by day. Tables in `tables4.md`.
