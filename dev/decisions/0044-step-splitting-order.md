@@ -27,13 +27,36 @@ put the alternatives behind one option and measured them
   against `symmetric`), not the same order both ways. Left for the human: the
   test file is shared with A6 (PR #109), and changing what it compares changes
   its verdicts.
-- Do not make `symmetric` (or `turbulence_first`) the v1 default on this
-  evidence. Both have a defect found in this task: the advection leg after the
-  turbulence step can leave a node below the ground, where the gridder does not
-  count it (up to 4% of near-ground particles at the nodes for a resolved
-  $w = 0.03$ m s⁻¹ in a stable column; none under `advect_first`). It needs a
-  ground reflection after the last leg, and the real-meteorology comparison
-  repeated after that fix, before the choice can be made.
+- The ground, for every arrangement: a crossing of the ground by the resolved
+  $w$ during an advection leg is mirrored jointly in $z$ and $w'$ (the smooth
+  wall) before the next node and the next sub-step read the position. Under
+  `advect_first` the following turbulence step does this at the end of its first
+  sub-step. A leg that ends the step (`turbulence_first`, the second half leg of
+  `symmetric`) gets the same map right after it
+  (`TurbulenceScheme.ground_after_advection`; folded into `_step_core` on the
+  static path). Done in this task (commit 36fbc83), after a defect was found
+  (below).
+- Keep `advect_first` as the default unless `symmetric` can go into the same
+  fixture regeneration as the adoption in draft PR #113 (decision 0043), which
+  is the human's choice. Production's splitting error measured on real
+  footprints at 60 s, after the fixes, is at most about 0.5% in a 0–40 m total
+  and 0.15% in a first moment in five receptor-cases. That is within a 1%
+  tolerance, so `symmetric` is not needed to meet it there, but adopting it
+  after #113 would mean a second regeneration.
+
+**Defects found and fixed in this task.** (1) Found at about 01:50 UTC on 20
+December with a diagnostic column: under `turbulence_first` and `symmetric` the
+last leg came after the ground reflection, so the resolved $w$ could leave a
+node below the ground, where the gridder did not count it (up to 4% of
+near-ground particles for $w = 0.03$ m s⁻¹ in a stable column; none under
+`advect_first`). (2) Found at about 03:05 UTC by the independent review: on
+the static path `HannaScheme._half_leg_alphas` took no shift when the step's
+midpoint weight was exactly 0 or 1 (a midpoint on a met timestamp, Δt with
+$7200/\Delta t$ odd), so the static and runtime paths disagreed there. Both are
+fixed (commit 36fbc83) and tested; the tests fail on the unfixed code. The
+first real-meteorology comparison included defect 1. It was repeated after the
+fix with the same cases and seeds, and the conclusions rest only on the
+repeated runs.
 
 **Rationale** (derivation in [physics.md §6](../../docs/physics.md), "The order of
 advection and turbulence"; numbers in the validation page).
@@ -61,11 +84,14 @@ advection and turbulence"; numbers in the validation page).
   −1.7% (stable) in the far columns over all rows, +4.5% and +7.8% in the
   upper rows' near columns, 0.1–0.8% in the lowest three rows; half at 30 s.
 - Real footprints (January 2024, 16 paired members, MHD 10 m and TAC 185 m,
-  day and night): from `advect_first` to `symmetric` the 0–40 m total changes
-  by at most 0.5% and the first moment by at most 0.2%, systematic per-cell
-  changes up to 0.7%, halving at 30 s; `turbulence_first` about twice that. Two
-  of the pre-stated expectations failed (a 2.4 km shift of the MHD footprint on
-  one night, totals up to 0.8%); these numbers include the defect above.
+  day and night; after the fixes): from `advect_first` to `symmetric` the 0–40 m
+  total changes by at most 0.53 ± 0.10% (TAC at night) and the first moment by
+  at most 0.15%; systematic per-cell changes are up to 0.9%. `turbulence_first`
+  moves about twice as far, the other way from production's error. Two of the
+  pre-stated expectations failed and survive the fix: a shift of the MHD
+  footprint on the 25 January night (+1.6 km under `turbulence_first`; +2.4 km
+  before the fix, a third of which was defect 1), and totals up to 1.0%.
+  MECHANISM_DECISION_PLACEHOLDER
 - `symmetric` costs one extra RK2 advection per step (two extra wind
   evaluations): +1.7% per step on the CPU static path in the reciprocity
   column (measured); not resolved on the GPU in runs that shared the device.
@@ -82,10 +108,12 @@ advection and turbulence"; numbers in the validation page).
   error untouched; the option covers both.
 
 **Status.** Proposed; option added, default `advect_first` unchanged (CPU
-smoke golden bit-identical). Left for the human: (1) whether the reciprocity
-test compares the true mirror (backward `advect_first` against forward
-`turbulence_first`; recommended, it tests production's backward scheme) or
-`symmetric` against itself; (2) the ground reflection after the last leg for
-`turbulence_first` and `symmetric`, and the static path's half-leg weights at a
-window edge (a second defect, Δt with $7200/\Delta t$ odd); (3) after (2), whether `symmetric` is worth
-its cost for v1, from a repeated real-meteorology comparison.
+smoke golden bit-identical; seeded digests of the default path equal to
+`main`'s). Both defects of the non-default arrangements are fixed. Left for the
+human: (1) whether the reciprocity test compares the true mirror (backward
+`advect_first` against forward `turbulence_first`; recommended, it tests
+production's backward scheme) or `symmetric` against itself. The test file is
+shared with A6 (draft PR #109, the reciprocity tables), whose verdicts would
+change. (2) Whether `symmetric` becomes the v1 default. If so, it should join
+the fixture regeneration of decision 0043 (draft PR #113) rather than need a
+second one.

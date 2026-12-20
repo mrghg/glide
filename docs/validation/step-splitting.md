@@ -12,7 +12,8 @@ error over seeds (reciprocity) or over the 16 members (real meteorology, paired
 member by member). Records are under `outputs/agents/SPLITORDER/` of the main
 checkout, maps under `/scratch/u6za/chxmr.u6za/SPLITORDER/`; the commands are
 under "Reproducing". The expectations were committed before any run
-(`dev/agent/progress/SPLITORDER.md`, commit 3bd94fa).
+(`dev/agent/progress/SPLITORDER.md`, commit 3bd94fa; for the post-fix runs
+98d8c79, for the $w = 0$ and replicate runs a3642d0).
 
 ## Summary
 
@@ -36,23 +37,34 @@ under "Reproducing". The expectations were committed before any run
   backward `advect_first` against backward `symmetric`: −1.0% (convective) and
   −1.7% (stable) far, up to +8% in the upper rows near, under 1% in the lowest
   rows, half at 30 s (measured).
-- **Real footprints** (January 2024; 16 paired members): TAC 185 m shifts
-  toward the receptor at night by 0.1–0.4 km, as predicted. Contrary to the
-  prediction, MHD 10 m on the 25 January night moves 2.4 km further away under
-  `turbulence_first` (half under `symmetric`), and totals change by up to 0.8%
-  (predicted under 0.2%). The differences halve from 60 s to 30 s.
-  Changes from `advect_first` to `symmetric` stay within 0.5% in the total
-  and 0.2% in the first moment in every case. A **defect of the new
-  option** found on the way: under `turbulence_first` and `symmetric` the
-  resolved $w$ can leave a node below the ground, uncounted (up to 4% of
-  near-ground particles in a test column). The real-met numbers for those two
-  arrangements include it. Physics not changed after the failed expectations
-  (stop rule); the fix is left for the human.
-- **Recommendation** (argued): keep `advect_first` as the default; make the
+- **Two defects of the option, found during the study and fixed** (commit
+  36fbc83). (1) Under `turbulence_first` and `symmetric` the last advection leg
+  came after the ground reflection, so the resolved $w$ could leave a node below
+  the ground, uncounted (up to 4% of near-ground particles in a test column;
+  found with a diagnostic at about 01:50 UTC on 20 December). A leg that ends
+  the step now gets the joint smooth-wall reflection that the turbulence step
+  gives the leading leg under `advect_first`. (2) The static path's half-leg
+  time weights disagreed with the runtime's when a step's midpoint fell on a met
+  timestamp (Δt with $7200/\Delta t$ odd; found by the independent review at
+  about 03:05 UTC). Both are tested and fail on the unfixed code.
+- **Real footprints, after the fix** (January 2024; 16 paired members; MHD 10 m
+  and TAC 185 m, two days): TAC 185 m shifts toward the receptor at night by
+  0.4 km under `turbulence_first`, as predicted. Two predictions failed and
+  survive the fix. MHD 10 m on the 25 January night moves +1.6 km further away
+  under `turbulence_first` (+2.4 km before the fix; a third of that was the
+  defect) and +0.7 km under `symmetric`. Totals change by up to +1.0% under
+  `turbulence_first` and +0.5% under `symmetric` (predicted under 0.2%).
+  MECHANISM_SUMMARY_PLACEHOLDER
+- **Production's splitting error at 60 s in real footprints** (post-fix runs
+  only; argued from measured differences): at most about 0.5% in a 0–40 m total
+  (TAC at night), 0.15% in a first moment and 0.9% in the systematic per-cell
+  rms, so within a 1% tolerance on totals and first moments in these five
+  receptor-cases.
+- **Recommendation** (argued): keep `advect_first` unless `symmetric` can
+  join the fixture regeneration of draft PR #113 (decision 0043); make the
   reciprocity test compare backward `advect_first` with forward
-  `turbulence_first`; consider `symmetric` for v1 only after the ground fix and
-  a repeated real-meteorology comparison. The option is off by default and the
-  CPU smoke golden is bit-identical.
+  `turbulence_first`. The option is off by default and the CPU smoke golden is
+  bit-identical.
 
 ## 1. What the code does (read)
 
@@ -402,6 +414,56 @@ layout ("after the fix"). The `advect_first` runs do not change with the fix (th
 default path is bit-identical), so they were not rerun, and both comparisons pair
 against the same `advect_first` maps.
 
+### After the fix (commit 36fbc83; the results this page's conclusions rest on)
+
+Measured, the arrangement minus `advect_first`, paired over the 16 members
+(± SE), at 60 s, all ages (24 h), seed 42 as before; in brackets the same
+quantity before the fix. Records `outputs/agents/SPLITORDER/realmet_fix1/`
+(`tables_all_ages.txt`; the change from the fix by age band, paired member by
+member, in `before_after.txt`); maps
+`/scratch/u6za/chxmr.u6za/SPLITORDER/realmet_fix1/maps/`.
+
+| case | receptor | arrangement | 0–40 m total | first moment | systematic cell rms (noise) |
+| --- | --- | --- | --- | --- | --- |
+| jan25n | MHD 10 m | `turbulence_first` | +0.27 ± 0.03% [−0.07] | +1.62 ± 0.14 km, +0.23% [+2.44 km] | 1.2% (1.3%) |
+| jan25n | MHD 10 m | `symmetric` | +0.14 ± 0.02% [−0.03] | +0.69 ± 0.15 km, +0.10% [+1.07 km] | 0.9% (1.3%) |
+| jan25n | TAC 185 m | `turbulence_first` | −0.39 ± 0.09% [−0.42] | −0.45 ± 0.14 km, −0.10% [−0.41 km] | 0.8% (0.8%) |
+| jan25n | TAC 185 m | `symmetric` | −0.21 ± 0.08% [−0.23] | −0.09 ± 0.10 km, −0.02% [−0.07 km] | 0.5% (0.7%) |
+| jan17 | MHD 10 m, 13 UTC | `turbulence_first` | +0.04 ± 0.07% [−0.05] | +0.12 ± 0.18 km, +0.06% [+0.08 km] | 0.5% (0.7%) |
+| jan17 | MHD 10 m, 13 UTC | `symmetric` | −0.05 ± 0.06% [−0.10] | +0.32 ± 0.16 km, +0.15% [+0.29 km] | 0.3% (0.6%) |
+| jan17 | TAC 185 m, 13 UTC | `turbulence_first` | +0.30 ± 0.06% [+0.09] | −0.26 ± 0.16 km, −0.09% [−0.49 km] | 0.8% (0.5%) |
+| jan17 | TAC 185 m, 13 UTC | `symmetric` | +0.08 ± 0.05% [−0.02] | −0.39 ± 0.13 km, −0.14% [−0.48 km] | 0.5% (0.5%) |
+| jan17 | TAC 185 m, 06 UTC | `turbulence_first` | +0.98 ± 0.10% [+0.78] | −0.38 ± 0.04 km, −0.19% [−0.38 km] | 1.1% (0.4%) |
+| jan17 | TAC 185 m, 06 UTC | `symmetric` | +0.53 ± 0.10% [+0.41] | −0.19 ± 0.03 km, −0.09% [−0.19 km] | 0.7% (0.4%) |
+
+What the fix changed (measured, the post-fix minus the pre-fix run of the same
+arrangement, paired member by member):
+
+- It raised every `turbulence_first` total, by 0.03% (TAC, jan25n) to 0.34%
+  (MHD, jan25n), and every `symmetric` total by 0.01–0.17%. No total fell
+  beyond its SE: restoring uncounted nodes can only add (argued before the run).
+- At MHD on the 25 January night the loss was concentrated near the receptor
+  in age: the fix added 0.59 ± 0.01% to the 0–3 h total and 0.54 ± 0.02% to
+  3–6 h, against 0.14–0.25% at later ages. Removing near mass moves an
+  all-ages first moment outward, so the fix took 0.82 ± 0.04 km off the
+  `turbulence_first` shift. The shift within each age band hardly changed: 0–3 h
+  +0.70 ± 0.02 km (+0.77 before), 3–6 h +0.37 (+0.38), 6–12 h +0.44 (+0.50),
+  12–18 h +1.02 (+0.93), 18–24 h +1.12 ± 0.10 km (+1.16).
+
+**Do the two failed predictions survive the fix?**
+
+- *The MHD shift on 25 January survives at two thirds of its size* (measured):
+  +1.62 ± 0.14 km under `turbulence_first` (12 SE; +2.44 before) and
+  +0.69 ± 0.15 km under `symmetric` (+1.07). About a third of the old shift was
+  defect 1, through the near-receptor mass it lost. The rest is present in every
+  age band and grows with age. MHD_W0_PLACEHOLDER
+- *The TAC night total change on 17 January survives and grows* (measured):
+  +0.98 ± 0.10% under `turbulence_first` (+0.78 before) and +0.53 ± 0.10% under
+  `symmetric` (+0.41). Defect 1 had lowered it. It is concentrated at young
+  ages: +3.8 ± 0.3% at 0–3 h, +1.0–1.2% at 3–12 h. It is not the ground.
+
+### Before the fix (affected by defect 1)
+
 Measured, the arrangement minus `advect_first`, paired over the 16 members
 (± SE). jan25n (night) at 60 s, all ages (24 h):
 
@@ -421,7 +483,7 @@ the first-moment shift is +0.77 ± 0.02 km at 0–3 h (mean distance 57 km),
 0–3 h; at TAC it is −0.23 ± 0.11, −0.14 ± 0.04 and −0.10 ± 0.07 km at 6–12,
 12–18 and 18–24 h.
 
-jan17 at 30 s over ages below 12 h (MHD and TAC by day, TAC at night):
+jan17 at 30 s over ages below 12 h (MHD and TAC by day, TAC at night; before the fix):
 
 | receptor | arrangement | 0–40 m total | first moment | systematic cell rms |
 | --- | --- | --- | --- | --- |
@@ -432,7 +494,7 @@ jan17 at 30 s over ages below 12 h (MHD and TAC by day, TAC at night):
 | TAC 185 m, 06 UTC | `turbulence_first` | +0.42 ± 0.11% | −0.11 ± 0.04 km (−0.08%) | 0.5% (noise 0.3%) |
 | TAC 185 m, 06 UTC | `symmetric` | +0.18 ± 0.08% | −0.08 ± 0.04 km (−0.06%) | 0.1% (noise 0.4%) |
 
-jan17 at 60 s, all ages (24 h):
+jan17 at 60 s, all ages (24 h; before the fix):
 
 | receptor | arrangement | 0–40 m total | first moment | systematic cell rms |
 | --- | --- | --- | --- | --- |
@@ -443,8 +505,8 @@ jan17 at 60 s, all ages (24 h):
 | TAC 185 m, 06 UTC | `turbulence_first` | +0.78 ± 0.10% | −0.38 ± 0.04 km (−0.19%) | 1.0% (noise 0.4%) |
 | TAC 185 m, 06 UTC | `symmetric` | +0.41 ± 0.10% | −0.19 ± 0.04 km (−0.09%) | 0.6% (noise 0.4%) |
 
-**Δt, jan17 over ages below 12 h** (the 60 s runs cut at 12 h against the
-30 s runs; measured):
+**Δt, jan17 over ages below 12 h** (before the fix; the 60 s runs cut at 12 h
+against the 30 s runs; measured; the 30 s runs were not repeated after the fix):
 
 | receptor | arrangement − `advect_first` | total, 60 s → 30 s | first moment, 60 s → 30 s |
 | --- | --- | --- | --- |
@@ -455,73 +517,93 @@ jan17 at 60 s, all ages (24 h):
 | MHD 10 m, 13 UTC | `turbulence_first` | −0.03 ± 0.11% → +0.04 ± 0.08% | +0.12 ± 0.04 → +0.05 ± 0.03 km |
 | MHD 10 m, 13 UTC | `symmetric` | −0.17 ± 0.09% → +0.04 ± 0.10% | +0.09 ± 0.04 → +0.04 ± 0.03 km |
 
-The resolved differences roughly halve with the step (expected), so they are
-first-order terms of the splitting. In every case `symmetric` sits about
-halfway between `advect_first` and `turbulence_first`, as a first-order
-difference between the one-sided orders requires (argued). If `symmetric` is
-close to the Δt → 0 limit, the error of production's `advect_first` at 60 s is
-minus the `symmetric` column: at most 0.5% in a total (TAC at night) and 0.2%
-in a first moment (largest −0.17%, TAC by day on 17 January), with systematic
-per-cell changes up to 0.7% (argued from the halving; the `symmetric` column
-includes half of the below-ground loss).
+Before the fix the resolved differences roughly halved with the step
+(expected), so they are first-order terms of the splitting, and in every case
+`symmetric` sat about halfway between `advect_first` and `turbulence_first`, as
+a first-order difference between the one-sided orders requires (argued). After
+the fix `symmetric` is again at 43–54% of `turbulence_first` where both are
+resolved (MHD jan25n, TAC jan17 night). The halving with Δt was measured only
+before the fix and is not used for the conclusions below.
 
-Against the expectations:
+Against the expectations (written before the first runs; verdicts on the
+post-fix runs, with the pre-fix value where it differs):
 
 - **TAC 185 m, the along-wind shift:** toward the receptor at night, as
-  predicted, −0.41 ± 0.14 km (jan25n, 60 s) and −0.11 ± 0.04 km (jan17, 30 s,
-  12 h); by day not resolved (−0.02 ± 0.02 km).
-- **MHD 10 m:** predicted no shift; jan17 agrees (+0.05 ± 0.03 km), but on the
-  jan25n night `turbulence_first` moves the footprint 2.4 km further away
-  (16 SE), 0.8 km of it within the first 3 h at a mean distance of 57 km, and
-  `symmetric` half as far. This is far larger than the advection-height
-  boundary term (at most $\tfrac12\Delta t\ \Delta U \approx$ 30–60 m for a
-  receptor and a counted layer both near the ground). **The prediction failed.**
-  The mechanism was not identified: the candidates are the column read (the
-  turbulence column is read one advection step apart under the two orders,
-  which matters where $h$ or the stability changes along the path, as at the
-  coast), the part of the advection-height term that does not telescope when
-  the wind profile changes along the path, and the below-ground loss above;
-  the reciprocity column has none of the three, which is why it shows only the
-  derived shift.
-- **Totals:** predicted |Δ| < 0.2%; resolved changes of +0.78 ± 0.10% (TAC,
-  jan17 night, 60 s; +0.42 ± 0.11% at 30 s over 12 h), −0.42 ± 0.09% (TAC,
-  jan25n) and −0.90 ± 0.05% (MHD jan25n, ages 0–3 h), all
-  `turbulence_first`. **The prediction failed**; for `symmetric` the largest is
-  +0.41 ± 0.10% (TAC, jan17 night). The
-  below-ground loss can only lower a total, so it does not explain the
-  positive changes; the column read is the other candidate (argued).
-- No change in the first moment reaches 0.5% (largest +0.35%, MHD jan25n,
-  `turbulence_first`; −0.17% for `symmetric`, TAC by day).
-- **At 30 s** the differences halve (expected): TAC at night
-  `turbulence_first` total +0.97% → +0.42%, `symmetric` +0.48% → +0.18%.
+  predicted: −0.45 ± 0.14 km (jan25n) and −0.38 ± 0.04 km (jan17) under
+  `turbulence_first`; by day −0.26 ± 0.16 km (not resolved).
+- **MHD 10 m:** predicted no shift. jan17 agrees (+0.12 ± 0.18 km). On the
+  jan25n night `turbulence_first` moves the footprint +1.62 ± 0.14 km further
+  away (+2.44 km before the fix) and `symmetric` +0.69 ± 0.15 km. **The
+  prediction failed, before and after the fix.** This is far larger than the
+  advection-height boundary term (at most $\tfrac12\Delta t\ \Delta U \approx$
+  30–60 m for a receptor and a counted layer both near the ground); on the
+  mechanism see "The MHD night shift" below.
+- **Totals:** predicted |Δ| < 0.2%. After the fix, resolved changes of
+  +0.98 ± 0.10% (TAC, jan17 night), −0.39 ± 0.09% (TAC, jan25n), +0.30 ± 0.06%
+  (TAC, jan17 day) and +0.27 ± 0.03% (MHD, jan25n), all `turbulence_first`; for
+  `symmetric` the largest is +0.53 ± 0.10% (TAC, jan17 night). **The
+  prediction failed.**
+- No change in the first moment reaches 0.5% (largest +0.23%, MHD jan25n,
+  `turbulence_first`; for `symmetric` +0.15%, MHD jan17, not resolved, and
+  −0.14%, TAC by day).
+
+### The MHD night shift
+
+MECHANISM_PLACEHOLDER
 
 ## 6. Conclusions
 
 **Is the effect material against the 1% tolerance?** For the reciprocity
 test, yes: the same order both ways is most of its along-wind pattern (up to
 +10–13% near and −3 to −5% far in row groups), so the test as written measures
-the splitting more than reciprocity. For production's own footprints, the
-error of `advect_first` from the order is measured in the column against the
-second-order `symmetric` at 60 s: about −1% to −1.7% in the far columns and up
-to +8% in the upper rows' near columns, under 1% in the lowest rows, half at
-30 s (measured). On real footprints the changes of the 0–40 m total and first
-moment from `advect_first` to `symmetric` stay within 0.5% and 0.2% in every
-case measured, with systematic per-cell changes up to 0.7%, halving at 30 s
-(measured), but these
-include the below-ground loss of the option and an MHD night shift whose
-mechanism is unknown; they are an indication, not the size of production's
-error (argued).
+the splitting more than reciprocity. In the column, the error of production's
+`advect_first` from the order, against the second-order `symmetric` at 60 s, is
+about −1% to −1.7% in the far columns and up to +8% in the upper rows' near
+columns, under 1% in the lowest rows, and half at 30 s (measured).
 
-**Which arrangement for v1, at what cost?** Keep `advect_first` for now.
-`symmetric` is the principled arrangement: second order, its own time reverse,
-centred column read, and cheap: +1.7 ± 0.9% per step on the CPU static path in
-the column (measured; 50 000 particles, 2 threads, five interleaved repeats,
+**Production's splitting error in real footprints at 60 s** (resting only on
+the post-fix runs). Two estimates are possible. One is minus the
+`symmetric` − `advect_first` difference, taking the second-order `symmetric` as
+the reference. Its own error is of second order (derived, and tested in the
+column), but it was not measured on real meteorology. The other is minus half
+the `turbulence_first` − `advect_first` difference, if the two one-sided errors
+are equal and opposite as derived. In the five receptor-cases they agree
+within 2 SE: at TAC on the 17 January night, −0.53 ± 0.10% and
+−0.49 ± 0.05% in the 0–40 m total. Across the five receptor-cases (MHD and
+TAC on two days, one night each, one seed of 16 members each), production's
+error from the order at 60 s is (measured differences, argued
+interpretation):
+
+- 0–40 m total: at most about 0.5% (TAC 185 m at night, 17 January; elsewhere
+  ≤ 0.21%). It is below 1% by 4.7 SE, and by 2.4 SE with the SE doubled
+  (SECHECK found member-based SEs possibly understated by 1.5–2 at TAC 185 m
+  at night).
+- First moment: at most 0.15% (0.3–0.7 km in 200–700 km).
+- Systematic per-cell rms in the cells holding 90% of the footprint: up to
+  0.9% (MHD, 25 January night, against a member noise of 1.3%) and 0.7% (TAC,
+  17 January night).
+
+So in these cases the order does not take production outside a 1% tolerance
+on totals or first moments at 60 s. The per-cell changes come close to 1% at
+MHD on the night, where most of the shift's mechanism is not identified (§5).
+This rests on two days, five receptor-cases and one seed per case, so it is an
+estimate, not a bound.
+
+**Which arrangement for v1, at what cost?** `symmetric` is the principled
+arrangement: second order, its own time reverse and a centred column read. With
+the two defects fixed it treats the ground as the default does. It is cheap:
++1.7 ± 0.9% per step on the CPU static path in the column (measured; 50 000
+particles, 2 threads, five interleaved repeats,
 `outputs/agents/SPLITORDER/cost/cpu_static_n50k.json`), four wind evaluations
-per step against two. On the GPU the three arrangements' runs, sharing the
-device in one hold, took the same wall time (563, 561, 562 s), which does not
-isolate the cost. It should
-not become the default before its last leg is followed by the ground
-reflection and the real-meteorology comparison is repeated. `turbulence_first`
+per step against two. On the GPU the arrangements' runs, sharing the device in
+one hold, took the same wall time (563, 561, 562 s before the fix; 692–694 s for
+four runs after), which does not isolate the cost. The error it removes is at
+most about 0.5% in a total in the cases measured (above), so it is not needed to
+meet a 1% tolerance there (argued). Adopting it changes every output, so it
+needs a fixture regeneration. Draft PR #113 (decision 0043) proposes adopting
+the four other options in one regeneration. Adopting `symmetric` after that
+would mean a second regeneration, so if the human wants it for v1 it should go
+in the same flip PR (argued). Otherwise keep `advect_first`. `turbulence_first`
 has no advantage over `advect_first`: the same error with the other sign.
 
 **What should the reciprocity test compare?** The backward run with its true
@@ -533,16 +615,18 @@ to 0.1% in these cases (measured). The test file is shared with task A6 (PR
 
 **What is still unknown.**
 
-- The mechanism of the MHD night shift (2.4 km at 60 s, half for
-  `symmetric`); a variant that changes only the column read, or only the
-  advection height, would separate the candidates.
+- What drives most of the MHD night shift (+1.6 km under `turbulence_first`
+  after the fix): see §5, "The MHD night shift". The column read could not be
+  separated from the non-telescoping part of the advection-height term in the
+  time: that needs a variant that changes only one of them.
 - What remains in the mirrored reciprocity pairs: the stable lowest rows' far
   deficit (−3.2 ± 1.5% over three seeds) and the convective upper rows' near
   excess (+3.6 ± 2.8%, not resolved). Not the splitting; not resolved whether
   it depends on Δt (two seeds at 30 s).
-- The real-meteorology comparison after the ground fix, and over more days.
-  MHD at 06 UTC on 17 January was not run (the convergence runner's case has
-  three receptor-hours), and one seed of 16 members per case.
+- More days and receptors. MHD at 06 UTC on 17 January was not run (the
+  convergence runner's case has three receptor-hours). The post-fix comparison
+  has one seed of 16 members per case (plus one replicate seed for 25
+  January), and the 30 s runs were not repeated after the fix.
 
 ## Reproducing
 
@@ -564,6 +648,10 @@ python scripts/validation/step_splitting/analysis.py recip OUT/recip --json OUT/
 python scripts/validation/step_splitting/runner.py realmet OUT/realmet \
     --case jan17 --split symmetric --dt 60 --hours 24 --device cuda
 python scripts/validation/step_splitting/analysis.py realmet MAPS_DIR --json OUT/realmet.json
+# several runs in one hold of the GPU lock; a spec is case:split:dt:hours[:seed[:w0]]
+# (w0: resolved w set to zero after the met cache); each seed or variant gets OUT/maps_*
+python scripts/validation/step_splitting/runner.py gpu OUT LOG \
+    jan25n:advect_first:60:24:1042:w0 jan25n:turbulence_first:60:24:1042:w0
 # cost of a step per arrangement (CPU)
 python scripts/validation/step_splitting/runner.py cost OUT/cost.json --threads 4
 ```
