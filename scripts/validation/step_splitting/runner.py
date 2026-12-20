@@ -34,9 +34,8 @@ Besides the record it saves each member's 0-40 m footprint summed over ages, ``[
 lat, lon]``, to ``--maps`` (scratch). Met windows are read from the read-only caches in
 ``READ_CACHES`` when there, else from the store into ``--own-cache``.
 
-``gpu``: several realmet runs one after another in one hold of the shared GPU lock
-(``flock`` + ``timeout``, the hold under 25 minutes), each run's start and end appended
-to LOG.
+``gpu``: several realmet runs side by side in one hold of the shared GPU lock (``flock``
++ ``timeout``, the hold under 25 minutes), each run's end appended to LOG.
 """
 
 from __future__ import annotations
@@ -294,16 +293,22 @@ def gpu(argv: list[str]) -> int:
 
 
 def hold_inner(argv: list[str]) -> int:
+    """The runs of one hold, all at once (the eager GPU step is launch-bound, so runs
+    side by side share the device well), one CPU thread each."""
+
     out, log, specs = Path(argv[0]), Path(argv[1]), argv[2:]
     with log.open("a") as fh:
         fh.write(f"{datetime.now(UTC).isoformat(timespec='seconds')} hold start\n")
-    rc_all = 0
+    env = dict(os.environ, OMP_NUM_THREADS="1")
+    procs = []
     for spec in specs:
         case, split, dt, hours = spec.split(":")
-        t0 = time.time()
-        rc = subprocess.run([sys.executable, __file__, "realmet", str(out), "--case", case,
-                             "--split", split, "--dt", dt, "--hours", hours,
-                             "--device", "cuda"]).returncode  # fmt: skip
+        cmd = [sys.executable, __file__, "realmet", str(out), "--case", case, "--split", split,
+               "--dt", dt, "--hours", hours, "--device", "cuda"]  # fmt: skip
+        procs.append((spec, time.time(), subprocess.Popen(cmd, env=env)))
+    rc_all = 0
+    for spec, t0, proc in procs:
+        rc = proc.wait()
         rc_all = rc_all or rc
         with log.open("a") as fh:
             fh.write(f"{datetime.now(UTC).isoformat(timespec='seconds')}   run {spec} rc={rc} "
