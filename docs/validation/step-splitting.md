@@ -286,19 +286,20 @@ January 2024 EUROPE ERA5 store (development data), the convergence study's
 real-meteorology runner (`scripts/validation/convergence/run_realmet.py`: 40
 levels, 32 sub-steps, 16 members of 20 000 particles each, seed 42, CUDA,
 eager), with `simulation.step_splitting` set; the members are paired across
-arrangements (same seeds, same batch layout). Cases: `jan17`, MHD 10 m and
-TAC 185 m released 13–14 UTC 17 January (day) and TAC 185 m 06–07 UTC (night);
-`jan25n`, MHD 10 m and TAC 185 m released 06–07 UTC 25 January (the stable night: at 06 UTC the nearest grid
-point has an upward heat flux of −11 W m⁻², $h$ = 103 m and $u_\ast$ = 0.18 m s⁻¹
-at TAC, and −44 W m⁻², $h$ = 990 m and $u_\ast$ = 0.60 m s⁻¹, windy and near
-neutral, at MHD; on 17 January at 06 UTC TAC had −12 W m⁻² and $h$ = 168 m, at
-13 UTC +14 W m⁻² and $h$ = 690 m; read from the cached met windows). 24 h back at 60 s; jan17 also at 30 s,
-12 h back, compared with the 60 s runs over the ages below 12 h (per-age maps;
-the jan25n runs at 30 s were cancelled). Observables of the 0–40 m footprint per
-member, as the arrangement minus `advect_first`: the total, the first moment
-(mean distance from the receptor), the centroid (east, north), the share within
-100 km, and over the cells holding 90% of the mean `advect_first` footprint the
-rms relative change per cell, split into the members' noise (the paired SE per
+arrangements (same seeds, same batch layout). Cases: `jan17`, MHD 10 m and TAC
+185 m released 13–14 UTC 17 January (day) and TAC 185 m 06–07 UTC (night);
+`jan25n`, MHD 10 m and TAC 185 m released 06–07 UTC 25 January (the stable
+night: at 06 UTC the nearest grid point has an upward heat flux of −11 W m⁻²,
+$h$ = 103 m and $u_\ast$ = 0.18 m s⁻¹ at TAC, and −44 W m⁻², $h$ = 990 m and
+$u_\ast$ = 0.60 m s⁻¹, windy and near neutral, at MHD; on 17 January at 06 UTC
+TAC had −12 W m⁻² and $h$ = 168 m, at 13 UTC +14 W m⁻² and $h$ = 690 m; read
+from the cached met windows). 24 h back at 60 s; jan17 also at 30 s, 12 h back,
+compared with the 60 s runs over the ages below 12 h (per-age maps; the jan25n
+runs at 30 s were cancelled). Observables of the 0–40 m footprint per member,
+as the arrangement minus `advect_first`: the total, the first moment (mean
+distance from the receptor), the centroid (east, north), the share within 100
+km, and over the cells holding 90% of the mean `advect_first` footprint the rms
+relative change per cell, split into the members' noise (the paired SE per
 cell) and the remainder ("systematic"). Records:
 `outputs/agents/SPLITORDER/realmet/realmet_*.json`; maps
 `/scratch/u6za/chxmr.u6za/SPLITORDER/maps/`; tables `realmet/tables*.txt`.
@@ -333,7 +334,7 @@ at the nodes:
 down.) The reciprocity runs have $w = 0$ and are unaffected. The real-met
 differences below for `turbulence_first` and `symmetric` therefore mix the
 order's effect with this loss of near-ground particles where the resolved
-flow takes them down, in proportion (`symmetric` has half of it). Under the
+flow takes them down (`symmetric` has half of it). Under the
 task's stop rule (the pre-stated real-met expectations had failed by then) the
 physics was not changed; the fix (reflect at the ground after the last leg, as
 the turbulence step does) is left for the human, and the real-met comparison
@@ -478,6 +479,8 @@ to 0.1% in these cases (measured). The test file is shared with task A6 (PR
   excess (+3.6 ± 2.8%, not resolved). Not the splitting; not resolved whether
   it depends on Δt (two seeds at 30 s).
 - The real-meteorology comparison after the ground fix, and over more days.
+  MHD at 06 UTC on 17 January was not run (the convergence runner's case has
+  three receptor-hours), and one seed of 16 members per case.
 
 ## Reproducing
 
