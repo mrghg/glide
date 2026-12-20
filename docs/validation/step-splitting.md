@@ -126,7 +126,101 @@ Tests (`tests/test_step_splitting.py`, 28 tests, all in the default suite):
 
 ## 4. The reciprocity cases
 
-RESULTS-RECIP
+The steady reciprocity cases of `tests/test_reciprocity.py` (surface receptors,
+rows $h/10$ deep, columns 3 km wide, 120 steps of 60 s, 32 sub-steps; the
+review's setting `turbulence.drift_displacement: half`), the backward run under
+one arrangement against the forward run under another, seeds 1, 4 and 7 (the
+test's own seed scheme: backward generator 2000 + 21 + s, forward 1000 + s), so
+each pair at a seed shares its backward or its forward particles with the
+others. Records: `outputs/agents/SPLITORDER/recip/<case>_s<seed>_half_b<B>_f<F>.json`
+and `.npz`; tables `recip/tables_60s.txt`, `.json`. "b/f − 1" is the backward
+over the forward map less one over the tested cells of a row group, near
+(columns $k$ = 0–1) or far ($k$ = 10–12). ± over the three seeds; the "paired"
+column is the difference from the mirror pair (backward `advect_first`,
+forward `turbulence_first`) at the same seed, whose seed-to-seed scatter is
+small because one of the two maps is shared.
+
+**Expected** (written before the runs): the mirror pairs and `symmetric`
+against itself flat within noise; `advect_first` against itself the review's
+pattern; `turbulence_first` against itself the pattern reversed; the stable
+low-row far deficit left in every mirrored pair; the sums unchanged; at 30 s
+the same-order pattern halved.
+
+Measured, convective surface receptor (b/f − 1, three seeds):
+
+| backward : forward | agreement | rows 7–12 near | rows 7–12 far | all rows near | all rows far | rows 0–2 far |
+| --- | --- | --- | --- | --- | --- | --- |
+| AV : AV (today's test) | 0.872 ± 0.025 | +13.3 ± 3.4% | −2.5 ± 1.1% | +1.2 ± 0.5% | −2.1 ± 0.7% | −1.3 ± 1.4% |
+| AV : TF (mirror) | 0.921 ± 0.016 | +3.6 ± 2.8% | +0.4 ± 1.1% | +0.2 ± 0.5% | −0.0 ± 0.7% | −0.8 ± 1.4% |
+| TF : AV (mirror) | 0.916 ± 0.019 | +4.1 ± 3.2% | +0.4 ± 1.1% | +0.1 ± 0.5% | −0.0 ± 0.7% | −0.8 ± 1.4% |
+| SYM : SYM | 0.924 ± 0.012 | +3.7 ± 3.0% | +0.4 ± 1.1% | +0.1 ± 0.5% | −0.0 ± 0.7% | −0.8 ± 1.4% |
+| TF : TF | 0.926 ± 0.012 | −4.8 ± 2.7% | +3.4 ± 1.1% | −0.9 ± 0.5% | +2.1 ± 0.8% | −0.2 ± 1.4% |
+
+Stable surface receptor (rows 7–12 have no tested near cells):
+
+| backward : forward | agreement | rows 3–6 near | rows 7–12 far | all rows near | all rows far | rows 0–2 far |
+| --- | --- | --- | --- | --- | --- | --- |
+| AV : AV (today's test) | 0.898 ± 0.037 | +3.0 ± 2.5% | −5.2 ± 0.5% | +0.3 ± 0.2% | −4.1 ± 0.8% | −4.7 ± 1.4% |
+| AV : TF (mirror) | 0.919 ± 0.029 | −0.4 ± 2.5% | −1.8 ± 0.5% | −0.2 ± 0.2% | −0.8 ± 0.9% | −3.2 ± 1.5% |
+| TF : AV (mirror) | 0.929 ± 0.034 | −0.2 ± 2.4% | −1.9 ± 0.5% | −0.2 ± 0.2% | −0.8 ± 0.9% | −3.4 ± 1.4% |
+| SYM : SYM | 0.926 ± 0.028 | −0.4 ± 2.5% | −2.0 ± 0.5% | −0.2 ± 0.2% | −0.9 ± 0.9% | −3.2 ± 1.4% |
+| TF : TF | 0.916 ± 0.011 | −3.5 ± 2.4% | +1.6 ± 0.6% | −0.6 ± 0.2% | +2.6 ± 0.9% | −1.8 ± 1.5% |
+
+Paired differences from the mirror (same seeds; ± from the three paired
+differences):
+
+| case | pair − mirror | rows 7–12 near | rows 7–12 far | all near | all far | rows 0–2 far |
+| --- | --- | --- | --- | --- | --- | --- |
+| convective | AV:AV | +9.6 ± 0.6% | −2.9 ± 0.1% | +1.04 ± 0.02% | −2.05 ± 0.06% | −0.51 ± 0.01% |
+| convective | SYM:SYM | +0.1 ± 0.2% | +0.0 ± 0.1% | −0.01 ± 0.01% | −0.01 ± 0.01% | +0.02 ± 0.01% |
+| convective | TF:TF | −8.4 ± 0.1% | +3.0 ± 0.0% | −1.04 ± 0.01% | +2.09 ± 0.01% | +0.57 ± 0.01% |
+| stable | AV:AV | — | −3.3 ± 0.1% | +0.47 ± 0.02% | −3.30 ± 0.04% | −1.6 ± 0.1% |
+| stable | SYM:SYM | — | −0.13 ± 0.05% | +0.00 ± 0.01% | −0.07 ± 0.01% | −0.08 ± 0.11% |
+| stable | TF:TF | — | +3.4 ± 0.0% | −0.45 ± 0.00% | +3.39 ± 0.03% | +1.3 ± 0.1% |
+
+Column profile, b/f by $k$ averaged over the three seeds (convective, all
+rows): AV:AV runs from 1.018 at $k = 0$ to 0.942 and 0.907 at $k$ = 12–13;
+the mirror and SYM:SYM stay within 1.004 and 0.986 to $k = 12$; TF:TF runs
+from 0.990 to 1.033 and 1.083. Stable: AV:AV 1.007 to 0.910 at $k = 12$;
+mirror and SYM:SYM 1.001 to 0.984; TF:TF 0.995 to 1.066.
+
+What this shows:
+
+- **The splitting order is most of the test's along-wind pattern** (measured):
+  backward and forward in the same order differ, paired, by +9.6% near and
+  −2.9% far in the convective upper rows and by −3.3% far in every stable row
+  group; reversing both orders reverses the sign at the same size (TF:TF
+  −8.4%, +3.0%, +3.4%). Both mirror pairs and `symmetric` against itself agree
+  with one another to 0.1% (paired), as the derivation says they must.
+- **Derived check.** Shifting each row of the mirror pair's maps by
+  $\varepsilon_r = \Delta t\ [U(z_r) - U(z_R)]/\Delta x$ columns (the
+  displacement the derivation gives, $U$ at the row centres) predicts the
+  same-order pairs' row-group values from the mirror's within about a tenth of
+  the effect: convective rows 7–12 near, AV:AV predicted +9.8, +7.8, +18.5%
+  against measured +11.1, +8.9, +19.9% (seeds 1, 4, 7); TF:TF −5.8, −7.3,
+  +1.2% against −6.7, −8.2, +0.5%; stable all-rows far, AV:AV −5.6, −3.6,
+  −2.8% against −5.7, −3.7, −2.9% (`analysis.py`, "predicted_from_mirror").
+- **The sums do not move** with the arrangement (sum ratios identical to
+  0.0001 within a seed, measured): the error displaces material along the
+  wind, it does not create or remove it.
+- **What remains** in the mirror and in `symmetric` against itself: convective
+  rows 7–12 near +3.6 ± 2.8% (not resolved), stable rows 7–12 far
+  −1.8 ± 0.5% (resolved) and stable rows 0–2 far −3.2 ± 1.5% (two standard
+  errors over three seeds). So the stable low-row far deficit of about −3% is
+  **not** the splitting (expected): the same-order pair adds −1.6 ± 0.1% to it
+  (paired), and with that removed it is still there. Convective rows 0–2 far
+  is −0.8 ± 1.4% in the mirror, not resolved.
+- **The agreement fraction** rises from 0.872 to 0.921 (convective) and from
+  0.898 to 0.919 (stable) with the mirrored forward run, but it scatters from
+  0.83 to 0.95 between seeds, so a single run's pass or fail says little.
+- **A pre-stated expectation that failed:** TF:TF's agreement was expected to
+  be about AV:AV's. It is 0.926 ± 0.012 (convective; AV:AV 0.872, paired
+  difference +0.054) and 0.916 (stable; AV:AV 0.898). The pattern did reverse
+  at the same size as predicted; the agreement differs because the residual
+  pattern of the mirror (convective upper rows +3.6% near) adds to AV:AV's
+  splitting pattern and partly cancels TF:TF's (argued).
+
+RESULTS-RECIP30
 
 ## 5. Real footprints
 
@@ -138,4 +232,24 @@ RESULTS-CONCLUSIONS
 
 ## Reproducing
 
-RESULTS-REPRO
+From a checkout of this branch, with `PYTHONPATH=src` and the GPU hidden for
+CPU work (`CUDA_VISIBLE_DEVICES=""`); `OUT` is a records directory.
+
+```bash
+# tests
+python -m pytest -q tests/test_step_splitting.py
+# reciprocity, one case and seed, all five pairs (about 40 min on 2 threads)
+python scripts/validation/step_splitting/runner.py recip OUT/recip \
+    --case convective_surface --seed 1 --pairs AV:TF,AV:AV,TF:TF,SYM:SYM,TF:AV --threads 2
+# the same at 30 s
+python scripts/validation/step_splitting/runner.py recip OUT/recip \
+    --case convective_surface --seed 1 --dt 30 --pairs AV:TF,AV:AV,SYM:SYM,TF:TF
+python scripts/validation/step_splitting/analysis.py recip OUT/recip --json OUT/recip/tables.json
+# real meteorology (January 2024 store; one run per arrangement, case and step;
+# `gpu` takes the shared lock and runs several side by side in one hold)
+python scripts/validation/step_splitting/runner.py realmet OUT/realmet \
+    --case jan17 --split symmetric --dt 60 --hours 24 --device cuda
+python scripts/validation/step_splitting/analysis.py realmet MAPS_DIR --json OUT/realmet.json
+# cost of a step per arrangement (CPU)
+python scripts/validation/step_splitting/runner.py cost OUT/cost.json --threads 4
+```
