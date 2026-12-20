@@ -98,6 +98,18 @@ stable night; 16 members paired; arrangement minus today).
   +1.59 ± 0.09 km (60 s) to about +0.8 km; SYM−AV from +0.63 to about +0.3 km. Counts
   against: a 30 s value above 3/4 of the 60 s one, beyond 3 s.e.
 
+- DEFECT OF THE OPTION FOUND (measured 01:50, `diag/below_ground.py`, `.json`): under
+  `turbulence_first`, and the second half leg of `symmetric`, the advection comes after the
+  turbulence step's ground reflection, so the resolved w can leave a node below the ground,
+  where the gridder drops it from the footprint (layers [0, 40) m ...). Reciprocity column
+  with w added, 20 steps of 60 s from 0–40 m: below ground at the nodes 0 (AV) / 1.1% (TF)
+  / 0.6% (SYM) at w = 0.01 m/s, 0 / 4.2% / 2.1% at 0.03 m/s (stable); 0 / 0.4% / 0.2% and
+  0 / 1.4% / 0.7% (convective). None at w ≤ 0 and none in the reciprocity runs (w = 0). So
+  the real-met TF and SYM differences mix the order's effect with this loss. STOP RULE (my
+  pre-stated real-met expectations failed): physics not changed; the fix (reflect at the
+  ground after the last leg, as the turbulence step does) is left for the human.
+  Hold 4 cancelled before it ran.
+
 ## Incidents
 
 - 23:4x Launched a third reciprocity process past the 12-thread limit; killed by PID at once.
