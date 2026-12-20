@@ -72,17 +72,18 @@ stable night; 16 members paired; arrangement minus today).
 - So: immaterial against the 1% tolerance on the ~25 km output grid. Counts against: a
   resolved (> 3 s.e.) change > 0.5% in the 0–40 m total or first moment.
 
-## Status (02:35 UTC)
+## Status (03:10 UTC; final)
 
 - [x] option on every path, 28 tests (`tests/test_step_splitting.py`), draft PR #114 (23:37)
 - [x] CPU smoke golden at the default: bit-identical at 058c95f (`golden/smoke_cpu_1.out`)
 - [x] reciprocity: seeds 1, 4, 7 at 60 s, seeds 1, 4 at 30 s (`recip/`, `recip/tables.txt`)
-- [~] real met: jan25n 60 s and jan17 30 s done; jan17 60 s hold waiting for the lock
+- [x] real met: jan17 60 s and 30 s, jan25n 60 s (jan25n 30 s cancelled); GPU holds 33.6 min
 - [x] docs page, decision 0044 (proposed), physics.md §3/§6 entry, decisions README row
 - [x] full CPU suite at 111766c: 1 failed (`test_scheme_kwargs_forwards_meander_only_for_
   hanna`: it lists every forwarded keyword; my option added one; fixed in beb9b09 as
-  HALFKICK did); 1163 passed, 32 skipped, 16 deselected (preflight). Rerun at beb9b09 going.
-- [ ] CPU golden again at the final head
+  HALFKICK did); 1163 passed, 32 skipped, 16 deselected (preflight). Rerun at beb9b09:
+  1164 passed, 32 skipped, 16 deselected.
+- [x] CPU golden at 5332eb1: bit-identical (`golden/smoke_cpu_2.out`)
 
 ## Results against the expectations (filled as they come)
 
