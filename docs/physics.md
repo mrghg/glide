@@ -1221,9 +1221,14 @@ static path's fold in `_step_core` (a construction-time constant, one graph),
 the runtime's legs for a scheme that does not fold advection, and the forward
 reciprocity harness. The reciprocity test's forward run used the same order as
 the backward run, so the two differed by $\Delta t\ [U(z_S) - U(z_R)]$, which
-produced most of its along-wind pattern (A6TABLE review). Measured effects, on
-the reciprocity cases and on real footprints, are in
-[validation/step-splitting.md](validation/step-splitting.md).
+produced most of its along-wind pattern (A6TABLE review; measured again in
+task SPLITORDER: the true mirror removes it, and `symmetric` against itself
+agrees with the mirror). A known gap of the two non-default arrangements: the
+advection leg after the turbulence step is not followed by the ground
+reflection, so the resolved $w$ can leave a node below the ground, where the
+gridder does not count it (measured; a reflection after the last leg is the
+proposed fix). Measured effects, on the reciprocity cases and on real
+footprints, are in [validation/step-splitting.md](validation/step-splitting.md).
 
 ---
 
