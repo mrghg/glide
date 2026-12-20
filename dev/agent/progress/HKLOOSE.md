@@ -120,8 +120,8 @@ once; `outputs/agents/HKLOOSE/a1/gpu_holds.log`). Hold B1 00:19:20–00:37:45 (1
 the coordinator's.
 
 ## Not done
-- A2 (cross-over between nights) and GPU neighbour counts 48–96: dropped, see above.
-- SECHECK's production arms for 4, 17 and 19 Jan were not yet recorded; only 29 Jan is used.
+- A2 and GPU neighbour counts 48–96: dropped (above). SECHECK's production arms for 4, 17 and
+  19 Jan were not yet recorded; only 29 Jan is used.
 
 ## Review of PR #112 (applied 01:03–01:15 UTC 20 Dec; `outputs/agents/HKLOOSE/review/REVIEW.md`)
 Each finding checked against the code and rerun records (`outputs/agents/HKLOOSE/fix/`, from
@@ -135,7 +135,8 @@ Each finding checked against the code and rerun records (`outputs/agents/HKLOOSE
    32 vs 128) now match SECHECK. n_eff 1.9–3.4 is the review's bootstrap, not rerun.
 6. Production new seeds: agreed, now "inconclusive by the pre-stated rule".
 7. Agreed. 3.4 SE (mine) against SECHECK's 3.6: the rounded −0.15% against seed 42's −0.153%.
-8. Agreed; the eager comparison is removed, not reworded into a speed-up.
+8. Agreed; the B1 comparison with eager was removed. B2 uses HALFKICK's eager measure (same
+   config, synchronised step timer), so its ~16× speed-up is stated, noting the different hold.
 9. Agreed; SECHECK's p = 1.16 ± 0.18 cited.
 No disagreement on substance. Production's different-count r (+0.39 at TAC 10 m) is
 shown but not explained: I have no tested explanation.
@@ -144,12 +145,9 @@ shown but not explained: I have no tested explanation.
 - The GPU lock is on NFS (/home is nfs4). My hold B1 waited from 21:12 and lost every race
   to other agents' newer waiters (SECHECK starved too, from 21:22). A 2 s non-blocking poll
   (22:49–23:30) did no better. Recorded for the operators: blocked flock on NFS is not FIFO.
-- A first A2 waiter, launched in a backgrounded `&&` list, ran twice in parallel. I killed
-  the duplicate by PID before it acted.
-- I overwrote `hold_b1.sh` while a bash process was still executing it (bash reads scripts
-  incrementally); that process then exited without logging. No GPU work was affected.
-- Progress-file times: I first wrote 21:20 and 22:27 for things done at 20:54 and 22:25;
-  corrected. The 20:54 cannot be checked from git; the commit time (21:01) can.
+- An A2 waiter ran twice (backgrounded `&&` list); I killed the duplicate by PID. I overwrote
+  `hold_b1.sh` while bash ran it; it exited without logging, no GPU work affected.
+- Progress-file times 21:20 / 22:27 corrected to 20:54 / 22:25 (20:54 not checkable from git).
 
 ## Regenerate
 - Tables: `analysis.py count-offset` over `M/HALFKICK/item4 M/A5A-SUB/item4 M/SECHECK/records`;
