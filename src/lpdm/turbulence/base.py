@@ -153,6 +153,39 @@ class TurbulenceScheme(ABC):
         del engine
         return False
 
+    def ground_after_advection(
+        self,
+        particles: torch.Tensor,
+        state: TurbulenceState,
+        active_mask: torch.Tensor,
+        engine: GPUEngine,
+    ) -> tuple[torch.Tensor, TurbulenceState]:
+        """The ground treatment of an advection leg that runs after the turbulence step
+        (``simulation.step_splitting`` "turbulence_first" and the second half leg of
+        "symmetric"; task SPLITORDER).
+
+        Under "advect_first" a resolved-w displacement through the ground is handled by
+        the turbulence step that follows: its sub-step loop applies the smooth-wall
+        reflection, the joint map ``(z, w') -> (-z, -w')``, to every particle below
+        the ground at the end of its first sub-step, so no step ends below the ground.
+        A leg that ends the step has no turbulence step after it, so the same joint
+        reflection is applied here, right after the leg, to the active particles the
+        leg took below the ground. Every arrangement then hands the node deposit, the
+        convection and the escape check a particle at or above the ground, and treats
+        a resolved-w crossing of the ground with the same map. ``state["w_prime"]`` is
+        flipped with ``z`` where present (both shipped schemes carry it)."""
+
+        w_prime = state.get("w_prime")
+        if w_prime is None:
+            w_prime = torch.zeros(
+                particles.shape[0], device=particles.device, dtype=particles.dtype
+            )
+        reflected, w_reflected = engine.reflect_surface(particles, w_prime, z_surface=0.0)
+        particles = torch.where(active_mask.unsqueeze(1), reflected, particles)
+        if "w_prime" in state:
+            state["w_prime"] = torch.where(active_mask, w_reflected, state["w_prime"])
+        return particles, state
+
 
 _REGISTRY: dict[str, type[TurbulenceScheme]] = {}
 

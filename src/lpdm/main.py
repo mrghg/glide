@@ -2639,6 +2639,11 @@ def _run(
                             wind_mean_cache=wind_mean_cache,
                         )[0]
                         particles = torch.where(active_mask.unsqueeze(1), advected_full, particles)
+                if legs_after:
+                    # No turbulence step follows the last leg: its ground treatment.
+                    particles, turbulence_state = scheme.ground_after_advection(
+                        particles, turbulence_state, active_mask, engine
+                    )
                 # Convection: once per met bracket (Emanuel matrix is constant in a window).
                 bracket_start = met_window.metadata.time_start
                 if bracket_start != last_convection_bracket_start:
@@ -2781,6 +2786,11 @@ def _run(
                                 particles.dtype,
                                 wind_mean_cache=wind_mean_cache,
                             )[0]
+                    if legs_after:
+                        # No turbulence step follows the last leg: its ground treatment.
+                        particles, turbulence_state = scheme.ground_after_advection(
+                            particles, turbulence_state, active_mask, engine
+                        )
 
                     # Deep convection - fired ONCE per met-update interval (when the
                     # cursor crosses into a new hourly bracket), not per timestep.

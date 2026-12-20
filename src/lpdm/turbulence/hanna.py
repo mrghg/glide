@@ -1529,9 +1529,9 @@ class HannaScheme(TurbulenceScheme):
         md = met_window.metadata
         span = max(1.0, float(md.time_end.timestamp() - md.time_start.timestamp()))
         shift = 0.25 * float(dt_seconds) / span
-        if not 0.0 < float(t_alpha) < 1.0:
-            # A step outside its window's span (clamped weight): no shift to take.
-            shift = 0.0
+        # The window is chosen from the step's midpoint, so the midpoint weight is in
+        # [0, 1]; a weight of exactly 0 or 1 is a midpoint on a met timestamp, and the
+        # half legs still shift (then clamp), as the runtime's legs do.
         return (
             max(0.0, min(1.0, float(t_alpha) + shift)),
             max(0.0, min(1.0, float(t_alpha) - shift)),
@@ -1826,6 +1826,10 @@ class HannaScheme(TurbulenceScheme):
                 level_arr=level_arr,
                 ascending=ascending,
             )
+            # No turbulence step follows this leg, so its resolved-w crossings of the
+            # ground get here the joint smooth-wall reflection that the turbulence
+            # step gives the leading leg's (`ground_after_advection`, task SPLITORDER).
+            moved, w_prime_new = engine.reflect_surface(moved, w_prime_new, z_surface=0.0)
 
         # Mask-gated write-back (authoritative gate: covers advection + substep + meander).
         # Inactive particles revert to `orig_particles` — their ORIGINAL pre-advection

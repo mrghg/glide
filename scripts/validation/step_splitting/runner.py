@@ -304,7 +304,8 @@ def hold_inner(argv: list[str]) -> int:
     for spec in specs:
         case, split, dt, hours = spec.split(":")
         cmd = [sys.executable, __file__, "realmet", str(out), "--case", case, "--split", split,
-               "--dt", dt, "--hours", hours, "--device", "cuda"]  # fmt: skip
+               "--dt", dt, "--hours", hours, "--device", "cuda",
+               "--maps", str(out / "maps")]  # fmt: skip
         procs.append((spec, time.time(), subprocess.Popen(cmd, env=env)))
     rc_all = 0
     for spec, t0, proc in procs:

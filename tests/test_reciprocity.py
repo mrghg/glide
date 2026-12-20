@@ -317,6 +317,8 @@ def run_particles(
             particles = _advect_active_particles(
                 engine, engine.device, particles, advect_met, upper, seconds, torch.float32
             )[0]  # fmt: skip
+        if legs_after:
+            particles, state = scheme.ground_after_advection(particles, state, active, engine)
         inv_rho = density.inverse_density(particles[:, :3], met, t_alpha, engine)
         z = particles[:, 2].contiguous()
         row = torch.bucketize(z, z_edges, right=True) - 1

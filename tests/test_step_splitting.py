@@ -84,13 +84,14 @@ class _PrescribedPathScheme(HannaScheme):
 
 
 def _run(scheme: HannaScheme, particles: torch.Tensor, n_steps: int, dt: float, *,
-         forward: bool, static: bool) -> torch.Tensor:  # fmt: skip
+         forward: bool, static: bool, met=None) -> torch.Tensor:  # fmt: skip
     """``n_steps`` outer steps of ``scheme`` (its ``step_splitting``) in the sheared
     column: on the static path the scheme's own fold, on the dynamic path the runtime's
     legs (``advection_legs`` + ``main._advect_active_particles``, the wind-negated
     window forward, as ``tests/test_reciprocity.py`` does)."""
 
-    met = reciprocity_met(*REGIMES["convective"])
+    if met is None:
+        met = reciprocity_met(*REGIMES["convective"])
     advect_met = _negated_wind(met) if forward else met
     engine = GPUEngine(device="cpu", dtype=torch.float32)
     scheme._forward_in_time = forward
@@ -113,6 +114,8 @@ def _run(scheme: HannaScheme, particles: torch.Tensor, n_steps: int, dt: float, 
                 p = _advect_active_particles(
                     engine, engine.device, p, advect_met, upper, seconds, torch.float32
                 )[0]
+            if legs_after:
+                p, state = scheme.ground_after_advection(p, state, active, engine)
     scheme._forward_in_time = False
     return p
 
@@ -412,3 +415,157 @@ def test_runtime_advects_once_per_step_in_every_arrangement(
     traj = pd.read_parquet(tmp_path / "out" / "trajectory_diagnostics.parquet")
     expected_lon = cfg.release.lon - 5.0 * cfg.simulation.length_seconds / 111320.0
     assert abs(float(traj.iloc[-1]["mean_lon"]) - expected_lon) < 1e-2
+
+
+def _with_resolved_w(met, w: float):
+    """The window with a uniform resolved vertical wind ``w`` (m s⁻¹)."""
+
+    from dataclasses import replace
+
+    i = met.channel_names.index("w")
+    start, end = met.hour_start.clone(), met.hour_end.clone()
+    start[i] = w
+    end[i] = w
+    return replace(met, hour_start=start, hour_end=end)
+
+
+@pytest.mark.parametrize("static", [False, True], ids=["dynamic", "static"])
+@pytest.mark.parametrize("split", STEP_SPLITTINGS)
+def test_no_node_below_the_ground_with_downward_resolved_w(split: str, static: bool) -> None:
+    """A resolved w that takes particles down through the ground during an advection leg
+    (backward, w > 0) leaves no particle below the ground at the end of a step, in every
+    arrangement and on both paths: under "advect_first" the turbulence step's smooth-wall
+    reflection follows the leg; a leg that ends the step gets the same joint reflection
+    (`ground_after_advection`). Fails on the code before it (1-4% of these particles
+    were below the ground at the nodes under "turbulence_first")."""
+
+    met = _with_resolved_w(reciprocity_met(*REGIMES["stable"]), 0.03)
+    gen = torch.Generator().manual_seed(3)
+    n = 4000
+    p = torch.zeros(n, 4)
+    p[:, 0] = LON0 + 0.01 * torch.rand(n, generator=gen)
+    p[:, 1] = LAT0
+    p[:, 2] = 40.0 * torch.rand(n, generator=gen)
+    p[:, 3] = 1.0 / n
+    torch.manual_seed(7)
+    scheme = HannaScheme(n_substeps=8, step_splitting=split)
+    for _ in range(10):
+        p = _run(scheme, p, 1, 60.0, forward=False, static=static, met=met)
+        assert bool((p[:, 2] >= 0.0).all()), f"{int((p[:, 2] < 0).sum())} below the ground"
+
+
+@pytest.mark.parametrize("static", [False, True], ids=["dynamic", "static"])
+def test_footprint_mass_is_the_same_in_every_arrangement(
+    tmp_path: Path, monkeypatch, static: bool
+) -> None:
+    """Through ``main._run`` with a downward resolved w and residence in plain seconds,
+    every node deposit lands in the output grid in every arrangement, so the footprint's
+    total (all cells, all layers) is the same for the three arrangements: the gridder
+    loses no particle below the ground."""
+
+    import xarray as xr
+    from test_main_runtime import _make_hanna_reader, _make_run_config
+
+    from lpdm.main import _run as run_glide
+
+    monkeypatch.setenv("GLIDE_STATIC_SUBSTEPS", "1" if static else "0")
+    totals = {}
+    for split in STEP_SPLITTINGS:
+        out = tmp_path / split
+        cfg = _make_run_config(
+            release_duration_seconds=60,
+            simulation_length_seconds=3600,
+            dt_seconds=300,
+            n_particles=512,
+            release_seed=42,
+            release_alt_agl_m=5.0,
+            output_uri=str(out),
+            turbulence_scheme="hanna_1982",
+            n_time_bins=1,
+        )
+        data = cfg.model_dump()
+        data["simulation"]["step_splitting"] = split
+        data["output_grid"]["density_weighting"] = "none"
+        cfg = RunConfig.model_validate(data)
+        reader = _make_hanna_reader(cfg, wind_fn=lambda _: (5.0, 0.0, 0.05))
+        torch.manual_seed(0)
+        run_glide(cfg, reader=reader)
+        totals[split] = float(xr.open_zarr(out / "footprints.zarr")["footprint"].values.sum())
+    ref = totals["advect_first"]
+    for total in totals.values():
+        assert total == pytest.approx(ref, rel=1e-5), totals
+
+
+def test_half_leg_alphas_agree_with_the_runtime_at_a_met_timestamp() -> None:
+    """At Δt = 480 s (7200/Δt odd) a step's midpoint can fall exactly on a met
+    timestamp, where the window's weight is 0: the static path's half-leg weights must
+    still be the runtime's (`advection_legs` + `_advection_alpha_wind_mean`), not both
+    0 (the guard removed in task SPLITORDER)."""
+
+    from lpdm.main import _advection_alpha_wind_mean
+
+    met = reciprocity_met(*REGIMES["convective"])
+    dt = 480.0
+    t_start = met.metadata.time_start
+    t_cursor = t_start + timedelta(seconds=dt / 2)  # midpoint exactly on time_start
+    t_alpha = _advection_alpha_wind_mean(met, t_cursor, dt, torch.device("cpu"), torch.float32)[0]
+    assert float(t_alpha) == 0.0
+    static = HannaScheme._half_leg_alphas(met, float(t_alpha), dt)
+    before, after = advection_legs("symmetric", t_cursor, dt)
+    runtime = tuple(
+        float(_advection_alpha_wind_mean(met, upper, sec, torch.device("cpu"), torch.float32)[0])
+        for upper, sec in (*before, *after)
+    )
+    assert static == pytest.approx(runtime, abs=1e-6)
+    assert static[0] > 0.0
+
+
+def test_static_and_dynamic_paths_agree_at_a_step_with_a_midpoint_on_the_hour() -> None:
+    """Static against dynamic path for a symmetric step whose midpoint is a met
+    timestamp (Δt = 480 s, 7200/Δt odd), in a window whose wind doubles over the hour
+    so that the half legs' time weights matter: the longitudes agree to rounding (they
+    differed by tens of metres with the old guard in `_half_leg_alphas`)."""
+
+    from dataclasses import replace
+
+    from lpdm.main import _advection_alpha_wind_mean
+
+    met = reciprocity_met(*REGIMES["convective"])
+    i = met.channel_names.index("u")
+    end = met.hour_end.clone()
+    end[i] = 2.0 * end[i]
+    met = replace(met, hour_end=end)
+    engine = GPUEngine(device="cpu", dtype=torch.float32)
+    dt = 480.0
+    t_cursor = met.metadata.time_start + timedelta(seconds=dt / 2)
+    t_alpha = float(
+        _advection_alpha_wind_mean(met, t_cursor, dt, torch.device("cpu"), torch.float32)[0]
+    )
+    assert t_alpha == 0.0
+    before, after = advection_legs("symmetric", t_cursor, dt)
+    results = []
+    for static in (False, True):
+        torch.manual_seed(3)
+        scheme = HannaScheme(n_substeps=4, static_substeps=static, step_splitting="symmetric")
+        n = 1000
+        gen = torch.Generator().manual_seed(4)
+        particles = torch.zeros(n, 4)
+        particles[:, 1] = LAT0
+        particles[:, 2] = 100.0 + torch.rand(n, generator=gen) * 2000.0
+        particles[:, 3] = 1.0 / n
+        state = scheme.initialize_state(n, device=torch.device("cpu"), dtype=torch.float32)
+        active = torch.ones(n, dtype=torch.bool)
+        if not scheme.step_includes_advection(engine):
+            for upper, seconds in before:
+                particles = _advect_active_particles(
+                    engine, engine.device, particles, met, upper, seconds, torch.float32
+                )[0]
+        particles, state = scheme.step(particles, state, met, t_alpha, dt, active, engine)
+        if not scheme.step_includes_advection(engine):
+            for upper, seconds in after:
+                particles = _advect_active_particles(
+                    engine, engine.device, particles, met, upper, seconds, torch.float32
+                )[0]
+            particles, state = scheme.ground_after_advection(particles, state, active, engine)
+        results.append(particles)
+    torch.testing.assert_close(results[0][:, 0], results[1][:, 0], rtol=0.0, atol=1e-6)
