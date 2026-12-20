@@ -152,3 +152,19 @@ in two test windows). Profiles, layer masses, detrainment and placement stay on 
   not the cause, and what is left is the representation on 40 levels: quantised LCL/LNB,
   index-linear detrainment). Between: the values carry part, stated as the fraction
   (R_on − R_swap)/(R_on − R_off) per receptor-time.
+- *Outcome* (measured; hold 02:30–02:45; records2). Values are R_on → R_swap, then the
+  fraction of R_on − R_off removed:
+  - 17 MHD: −1.23 → −0.16, 0.88 ± 0.06, R_swap − R_off −0.14 ± 0.08 (within noise);
+  - 17 TACd: −0.92 → −0.29, 0.54 ± 0.04;
+  - 17 TACn: −0.39 → −0.47, −0.10 ± 0.03 (no effect);
+  - 19 TACd: −0.53 → +0.20, 1.03 ± 0.26;
+  - 19 TACn: −0.36 → +0.02, 1.07 ± 0.15;
+  - 19 MHD: +0.70 → +0.75, uninformative, since R_on − R_off was only +0.51 ± 0.32.
+
+  The refutation criterion (R_swap ≈ R_on at MHD on both days) is not met. The
+  "within noise" prediction is met at 17 MHD, at 19 TACd and TACn, and at 19 MHD
+  (1.8 SE), but not at 17 TAC. **The diagnosed values carry most of the option-on
+  remainder in 4 of the 5 informative entries.** In the same entries the swap also removes
+  most of the 40–1,000 m deficit and the 1–5 km excess. The rest (half of 17 TACd, all of
+  17 TACn) is argued to be representation on 40 levels. The 17 TACn R_on itself did not
+  reproduce with seed 1042.
