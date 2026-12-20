@@ -54,9 +54,10 @@ under "Reproducing". The expectations were committed before any run
   under `turbulence_first` (+2.4 km before the fix; a third of that was the
   defect) and +0.7 km under `symmetric`. Totals change by up to +1.0% under
   `turbulence_first` and +0.5% under `symmetric` (predicted under 0.2%).
-  With $w$ set to zero the MHD shift remains, so it is not the resolved $w$.
-  The total changes then come from where the turbulence column is read, one
-  advection step apart in the two orders (argued). What drives the shift within
+  With $w$ set to zero the MHD shift remains (+3.8 km), so it is not the
+  resolved $w$. The total changes in that run can come only from where the
+  turbulence column is read, one advection step apart in the two orders
+  (argued). What drives the shift within
   each age band (the column read through the particles' heights, or the
   non-telescoping advection-height term) is not identified.
 - **Production's splitting error at 60 s in real footprints** (post-fix runs
