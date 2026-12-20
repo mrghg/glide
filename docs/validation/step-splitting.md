@@ -220,7 +220,24 @@ What this shows:
   pattern of the mirror (convective upper rows +3.6% near) adds to AV:AV's
   splitting pattern and partly cancels TF:TF's (argued).
 
-RESULTS-RECIP30
+**At 30 s** (seeds 1 and 4, 240 steps of 30 s, the same 32 sub-steps per step;
+records `recip/<case>_s<seed>_half_dt30_*`), the splitting effect, paired
+against the mirror at the same step and seed, halves (measured; expected):
+
+| case | pair − mirror | group | 60 s (s1, s4) | 30 s (s1, s4) |
+| --- | --- | --- | --- | --- |
+| convective | AV:AV | rows 7–12 near | +9.44, +8.81% | +4.47, +4.31% |
+| convective | AV:AV | all rows far | −1.99, −1.99% | −1.04, −1.08% |
+| convective | TF:TF | rows 7–12 near | −8.33, −8.26% | −4.25, −4.21% |
+| convective | TF:TF | all rows far | +2.08, +2.08% | +1.03, +1.08% |
+| stable | AV:AV | all rows far | −3.22, −3.34% | −1.70, −1.82% |
+| stable | TF:TF | all rows far | +3.33, +3.42% | +1.72, +1.83% |
+
+`symmetric` against itself stays with the mirror at 30 s (paired differences
+0.08% or less). What the mirror leaves is noisy at two seeds and says nothing
+about its own dependence on Δt: convective rows 7–12 near +1.6, +0.0% at 60 s
+and +3.1, +2.6% at 30 s (seeds 1, 4); stable rows 0–2 far −4.6, −4.7% at 60 s
+and −4.0, −0.7% at 30 s (measured; not resolved).
 
 ## 5. Real footprints
 

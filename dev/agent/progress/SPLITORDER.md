@@ -98,3 +98,5 @@ stable night; 16 members paired; arrangement minus today).
   and Jan 2024 stores (gitignored symlinks) and reran.
 - 23:58 Replanned the GPU queue (one run per hold was too slow to get through the lock):
   stopped my own waiting chains by PID, requeued as three holds of several runs side by side.
+- 01:12 The first hold had waited an hour for the lock (other agents' holds). Stopped my
+  queue script (not its waiting hold) and queued holds 2 and 3 at once as separate waiters.
