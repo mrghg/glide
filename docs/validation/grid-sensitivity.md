@@ -589,7 +589,7 @@ committed at 19:47 UTC, scan 19:49–19:54, first new-day run 20:17).
 | earlier | 19 Jan | 0.0092 | 0.0064 | southerly to westerly |
 
 **What ran** (measured; holds in `logs/holds.log`, queue in `logs/driver*.sh`). The
-GPU lock was shared by four agents tonight, with waits of 15–25 minutes per hold.
+GPU lock was shared by four agents tonight, with waits of 15–45 minutes per hold. Eight holds, 111 GPU-minutes.
 - 15 and 18 January: production and option on at 40 and 240 levels; convection off at
   40 levels only.
 - 25 January: no particle run. The lock did not come free in time; its offline
@@ -604,7 +604,7 @@ GPU lock was shared by four agents tonight, with waits of 15–25 minutes per ho
 
 Two or three 40-level runs shared a hold, which cost little extra time: 824–830 s per run
 two at a time and 1,075–1,080 s three at a time, against 742–790 s alone. 240-level runs
-ran alone: 700–780 s, 28.8–29.4 GiB host memory.
+ran alone: 702–737 s, with a peak RSS of 28.6–29.9 GiB.
 
 **R, 0–40 m footprint, 40 levels against 240, %** (measured; `tables.md`; bold where
 |R| > 3 SE; 17 and 19 January from tasks A5, A5A-GRID and CONVFIX):

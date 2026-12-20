@@ -143,14 +143,20 @@ revisions were for time and memory, none chosen from footprints.
 
 ## Incidents
 
-- A 240-level prefetch replayed cached windows at 33 GB RSS, over the 30 GB limit, for
-  about 6 min (20:41–20:47); stopped by PID once its misses were written. Prefetches were
-  serialised after that.
-- The queue was replaced five times by hand (`driver.log`), each time between steps or
+- The 18 Jan 240-level prefetch peaked at 32.2 GiB RSS (`/usr/bin/time`), over the 30 GB
+  limit, while it replayed cached windows (about 20:41–20:47). I stopped it by PID once
+  its misses were written, and serialised prefetches after that.
+- 240-level particle runs (the brief's configuration) logged a peak RSS of 28.6–29.9 GiB
+  (30.7–32.1 GB). Task total in 30 s samples: up to 30.4 GiB. That is at the limit, and
+  over it if the limit is decimal GB. The 15 Jan 240-level prefetch (17.0 GiB) overlapped two
+  40-level runs.
+- The queue was replaced seven times by hand (`driver.log`), each time between steps or
   while a sweep was waiting for the lock. No hold was cut.
 - The 19 Jan offline windows were read from task CONVFIX's scratch met cache (read only).
 
 ## Checks and regenerate
+
+- GPU: 8 holds, 111.3 min in all, the longest 18.2 min (`logs/holds.log`).
 
 - `tests/test_convection_mass_layers.py`, `tests/test_ft_fields_override.py`: 46 passed,
   1 skipped (CUDA), CPU. No src change, so no golden comparison.
