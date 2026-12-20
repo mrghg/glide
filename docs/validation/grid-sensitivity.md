@@ -595,7 +595,8 @@ committed at 19:47 UTC, scan 19:49–19:54, first new-day run 20:17).
 GPU lock was shared by four agents tonight, with waits of 15–45 minutes per hold. Eight holds, 111 GPU-minutes.
 - 15 and 18 January: production and option on at 40 and 240 levels; convection off at
   40 levels only.
-- 25 and 29 January: no particle run in the first phase (they ran on 20 December, below).
+- 25 and 29 January: no particle run in the first phase. On 20 December 25 January ran in
+  full; 29 January got only its 40-level production run (addition below).
   This was not only the lock. The pre-stated order put 25 and 29 January (step 3) ahead
   of convection off (step 4). At 00:34, after the 15 and 18 January results were known, I
   moved the 240-level second seed, the 15 January seed and convection off at 240 levels
@@ -930,7 +931,65 @@ doubt: seed 1042 gives −0.07% ± 0.10%.
 This was a test-only wrapper. A configuration option that diagnoses the cloud on a fixed
 reference grid would be a `src/` change (§5, option 4).
 
-ADDITION_NEW_DAYS
+**The non-convective day, 25 January** (measured; seed 2042; south-westerly flow; index
+0.0024 and 0.0018, ranked 29th of 29 at Mace Head).
+
+| receptor | production R *(20 Dec)* | option on R *(20 Dec)* | option vs production, 40 levels | 40 on vs 240 production |
+|---|---|---|---|---|
+| MHD | **+0.17 ± 0.03** | **−0.21 ± 0.03** | **−0.88 ± 0.02** | **−0.71 ± 0.03** |
+| TACd | **+0.46 ± 0.05** | **+0.17 ± 0.05** | **−0.75 ± 0.04** | **−0.29 ± 0.06** |
+| TACn | **+0.44 ± 0.04** | **−0.29 ± 0.04** | **−1.98 ± 0.04** | **−1.55 ± 0.04** |
+
+- *Production.*
+  - At Mace Head R is the smallest of the five days: +0.17%, against +0.43% to +4.39%
+    on the convective days.
+  - At Tacolneston by day it is +0.46%, against +0.52% to +0.79%: a little smaller,
+    but not by much.
+  - At Tacolneston at night it is +0.44%, as large as the largest convective-day value.
+  - So the expectation that the error is larger on convective days (check (c)) holds
+    at Mace Head, holds weakly at Tacolneston by day, and fails at night.
+  - With R_off of up to +0.38% on 17 and 19 January, 25 January's Tacolneston errors
+    are of the size that non-convective causes give.
+- *The option's own shift on 40 levels* is smaller than on the convective days at Mace
+  Head and by day (−0.88% and −0.75%). At night it is −1.98%, larger than on any
+  convective day. At 240 levels it is −0.50%, −0.46% and −1.27%. The
+  day with the month's lowest index is not free of convection. Columns fire in 40–51% of
+  the upwind sector on 25 January (70–90% on 17 January), with a mean m_b about a sixth
+  of 17 January's (`ventilation.json`). Even so, the option moves the night-time
+  footprint by 2%.
+- *Against X2* (committed beforehand: |Δ_on| < 1.5% and |R_prod|, |R_on| < 0.5% at
+  all three receptor-times):
+  - |R_prod| < 0.5%: met at all three (+0.17%, +0.46%, +0.44%).
+  - |Δ_on| < 1.5%: met at Mace Head and Tacolneston by day, **missed at night**
+    (−1.98%).
+  - |R_on| < 0.5%: met at all three (−0.21%, +0.17%, −0.29%).
+  - |R_on| − |R_prod| (jackknife): +0.03 ± 0.05 at Mace Head, −0.29 ± 0.04 by day,
+    −0.16 ± 0.07 at night. The option does not make the grid error larger on this day.
+
+**29 January** (weakly convective). Only the 40-level production run was made (seed
+3042), so there is no R. The 29 January set, convection off at 240 levels on 15 and
+18 January, and both second seeds (items 2–4) did not run in the time left. The exact
+commands not run are in the progress file.
+
+**Distribution with and without the new day** (production, first seeds, 0–40 m R, %;
+`tables2.md`):
+
+| entries | n | min | median | max | mean | mean abs |
+|---|---|---|---|---|---|---|
+| the four convective days | 12 | −0.52 | +0.59 | +4.39 | +0.86 | 0.94 |
+| with 25 January *(20 Dec)* | 15 | −0.52 | +0.46 | +4.39 | +0.76 | 0.83 |
+
+| option on, the four convective days | 12 | −1.23 | −0.41 | +0.70 | −0.41 | 0.53 |
+| option on, with 25 January *(20 Dec)* | 15 | −1.23 | −0.36 | +0.70 | −0.35 | 0.47 |
+
+Over the 15 entries, |R_on| > |R_prod| in 7. Mean |R| is 0.83% (production) against
+0.47% (option on). Without 19 January at Mace Head it is 0.57% against 0.46%, and the RMS
+0.67% against 0.56%.
+
+Per receptor over the five days, production: Mace Head +1.50% (SE over days 0.76),
+Tacolneston by day +0.64% (0.06), at night +0.13% (0.18). One non-convective day
+cannot stand for January. The selection still leans convective: index ranks 1, 3, 4,
+11 and 29 of 29.
 
 ## Appendix: working details of task A5A-GRID
 
@@ -1076,7 +1135,16 @@ python $G/analysis.py ventilation $D/offline/ventilation.json --days 17,19,15,18
     --cache-dirs /scratch/u6za/chxmr.u6za/glide-A5-metcache,DIR,/scratch/u6za/chxmr.u6za/CONVFIX/metcache
 # the queue above was cut by the deadline: §7 "What ran" lists the runs made
 python $G/analysis.py convdays-tables --days 17,19,15,18 --ventilation $D/offline/ventilation.json \
-    --out-json $D/tables.json --out-md $D/tables.md
+    --out-json $D/tables.json --out-md $D/tables.md   # record paths need no particular working directory
+# Second phase (20 Dec), records2 and logs2; the runs made (queue in logs2/driver*.sh):
+python $G/run_grid.py sweep $D/records2 $D/logs2 --own-cache DIR --threads 4 diag240:40+diag240:40@jan19
+python $G/run_grid.py sweep $D/records2 $D/logs2 --own-cache DIR --threads 3 \
+    closure:40@jan25%2042+convfix:40@jan25%2042+closure:40@jan29%3042
+python $G/run_grid.py sweep $D/records2 $D/logs2 --own-cache DIR --threads 8 closure:240@jan25%2042 convfix:240@jan25%2042
+python $G/analysis.py convdays-tables --extra-records $D/records2 --days 17,19,15,18 \
+    --ventilation $D/offline/ventilation.json --out-json $D/tables2_first4.json --out-md $D/tables2_first4.md
+python $G/analysis.py convdays-tables --extra-records $D/records2 --seeds 25:2042,29:3042 --days 17,19,15,18,25 \
+    --ventilation $D/offline/ventilation.json --out-json $D/tables2.json --out-md $D/tables2.md
 ```
 
 The `cellconv` runs (placement only) need task A5A-GRID's private switch, which

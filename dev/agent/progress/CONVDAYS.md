@@ -1,6 +1,6 @@
 # CONVDAYS — the vertical-grid error on more January days, with and without the convection option
 
-- status: DONE, draft PR #111 (study only: no change to `src/`)
+- status: second phase done 20 Dec 04:37 UTC, draft PR #111 (study only: no change to `src/`)
 - queue: run of 19 Dec 2026   model: claude-opus-5-5   branch: agent/CONVDAYS (from origin/main 4f1cfc9)
 - started: 2026-12-19 19:43 UTC   **final report due 2026-12-20 02:43 UTC** (7 h); draft PR due by 21:43 UTC
 - limits: 10 CPU threads, 30 GB host memory, 4 GPU-hours (GPU only under the shared lock, holds < 25 min)
@@ -94,25 +94,16 @@ option-on differs by 2.2 member SE.
 
 ## Review of PR #111 at 3c6712e (`review/REVIEW.md`): all eight should-fix accepted
 
-Each finding was checked against my own records with `convdays-tables`. The same-receptor
-r, age split, |R| counts and per-receptor values all reproduce. Applied in docs §7:
-1. Same-receptor correlation; the SECHECK contrast was removed.
-2. Convective-top selection; per-receptor table; figures without 19 Jan MHD.
-3. "Narrower spread" corrected.
-4. Both 240-level references, 6 of 12, and the column "40 on vs 240 prod".
-5. SECHECK's Tacolneston factor applied.
-6. Age split, and "not a fair test".
-7. Per-case expectations.
-8. The 00:34 reordering.
-
-Minor items:
-- record paths are now independent of the working directory;
-- the `run_grid.py` docstring is fixed;
-- decision 0041 points to §7;
-- this file is trimmed.
-
-One nuance: "mostly over 12 h" holds as 57–100% of each clear entry. The part over 24 h
-ranges from about 10% (17 Jan TACd) to 75% (17 Jan MHD).
+All checked with `convdays-tables`, and all reproduce. They are applied in docs §7: (1)
+same-receptor r, SECHECK contrast removed; (2) convective-top selection, per-receptor table,
+figures without 19 Jan MHD; (3) "narrower" corrected; (4) both 240-level references, 6 of 12,
+"40 on vs 240 prod"; (5) SECHECK's Tacolneston factor; (6) age split, not a fair test;
+(7) per-case expectations; (8) the 00:34 reordering. Minor items also done: record paths
+independent of the working directory, `run_grid.py` docstring, pointer from decision 0041.
+Nuances:
+- "mostly over 12 h" holds as 57–100% of each clear entry;
+- the reviewer's "fires in about 97% of columns" does not match `ventilation.json`
+  (17 Jan 70–90%, 25 Jan 40–51%), which does not affect their argument.
 
 ## Incidents (first phase)
 
@@ -152,19 +143,21 @@ in two test windows). Profiles, layer masses, detrainment and placement stay on 
   not the cause, and what is left is the representation on 40 levels: quantised LCL/LNB,
   index-linear detrainment). Between: the values carry part, stated as the fraction
   (R_on − R_swap)/(R_on − R_off) per receptor-time.
-- *Outcome* (measured; hold 02:30–02:45; records2). Values are R_on → R_swap, then the
-  fraction of R_on − R_off removed:
-  - 17 MHD: −1.23 → −0.16, 0.88 ± 0.06, R_swap − R_off −0.14 ± 0.08 (within noise);
-  - 17 TACd: −0.92 → −0.29, 0.54 ± 0.04;
-  - 17 TACn: −0.39 → −0.47, −0.10 ± 0.03 (no effect);
-  - 19 TACd: −0.53 → +0.20, 1.03 ± 0.26;
-  - 19 TACn: −0.36 → +0.02, 1.07 ± 0.15;
-  - 19 MHD: +0.70 → +0.75, uninformative, since R_on − R_off was only +0.51 ± 0.32.
+- *Outcome* (measured; docs §7 addition). The share of R_on − R_off removed is 0.88 (17 MHD),
+  0.54 (17 TACd), −0.10 (17 TACn), 1.03 (19 TACd) and 1.07 (19 TACn); 19 MHD is
+  uninformative. The refutation criterion is not met. The diagnosed values carry most of
+  the remainder in 4 of 5 informative entries. The rest is argued to be representation.
 
-  The refutation criterion (R_swap ≈ R_on at MHD on both days) is not met. The
-  "within noise" prediction is met at 17 MHD, at 19 TACd and TACn, and at 19 MHD
-  (1.8 SE), but not at 17 TAC. **The diagnosed values carry most of the option-on
-  remainder in 4 of the 5 informative entries.** In the same entries the swap also removes
-  most of the 40–1,000 m deficit and the 1–5 km excess. The rest (half of 17 TACd, all of
-  17 TACn) is argued to be representation on 40 levels. The 17 TACn R_on itself did not
-  reproduce with seed 1042.
+**Second phase, what ran and what did not** (holds `logs2/holds.log`, queues `logs2/driver*.sh`).
+Lock waits were 10–26 min per hold.
+- Ran: diagnosis swap (17 and 19 Jan); 40-level production and option on, 25 Jan (s2042);
+  40-level production, 29 Jan (s3042); 240-level production, 25 Jan. 240-level option on, 25 Jan. Phase 2 GPU: 4 holds, 57.3 min (longest 17.9).
+- 25 Jan production R: +0.17, +0.46, +0.44 (X2's |R_prod| < 0.5% met). Δ_on at 40 levels:
+  −0.88, −0.75, −1.98 (X2's |Δ_on| < 1.5% missed at night). R_on −0.21, +0.17, −0.29 (|R_on| < 0.5% met); |R_on| − |R_prod| +0.03, −0.29, −0.16:
+  the option does not worsen the grid error on the non-convective day.
+- Not run, exact commands (from the worktree root, `D=outputs/agents/CONVDAYS`,
+  `MC=/scratch/u6za/chxmr.u6za/CONVDAYS/metcache`; `run_grid.py sweep $D/records2 $D/logs2 --own-cache $MC`):
+  `--threads 3 convfix:40@jan29%3042+convfix:40@jan15%4042+closure:40@jan18%5042`;
+  `--threads 8 closure:240@jan29%3042 convfix:240@jan29%3042 noconv:240@jan15 noconv:240@jan18
+  convfix:240@jan15%4042 closure:240@jan18%5042` (convection off at 40 levels exists for 15
+  and 18 Jan at s42).
