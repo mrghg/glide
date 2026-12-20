@@ -294,7 +294,64 @@ physics was not changed; the fix (reflect at the ground after the last leg, as
 the turbulence step does) is left for the human, and the real-met comparison
 should be repeated after it.
 
-RESULTS-REALMET-TABLES
+Measured, the arrangement minus `advect_first`, paired over the 16 members
+(± SE). jan25n (night) at 60 s, all ages (24 h):
+
+| receptor | arrangement | 0–40 m total | first moment | centroid east, north | share < 100 km (rel.) | systematic cell rms |
+| --- | --- | --- | --- | --- | --- | --- |
+| MHD 10 m | `turbulence_first` | −0.07 ± 0.03% | +2.44 ± 0.15 km (+0.35%) | −1.41 ± 0.07, −1.93 ± 0.13 km | −1.33 ± 0.04% | 1.2% (noise 1.3%) |
+| MHD 10 m | `symmetric` | −0.03 ± 0.02% | +1.07 ± 0.16 km (+0.15%) | −0.62 ± 0.07, −0.85 ± 0.14 km | −0.57 ± 0.04% | 0.7% (noise 1.3%) |
+| TAC 185 m | `turbulence_first` | −0.42 ± 0.09% | −0.41 ± 0.14 km (−0.09%) | +0.44 ± 0.14, −0.07 ± 0.02 km | — | 0.7% (noise 0.8%) |
+| TAC 185 m | `symmetric` | −0.23 ± 0.08% | −0.07 ± 0.10 km (−0.02%) | +0.08 ± 0.10, −0.03 ± 0.02 km | — | 0.5% (noise 0.7%) |
+
+(The mean first moment under `advect_first` is 699 km at MHD and 437 km at
+TAC; the TAC night footprint has nothing within 100 km. Cells holding 90%: 367
+at MHD, 71 at TAC.) By age band at MHD (`turbulence_first` − `advect_first`),
+the first-moment shift is +0.77 ± 0.02 km at 0–3 h (mean distance 57 km),
++0.38 ± 0.05 km at 3–6 h, +0.50 ± 0.06 km at 6–12 h, +0.93 ± 0.09 km at
+12–18 h and +1.16 ± 0.10 km at 18–24 h, and the total is −0.90 ± 0.05% at
+0–3 h; at TAC it is −0.23 ± 0.11, −0.14 ± 0.04 and −0.10 ± 0.07 km at 6–12,
+12–18 and 18–24 h.
+
+jan17 at 30 s over ages below 12 h (MHD and TAC by day, TAC at night):
+
+| receptor | arrangement | 0–40 m total | first moment | systematic cell rms |
+| --- | --- | --- | --- | --- |
+| MHD 10 m, 13 UTC | `turbulence_first` | +0.04 ± 0.08% | +0.05 ± 0.03 km (+0.06%) | 0.2% (noise 0.4%) |
+| MHD 10 m, 13 UTC | `symmetric` | +0.04 ± 0.10% | +0.04 ± 0.03 km (+0.04%) | 0.0% (noise 0.4%) |
+| TAC 185 m, 13 UTC | `turbulence_first` | +0.13 ± 0.04% | −0.02 ± 0.02 km (−0.02%) | 0.5% (noise 0.2%) |
+| TAC 185 m, 13 UTC | `symmetric` | +0.05 ± 0.03% | +0.01 ± 0.01 km (+0.01%) | 0.2% (noise 0.2%) |
+| TAC 185 m, 06 UTC | `turbulence_first` | +0.42 ± 0.11% | −0.11 ± 0.04 km (−0.08%) | 0.5% (noise 0.3%) |
+| TAC 185 m, 06 UTC | `symmetric` | +0.18 ± 0.08% | −0.08 ± 0.04 km (−0.06%) | 0.1% (noise 0.4%) |
+
+RESULTS-REALMET-JAN17-60
+
+Against the expectations:
+
+- **TAC 185 m, the along-wind shift:** toward the receptor at night, as
+  predicted, −0.41 ± 0.14 km (jan25n, 60 s) and −0.11 ± 0.04 km (jan17, 30 s,
+  12 h); by day not resolved (−0.02 ± 0.02 km).
+- **MHD 10 m:** predicted no shift; jan17 agrees (+0.05 ± 0.03 km), but on the
+  jan25n night `turbulence_first` moves the footprint 2.4 km further away
+  (16 SE), 0.8 km of it within the first 3 h at a mean distance of 57 km, and
+  `symmetric` half as far. This is far larger than the advection-height
+  boundary term (at most $\tfrac12\Delta t\ \Delta U \approx$ 30–60 m for a
+  receptor and a counted layer both near the ground). **The prediction failed.**
+  The mechanism was not identified: the candidates are the column read (the
+  turbulence column is read one advection step apart under the two orders,
+  which matters where $h$ or the stability changes along the path, as at the
+  coast), the part of the advection-height term that does not telescope when
+  the wind profile changes along the path, and the below-ground loss above;
+  the reciprocity column has none of the three, which is why it shows only the
+  derived shift.
+- **Totals:** predicted |Δ| < 0.2%; resolved changes of −0.42 ± 0.09% (TAC,
+  jan25n, `turbulence_first`), +0.42 ± 0.11% (TAC, jan17 night, 30 s) and
+  −0.90 ± 0.05% (MHD jan25n, ages 0–3 h). **The prediction failed** for
+  `turbulence_first`; for `symmetric` the totals are within 0.23%. The
+  below-ground loss can only lower a total, so it does not explain the
+  positive changes; the column read is the other candidate (argued).
+- No change in the first moment reaches 0.5% (largest +0.35%, MHD jan25n,
+  `turbulence_first`; +0.15% for `symmetric`).
 
 ## 6. Conclusions
 
