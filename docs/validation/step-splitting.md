@@ -81,7 +81,48 @@ $$
 
 ## 3. The option and its tests
 
-RESULTS-OPTION
+`simulation.step_splitting` (default `advect_first`, the code path as before):
+
+- *Dynamic path* (`main._run`): the runtime's advection legs
+  (`lpdm.turbulence.base.advection_legs`) before and after `scheme.step`; the
+  turbulence step and the surface fields keep the step's midpoint weight
+  (`_advection_alpha_wind_mean`), as does the grid-mean wind diagnostic.
+- *Static path* (`HannaScheme._step_core`): the same legs inside the folded
+  core; the arrangement is a construction-time constant and the half legs'
+  time weights are 0-d tensor inputs (stable buffers), so the core still traces
+  as one graph and does not recompile per step. A scheme that does not fold
+  the advection gets the runtime's legs with the where-gate.
+- *Forward reciprocity harness* (`tests/test_reciprocity.py::run_particles`):
+  the runtime's legs, so the forward run can take any arrangement.
+
+Tests (`tests/test_step_splitting.py`, 28 tests, all in the default suite):
+
+- **Exact time reversal with shear.** With the sub-step loop replaced by a
+  prescribed vertical move (heights rising 300–600 m in 30 steps, with a
+  wiggle), forward under one arrangement and then backward under its mirror,
+  the moves replayed in reverse, returns every particle to its start within
+  0.2 m (float32 rounding), on both paths and for all three arrangements;
+  backward under the same order misses by exactly
+  $\Delta t\ [U(z_0) - U(z_n)]$ (−25 to −70 m) for the one-sided orders and
+  returns for `symmetric`.
+- **Convergence order.** A smooth known path
+  $z(s) = 700 + 500 \sin(2\pi s/4800)$ m backward over an hour against
+  $-\int U(z(s))\ ds$: the `advect_first` and `turbulence_first` errors are
+  $\pm	frac12\Delta t\ [U(z(T)) - U(z(0))]$ (±60, ±30, ±15 m at 240, 120,
+  60 s; ratio 2.0 per halving), their difference exactly
+  $\Delta t\ [U(z(T)) - U(z(0))]$, and the `symmetric` error falls 4 times per
+  halving (6.3 m at 240 s), on both paths.
+- The static and dynamic paths agree for each arrangement (production
+  sub-steps, sheared column, both directions), and the arrangements differ.
+- The static core traces as one graph with the option on.
+- `main._run` advects once per step in every arrangement, on both paths, for a
+  folding (Hanna) and a non-folding scheme.
+- With the option at its default every existing test passes unchanged and the
+  CPU smoke golden is bit-identical (measured: `compare_golden.py
+  tests/golden/smoke_mhd_single_release/cpu`, record
+  `outputs/agents/SPLITORDER/golden/smoke_cpu_1.out`). The forward
+  `turbulence_first` reciprocity maps equal the A6TABLE review's hand-reordered
+  forward runs (`cf_VA`) bit for bit at every seed compared (measured).
 
 ## 4. The reciprocity cases
 

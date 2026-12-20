@@ -72,7 +72,29 @@ stable night; 16 members paired; arrangement minus today).
 - So: immaterial against the 1% tolerance on the ~25 km output grid. Counts against: a
   resolved (> 3 s.e.) change > 0.5% in the 0–40 m total or first moment.
 
-## Status
+## Status (00:20 UTC)
 
-- [ ] option on every path, tests, PR   - [ ] reciprocity runs   - [ ] real-met runs
-- [ ] docs page, decision 0044, physics.md entry   - [ ] full CPU suite, golden comparison
+- [x] option on every path, 28 tests (`tests/test_step_splitting.py`), draft PR #114 (23:37)
+- [x] CPU smoke golden at the default: bit-identical at 058c95f (`golden/smoke_cpu_1.out`)
+- [~] reciprocity: seeds 1, 4, 7 at 60 s, surface cases (records `recip/`); 30 s to follow
+- [~] real met: three GPU holds queued (`realmet/gpu_queue.sh`, `realmet/gpu_holds.log`)
+- [~] docs page, decision 0044 (draft), physics.md §3/§6 entry
+- [ ] full CPU suite at the final head
+
+## Results against the expectations (filled as they come)
+
+- fwd TF equals the review's `cf_VA`: bit for bit at seed 1 (4 threads); at seeds 4 and 7
+  (run with 2 threads) equal to 1e-11 relative, not bitwise (thread count, argued).
+- TF/TF pattern reversed as predicted. Its agreement is NOT ≈ AV/AV's (expectation wrong):
+  seed 1 convective 0.930 against AV/AV 0.832 and the mirror 0.895.
+
+## Incidents
+
+- 23:4x Launched a third reciprocity process past the 12-thread limit; killed by PID at once.
+- Prefetch: two runs collided in one run directory under outputs (rmtree crash); run
+  outputs moved to scratch. `--prefetch` without `--met-cache`, and the store glob (the
+  worktree has no `data/`), fixed in the runner.
+- 23:54 The CPU golden failed to start: the worktree has no `data/`; linked only the Dec 2023
+  and Jan 2024 stores (gitignored symlinks) and reran.
+- 23:58 Replanned the GPU queue (one run per hold was too slow to get through the lock):
+  stopped my own waiting chains by PID, requeued as three holds of several runs side by side.

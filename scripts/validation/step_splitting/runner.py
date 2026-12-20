@@ -316,8 +316,61 @@ def hold_inner(argv: list[str]) -> int:
     return rc_all
 
 
+# --------------------------------------------------------------------------- cost
+
+
+def cost(argv: list[str]) -> int:
+    """Wall time of the production step (Hanna, 32 sub-steps, static path, CPU) per
+    arrangement, in the reciprocity column, the arrangements interleaved, repeated."""
+
+    ap = argparse.ArgumentParser(prog="runner.py cost")
+    ap.add_argument("out", type=Path)
+    ap.add_argument("--n", type=int, default=100_000)
+    ap.add_argument("--steps", type=int, default=10)
+    ap.add_argument("--repeats", type=int, default=5)
+    ap.add_argument("--threads", type=int, default=4)
+    ap.add_argument("--static", choices=["on", "off"], default="on")
+    a = ap.parse_args(argv)
+
+    import torch
+
+    torch.set_num_threads(a.threads)
+    lpdm_path = _assert_worktree_lpdm()
+    sys.path.insert(0, str(REPO / "tests"))
+    import test_step_splitting as ts
+
+    from lpdm.turbulence import HannaScheme
+
+    gen = torch.Generator().manual_seed(5)
+    p0 = ts._start(a.n, gen)
+    times: dict[str, list[float]] = {k: [] for k in ABBREV}
+    for rep in range(a.repeats + 1):  # the first round warms up and is dropped
+        for abbrev, split in ABBREV.items():
+            scheme = HannaScheme(n_substeps=32, drift_displacement="half", step_splitting=split)
+            torch.manual_seed(7)
+            t0 = time.perf_counter()
+            ts._run(scheme, p0, a.steps, 60.0, forward=False, static=a.static == "on")
+            if rep:
+                times[abbrev].append((time.perf_counter() - t0) / a.steps)
+    rec = {
+        "n_particles": a.n, "steps": a.steps, "repeats": a.repeats, "threads": a.threads,
+        "static": a.static, "seconds_per_step": times,
+        "mean": {k: float(np.mean(v)) for k, v in times.items()},
+        "se": {k: float(np.std(v, ddof=1) / np.sqrt(len(v))) for k, v in times.items()},
+        "ratio_to_AV": {k: float(np.mean(np.array(v) / np.array(times["AV"])))
+                        for k, v in times.items()},
+        "lpdm": lpdm_path, "git_rev": _git_rev(),
+        "created": datetime.now(UTC).isoformat(timespec="seconds"),
+    }  # fmt: skip
+    a.out.parent.mkdir(parents=True, exist_ok=True)
+    a.out.write_text(json.dumps(rec, indent=2) + "\n")
+    print(json.dumps({k: rec[k] for k in ("mean", "se", "ratio_to_AV")}))
+    return 0
+
+
 def main() -> int:
-    cmds = {"recip": recip, "realmet": realmet, "gpu": gpu, "hold-inner": hold_inner}
+    cmds = {"recip": recip, "realmet": realmet, "gpu": gpu, "hold-inner": hold_inner,
+            "cost": cost}  # fmt: skip
     if len(sys.argv) < 2 or sys.argv[1] not in cmds:
         print(__doc__)
         return 2
