@@ -1724,9 +1724,11 @@ def cmd_hanna_density(args) -> int:
 # convfix-tables (task CONVFIX)
 # ---------------------------------------------------------------------------
 
-CONVFIX_RECORDS = "outputs/agents/CONVFIX/records"
-A5A_RECORDS = "outputs/agents/A5A-GRID/records"
-A5_RECORDS = "outputs/agents/A5/records/realmet"
+# Record directories relative to the repository root (independent of the working directory).
+_REPO = Path(__file__).resolve().parents[3]
+CONVFIX_RECORDS = str(_REPO / "outputs/agents/CONVFIX/records")
+A5A_RECORDS = str(_REPO / "outputs/agents/A5A-GRID/records")
+A5_RECORDS = str(_REPO / "outputs/agents/A5/records/realmet")
 
 
 def cmd_convfix_tables(args) -> int:
@@ -1827,7 +1829,7 @@ def cmd_convfix_tables(args) -> int:
 # convdays-tables (task CONVDAYS)
 # ---------------------------------------------------------------------------
 
-CONVDAYS_RECORDS = "outputs/agents/CONVDAYS/records"
+CONVDAYS_RECORDS = str(_REPO / "outputs/agents/CONVDAYS/records")
 CONVDAYS_VARIANTS = {"production": "", "option on": "_convfix", "convection off": "_noconv"}
 
 
@@ -1868,8 +1870,10 @@ def cmd_convdays_tables(args) -> int:
     def load(day: int, variant: str, g: str, seed: int | None = None):
         if seed is None:
             # The day's first seed; convection off stays on 42 where its 40-level arm is.
-            seed = first_seed.get(day, 42)
-        tag = CONVDAYS_VARIANTS[variant] + ("" if day == 17 else f"_jan{day:02d}")
+            seed = first_seed.get(day, 42) if variant != "convection off" else 42
+        tag = {**CONVDAYS_VARIANTS, "diagnosis swap": "_convfix_diag240"}[variant] + (
+            "" if day == 17 else f"_jan{day:02d}"
+        )
         f = BASE.format(g=g, tag=tag).replace("_s42", f"_s{seed}")
         for d in dirs:
             if (d / f).exists():
@@ -1906,6 +1910,11 @@ def cmd_convdays_tables(args) -> int:
                         e[f"R {v} / {n}"] = grading.paired_ratio(
                             obs[(v, "40")][s][n], obs[(v, "240")][s][n]
                         )
+                if ("option on", "40") in obs and ("production", "240") in obs:
+                    # The option's 40-level footprint against the production 240-level one.
+                    e[f"40 on vs 240 production / {n}"] = grading.paired_ratio(
+                        obs[("option on", "40")][s][n], obs[("production", "240")][s][n]
+                    )
                 for g in ("40", "240"):
                     if ("option on", g) in obs and ("production", g) in obs:
                         e[f"option vs production {g} / {n}"] = grading.paired_ratio(
@@ -1965,16 +1974,17 @@ def cmd_convdays_tables(args) -> int:
                     res["seed"].append(row)
     md.append("\n## R (40 vs 240 levels), 0–40 m footprint, % (member-based SE)\n")
     md.append(
-        "| day | receptor | production | option on | convection off | option vs production, 40 | option vs production, 240 |"
+        "| day | receptor | production | option on | convection off | option vs production, 40 | option vs production, 240 | 40 on vs 240 production |"
     )
-    md.append("|---|---|---|---|---|---|---|")
+    md.append("|---|---|---|---|---|---|---|---|")
     for day in days:
         for s in SITES:
             e = res["days"][str(day)][s]
             cells = [
                 cell(e[k]) if k in e else "—"
                 for k in ("R production / 0–40 m", "R option on / 0–40 m", "R convection off / 0–40 m",
-                          "option vs production 40 / 0–40 m", "option vs production 240 / 0–40 m")
+                          "option vs production 40 / 0–40 m", "option vs production 240 / 0–40 m",
+                          "40 on vs 240 production / 0–40 m")
             ]  # fmt: skip
             md.append(f"| {day} Jan | {s} | " + " | ".join(cells) + " |")
     md.append(
@@ -2086,6 +2096,169 @@ def cmd_convdays_tables(args) -> int:
             f"{np.mean(diff) if diff else float('nan'):+.2f} | {np.mean(same) if same else float('nan'):+.2f} | "
             f"{np.mean(diff_level) if diff_level else float('nan'):+.2f} |"
         )  # fmt: skip
+    # The same receptor across days (review of PR #111): members of one receptor use the
+    # same random-number slots on every day with the same seed; different receptors do not.
+    res["same_receptor"] = {}
+    md.append(
+        "\n## The same receptor across days: member correlation (40 levels; seed 42 days only)\n"
+    )
+    md.append(
+        "| variant | receptor | days | r of 40-level footprint | r, ages 0–3 h | r of R residuals |"
+    )
+    md.append("|---|---|---|---|---|---|")
+    for v in CONVDAYS_VARIANTS:
+        for s_ in SITES:
+            # Days whose arm of this variant is on seed 42 (convection off always is).
+            dd = [d for d in days if (v, "40") in all_obs[d]
+                  and (v == "convection off" or first_seed.get(d, 42) == 42)]  # fmt: skip
+            if len(dd) < 2:
+                continue
+            pair = lambda x: float(np.mean([x[i, j] for i in range(len(x)) for j in range(i)]))  # noqa: E731
+            f40 = np.array([all_obs[d][(v, "40")][s_]["0–40 m"] for d in dd])
+            young = np.array([all_obs[d][(v, "40")][s_]["age 0–3 h"] for d in dd])
+            row = {
+                "days": dd,
+                "r_level40": pair(np.corrcoef(f40)),
+                "r_age0_3h": pair(np.corrcoef(young)),
+            }
+            d2 = [d for d in dd if (v, "240") in all_obs[d]]
+            if len(d2) > 1:
+                a = np.array([all_obs[d][(v, "40")][s_]["0–40 m"] for d in d2])
+                b = np.array([all_obs[d][(v, "240")][s_]["0–40 m"] for d in d2])
+                row["r_R_residual"] = pair(
+                    np.corrcoef(a / a.mean(1, keepdims=True) - b / b.mean(1, keepdims=True))
+                )
+            res["same_receptor"][f"{v}/{s_}"] = row
+            rr = row.get("r_R_residual")
+            md.append(f"| {v} | {s_} | {len(dd)} | {row['r_level40']:+.2f} | {row['r_age0_3h']:+.2f} | "
+                      + ("—" if rr is None else f"{rr:+.2f}") + " |")  # fmt: skip
+    # Per receptor-time over days, and the pooled summary with and without one entry.
+    res["per_receptor"] = {}
+    md.append("\n## Per receptor-time over days, 0–40 m R, % (SE = SD over days / √days)\n")
+    md.append("| variant | receptor | days | mean | SE over days | min | max | mean abs | RMS |")
+    md.append("|---|---|---|---|---|---|---|---|---|")
+    for v in CONVDAYS_VARIANTS:
+        for s_ in SITES:
+            x = 100 * np.array([res["days"][str(d)][s_][f"R {v} / 0–40 m"]["rel"] for d in days
+                                if f"R {v} / 0–40 m" in res["days"][str(d)][s_]])  # fmt: skip
+            if x.size < 2:
+                continue
+            se = x.std(ddof=1) / np.sqrt(x.size)
+            res["per_receptor"][f"{v}/{s_}"] = {"values_pct": x.tolist(), "se_days": float(se)}
+            md.append(f"| {v} | {s_} | {x.size} | {x.mean():+.2f} | {se:.2f} | {x.min():+.2f} | {x.max():+.2f} | "
+                      f"{np.abs(x).mean():.2f} | {np.sqrt((x**2).mean()):.2f} |")  # fmt: skip
+    md.append(
+        "\nPooled over entries where both variants have R, with and without the largest entry:\n"
+    )
+    md.append(
+        "| entries | n | mean abs R production | mean abs R option on | RMS production | RMS option on | abs(R on) > abs(R prod) |"
+    )
+    md.append("|---|---|---|---|---|---|---|")
+    both = [(d, s_) for d in days for s_ in SITES
+            if "R production / 0–40 m" in res["days"][str(d)][s_] and "R option on / 0–40 m" in res["days"][str(d)][s_]]  # fmt: skip
+    if both:
+        xp = {k: 100 * res["days"][str(k[0])][k[1]]["R production / 0–40 m"]["rel"] for k in both}
+        xo = {k: 100 * res["days"][str(k[0])][k[1]]["R option on / 0–40 m"]["rel"] for k in both}
+        top = max(both, key=lambda k: abs(xp[k]))
+        res["pooled_abs"] = {}
+        for label, ks in (
+            ("all", both),
+            (f"without {top[0]} Jan {top[1]}", [k for k in both if k != top]),
+        ):
+            a, o = np.array([xp[k] for k in ks]), np.array([xo[k] for k in ks])
+            worse = int((np.abs(o) > np.abs(a)).sum())
+            res["pooled_abs"][label] = {"n": len(ks), "mean_abs_prod": float(np.abs(a).mean()),
+                                        "mean_abs_on": float(np.abs(o).mean()), "rms_prod": float(np.sqrt((a**2).mean())),
+                                        "rms_on": float(np.sqrt((o**2).mean())), "n_on_larger": worse}  # fmt: skip
+            md.append(f"| {label} | {len(ks)} | {np.abs(a).mean():.2f} | {np.abs(o).mean():.2f} | "
+                      f"{np.sqrt((a**2).mean()):.2f} | {np.sqrt((o**2).mean()):.2f} | {worse} of {len(ks)} |")  # fmt: skip
+    # When the remainder builds up: the part of R from ages over 12 h and over 24 h.
+    res["age_split"] = {}
+    md.append(
+        "\n## Part of R from older ages, 0–40 m, % of the 240-level footprint (jackknife SE)\n"
+    )
+    md.append(
+        "| day | receptor | production R | from ages > 12 h | from > 24 h | option on R | from > 12 h | from > 24 h |"
+    )
+    md.append("|---|---|---|---|---|---|---|---|")
+    for day in days:
+        obs = all_obs[day]
+        for s_ in SITES:
+            cells, row = [], {}
+            for v in ("production", "option on"):
+                if (v, "40") not in obs or (v, "240") not in obs:
+                    cells += ["—"] * 3
+                    continue
+                a, b = obs[(v, "40")][s_], obs[(v, "240")][s_]
+                a12 = a["age 12–24 h"] + a["age 24–∞ h"]
+                b12 = b["age 12–24 h"] + b["age 24–∞ h"]
+                part = lambda x, y, z: (np.mean(x) - np.mean(y)) / np.mean(z)  # noqa: E731
+                r = {"rel": _ratio(a["0–40 m"], b["0–40 m"]), "se": 0.0}
+                c12 = _jackknife(part, a12, b12, b["0–40 m"])
+                c24 = _jackknife(part, a["age 24–∞ h"], b["age 24–∞ h"], b["0–40 m"])
+                row[v] = {"R": r["rel"], "from_12h": c12, "from_24h": c24}
+                cells += [f"{100 * r['rel']:+.2f}", f"{100 * c12[0]:+.2f} ± {100 * c12[1]:.2f}",
+                          f"{100 * c24[0]:+.2f} ± {100 * c24[1]:.2f}"]  # fmt: skip
+            if row:
+                res["age_split"][f"{day}/{s_}"] = row
+                md.append(f"| {day} Jan | {s_} | " + " | ".join(cells) + " |")
+    # The diagnosis swap (variant diag240): the option on at 40 levels with the 240-level
+    # cloud diagnosis, against the 240-level option-on run.
+    res["swap"] = {}
+    rows_swap = []
+    for day in days:
+        o_sw, _f = load(day, "diagnosis swap", "40")
+        obs = all_obs[day]
+        if o_sw is None or ("option on", "240") not in obs:
+            continue
+        res["files"][f"{day}/diagnosis swap/40"] = _f
+        for s_ in SITES:
+            sw, on40, on240 = (
+                o_sw[s_]["0–40 m"],
+                obs[("option on", "40")][s_]["0–40 m"],
+                obs[("option on", "240")][s_]["0–40 m"],
+            )
+            r_sw = grading.paired_ratio(sw, on240)
+            d_on = _jackknife(lambda x, y, z: _ratio(x, z) - _ratio(y, z), on40, sw, on240)
+            row = {"R_swap": r_sw, "R_on_minus_R_swap": d_on}
+            if ("convection off", "40") in obs and ("convection off", "240") in obs:
+                off40, off240 = (
+                    obs[("convection off", "40")][s_]["0–40 m"],
+                    obs[("convection off", "240")][s_]["0–40 m"],
+                )
+                row["R_swap_minus_R_off"] = _jackknife(
+                    lambda x, y, z, w: _ratio(x, y) - _ratio(z, w), sw, on240, off40, off240
+                )
+                row["fraction"] = _jackknife(
+                    lambda x, y, z, u, w: (_ratio(x, z) - _ratio(y, z)) / (_ratio(x, z) - _ratio(u, w)),
+                    on40, sw, on240, off40, off240)  # fmt: skip
+            for lay in ("40–1,000 m", "1–5 km"):
+                row[f"R_swap {lay}"] = grading.paired_ratio(
+                    o_sw[s_][lay], obs[("option on", "240")][s_][lay]
+                )
+                row[f"R_on {lay}"] = grading.paired_ratio(
+                    obs[("option on", "40")][s_][lay], obs[("option on", "240")][s_][lay]
+                )
+            res["swap"][f"{day}/{s_}"] = row
+            rows_swap.append((day, s_, row))
+    if rows_swap:
+        md.append(
+            "\n## Diagnosis swap: the option on at 40 levels with the 240-level cloud diagnosis, against the 240-level option-on run\n"
+        )
+        md.append(
+            "| day | receptor | R_on | R_swap | R_on − R_swap | R_swap − R_off | (R_on − R_swap)/(R_on − R_off) | R_on / R_swap, 40–1,000 m | R_on / R_swap, 1–5 km |"
+        )
+        md.append("|---|---|---|---|---|---|---|---|---|")
+        for day, s_, row in rows_swap:
+            e = res["days"][str(day)][s_]
+            f = row.get("fraction")
+            jc = lambda t: cell({"rel": t[0], "se": t[1]})  # noqa: E731
+            md.append(
+                f"| {day} Jan | {s_} | {cell(e['R option on / 0–40 m'])} | {cell(row['R_swap'])} | {jc(row['R_on_minus_R_swap'])} | "
+                + (jc(row["R_swap_minus_R_off"]) if "R_swap_minus_R_off" in row else "—") + " | "
+                + ("—" if f is None else f"{f[0]:+.2f} ± {f[1]:.2f}") + " | "
+                + f"{cell(row['R_on 40–1,000 m'])} / {cell(row['R_swap 40–1,000 m'])} | {cell(row['R_on 1–5 km'])} / {cell(row['R_swap 1–5 km'])} |"
+            )  # fmt: skip
     # The ventilation prediction.
     if args.ventilation and Path(args.ventilation).exists():
         vent = json.loads(Path(args.ventilation).read_text())["days"]
