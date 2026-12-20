@@ -67,8 +67,9 @@
 - Total change: conv 57–147% of the 0–40 m fall (5 of 6), 90–99% of the 1–5 km rise;
   12 h nights at 128 vs 128: −0.7% to −0.9% at TAC.
 - GPU: 186 min in 10 holds before the review; after it one golden hold 03:32:55–03:39:38
-  (lock asked 03:10:09): total 193 min. CUDA smoke golden at head (src = main), defaults,
-  eager: FAIL, total 8.3e-4, trajectories diverge; cause not established (pre-existing).
+  (lock asked 03:10:09): total 193 min. That hold ran the CUDA smoke golden *eager*
+  against a compiled fixture (8.3e-4 in the total): not a valid comparison. Compiled at
+  main e14c6f2 it passes bit for bit (coordinator, outputs/agents/MAIN/).
 
 ## Review of PR #113: response per finding
 
@@ -87,6 +88,14 @@ All findings checked against my records; I agree with every one.
   at 128; I report that (all on at 32 against production at 128 is −0.4% to −0.7%).
 
 ## Incidents
+
+- 03:40 I reported the CUDA smoke golden comparison as a FAIL of unestablished cause. The
+  run was eager (as the coordinator's instruction said) against a compiled fixture, and
+  compare_golden's own NOTE said so ("torch.compile is off in this run but on in the
+  fixture's"; threads 4 against 8). Of my three candidate causes (a main.py change after
+  the fixture; compiled against eager; CUDA atomics) the second was right, and I should
+  have acted on the NOTE instead of listing it as one candidate. The coordinator's compiled
+  run at main passes bit for bit. Page, 0043 and PR corrected at about 04:30.
 
 - My `analysis.py` combined two member-paired SEs in quadrature (sub-step and grid
   difference columns), so "27/27 under 3 SE" was wrong; found by the review. My mistake.

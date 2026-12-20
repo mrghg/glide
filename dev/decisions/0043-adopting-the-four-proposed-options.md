@@ -33,7 +33,9 @@ at Mace Head, −0.15% ± 0.03% in a −3.9% change (M, two seeds). With all fou
 
 All on moves default footprints by −2% to −6% at 0–40 m and +4% to +14% at 1–5 km, mostly
 through conv (M). It costs a few per cent more run time, comparable to run-to-run drift
-(M, 2 eager runs per arm).
+(M, 2 eager runs per arm). With today's defaults, the CUDA smoke golden fixture (a compiled-path fixture) passes bit
+for bit at `main` when run compiled (the coordinator's run); this branch's `src/` equals
+`main`'s.
 
 ## 1. Code changes needed before any default flips (no behaviour change)
 
@@ -89,8 +91,10 @@ after §1, that:
   to `independent`, every caller without `run_seed` raises (`release_generator.py:363`),
   so either keep its default `legacy` or pass `run_seed` at every call;
 - regenerates the golden fixtures: `tests/golden/smoke_mhd_single_release/{cpu,cuda}` and
-  `tests/golden/ab_multisite_perf/cuda` (the CUDA ones under the GPU lock, compiled and
-  eager, as the fixtures' README says);
+  `tests/golden/ab_multisite_perf/cuda`. The CUDA ones go under the GPU lock, compiled
+  (`GLIDE_COMPILE=1`), with the fixture's thread setting (`OMP_NUM_THREADS=8`). A
+  `compare_golden.py` note that compile or threads differ from the fixture's is a mismatch
+  to fix before reading the result, not something to ignore;
 - updates the 30 tests that fail (classified in the validation page): 11 that assert
   today's default (turn them into tests of the old value when set explicitly), 13 whose
   reference is built on the old behaviour (convection matrices on the old masses; the
@@ -125,12 +129,12 @@ more.
 **Order of the work.** (1) Decide 0044 (draft PR #114, the order of advection and
 turbulence within a step) first, or decide that it waits. Adopting it later is a second
 default flip and a second regeneration of every fixture and footprint. (2) Run the CUDA
-golden comparisons with today's defaults before the flip, as the baseline that the
-regeneration replaces. ALLON ran the smoke one, eager, at a head whose `src/` is `main`'s
-(M): it **fails**, with a 0.08% total difference and diverged trajectories, cause not
-established (fixture made at f6788391 before a `main.py` change; possibly compiled against
-eager; CUDA atomics). That needs resolving first, or a CUDA regeneration at the flip would
-hide whether the flip alone explains the change. (3) §1. (4) The flip PR. (5) After the flip, rerun the slow tier
+golden comparisons with today's defaults before the flip, compiled and with the fixture's
+threads, as the baseline the regeneration replaces. For the smoke fixture this is done:
+it passes bit for bit at `main` e14c6f2 when run compiled (the coordinator's run,
+`outputs/agents/MAIN/golden_cuda_compiled_e14c6f2.txt`, M). ALLON's branch `src/` equals
+`main`'s, so that holds here. (An eager run differs from it by about 8e-4 in the total, the
+known eager-against-compiled difference on CUDA.) (3) §1. (4) The flip PR. (5) After the flip, rerun the slow tier
 and the meander reciprocity harness at GPU size on the new defaults.
 
 ## 3. Evidence still missing, per option
@@ -255,8 +259,6 @@ both defensible. This record recommends neither: the choice is the human's.
    runs one seed per gate.
 5. **The cold compile time** of the default graph is not measured (all four on: 16.7 min
    with an empty cache).
-6. **The CUDA smoke golden comparison fails with today's defaults** (§2, order of the
-   work): a pre-existing state of `main`, to resolve before any regeneration.
 
 ## Decisions for the human
 
@@ -274,9 +276,7 @@ both defensible. This record recommends neither: the choice is the human's.
    on `main`) and `[straddling_stencil]` (no power).
 7. Whether to spend one GPU hold on the default graph's cold compile time (§3, last
    point) before the flip.
-8. Why the CUDA smoke golden comparison fails with today's defaults (§2, order of the
-   work, step 2), before any regeneration.
-9. Whether the one grid exception (Tacolneston, 17 January night, all on against conv
+8. Whether the one grid exception (Tacolneston, 17 January night, all on against conv
    alone, 3.8 SE paired, about 2 SE after SECHECK's caveat) needs half alone at 240 levels
    before the flip (one GPU hold).
 
