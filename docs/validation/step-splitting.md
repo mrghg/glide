@@ -340,6 +340,15 @@ physics was not changed; the fix (reflect at the ground after the last leg, as
 the turbulence step does) is left for the human, and the real-met comparison
 should be repeated after it.
 
+**A second defect, found by an independent code review** (the review measured it on
+the CPU; the code read confirms it): on the static path `_half_leg_alphas` takes no
+shift when the step's midpoint weight is exactly 0 or 1. A midpoint exactly on a
+met timestamp gives weight 0 and both half legs then use it, where the runtime
+path shifts the later half by $\Delta t/(4\ \text{span})$. It needs $7200/\Delta t$
+odd (Δt = 160, 480, 800 s, …), so none of the 60 s or 30 s runs here is affected
+(argued). The fix is to drop the guard and keep the clamp. It was left unfixed
+under the same stop rule.
+
 Measured, the arrangement minus `advect_first`, paired over the 16 members
 (± SE). jan25n (night) at 60 s, all ages (24 h):
 

@@ -86,5 +86,6 @@ smoke golden bit-identical). Left for the human: (1) whether the reciprocity
 test compares the true mirror (backward `advect_first` against forward
 `turbulence_first`; recommended, it tests production's backward scheme) or
 `symmetric` against itself; (2) the ground reflection after the last leg for
-`turbulence_first` and `symmetric`; (3) after (2), whether `symmetric` is worth
+`turbulence_first` and `symmetric`, and the static path's half-leg weights at a
+window edge (a second defect, Δt with $7200/\Delta t$ odd); (3) after (2), whether `symmetric` is worth
 its cost for v1, from a repeated real-meteorology comparison.

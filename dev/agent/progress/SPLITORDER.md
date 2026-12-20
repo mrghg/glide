@@ -121,6 +121,10 @@ stable night; 16 members paired; arrangement minus today).
   tests/test_hanna.py, not tests/test_main_config.py, so the forwarding test failure was
   found only by the full suite.
 
+- Second defect (fresh-context review, 03:05): static `_half_leg_alphas` gives no
+  shift when the midpoint weight is exactly 0/1 (midpoint on a met timestamp,
+  7200/dt odd), so it disagrees with the runtime path. It does not touch dt = 60 or 30 s. Not fixed (stop rule).
+
 ## Incidents
 
 - 23:4x Launched a third reciprocity process past the 12-thread limit; killed by PID at once.
