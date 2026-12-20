@@ -127,3 +127,5 @@ Checked each finding of outputs/agents/SPLITORDER/review/REVIEW.md; all accepted
   column/leg-time test; scratch-src mutations each caught (mutations_coverage.log).
 - Not done: src docstring/assert for `_half_leg_alphas` (documented in the page instead,
   to keep src identical to the compiled-golden commit).
+Full CPU suite at 06d72e7 (preflight deselected): 1183 passed, 32 skipped, 0 failed.
+Compiled CUDA smoke golden PASS at 06d72e7 (coordinating session). PR body updated.
