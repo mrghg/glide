@@ -45,7 +45,13 @@ model as an option and tested it
   offset is absent. It is not a property of 64 sub-steps (measured; the
   validation page, "The 64-sub-step offset").
 - Its cost is not measurable (step phase −1.2% ± 1.9%, eager GPU; measured);
-  the compiled path was not benchmarked.
+  the compiled path was not benchmarked. On 20 Dec 2026 (task HKLOOSE), a cold
+  `GLIDE_COMPILE=1` compile with the Isambard toolchain finished in about 16 min
+  with the option on and 17.5 min with it off (`compiles=2`, no graph break). The
+  interleaved timing did not fit in the hold. One unsynchronised run each gave
+  26.6 ms (half) and 28.0 ms (full) per compiled step, against 325 ms eager:
+  no sign of a cost, but not a measurement of one (measured; the validation
+  page).
 - Its gate values sit closer to their limits (near-surface within 0.013 of 1
   at 8–32 sub-steps; σ-floor exchange ratio 1.16 → 1.07 at 16), and the
   existing gates pass with it forced on at their own seeds (measured).

@@ -99,11 +99,18 @@ A2 dropped at 23:42 UTC, not run: the lock had not come back since 21:12, and th
 advised closing A (SECHECK reached the same reading independently) and giving the hold to B.
 
 ## B
-B_PROGRESS
+Hold B1 (00:19:20–00:37:45 UTC): a cold `GLIDE_COMPILE=1` compile, full and half at once, on
+the 2-h copy of the benchmark, with the gpu_env.sh toolchain and the caches on scratch. It
+finished in about 16 min (half) and 17.5 min (full); `compiles=2`, no graph break. It spent about
+15 min in Python-side tracing before inductor wrote anything. One unsynchronised run each gave
+26.6 / 28.0 ms per compiled step (half / full), against 325 ms eager. That is indicative only; it
+is NOT the requested interleaved measurement, which did not fit in the hold. Against the
+pre-statement: no graph break and no extra compile with the option; the cost is not measured.
+A warm-cache hold B2 was queued at 00:38 with a cutoff (see the PR / final report).
 
 ## GPU time
 Hold A1 20:55:36–21:11:52 UTC (16.3 min: eight eager real-meteorology runs, option on, four at
-once; `outputs/agents/HKLOOSE/a1/gpu_holds.log`). B_GPU
+once; `outputs/agents/HKLOOSE/a1/gpu_holds.log`). Hold B1 00:19:20–00:37:45 (18.4 min). Total 34.7 min of 120.
 
 ## Not done
 - A2 (new seeds crossed over between nights): dropped, see above.

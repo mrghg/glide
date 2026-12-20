@@ -730,25 +730,44 @@ where marked):
   belong in the column harness, whose coupled noise pairs the counts particle by
   particle. The model has no such coupling.
 
-**The option's cost on the compiled CUDA path** (task HKLOOSE, 20 Dec 2026):
-**not measured.** The hold was prepared before it could run, so the next attempt
-needs none of this work:
-- the benchmark of the HALFKICK eager comparison (`bench_full.yaml`,
-  `bench_half.yaml`), with the January store named explicitly;
-- 2-hour copies with the same particle buffer for the cold compile;
-- the inductor and triton caches under `/scratch/u6za/chxmr.u6za/HKLOOSE/`;
-- the Isambard toolchain from `scripts/gpu_env.sh`;
-- `TORCH_LOGS=graph_breaks,recompiles`;
-- a monitor of the cache's growth;
-- then interleaved timed runs from the warm cache
-  (`outputs/agents/HKLOOSE/bench/hold_b1*.sh`).
+**The option's cost on the compiled CUDA path** (task HKLOOSE, 20 Dec 2026;
+measured): **the cold compile now finishes in about 16–17 min, with the option
+off and on alike, but the interleaved timing was not run.** The hold came at
+00:19 UTC, after the shared lock had been taken since 21:12. No time was left
+before this report for a second hold.
 
-The run never got the shared GPU lock: B_WAIT. One point, from reading the
-records, may explain the 19 Dec attempt ("had not left torch.compile after 13
-min"). That hold did not source `scripts/gpu_env.sh`, so it ran with the
-system's GCC 7.5 and without the CUDA toolkit module. docs/architecture.md says
-the compiler then falls back to eager silently. Whether it would also stall
-was not tested (argued).
+- *The hold.* 00:19:20–00:37:45 UTC (`outputs/agents/HKLOOSE/gpu_holds.log`,
+  `bench/b1_monitor.log`, `bench/b1_cold_{full,half}.md`). Two processes ran at
+  once, `GLIDE_COMPILE=1`, on HALFKICK's benchmark cut to 2 h, with the same
+  releases and particle buffer (240,000 particles): `full`, the code path of
+  `main` with the option off, and `half`. The toolchain came from
+  `scripts/gpu_env.sh`: GCC 14, cudatoolkit 12.6. The inductor and triton caches
+  were under `/scratch/u6za/chxmr.u6za/HKLOOSE/`, with
+  `TORCH_LOGS=graph_breaks,recompiles`.
+- *Compile.* Both reached `torch.compile ... enabled for the whole per-step core`
+  at 00:20:03. For about 15 min after that the cache did not grow. Each main thread
+  ran at 94–98% of one core in pure Python frames (an `eu-stack` sample), the GPU
+  was at 0%, and RSS grew slowly from 5.7 to 6.2 GB. Inductor and triton output
+  came at 00:35–00:37 (113 files, 54 MB; 961 triton files).
+- *Finish.* `half` finished its 360 steps at 00:36:20 (process wall 1020 s) and
+  `full` at 00:37:42 (1104 s). Both report `compiles=2`, and no graph break or
+  recompile was logged. The cold compile is therefore about 16 min (`half`) and
+  17.5 min (`full`), most of it before inductor writes anything. The 19 Dec
+  attempt stopped at 13 min, before that point.
+- *Indicative step time, not the requested measurement.* From the log
+  timestamps, steps 100 to 300 took 5.32 s with `half` (26.6 ms per step) and
+  5.60 s with `full` (28.0 ms per step), against 325 ms per step in eager mode.
+  Each process was alone on the GPU in its window, because the other was still
+  compiling on the CPU. But this is one run each, unsynchronised, and the
+  window includes hourly meteorology and convection work. It shows no sign of a
+  cost from the option. It is not a measurement of one: there is no scatter, and
+  the brief asked for three or more interleaved runs.
+- *Not done.* The timed runs. The hold was set to start them only if one would
+  end within 23 min of its start, and the cold compile used 18.5 min. Because the
+  warm inductor cache is kept, a next hold can run the interleaved timing
+  directly: `bash outputs/agents/HKLOOSE/bench/hold_b1_block.sh b2`, which skips
+  nothing but now meets a warm cache. How long a warm start takes (dynamo still
+  traces) was not measured.
 
 ## Reproducing
 
