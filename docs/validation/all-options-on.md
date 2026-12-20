@@ -27,7 +27,36 @@ combine runs with different seeds.
 
 ## Summary
 
-TBD
+- **The four options run together without trouble** (measured). With the four as
+  defaults, 30 tests fail of 1,168. Every failure is a test that asserts today's default,
+  a reference built on the old behaviour, a test helper, or one of two small adoption
+  items (below); none is a fault in the model. The slow tier passes as on `main`
+  (`[straddling_stencil]` fails as it does on `main`, for lack of power). The compiled
+  CUDA core is one graph (`compiles=2`, no graph break or recompile), and CPU and CUDA
+  agree within seed noise.
+- **They are additive** (measured, 17 January, three receptor-times). The all-on change
+  is the sum of the single changes to within 0.36% on every layer total, where the
+  changes themselves are 2–5% (0–40 m) and 6–14% (1–5 km). The one pre-registered
+  entry beyond 3 SE (TACn `conc`, −4.1 SE) splits into a physics part under 3 SE and a
+  difference between loosely paired release-time realisations. Among the exactly paired
+  interaction terms one entry is beyond 3 SE: half × conv at Mace Head, −0.13% ± 0.04%.
+  TBD-SUMREP
+- **With all four on, the sub-step dependence is half alone's and the grid dependence is
+  conv alone's** (measured; one exception at 3.5 SE in the grid test, the stable night at
+  Tacolneston on 17 January, +0.56% ± 0.16%). TBD-SUMSUB
+- **The total change** from today's defaults at 0–40 m is −2% to −6% (−3.0% to −4.6% at
+  Tacolneston at night, −2.1% to −5.8% in the day), except Mace Head at 06 UTC on
+  17 January (−0.3% ± 0.2%). At 1–5 km it is +4% to +14%. Near the
+  receptor the changes are 1–5% per cell (measured; "How far default footprints move").
+- **Adopting them** needs four small code or fixture changes first: a conditional
+  meander default, the scope of a warning, `sp` in a fixture, and test helpers. Then one
+  pull request flipping all four with one fixture regeneration
+  ([decision 0043](../../dev/decisions/0043-adopting-the-four-proposed-options.md),
+  proposed). Nothing found argues for adopting some but not others. rng should go with
+  whichever flip happens first, because it changes nothing physical and only churns
+  fixtures.
+- **Missed expectation:** half moves the daytime 0–40 m footprints by +1.0% (MHD, TACd),
+  where I had expected within ±0.7%.
 
 ## Where the options could interact (read from the code before any run; argued)
 
@@ -280,7 +309,20 @@ Cell-wise, the lowest layer differs between a CPU and a CUDA run by 0.0415 of it
 four on, CPU eager and CUDA compiled give the same footprints within seed noise.
 
 **Cost** (measured; `scripts/agent/benchmark.py`, HALFKICK's configuration, eager, phase
-timers synchronised, off, on, off, on in one hold): TBD-BENCH
+timers synchronised, off, on, off, on in one hold; `bench/eager_{off,on}_{1,2}.md`):
+
+| run | process wall | phase-timer wall | step phase | convection phases |
+| --- | --- | --- | --- | --- |
+| off 1 | 338.1 s | 329.3 s | 296.8 s | 3.1 s |
+| on 1 | 347.2 s | 338.6 s | 308.3 s | 3.1 s |
+| off 2 | 338.0 s | 329.7 s | 301.1 s | 3.2 s |
+| on 2 | 353.9 s | 345.3 s | 315.0 s | 3.5 s |
+
+All on costs about 4% more (step phase +4.3%, wall +3.8%; derived from the means). Two
+runs of the same arm differ by 1.4% (off) and 2.2% (on), and HALFKICK's half-against-full
+pairs differed by −3.8% to +1.5% on this benchmark, so the cost is a few per cent, of the
+same order as run-to-run spread. The convection phases are unchanged within noise. A
+compiled benchmark was not run: the cold compile does not fit beside it in one hold.
 
 ## Real meteorology: are the changes additive?
 
@@ -389,11 +431,64 @@ records (`HALFKICK/item4`); production (all off) is A5A-SUB's (config hashes rep
 
 TBD-SUBMORE
 
-**Grid** TBD-GRIDTAB
+**Grid** (measured; the grid case above at 40 and 240 levels, 17 and 19 January; the
+240-level all-off and conv records and the 19 January 40-level ones are A5's and
+CONVFIX's, config hashes reproduced; `tables/grid.md`). 0–40 m at 40 levels against 240
+levels, then 1–5 km:
+
+| day | receptor | all on | conv alone | production (all off) | all on − conv alone (0–40 m) |
+| --- | --- | --- | --- | --- | --- |
+| 17 Jan | TACn | +0.17% ± 0.12%; −0.09% ± 0.15% | −0.39% ± 0.11%; +0.29% ± 0.13% | +0.23% ± 0.12%; −2.30% ± 0.14% | **+0.56% ± 0.16% (3.5 SE)** |
+| | MHD | −1.17% ± 0.05%; +3.98% ± 0.09% | −1.23% ± 0.07%; +4.12% ± 0.10% | +1.04% ± 0.05%; −1.90% ± 0.10% | +0.06% ± 0.09% |
+| | TACd | −0.91% ± 0.05%; +3.39% ± 0.13% | −0.92% ± 0.04%; +3.52% ± 0.12% | +0.67% ± 0.05%; −0.62% ± 0.12% | +0.01% ± 0.07% |
+| 19 Jan | TACn | −0.37% ± 0.04%; +1.40% ± 0.10% | −0.36% ± 0.04%; +1.27% ± 0.09% | +0.44% ± 0.04%; −1.14% ± 0.09% | −0.02% ± 0.06% |
+| | MHD | +0.24% ± 0.21%; −0.17% ± 0.06% | +0.70% ± 0.19%; −0.32% ± 0.08% | +4.39% ± 0.21%; −2.85% ± 0.07% | −0.45% ± 0.28% |
+| | TACd | −0.74% ± 0.20%; +1.96% ± 0.12% | −0.53% ± 0.14%; +1.93% ± 0.22% | +0.79% ± 0.15%; −2.20% ± 0.20% | −0.21% ± 0.25% |
+
+With all four on, the grid sensitivity is conv alone's in five of six receptor-days.
+That is CONVFIX's result: production's 1–5 km differences (−0.6% to −2.9%) become −0.3% to
++4.1%, and at most 1.2% is left at 0–40 m. The exception is the stable night at Tacolneston
+on 17 January: +0.17% against −0.39% (3.5 SE), back at production's +0.23%. There conv
+does not touch the particles near the receptor (its near-receptor cells are identical
+with conv on and off, above), so the candidate is half's own grid dependence on a stable
+night. Half alone at 240 levels was not run, so that is not established. On 19 January
+the same receptor agrees to 0.02%.
 
 ## How far default footprints move
 
-TBD-TOTAL
+All four on against today's defaults (measured, member-paired; `tables/total.md`). Layer
+totals over the grid; the receptor's own 0–40 m cell and its 3 × 3 block (time-summed);
+regional 0–40 m sums (British Isles −11 to 2° E, 49.5 to 61° N; NW Europe −15 to 15° E,
+42 to 62° N); and the near-receptor 9 × 9 box, as the rms per-cell change beyond noise
+over the cells holding at least 1% of the box's largest:
+
+| case | receptor | 0–40 m | 40–1,000 m | 1–5 km | receptor cell | 3 × 3 | British Isles | NW Europe | box cells, rms beyond noise |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 17 Jan, 48 h | TACn (night) | −4.57% ± 0.09% | −3.06% ± 0.08% | +7.53% ± 0.17% | −3.19% ± 1.60% | −2.50% ± 1.47% | −4.57% ± 0.09% | −4.57% ± 0.09% | 4.8% (12 cells, 8 > 3 SE) |
+| | MHD (day) | −3.91% ± 0.08% | −4.82% ± 0.06% | +13.60% ± 0.16% | +0.63% ± 0.16% | −0.08% ± 0.10% | −2.69% ± 0.12% | −2.80% ± 0.10% | 1.8% (8 cells, 4 > 3 SE) |
+| | TACd (day) | −2.10% ± 0.05% | −1.81% ± 0.05% | +6.46% ± 0.19% | −0.97% ± 0.24% | −0.86% ± 0.18% | −1.67% ± 0.06% | −1.77% ± 0.06% | 2.6% (10 cells, 6 > 3 SE) |
+| 19 Jan, 48 h | TACn (night) | −2.98% ± 0.04% | −2.49% ± 0.05% | +5.57% ± 0.10% | — | — | — | — | — |
+| | MHD (day) | −5.83% ± 0.19% | −7.84% ± 0.14% | +4.27% ± 0.09% | — | — | — | — | — |
+| | TACd (day) | −4.13% ± 0.20% | −2.59% ± 0.05% | +8.17% ± 0.17% | — | — | — | — | — |
+| 17 Jan night, 12 h | TAC 185 m | −4.23% ± 0.15% | +0.47% ± 0.02% | — | — | — | — | — | — |
+| | TAC 10 m | −3.07% ± 0.05% | +0.86% ± 0.02% | — | — | — | — | — | — |
+| | MHD 10 m | −0.26% ± 0.15% | −0.24% ± 0.01% | — | — | — | — | — | — |
+TBD-TOTALMORE
+
+(The 19 January all-off record is CONVFIX's, which predates the near-receptor box and
+regional sums, so those columns are empty there. The 12-hour night case has almost no
+footprint in 1–5 km. At TACn on 17 January the whole 48-hour 0–40 m footprint lies inside
+both regions.)
+
+**Size by regime** (measured, these cases): near the ground (0–40 m), the default
+footprint falls by 2–6% with all four on: 3.0–4.6% at Tacolneston at night, 2–6% at the
+daytime receptors (Mace Head at 06 UTC on 17 January is the exception, −0.3%). The 1–5 km footprint rises by 4–14%, mostly from conv, which moves
+convected air higher. Near the receptor the change is smaller and noisier: the receptor
+cell moves −3% ± 2% (night) and −1% to +0.6% (day), with per-cell changes of 2–5% rms
+beyond noise in the near-receptor box. The regional sums follow the 0–40 m totals,
+slightly smaller in the day (−1.7% to −2.8%) because part of a daytime footprint lies
+outside the region. These are the sizes a downstream inversion would see in its
+sensitivities, before any change in the inferred fluxes.
 
 ## What this study does not cover
 

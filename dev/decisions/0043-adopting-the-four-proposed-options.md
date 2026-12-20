@@ -16,7 +16,14 @@ record is the checklist for turning them on by default before the physics freeze
 changes nothing itself: the decision is the human's. Labels: measured (M), derived
 (D), argued (A).
 
-**What ALLON found, in brief.** TBD-FINDINGS
+**What ALLON found, in brief.** With all four as defaults, 30 of 1,168 CPU tests fail,
+none through a fault in the model (M; classified in §2). The slow tier passes as on `main`
+(M). The compiled CUDA core stays one graph, and CPU and CUDA agree within seed noise (M).
+On real meteorology the all-on change is the sum of the four single changes to within
+0.36% of each layer total (M, 17 January). With all four on, the sub-step dependence is
+half alone's and the grid dependence is conv alone's (M, one exception at 3.5 SE). All
+on moves default footprints by −2% to −6% at 0–40 m and +4% to +14% at 1–5 km (M), and
+costs about 4% more run time (M, eager).
 
 ## 1. Code changes needed before any default flips (no behaviour change)
 
@@ -99,13 +106,13 @@ What each decision said it still needed, what ALLON added, and what is still ope
   unresolved).
 - **conv (0041).** *Open:* the `sp` dependence (§1.3); the remaining grid dependence
   (0041's own open point: the option leaves part of the 40-against-240-level difference,
-  and its sign depends on the day); TBD-GRID.
+  and its sign depends on the day); with all four on, the 40-against-240-level difference is conv alone's in five of six receptor-days; on the stable night at Tacolneston (17 January) it is +0.17% against conv alone's −0.39% (3.5 SE, M), plausibly half's own grid dependence (half alone at 240 levels not run).
 - **half (0042).** *Open, from 0042:* whether `half` is the v1 default; the slow gate
   `[convective_above_h]`, which fails on `main` at its seed by seed noise (0.906 with all
-  four on at that seed: TBD-SLOW); its companion `[straddling_stencil]`, which has no
+  four on at that seed, identical to half alone, M); its companion `[straddling_stencil]`, which has no
   power. ALLON adds a missed expectation: half moves daytime 0–40 m footprints by +1.0%
   (MHD and TACd on 17 January, M), where its single-option record had been read as
-  within ±0.7%. And TBD-SUBSTEP.
+  within ±0.7%. With all four on, the sub-step dependence on the 17 January night is half alone's within noise (M; validation page).
 - **All four together (new).** The compiled CUDA core with all four took 16.7 min to
   compile with a cold Inductor cache on the GPU node (M), and about 1 min warm. The
   default graph's cold compile time on the same node was not measured, so whether the
@@ -115,7 +122,12 @@ What each decision said it still needed, what ALLON added, and what is still ope
 
 ## 4. For and against adopting some but not others
 
-- **Interactions do not argue for splitting them** TBD-INTERACT
+- **Interactions do not argue for splitting them (M).** On 17 January, the all-on change
+  is the sum of the single changes to within 0.36% on every layer total. The exactly
+  paired interaction terms have one entry beyond 3 SE, half × conv at Mace Head, 0–40 m,
+  −0.13% ± 0.04%; TBD-REPLICATE-SHORT. With all four on, the grid sensitivity is conv
+  alone's and the sub-step sensitivity is half alone's (one exception each at
+  3.5 SE or less, validation page). Nothing found depends on which subset is on.
 - **rng goes with whichever flip happens first (A).** It changes no physics and no
   expected value (its 17 January totals are zero within 1.2 SE). Its whole cost is that
   every fixture and every exact reference that redraws release times changes, and any
@@ -133,7 +145,7 @@ What each decision said it still needed, what ALLON added, and what is still ope
   well-mixed and grid tests) addresses a defect that otherwise stays in the tagged model.
 - **half changes footprints by regime (M).** −2.9% on the stable night at TACn, +1.0% in
   the day at MHD and TACd (0–40 m, 17 January). 0042's open question is the v1 default
-  itself; the sub-step evidence (validation page) is the case for it. TBD-HALF
+  itself; the sub-step evidence is the case for it: on the 17 January night, 32 sub-steps against 128 differ by +0.14% and +0.27% at Tacolneston with all four on, against +3.74% and +2.55% in production (M).
 - **Doing nothing has a cost too (A).** Each option fixes a defect found and measured in
   its own task (CPU-only coupling of release times and starting velocities; a meander
   start that biases the near-receptor rows; layer masses inconsistent with the host cells;
