@@ -6,43 +6,12 @@ Started 2026-12-19 23:16 UTC (`date -u`). Deadline for the final report: **2026-
 draft PR by 01:16 UTC. Limits: 12 CPU threads, 25 GB, 2 GPU-hours (holds < 25 min, logged).
 Decision number: 0043 is taken by ALLON (PR #113), so this takes **0044** (proposed).
 
-## Code reading (question 1; read 23:20–23:40 UTC)
+## Code reading and derivation (23:20–00:10 UTC, before any run)
 
-Per outer step (backward, `t_cursor` → `t_cursor − Δt`), on every path today:
-1. node deposit (trapezoid, decision 0029) at the step's upper node, before anything moves;
-2. RK2 advection with U at the particle's starting (x, y, z); both stages at the step's
-   midpoint time; the probe moves z by the resolved w only (turbulent z is not in it);
-3. turbulence step at the ADVECTED column (h, u*, σ, wind axes read at the advected x, y),
-   n sub-steps of OU + displacement + interface + reflection; meander at the outer dt;
-4. convection (first step of each met bracket); 5. `endpoint` deposit (non-default) /
-   escape check.
-Dynamic CPU path: 2 in `main._run`, 3 in `HannaScheme.step`. Static path: 2+3 in
-`HannaScheme._step_core` (one compiled graph). Forward harness (`tests/test_reciprocity.py`
-`run_particles`): 2 (wind-negated window) then 3 with `_forward_in_time`: the SAME order.
-So time (midpoint) is symmetric under reversal; the height of the advection wind and the
-column of the turbulence step are not: each direction uses the start height for U and the
-end column for turbulence, in its own direction of integration.
-
-## Derivation (before any run)
-
-U depending on z only (horizontally uniform, steady): backward node-n position under
-advect-first (AV) is x0 − Δt Σ_{j<n} U(z_j) (left sum), turbulence-first (TF) the right sum,
-the continuous path (to O(Δt²) per step, trapezoid) the mean of the two. Telescoping:
-x_AV − x_exact = +(Δt/2)[U(z_n) − U(z_0)] (downwind of exact, i.e. short of the upwind
-travel, when the particle has risen into faster wind), x_TF − x_exact = −(Δt/2)[...] exactly
-opposite. A boundary term: it does not grow with time; per node it depends only on the
-current and the release height. Neither order is more accurate; both are first order with
-opposite signs. Symmetric (half advection, turbulence, half advection; Strang) is the
-trapezoid: O(Δt²). With U(x, z, t) the same holds at leading order (the horizontal variation
-is handled by RK2 inside each leg). Turbulence column: AV reads it at the step's backward
-end, TF at its start, symmetric at the midpoint (first, first, second order). Cost of
-symmetric: two RK2 legs = 4 wind evaluations (8 grid_samples of the two met times) per step
-against 2 (4); TF costs nothing extra.
-
-Forward run of the reciprocity test under AV: forward displacement error −(Δt/2)(U_end −
-U_start) in its own direction, so b/f displacement difference Δt[U(z_S) − U(z_R)], as the
-reviewer found; backward AV is the exact mirror of forward TF (and TF of AV, symmetric of
-symmetric).
+Written out in docs/validation/step-splitting.md §1–2 and physics.md §6 (the full notes
+are in this file's history at commit 8901ec6): one-sided orders err by
+±(Δt/2)[U(z_n) − U(z_0)], symmetric is second order; the forward harness ran the same
+order as the backward run.
 
 ## Expectations, written before any run (question 2)
 
@@ -151,3 +120,15 @@ seed 42, AV runs unchanged by construction so not rerun):
 - The MHD jan25n first-moment shift (+2.44 km) survives at more than half its size: the
   loss was at most a few % of near-ground deposits, too little to move the first moment
   by 0.35% unless strongly biased in space. Counts against: TF−AV below +1.2 km.
+
+Post-fix results (hold A 03:52:34–04:04:09, 11.6 GPU-min; measured, TF−AV, 16 members):
+MHD jan25n first moment +1.62 ± 0.14 km (was +2.44), total +0.27 ± 0.03% (was −0.07),
+0–3 h total −0.31% (was −0.90); per-age-band shifts nearly unchanged (0–3 h +0.70 km, was
++0.77). TAC jan17 night total +0.98 ± 0.10% (was +0.78); SYM +0.53% (was +0.41). All four
+expectations above met. The fix raised TF totals by 0.03–0.34% (never lowered, as argued).
+Expectations for hold B (written 04:08, before it ran): jan25n, fixed code, w = 0 (seed
+1042) and w kept (seed 2042), TF−AV each. (a) Replicate s2042: MHD first moment within
+2 SE of +1.6 km. (b) w = 0: if the resolved w (beyond the ground loss now fixed) drives
+the MHD shift, it falls below +0.5 km; I expect it NOT to (argued: per-age-band shifts
+grow with age, as from a small change in the particles' mean height and so mean wind,
+which the column read can make without w); counts against: < +0.8 km.

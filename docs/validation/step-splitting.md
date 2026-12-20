@@ -133,7 +133,37 @@ $$
 - *Forward reciprocity harness* (`tests/test_reciprocity.py::run_particles`):
   the runtime's legs, so the forward run can take any arrangement.
 
-Tests (`tests/test_step_splitting.py`, 28 tests, all in the default suite):
+*The ground.* An advection leg moves the height by the resolved $w$ and
+does not clamp it. Under `advect_first` the turbulence step that follows the
+leg reflects a particle the leg took below the ground. Its sub-step loop applies
+the smooth-wall map $(z, w') \to (-z, -w')$ to every particle below the ground
+at the end of a sub-step, so the leg's crossing is mirrored at the end of the
+first sub-step and no node is below the ground (read from the code). A leg that
+ends the step (`turbulence_first`, and the second half leg of `symmetric`) has
+no turbulence step after it. It gets the same joint map right after it, on the
+active particles it took below the ground: `TurbulenceScheme.ground_after_advection`
+for the runtime's legs, and folded into `_step_core` on the static path. The
+rule is the same in every arrangement: a crossing of the ground by the resolved $w$ is
+mirrored jointly in $z$ and $w'$ before the next node and the next sub-step
+read the position. Mirroring before the next step's first sub-step rather than
+after it gives the same position and the same $w'$ when that sub-step does not
+cross the ground again (argued). The OU update then starts from $-w'$ rather
+than $w'$: equal in distribution for the odd part of the update, different
+over one sub-step by the drift term's even part (argued). Time reversal: the
+map acts only below the ground, so paths that stay above it, which the reversal
+tests check, are unchanged (measured: those tests pass unchanged). A path that
+touches the ground is not exactly reversible in any arrangement, the default
+included, because the reflection acts at the end of a sub-step; that is not
+changed. At the model top nothing is needed: the escape check
+(`_within_met_domain`, $z \le$ `alt_max_m`) runs once at the end of the step,
+after convection, in every arrangement. The boundary-layer-top interface rule
+(decision 0028) acts only on the turbulent sub-step displacements, comparing
+each sub-step's start height with $h$ read at the same horizontal position. A
+crossing of $h$ by a leg's resolved $w$ is seen by it in no arrangement, and the
+next step starts from the position the leg left (read from the code).
+This was a defect of the option until the fix (commit 36fbc83): see §5.
+
+Tests (`tests/test_step_splitting.py`, 38 tests, all in the default suite):
 
 - **Exact time reversal with shear.** With the sub-step loop replaced by a
   prescribed vertical move (heights rising 300–600 m in 30 steps, with a
@@ -153,6 +183,22 @@ Tests (`tests/test_step_splitting.py`, 28 tests, all in the default suite):
 - The static and dynamic paths agree for each arrangement (production
   sub-steps, sheared column, both directions), and the arrangements differ.
 - The static core traces as one graph with the option on.
+- **The ground** (task SPLITORDER, second round). With a uniform downward
+  resolved $w$ (backward, $w$ = +0.03 m s⁻¹, stable column, particles started
+  in 0–40 m), no particle is below the ground after any of 10 steps, for each
+  arrangement on both paths. Through `main._run` (Hanna, $w$ = +0.05 m s⁻¹,
+  residence in plain seconds), the footprint's total is the same in the three
+  arrangements on both paths (to $10^{-5}$), so the gridder loses no node.
+- **Half-leg weights at a met timestamp.** At Δt = 480 s, a step whose midpoint
+  is a met timestamp: the static path's half-leg weights equal the runtime's,
+  and in a window whose wind doubles over the hour the static and dynamic paths'
+  longitudes agree to $10^{-6}$ degrees.
+- With `hanna.py` and `main.py` at the commit before the fix, 6 of these 10
+  tests fail (measured): the ground test for `turbulence_first` and `symmetric`
+  on the static path, the footprint-total test on both paths and both half-leg
+  tests. The ground test's dynamic cases call `ground_after_advection` from the
+  test's own step loop, so they pass either way. The runtime's call in
+  `main._run` is tested by the footprint-total test.
 - `main._run` advects once per step in every arrangement, on both paths, for a
   folding (Hanna) and a non-folding scheme.
 - With the option at its default the CPU smoke golden is bit-identical
@@ -311,16 +357,20 @@ cell) and the remainder ("systematic"). Records:
 ≲ 0.5%; at 30 s the differences halve. Counts against: a resolved (> 3 SE)
 change above 0.5% in the total or the first moment.
 
-**A defect of the option, found here (measured).** Under `turbulence_first`,
-and for the second half leg of `symmetric`, the advection comes after the
-turbulence step and its ground reflection, so the resolved vertical wind can
-leave a particle below the ground at the step's node, where the footprint
-gridder (layers $[0, 40)$ m, …) does not count it; the next turbulence step
-reflects it back. Under `advect_first` the reflection follows the advection and
-no node is below the ground. In the reciprocity column with a uniform $w$ added
+**Two defects of the option, found during the study and fixed in its second
+round (commit 36fbc83).**
+
+*Defect 1, the ground (found at about 01:50 UTC on 20 December with the diagnostic
+below; measured).* Before the fix, under `turbulence_first` and for the second
+half leg of `symmetric`, the advection came after the turbulence step and its
+ground reflection, so the resolved vertical wind could leave a particle below
+the ground at the step's node. There the footprint gridder (layers $[0, 40)$ m,
+…) did not count it, and the next turbulence step reflected it back. Under
+`advect_first` the reflection follows the advection and no node is below the
+ground. In the reciprocity column with a uniform $w$ added
 (`outputs/agents/SPLITORDER/diag/below_ground.py`, `.json`; 20 000 particles
 started in 0–40 m, 20 steps of 60 s), the share of particles below the ground
-at the nodes:
+at the nodes before the fix was:
 
 | column | $w$ (m s⁻¹) | `advect_first` | `turbulence_first` | `symmetric` |
 | --- | --- | --- | --- | --- |
@@ -331,23 +381,26 @@ at the nodes:
 | either | 0 or −0.03 | 0 | 0 | 0 |
 
 (Backward advection moves the particle by $-w\ \Delta t$, so $w > 0$ takes it
-down.) The reciprocity runs have $w = 0$ and are unaffected. The real-met
-differences below for `turbulence_first` and `symmetric` therefore mix the
-order's effect with this loss of near-ground particles where the resolved
-flow takes them down (`symmetric` has half of it). Under the
-task's stop rule (the pre-stated real-met expectations had failed by then) the
-physics was not changed; the fix (reflect at the ground after the last leg, as
-the turbulence step does) is left for the human, and the real-met comparison
-should be repeated after it.
+down.) The reciprocity runs have $w = 0$ and are unaffected. The fix and its rule
+are in §3 ("The ground"). After it, no node is below the ground in any arrangement
+(tested).
 
-**A second defect, found by an independent code review** (the review measured it on
-the CPU; the code read confirms it): on the static path `_half_leg_alphas` takes no
-shift when the step's midpoint weight is exactly 0 or 1. A midpoint exactly on a
-met timestamp gives weight 0 and both half legs then use it, where the runtime
-path shifts the later half by $\Delta t/(4\ \text{span})$. It needs $7200/\Delta t$
-odd (Δt = 160, 480, 800 s, …), so none of the 60 s or 30 s runs here is affected
-(argued). The fix is to drop the guard and keep the clamp. It was left unfixed
-under the same stop rule.
+*Defect 2, the static path's half-leg weights (found at about 03:05 UTC by an
+independent code review, which measured it on the CPU; the code read confirms
+it).* Before the fix, `_half_leg_alphas` took no shift when the step's midpoint
+weight was exactly 0 or 1. A midpoint exactly on a met timestamp gives weight 0,
+and both half legs then used it, where the runtime path shifts the later half by
+$\Delta t/(4\ \text{span})$. It needs $7200/\Delta t$ odd (Δt = 160, 480, 800 s,
+…), so none of the 60 s or 30 s runs here was affected (argued). The guard is
+removed and the clamp kept; tested at Δt = 480 s.
+
+The first real-meteorology runs (below, "before the fix") were made with defect
+1 present, so their `turbulence_first` and `symmetric` columns mix the order's
+effect with the loss of near-ground nodes where the resolved flow takes particles
+down. The runs were repeated after the fix with the same cases, seeds and member
+layout ("after the fix"). The `advect_first` runs do not change with the fix (the
+default path is bit-identical), so they were not rerun, and both comparisons pair
+against the same `advect_first` maps.
 
 Measured, the arrangement minus `advect_first`, paired over the 16 members
 (± SE). jan25n (night) at 60 s, all ages (24 h):
