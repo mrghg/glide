@@ -791,7 +791,8 @@ with the option on, and the RMS is 0.73% against 0.62%. With it, those figures a
     three-quarters;
   - Tacolneston at night −0.15% ± 0.15% of +0.23% (none) and +0.45% of +0.44% (all).
 
-  With convection off, R is −0.02% to +0.38% (6 entries). Not measured on the new days.
+  With convection off, R is −0.02% to +0.38% (6 entries). *(20 Dec: now measured on 15 and
+  18 January too; see the addition.)*
 - **By day, receptor and time of day.** The production error varies most at Mace Head
   (+0.43% to +4.39%), less at Tacolneston by day (+0.52% to +0.79%), and at night it
   may change sign. With the option on the spread is narrower at Mace Head (−1.23% to
@@ -851,7 +852,7 @@ with the option on, and the RMS is 0.73% against 0.62%. With it, those figures a
   one case has a second seed, so X5 is only partly tested.
 - Against the current reading:
   - (a), whether convection carries most of the error: not testable on the new days
-    (no 240-level convection-off run);
+    (no 240-level convection-off run). *(20 Dec: tested; met in part, see the addition.)*
   - (b), whether the option removes the error: not met. |R_on| < 0.2% at all three
     receptor-times happened on no day;
   - (c), whether the production error is larger on convective days than on a
@@ -867,15 +868,17 @@ with the option on, and the RMS is 0.73% against 0.62%. With it, those figures a
   40-level second seeds.
 - No summer or deep convection. No elevated inlet other than Tacolneston's 185 m. No
   other observable than the 0–40 m footprint (concentration rows are in `tables.md`).
-- The convective share is measured on two days only.
+- The convective share is measured on two days only. *(20 Dec: four days; see the
+  addition.)*
 - The days were chosen by a convective index in the upwind sector. The index did not
   order the production errors: 19 January has a lower index than 17 or 15 January and the
   largest error.
 
-### Addition, 20 December 2026 (task CONVDAYS, second phase)
+### Addition, 20 December 2026 (task CONVDAYS, second and third phases)
 
 New runs are in `$GLIDE_AGENT_OUTPUTS/CONVDAYS/records2/` and their holds in `logs2/`. New
-rows are marked *(20 Dec)*. Tables: `tables2.md` (all days) and `tables2_first4.md`
+rows are marked *(20 Dec)*. Tables: `tables3.md` (all six days, third phase, with runs C
+and D), `tables2.md` (second phase) and `tables2_first4.md`
 (the first four days, with the new analyses). Each new case has its own seed, at least 48
 from every other, so members do not share random numbers across cases:
 - 25 January 2042, 29 January 3042;
@@ -1035,30 +1038,152 @@ too, so both grids would be rerun with the option on, and the remainder re-measu
   - |R_on| − |R_prod| (jackknife): +0.03 ± 0.05 at Mace Head, −0.29 ± 0.04 by day,
     −0.16 ± 0.07 at night. The option does not make the grid error larger on this day.
 
-**29 January** (weakly convective). Only the 40-level production run was made (seed
-3042), so there is no R. The 29 January set, convection off at 240 levels on 15 and
-18 January, and both second seeds (items 2–4) did not run in the time left. The exact
-commands not run are in the progress file.
-
-**Distribution with and without the new day** (production, first seeds, 0–40 m R, %;
-`tables2.md`):
-
-| entries | n | min | median | max | mean | mean abs |
-|---|---|---|---|---|---|---|
-| the four convective days | 12 | −0.52 | +0.59 | +4.39 | +0.86 | 0.94 |
-| with 25 January *(20 Dec)* | 15 | −0.52 | +0.46 | +4.39 | +0.76 | 0.83 |
-
-| option on, the four convective days | 12 | −1.23 | −0.41 | +0.70 | −0.41 | 0.53 |
-| option on, with 25 January *(20 Dec)* | 15 | −1.23 | −0.36 | +0.70 | −0.35 | 0.47 |
-
-Over the 15 entries, |R_on| > |R_prod| in 7. Mean |R| is 0.83% (production) against
-0.47% (option on). Without 19 January at Mace Head it is 0.57% against 0.46%, and the RMS
-0.67% against 0.56%.
-
-Per receptor over the five days, production: Mace Head +1.50% (SE over days 0.76),
+**29 January and the five-day distribution, as of the second phase.** Only the 40-level
+29 January production run had been made. The rest followed in the third phase (below).
+Over 15 entries (with 25 January), production median +0.46%, mean |R| 0.83%. Option on:
+median −0.36%, mean |R| 0.47%; |R_on| > |R_prod| in 7 of 15. Per receptor over the five days, production: Mace Head +1.50% (SE over days 0.76),
 Tacolneston by day +0.64% (0.06), at night +0.13% (0.18). One non-convective day
 cannot stand for January. The selection still leans convective: index ranks 1, 3, 4,
 11 and 29 of 29.
+
+**Third phase, 20 December 04:41–07:00 UTC** (holds in `logs2/holds.log`, queue
+`logs2/driver12.sh` and `driver13.sh`; the lock had one other user).
+
+**Item 4: does the negative night-time production entry reproduce?** (measured; 18 January,
+seed 5042, 40 and 240 levels; expectation committed in 5840d08 before the run.)
+
+| receptor | R, seed 42 | R, seed 5042 *(20 Dec)* | difference / combined SE |
+|---|---|---|---|
+| MHD | +1.48 ± 0.05 | +1.50 ± 0.05 | +0.3 |
+| TACd | +0.75 ± 0.15 | +1.12 ± 0.12 | +1.9 |
+| TACn | −0.52 ± 0.12 | −0.73 ± 0.12 | −1.2 |
+
+- *The expectation is met:* the second seed is within 2 combined SE.
+- *The two seeds together* give −0.63% ± 0.08% at night. That is 7 member SE below 0,
+  and 3.7 SE with SECHECK's factor of 2 at Tacolneston. By the pre-stated criterion the
+  night-time sign change is **established**: production R at Tacolneston 06 UTC is
+  negative on 18 January and positive on 19 January (+0.44% ± 0.04%).
+- *The cause is not convection.* Convection off at 240 levels on 18 January (below) gives
+  R_off = −0.93% ± 0.10% at night.
+
+**Item 2: the convective share on four days** (measured; convection off at 240 levels on 15
+and 18 January, seed 42, paired with the existing 40-level convection-off runs).
+
+| day | receptor | R_prod | R_off *(15, 18 Jan: 20 Dec)* | R_prod − R_off (jackknife) |
+|---|---|---|---|---|
+| 17 Jan | MHD | +1.04 ± 0.05 | −0.02 ± 0.04 | +1.06 ± 0.06 |
+| 19 Jan | MHD | +4.39 ± 0.21 | +0.18 ± 0.17 | +4.21 ± 0.29 |
+| 15 Jan | MHD | +0.43 ± 0.06 | +0.05 ± 0.06 | +0.38 ± 0.07 |
+| 18 Jan | MHD | +1.48 ± 0.05 | −0.01 ± 0.03 | +1.49 ± 0.07 |
+| 17 Jan | TACd | +0.67 ± 0.05 | +0.24 ± 0.04 | +0.43 ± 0.07 |
+| 19 Jan | TACd | +0.79 ± 0.15 | +0.18 ± 0.18 | +0.61 ± 0.19 |
+| 15 Jan | TACd | +0.52 ± 0.08 | +0.28 ± 0.08 | +0.24 ± 0.13 |
+| 18 Jan | TACd | +0.75 ± 0.15 | −0.17 ± 0.15 | +0.91 ± 0.20 |
+| 17 Jan | TACn | +0.23 ± 0.12 | +0.38 ± 0.08 | −0.15 ± 0.15 |
+| 19 Jan | TACn | +0.44 ± 0.04 | −0.01 ± 0.03 | +0.45 ± 0.05 |
+| 15 Jan | TACn | +0.06 ± 0.05 | −0.10 ± 0.06 | +0.15 ± 0.08 |
+| 18 Jan | TACn | −0.52 ± 0.12 | −0.93 ± 0.10 | +0.41 ± 0.16 |
+
+- *Mace Head.* Convection carries all of the production error on all four days: R_off
+  runs from −0.02% to +0.18%.
+- *Tacolneston by day.* It carries half to all: +0.24% to +0.91%, with R_off from −0.17%
+  to +0.28%.
+- *Tacolneston at night.* Mixed:
+  - all of it on 19 January;
+  - none on 17 January;
+  - nothing distinct on 15 January;
+  - on 18 January a convective +0.41% sits on a non-convective −0.93%.
+- *The reading "convection carries most of the grid error"* holds at Mace Head and
+  Tacolneston by day on four days. It does not hold at night.
+- *Against check (a)* (|R_off| at least half of |R_prod| at Mace Head or Tacolneston by day
+  on a convective day would count against). On 15 January at Tacolneston by day, R_off
+  (+0.28%) is about half of R_prod (+0.52%). Elsewhere it is not met.
+
+**15 January, second seed** (measured; option on, seed 4042, 40 and 240 levels).
+
+| receptor | R_on, seed 42 | R_on, seed 4042 *(20 Dec)* | difference / combined SE |
+|---|---|---|---|
+| MHD | −0.42 ± 0.08 | −0.38 ± 0.05 | +0.4 |
+| TACd | −0.07 ± 0.09 | +0.04 ± 0.06 | +1.1 |
+| TACn | −0.26 ± 0.04 | −0.26 ± 0.04 | +0.1 |
+
+- *X5* (second seed within 2 combined SE in at least 5 of 6 entries): 8 of the 9 R
+  entries with a second seed meet it. These are 17 January option on, 15 January option
+  on and 18 January production; the exception is 17 January at night (2.2 SE).
+- *So the member SE is realistic* for R on these three cases, with one marginal
+  exception. This does not change SECHECK's factor for pooling across receptor-times.
+
+**29 January** (measured; weakly convective; seed 3042; 40 and 240 levels, production and
+option on).
+
+| receptor | R_prod *(20 Dec)* | R_on *(20 Dec)* | Δ_on, 40 levels | Δ_on, 240 levels | abs(R_on) − abs(R_prod) |
+|---|---|---|---|---|---|
+| MHD | +0.02 ± 0.07 | −1.09 ± 0.08 | −2.22 ± 0.06 | −1.12 ± 0.05 | +1.07 ± 0.12 |
+| TACd | +0.56 ± 0.11 | +0.25 ± 0.10 | −0.89 ± 0.08 | −0.58 ± 0.08 | −0.31 ± 0.12 |
+| TACn | +0.08 ± 0.11 | +0.01 ± 0.10 | −0.22 ± 0.03 | −0.16 ± 0.03 | −0.07 ± 0.10 |
+
+*Against the per-case expectation* (Mace Head between X1 and X2, Tacolneston as X2):
+- R_prod at Mace Head +0.2% to +1.5%: **missed** (+0.02%: no production grid error).
+- Δ_on at Mace Head −2% to −4%: met (−2.22%).
+- Tacolneston |R_prod| < 0.5%: met at night; by day +0.56% ± 0.11%, missed by less than
+  1 SE.
+- Tacolneston |Δ_on| < 1.5%: met.
+
+*New:* at Mace Head the option **creates** a grid error where production has none.
+R_on is −1.09%, so |R_on| − |R_prod| = +1.07 ± 0.12 points.
+- Option on, the 40-level grid moves the footprint by twice as much as the 240-level grid
+  (Δ_on −2.22% against −1.12%).
+- This is the same signature as 17 January Mace Head (Δ_on −4.79% against −2.60%), on a
+  day with a lower convective index (rank 11 at Mace Head).
+- It is by far the largest entry where the option worsens the error. The next is
+  +0.25 ± 0.07 at 17 January Tacolneston by day.
+
+**The distribution over six days** (first seeds, 0–40 m R, %; `tables3.md`):
+
+| variant | n | min | median | max | mean | mean abs |
+|---|---|---|---|---|---|---|
+| production, four convective days | 12 | −0.52 | +0.59 | +4.39 | +0.86 | 0.94 |
+| production, six days *(20 Dec)* | 18 | −0.52 | +0.45 | +4.39 | +0.67 | 0.73 |
+| option on, four convective days | 12 | −1.23 | −0.41 | +0.70 | −0.41 | 0.53 |
+| option on, six days *(20 Dec)* | 18 | −1.23 | −0.32 | +0.70 | −0.34 | 0.47 |
+| convection off, four convective days | 12 | −0.93 | +0.02 | +0.38 | +0.01 | 0.21 |
+
+- *How often the option is worse:* |R_on| > |R_prod| in 8 of 18 entries.
+- *Mean |R|:* 0.73% (production) against 0.47% (option on).
+- *Without 19 January Mace Head:* 0.51% against 0.46%, and RMS 0.62% against 0.58%.
+- *So over six January days the option's typical grid error is about the size of
+  production's* once the single large production entry is set aside (measured). It has
+  the opposite sign in most entries.
+
+| receptor (six days) | production mean (SE over days) | range | option on mean (SE over days) | range |
+|---|---|---|---|---|
+| MHD | +1.25 (0.67) | +0.02 to +4.39 | −0.37 (0.29) | −1.23 to +0.70 |
+| TACd | +0.62 (0.05) | +0.46 to +0.79 | −0.31 (0.20) | −0.92 to +0.25 |
+| TACn | +0.12 (0.15) | −0.52 to +0.44 | −0.33 (0.09) | −0.70 to +0.01 |
+
+**What this does and does not change** (argued unless marked).
+- *The convective share* is now measured on four days (measured, table above):
+  - all of the production error at Mace Head;
+  - half to all by day at Tacolneston;
+  - mixed at night.
+  This replaces "measured on two days only" in §7.
+- *The night-time production sign change* is established on 18 January (two seeds).
+  There, the non-convective part of R is negative.
+- *Where the remainder comes from.* On 17 January the option-on remainder is carried
+  mostly by how base and top are assigned to 40-level cells, not by the diagnosed values
+  (runs C and D). That is one day; 19 January was not rerun.
+- *The option is not a fix for the grid error.* It changes the error's sign in most
+  entries. On 29 January at Mace Head it creates a −1.1% error where production had none.
+  The candidate fix to test is the cheap one above: assign base and top by interpolated
+  height, rerun both grids. It needs a `src/` change.
+
+**Third phase, GPU and memory.**
+- 8 holds, 105.8 min, the longest 18.2 min. All runs returned 0.
+- With phase 2: 163.1 of 172 min.
+- 240-level runs peaked at 28.5–29.8 GiB RSS; the host's peak was 30.3 GiB, under 36 GiB.
+- driver12 was stopped by PID at 04:58, during its first hold (that sweep kept running);
+  driver13 replaced it to put C and D next. No hold was cut.
+- Every queued command ran, so there are none not run.
 
 ## Appendix: working details of task A5A-GRID
 
@@ -1214,6 +1339,15 @@ python $G/analysis.py convdays-tables --extra-records $D/records2 --days 17,19,1
     --ventilation $D/offline/ventilation.json --out-json $D/tables2_first4.json --out-md $D/tables2_first4.md
 python $G/analysis.py convdays-tables --extra-records $D/records2 --seeds 25:2042,29:3042 --days 17,19,15,18,25 \
     --ventilation $D/offline/ventilation.json --out-json $D/tables2.json --out-md $D/tables2.md
+# Third phase (20 Dec), the runs made (queue in logs2/driver12.sh and driver13.sh):
+python $G/run_grid.py sweep $D/records2 $D/logs2 --own-cache DIR --threads 3 \
+    closure:40@jan18%5042+convfix:40@jan29%3042+convfix:40@jan15%4042
+python $G/run_grid.py sweep $D/records2 $D/logs2 --own-cache DIR --threads 4 diag240rule:40+diag240mb:40
+python $G/run_grid.py sweep $D/records2 $D/logs2 --own-cache DIR --threads 8 closure:240@jan18%5042 \
+    noconv:240@jan18 noconv:240@jan15 closure:240@jan29%3042 convfix:240@jan29%3042 convfix:240@jan15%4042
+python $G/analysis.py convdays-tables --extra-records $D/records2 --seeds 25:2042,29:3042 \
+    --second-seeds 17:1042,15:4042,18:5042 --days 17,19,15,18,25,29 \
+    --ventilation $D/offline/ventilation.json --out-json $D/tables3.json --out-md $D/tables3.md
 ```
 
 The `cellconv` runs (placement only) need task A5A-GRID's private switch, which

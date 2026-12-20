@@ -1,28 +1,17 @@
 # CONVDAYS — the vertical-grid error on more January days, with and without the convection option
 
-- status: second phase done 20 Dec 04:37 UTC, draft PR #111 (study only: no change to `src/`)
+- status: third phase (review 2, runs C and D) 20 Dec, draft PR #111 (study only: no change to `src/`)
 - queue: run of 19 Dec 2026   model: claude-opus-5-5   branch: agent/CONVDAYS (from origin/main 4f1cfc9)
 - started: 2026-12-19 19:43 UTC   **final report due 2026-12-20 02:43 UTC** (7 h); draft PR due by 21:43 UTC
 - limits: 10 CPU threads, 30 GB host memory, 4 GPU-hours (GPU only under the shared lock, holds < 25 min)
 - rules: `outputs/agents/RULES-2026-12-19.md` (main checkout); records `outputs/agents/CONVDAYS/`
 
-## Case-selection rule (committed 042c246 at 19:47 UTC, before any scan or run; full text there)
+## Case-selection rule and budget (committed 042c246 at 19:47 UTC, before any scan or run)
 
-Meteorology only (`analysis.py pick-days`, whose docstring is the rule). Candidate days are
-3–31 Jan except 17 and 19. Index I of a receptor-time = the sector-mean production M_b on
-40 levels (non-firing columns count as 0), averaged over the four 6-hourly windows of the
-24 h before release. The upwind sector is 50–1,000 km, ±45° of the 0–1,500 m wind at
-release. I_M = I(MHD); I_T = the mean of I(TACd) and I(TACn). Picks, in order: S_M = max
-I_M; S_T = max I_T; N = min max(I_M, I_T); W = the max closest to the median; then S2
-and N2 if budget allows.
-
-## Budget, run order and what is dropped first (written before any run; full text in 042c246)
-
-Six runs a day (three variants × 40 and 240 levels), 12–14 min each. 240-level runs (29 GiB)
-run one per hold; 40-level runs may share holds. 4 GPU-hours ≈ 3–4 days. Order: (1) S_M, S_T
-production and option on; (2) second seed 1042 (release seeds 1042–1089, no overlap with
-42–89), option on, 40 and 240, on 17 Jan and S_M; (3) N, W production and option on;
-(4) convection off on S_M, S_T, W, N. Dropped first: convection off on N, then on W, then W.
+Meteorology only (`analysis.py pick-days`; its docstring is the rule). Candidates: 3–31 Jan,
+excluding 17 and 19. The index I is the upwind-sector production M_b on 40 levels over the
+24 h before release. Picks, in order: S_M = max I_M; S_T = max I_T; N = min max(I_M, I_T);
+W = the max closest to the median. Run order and what was dropped first are in 042c246.
 
 ## Expectations, written before any particle run of a new day (and what would count against)
 
@@ -47,12 +36,7 @@ production on 40 levels.
   receptor-times on every convective day (the option would remove it); (c) R_prod not
   larger on the convective days than on N.
 
-## Offline prediction for item 4 (committed b8c6da8, before any new particle run; full text there)
-
-V = the sector-mean fraction of 0–40 m air that one option-on event lifts above 40 m, over
-the 24 h before release; D = V40 − V240. Argued mechanism: R_on < 0 where D > 0.
-Prediction: (i) sign(R_on) = −sign(D) in ≥ 3 of 4 clear entries; (ii) Spearman
-ρ(R_on, −D/V240) ≥ 0.5. Against: agreement ≤ 1/2 or ρ < 0.3.
+## Offline ventilation prediction (committed b8c6da8 before any new run): failed (ρ = −0.39); docs §7.
 
 ## The picks (`analysis.py pick-days`, scan 19:49–19:54 UTC; record `offline/pick_days.json`)
 
@@ -74,54 +58,27 @@ Median I_max 0.0075. 19 Jan has a lower index than 17 Jan (a regime label, not a
 X2; 29 Jan: Mace Head between X1 and X2 (R_prod +0.2% to +1.5%, Δ_on −2% to −4%),
 Tacolneston as X2.
 
-## Run plan, first phase (queues `logs/driver*.sh`, holds `logs/holds.log`)
+## First phase (queues and holds in `logs/`; results in docs §7)
 
-40-level runs shared holds (2 at once 824–830 s, 3 at once 1,071–1,080 s, against
-742–790 s alone). 240-level runs ran alone. 21:10: 240-level prefetches (up to 33 GB) were
-not allowed to overlap a 240-level run, so I dropped convection off on 25 and 29 Jan.
-**Departure from the stated order, after results:** at 00:34, with the 15 and 18 Jan results
-known, I put the 240-level seed, the 15 Jan seed and convection off at 240 levels ahead of
-25 Jan (step 3 before step 4 had been stated). At 01:35 I dropped 25 Jan from the last
-hold. The reasons given were lock waits and self-contained holds.
-
-## Results of the first phase (detail and tables: docs §7)
-
-12 receptor-times on 17, 19, 15 and 18 Jan (convective top of the month: index ranks 1, 3,
-4, 11 of 29). Per-receptor means and the two 240-level references are in docs §7. The
-offline ventilation prediction failed (ρ = −0.39). It was not a fair test, because the
-remainder lives at ages over 12 h and over 0–1,000 m. The second seed on 17 Jan TACn
-option-on differs by 2.2 member SE.
+There were 12 receptor-times on 17, 19, 15 and 18 Jan, at index ranks 1, 3, 4 and 11 of 29.
+**Departure from the stated order, after results** (00:34): the 240-level seed, the 15 Jan
+seed and convection off at 240 levels were put ahead of 25 Jan, which was dropped at 01:35.
+The second seed on 17 Jan TACn option on differs by 2.2 member SE.
 
 ## Review of PR #111 at 3c6712e (`review/REVIEW.md`): all eight should-fix accepted
 
-All checked with `convdays-tables`, and all reproduce. They are applied in docs §7: (1)
-same-receptor r, SECHECK contrast removed; (2) convective-top selection, per-receptor table,
-figures without 19 Jan MHD; (3) "narrower" corrected; (4) both 240-level references, 6 of 12,
-"40 on vs 240 prod"; (5) SECHECK's Tacolneston factor; (6) age split, not a fair test;
-(7) per-case expectations; (8) the 00:34 reordering. Minor items also done: record paths
-independent of the working directory, `run_grid.py` docstring, pointer from decision 0041.
-Nuances:
-- "mostly over 12 h" holds as 57–100% of each clear entry;
-- the reviewer's "fires in about 97% of columns" does not match `ventilation.json`
-  (17 Jan 70–90%, 25 Jan 40–51%), which does not affect their argument.
+All eight reproduce with `convdays-tables` and are applied in docs §7, as are the minor
+items. One reviewer figure, "fires in about 97% of columns", does not match
+`ventilation.json` (17 Jan 70–90%, 25 Jan 40–51%); it does not affect their argument.
 
-## Incidents (first phase)
-
-- The 18 Jan 240-level prefetch peaked at 32.2 GiB, over the then 30 GB limit, at about
-  20:41–20:47. I stopped it by PID once its misses were written.
-- 240-level runs peaked at 28.6–29.9 GiB.
-- The queue was replaced by hand seven times, always between steps or while waiting. No
-  hold was cut.
-- First phase GPU: 8 holds, 111.3 min.
+**Incidents, first phase:** the 18 Jan 240-level prefetch peaked at 32.2 GiB (limit then
+30 GB) and was stopped by PID. GPU: 8 holds, 111.3 min.
 
 ## Addition, 20 Dec (second phase: 3 h 30 min from 01:52 UTC, 2 GPU-hours, 36 GiB)
 
-Seeds, written before any run of this phase (release streams seed + i, i < 16; every pair
-≥ 48 apart; distinct per new case so members do not share random numbers across cases):
-- 25 Jan 2042, 29 Jan 3042 (new cases, both variants, 40 and 240 levels);
-- convection off at 240 levels on 15 and 18 Jan: seed 42, to pair with the existing 40-level arms;
-- second seed on 15 Jan: 4042 (option on); second seed on 18 Jan: 5042 (production).
-Records `records2/`, logs `logs2/`; expectations for 25 and 29 Jan unchanged (above).
+Seeds, written before any run of this phase (streams seed + i; every pair ≥ 48 apart):
+25 Jan 2042, 29 Jan 3042, 15 Jan second seed 4042, 18 Jan second seed 5042. Convection off at
+240 levels uses 42, to pair with the 40-level arms. Records `records2/`, logs `logs2/`.
 
 **Expectation for item (4), before running it.** 18 Jan Tacolneston 06 UTC, production,
 seed 5042: R within 2 combined SE of the seed-42 value (−0.52% ± 0.12%), i.e. between
@@ -130,19 +87,10 @@ difference beyond 2 combined SE. The sign change is called established only if t
 inverse-variance mean of the two seeds is below 0 by more than 3 SE; otherwise the
 night-time production entry is a best estimate.
 
-**Diagnosis swap (reviewer's proposal, first in the queue), prediction before running.**
-`run_grid.py --variant diag240`: the option on at 40 levels, with fires, m_b, CAPE and cloud
-depth from the matching 240-level window, LCL and LNB mapped to the nearest 40-level index
-by height (LNB moved one level above the LCL where they coincide: 24–39% of firing columns
-in two test windows). Profiles, layer masses, detrainment and placement stay on 40 levels.
-17 and 19 Jan, seed 42, paired with the existing 240-level option-on runs: R_swap.
-- *If the remainder comes from the diagnosed values*, R_swap falls to within noise of the
-  convection-off error on both days: |R_swap − R_off| < 3 SE (R_off at Mace Head −0.02% and
-  +0.18%), i.e. Mace Head about 0 rather than −1.23% and +0.70%.
-- *Refuted* if R_swap stays within 2 SE of R_on on both days at Mace Head (the values are
-  not the cause, and what is left is the representation on 40 levels: quantised LCL/LNB,
-  index-linear detrainment). Between: the values carry part, stated as the fraction
-  (R_on − R_swap)/(R_on − R_off) per receptor-time.
+**Diagnosis swap (`--variant diag240`), prediction before running (d4e74cb; full text there).**
+Success meant R_swap within 3 SE of R_off on both days (Mace Head about 0, rather than −1.23%
+and +0.70%). It would be refuted if R_swap stayed within 2 SE of R_on at Mace Head on both
+days.
 - *Outcome* (measured; corrected after review 2). R moved to within noise of R_off at
   17 MHD, 19 TACd and 19 TACn, and about half-way at 17 TACd (0.54 ± 0.04). It did nothing
   at 19 MHD, where the prediction failed in substance, or at 17 TACn, which is unresolved
@@ -156,19 +104,12 @@ Lock waits were 10–26 min per hold.
 - 25 Jan production R: +0.17, +0.46, +0.44 (X2's |R_prod| < 0.5% met). Δ_on at 40 levels:
   −0.88, −0.75, −1.98 (X2's |Δ_on| < 1.5% missed at night). R_on −0.21, +0.17, −0.29 (|R_on| < 0.5% met); |R_on| − |R_prod| +0.03, −0.29, −0.16:
   the option does not worsen the grid error on the non-convective day.
-- Not run, exact commands (from the worktree root, `D=outputs/agents/CONVDAYS`,
-  `MC=/scratch/u6za/chxmr.u6za/CONVDAYS/metcache`; `run_grid.py sweep $D/records2 $D/logs2 --own-cache $MC`):
-  `--threads 3 convfix:40@jan29%3042+convfix:40@jan15%4042+closure:40@jan18%5042`;
-  `--threads 8 closure:240@jan29%3042 convfix:240@jan29%3042 noconv:240@jan15 noconv:240@jan18
-  convfix:240@jan15%4042 closure:240@jan18%5042` (convection off at 40 levels exists for 15
-  and 18 Jan at s42).
+- The exact commands not run in phase 2 were all run in phase 3 (below).
 
-**Third phase (from 04:41 UTC, 2 h 15 min, 75 GPU-min; queue `logs2/driver12.sh`).** Order
-as asked: item 4 (18 Jan production s5042, 40 then 240), convection off at 240 on 18 and 15
-Jan, 29 Jan at 240 (production, then option on), 15 Jan s4042 option on at 240. The
-40-level runs of 29 Jan and of the 15 Jan seed share item 4's 40-level hold at no extra
-hold cost. Expected to fit: about 68 of the 75 min, so the last two 240-level runs are
-likely left over.
+**Third phase (04:41–07:45 UTC, 75 + 40 GPU-min; queues `logs2/driver12.sh` and
+`driver13.sh`).** The order was as asked: item 4, convection off at 240 levels on 18 and 15
+Jan, 29 Jan at 240 levels, then the 15 Jan s4042. After review 2, driver12 was stopped at
+04:58, in its first hold (that sweep was kept), and driver13 put C and D next.
 
 **Review 2 (`review2/REVIEW.md`), checked.** The scheme takes the first level above the LCL
 and the first level above that with B ≤ 0 (`emanuel.py:885–907`). The LCL pressure is the
@@ -202,3 +143,17 @@ What each result would mean:
   inverse-variance mean is −0.63 ± 0.08: 7 SE below 0, or 3.7 SE with SECHECK's factor 2.
   **Night-time sign change established** by the pre-stated criterion. Also MHD +1.50
   against +1.48 (0.3 SE) and TACd +1.12 against +0.75 (1.9 SE).
+- *Convection off at 240 levels, 15 and 18 Jan* (measured). R_off is +0.05, +0.28 and −0.10
+  (15 Jan) and −0.01, −0.17 and −0.93 (18 Jan). Convection carries all of the production
+  error at MHD on four days and half to all of it at TACd. At night it is mixed. Check (a)
+  is met only at 15 Jan TACd (R_off +0.28 against R_prod +0.52).
+- *15 Jan s4042, option on* (measured): MHD −0.38, TACd +0.04, TACn −0.26, all within 1.1
+  combined SE of s42. X5: 8 of 9 R entries with a second seed are within 2 SE.
+- *29 Jan* (measured, s3042). R_prod +0.02, +0.56, +0.08; R_on −1.09, +0.25, +0.01. The
+  per-case expectation is missed at MHD (no production error) and met for Δ_on. At MHD the
+  option creates a −1.1% error: |R_on| − |R_prod| = +1.07 ± 0.12, reproduced from the raw
+  JSON.
+- *Six days* (18 entries): mean |R| 0.73 for production against 0.47 for option on; without
+  19 Jan MHD, 0.51 against 0.46. |R_on| > |R_prod| in 8 of 18. Tables in `tables3.md`.
+- *Third phase GPU:* 8 holds, 105.8 min. The logs2 total is 163.1 of 172. Host peak 30.3
+  GiB. Every queued command ran.
