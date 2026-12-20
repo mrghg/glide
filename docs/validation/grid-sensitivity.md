@@ -708,8 +708,9 @@ the same (measured, corrected after review):
   and 29 January included, though those have no particle runs): by 0.7% to 5.0%
   of V240, with D = V40 − V240 from +0.4 × 10⁻³ to +1.6 × 10⁻³ per event.
 - *Cloud diagnosis.* The coarse grid's cloud top is higher in every entry (median LNB 4%
-  to 41% higher), and its cloud base is 4% to 10% higher. Its sector-mean m_b is 1.8% to
-  5.9% larger.
+  to 41% higher), and its cloud base is 4% to 10% higher. That base difference is the
+  first-level-above rule on coarser layers: the LCL pressure is the same on both grids (see
+  the 20 December addition). Its sector-mean m_b is 1.8% to 5.9% larger.
 - *The sign test passes but says nothing:* 8 of 9 of the entries where both R_on
   and D are clear agree with sign(R_on) = −sign(D). Because D > 0 everywhere, this only
   restates that R_on is mostly negative.
@@ -884,17 +885,26 @@ Convection off at 240 levels on 15 and 18 January uses seed 42, to pair with the
 40-level arms. The prediction for each test was committed before its run
 (`dev/agent/progress/CONVDAYS.md`).
 
-**Diagnosis swap: is the option-on remainder in the diagnosed cloud values?** (measured;
-reviewer's proposal, run first.)
+**Diagnosis swap: does the 40-level cloud diagnosis carry the option-on remainder?**
+(measured; reviewer's proposal, run first; corrected after a second review.)
 - *The run.* `run_grid.py --variant diag240` runs the option at 40 levels with the
-  per-column cloud diagnosis of the matching 240-level window: whether a column fires,
-  its m_b, CAPE and cloud depth. Cloud base (LCL) and top (LNB) are mapped to the nearest
-  40-level index by height.
+  per-column cloud diagnosis of the matching 240-level window: whether a column fires and
+  its m_b. CAPE and cloud depth are swapped too, but nothing downstream uses them. Cloud
+  base (LCL) and top (LNB) are mapped to the **nearest** 40-level index by height.
 - *What stays on 40 levels:* the profiles, layer masses, detrainment and placement.
-- *A limit of the mapping.* Where a cloud is shallower than a 40-level layer, its LNB is
-  moved one level above its LCL. That happened in 31% of firing column-events. So
-  quantisation remains, and the swap tests the diagnosed *values*, not their
-  representation.
+- *Two changes at once* (second review, reproduced: `review2/REVIEW.md`, 17 Jan 12 UTC).
+  The scheme puts the base at the first level above the LCL, and the top at the first
+  level above that with B ≤ 0 (`emanuel.py:885–907`). The LCL pressure is identical on
+  the two grids, because the parcel is level 0 at 0 m. So the nearest-level mapping
+  changed the rule as well as the values:
+  - it lowered 42.6% of cloud bases by one level, purely by rounding;
+  - it lowered 40.5% of tops by one level;
+  - only 7–11% of tops genuinely differ: two or more levels lower on 240 levels.
+
+  Where the mapped top fell at or below the base, it went one level above the base: 31%
+  of firing column-events. The first-phase observation above, "cloud base 4% to 10%
+  higher on the coarse grid", is the first-level-above rule on coarser layers, not a
+  different LCL.
 - *Pairing.* 17 and 19 January, seed 42, against the existing 240-level option-on runs.
   R_on − R_swap is paired within the 40-level pair, with a jackknife error.
 
@@ -907,29 +917,45 @@ reviewer's proposal, run first.)
 | 19 Jan | TACd | −0.53 ± 0.14 | +0.20 ± 0.14 | −0.73 ± 0.04 | +0.02 ± 0.17 | 1.03 ± 0.26 |
 | 19 Jan | TACn | −0.36 ± 0.04 | +0.02 ± 0.04 | −0.37 ± 0.02 | +0.02 ± 0.05 | 1.07 ± 0.15 |
 
-**Against the prediction.**
-- *Prediction:* R_swap within noise of R_off.
-  - Met at 17 January Mace Head and at both 19 January Tacolneston entries.
-  - Met at 19 January Mace Head too (1.8 SE). But that entry had no clear remainder to
-    remove, so it does not discriminate.
-  - Not met at 17 January Tacolneston.
-- *Refutation:* R_swap ≈ R_on at Mace Head on both days. Not met: 17 January moves by
-  −1.07 ± 0.02 points.
-- *Other layers.* In the same entries the swap also removes most of the option's
-  40–1,000 m deficit and its 1–5 km excess. At 17 January Mace Head the 1–5 km R falls
-  from +4.12% to +1.02% (`tables2_first4.md`).
+**What the swap shows** (measured; seed 42; two days, two sites, winter).
+- *Within noise of R_off:* the swap brought R there at three entries: 17 January Mace
+  Head, and 19 January Tacolneston by day and at night.
+- *About half-way:* at 17 January Tacolneston by day. Of the remainder, 0.54 ± 0.04 is
+  removed and −0.53 ± 0.06 is left.
+- *No effect at 19 January Mace Head* (−0.05 ± 0.09). The pre-registration expected
+  "about 0 rather than +0.70%" there, and the swap did nothing. That entry's R_on − R_off
+  is only 1.6 SE, a fair caveat, but in substance the prediction failed there.
+- *Not counted: 17 January Tacolneston at night.* The swap did nothing there either
+  (+0.08 ± 0.02). It is unresolved, because its R_on did not reproduce with seed 1042
+  (−0.07% ± 0.10%).
+- *Other layers.* Where it acted, the swap also removed most of the option's 40–1,000 m
+  deficit and its 1–5 km excess. At 17 January Mace Head the 1–5 km R falls from +4.12%
+  to +1.02% (`tables2_first4.md`).
+- *m_b amplitude is ruled out as the cause* (the second review's derivation, §b of
+  `review2/REVIEW.md`):
+  - m_b is 2.4–2.9% smaller on 240 levels;
+  - a linear response to that is at most 0.12% of the footprint, 3–10 times less than
+    the swap's 0.37–1.09%;
+  - the effect does not scale with the entry's m_b difference.
+- *Values against assignment rule.* So the 40-level cloud diagnosis **together with its
+  assignment to levels** carries most of the remainder at three entries and about half at
+  a fourth. Whether the 240-level *values* or the level-assignment *rule* is responsible
+  is what runs C and D decide (below). Until then the cause is not established.
 
-**So the diagnosed cloud values carry most of the option-on remainder in four of the
-five informative entries** (measured). That moves the attribution from argued to
-measured for those entries.
+CD_RESULTS
 
-The rest is not explained by the values: half of 17 January Tacolneston by day, and all
-of it at night. It is **argued** to come from representation on 40 levels (quantised
-LCL and LNB, index-linear detrainment). The 17 January night-time R_on is itself in
-doubt: seed 1042 gives −0.07% ± 0.10%.
-
-This was a test-only wrapper. A configuration option that diagnoses the cloud on a fixed
-reference grid would be a `src/` change (§5, option 4).
+**For a fix, two candidates** (argued). Either one changes the 240-level reference
+too, so both grids would be rerun with the option on, and the remainder re-measured.
+- *A reference-grid diagnosis:* diagnose the cloud on a fixed fine grid or ERA5's own
+  levels, and map base, top and detrainment onto the transport grid's cells.
+  - It needs a second regrid of four fields (t, q, p, height) per hour. The 240-level
+    window is 1.3 GB against 0.22 GB.
+  - The swap estimates only one design of this kind: a 240-level reference with
+    nearest-level assignment.
+- *Assigning base and top by interpolated height:* the LCL from p_lcl, the top from the
+  buoyancy crossing, each to the nearest host cell.
+  - It needs no second met read.
+  - It is untested. In the swap the whole cloud-base change was this assignment.
 
 **The non-convective day, 25 January** (measured; seed 2042; south-westerly flow; index
 0.0024 and 0.0018, ranked 29th of 29 at Mace Head).

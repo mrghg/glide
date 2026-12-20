@@ -143,10 +143,11 @@ in two test windows). Profiles, layer masses, detrainment and placement stay on 
   not the cause, and what is left is the representation on 40 levels: quantised LCL/LNB,
   index-linear detrainment). Between: the values carry part, stated as the fraction
   (R_on − R_swap)/(R_on − R_off) per receptor-time.
-- *Outcome* (measured; docs §7 addition). The share of R_on − R_off removed is 0.88 (17 MHD),
-  0.54 (17 TACd), −0.10 (17 TACn), 1.03 (19 TACd) and 1.07 (19 TACn); 19 MHD is
-  uninformative. The refutation criterion is not met. The diagnosed values carry most of
-  the remainder in 4 of 5 informative entries. The rest is argued to be representation.
+- *Outcome* (measured; corrected after review 2). R moved to within noise of R_off at
+  17 MHD, 19 TACd and 19 TACn, and about half-way at 17 TACd (0.54 ± 0.04). It did nothing
+  at 19 MHD, where the prediction failed in substance, or at 17 TACn, which is unresolved
+  because its R_on did not reproduce at seed 1042. The swap changed the assignment rule as
+  well as the values, so the cause is open until runs C and D (below).
 
 **Second phase, what ran and what did not** (holds `logs2/holds.log`, queues `logs2/driver*.sh`).
 Lock waits were 10–26 min per hold.
