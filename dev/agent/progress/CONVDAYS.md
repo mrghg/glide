@@ -161,3 +161,10 @@ Lock waits were 10–26 min per hold.
   `--threads 8 closure:240@jan29%3042 convfix:240@jan29%3042 noconv:240@jan15 noconv:240@jan18
   convfix:240@jan15%4042 closure:240@jan18%5042` (convection off at 40 levels exists for 15
   and 18 Jan at s42).
+
+**Third phase (from 04:41 UTC, 2 h 15 min, 75 GPU-min; queue `logs2/driver12.sh`).** Order
+as asked: item 4 (18 Jan production s5042, 40 then 240), convection off at 240 on 18 and 15
+Jan, 29 Jan at 240 (production, then option on), 15 Jan s4042 option on at 240. The
+40-level runs of 29 Jan and of the 15 Jan seed share item 4's 40-level hold at no extra
+hold cost. Expected to fit: about 68 of the 75 min, so the last two 240-level runs are
+likely left over.
