@@ -27,7 +27,13 @@ put the alternatives behind one option and measured them
   against `symmetric`), not the same order both ways. Left for the human: the
   test file is shared with A6 (PR #109), and changing what it compares changes
   its verdicts.
-- Whether `symmetric` becomes the v1 default is left open: see Status.
+- Do not make `symmetric` (or `turbulence_first`) the v1 default on this
+  evidence. Both have a defect found in this task: the advection leg after the
+  turbulence step can leave a node below the ground, where the gridder does not
+  count it (up to 4% of near-ground particles at the nodes for a resolved
+  $w = 0.03$ m s⁻¹ in a stable column; none under `advect_first`). It needs a
+  ground reflection after the last leg, and the real-meteorology comparison
+  repeated after that fix, before the choice can be made.
 
 **Rationale** (derivation in [physics.md §6](../../docs/physics.md), "The order of
 advection and turbulence"; numbers in the validation page).
@@ -43,8 +49,20 @@ advection and turbulence"; numbers in the validation page).
 - Neither one-sided order is more accurate than the other for a backward
   footprint; the reverse order fixes nothing on its own, it only mirrors the
   error.
+- Measured in the steady reciprocity cases (three seeds, 60 s; the validation
+  page): the same order both ways produces, paired against the true mirror,
+  +9.6% near and −2.9% far in the convective upper rows and −3.3% far in the
+  stable case, reversed in sign by the reverse order, halved at 30 s; the two
+  mirror pairs and `symmetric` against itself agree to 0.1%; the sums do not
+  move. The stable low-row far deficit (about −3%) remains in the mirror: it is
+  not the splitting.
+- Production's own error from the order, backward `advect_first` against
+  backward `symmetric` in the same column at 60 s: −1.0% (convective) and
+  −1.7% (stable) in the far columns over all rows, +4.5% and +7.8% in the
+  upper rows' near columns, 0.1–0.8% in the lowest three rows; half at 30 s.
 - `symmetric` costs one extra RK2 advection per step (two extra wind
-  evaluations).
+  evaluations): +1.7% per step on the CPU static path in the reciprocity
+  column (measured); not resolved on the GPU in runs that shared the device.
 
 **Rejected alternatives.**
 
@@ -57,6 +75,10 @@ advection and turbulence"; numbers in the validation page).
   It makes the test compare true mirrors, but leaves production's own first-order
   error untouched; the option covers both.
 
-**Status.** Proposed; option added, default `advect_first` unchanged. See the
-validation page for the measured size of the effect on the reciprocity cases
-and on real footprints, and the open questions.
+**Status.** Proposed; option added, default `advect_first` unchanged (CPU
+smoke golden bit-identical). Left for the human: (1) whether the reciprocity
+test compares the true mirror (backward `advect_first` against forward
+`turbulence_first`; recommended, it tests production's backward scheme) or
+`symmetric` against itself; (2) the ground reflection after the last leg for
+`turbulence_first` and `symmetric`; (3) after (2), whether `symmetric` is worth
+its cost for v1, from a repeated real-meteorology comparison.

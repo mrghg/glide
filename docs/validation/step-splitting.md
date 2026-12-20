@@ -67,13 +67,13 @@ $$
   orders where $h$ varies along the wind).
 - With $U(x, z, t)$ the same holds at leading order: RK2 handles the horizontal
   and time variation inside each leg; the splitting error is the vertical
-  increment of $U$ across the turbulence step, $\mp\tfrac12\Delta t\,\delta_z U$
+  increment of $U$ across the turbulence step, $\mp\tfrac12\Delta t\ \delta_z U$
   per step, whose sum is the wind difference between the current and the
   release height less the slow change of the profile along the path (argued;
   bounded by the shear across the heights visited).
 - Reciprocity test: forward `advect_first` errs by
-  $-\tfrac12\Delta t\,[U(z_R) - U(z_S)]$ in its own direction, so the two
-  directions differ by $\Delta t\,[U(z_S) - U(z_R)]$ (the review's number);
+  $-\tfrac12\Delta t\ [U(z_R) - U(z_S)]$ in its own direction, so the two
+  directions differ by $\Delta t\ [U(z_S) - U(z_R)]$ (the review's number);
   backward `advect_first` is the exact mirror of forward `turbulence_first`,
   and `symmetric` of `symmetric`.
 - Cost: `symmetric` takes two RK2 legs, four wind evaluations per step against
@@ -241,7 +241,60 @@ and −4.0, −0.7% at 30 s (measured; not resolved).
 
 ## 5. Real footprints
 
-RESULTS-REALMET
+January 2024 EUROPE ERA5 store (development data), the convergence study's
+real-meteorology runner (`scripts/validation/convergence/run_realmet.py`: 40
+levels, 32 sub-steps, 16 members of 20 000 particles each, seed 42, CUDA,
+eager), with `simulation.step_splitting` set; the members are paired across
+arrangements (same seeds, same batch layout). Cases: `jan17`, MHD 10 m and
+TAC 185 m released 13–14 UTC 17 January (day) and TAC 185 m 06–07 UTC (night);
+`jan25n`, MHD 10 m and TAC 185 m released 06–07 UTC 25 January (a stable night
+at TAC). 24 h back at 60 s; at 30 s 12 h back, compared with the 60 s runs over
+the ages below 12 h (per-age maps). Observables of the 0–40 m footprint per
+member, as the arrangement minus `advect_first`: the total, the first moment
+(mean distance from the receptor), the centroid (east, north), the share within
+100 km, and over the cells holding 90% of the mean `advect_first` footprint the
+rms relative change per cell, split into the members' noise (the paired SE per
+cell) and the remainder ("systematic"). Records:
+`outputs/agents/SPLITORDER/realmet/realmet_*.json`; maps
+`/scratch/u6za/chxmr.u6za/SPLITORDER/maps/`; tables `realmet/tables*.txt`.
+
+**Expected** (written before the runs): total |Δ| < 0.2% everywhere; MHD
+(released and counted near the ground) no shift; TAC 185 m `turbulence_first`
+100–350 m toward the receptor and `symmetric` half of it; first moment within
+0.1%, near/far split within 0.1 percentage point; systematic per-cell rms
+≲ 0.5%; at 30 s the differences halve. Counts against: a resolved (> 3 SE)
+change above 0.5% in the total or the first moment.
+
+**A defect of the option, found here (measured).** Under `turbulence_first`,
+and for the second half leg of `symmetric`, the advection comes after the
+turbulence step and its ground reflection, so the resolved vertical wind can
+leave a particle below the ground at the step's node, where the footprint
+gridder (layers $[0, 40)$ m, …) does not count it; the next turbulence step
+reflects it back. Under `advect_first` the reflection follows the advection and
+no node is below the ground. In the reciprocity column with a uniform $w$ added
+(`outputs/agents/SPLITORDER/diag/below_ground.py`, `.json`; 20 000 particles
+started in 0–40 m, 20 steps of 60 s), the share of particles below the ground
+at the nodes:
+
+| column | $w$ (m s⁻¹) | `advect_first` | `turbulence_first` | `symmetric` |
+| --- | --- | --- | --- | --- |
+| stable | +0.01 | 0 | 1.1% | 0.6% |
+| stable | +0.03 | 0 | 4.2% | 2.1% |
+| convective | +0.01 | 0 | 0.4% | 0.2% |
+| convective | +0.03 | 0 | 1.4% | 0.7% |
+| either | 0 or −0.03 | 0 | 0 | 0 |
+
+(Backward advection moves the particle by $-w\ \Delta t$, so $w > 0$ takes it
+down.) The reciprocity runs have $w = 0$ and are unaffected. The real-met
+differences below for `turbulence_first` and `symmetric` therefore mix the
+order's effect with this loss of near-ground particles where the resolved
+flow takes them down, in proportion (`symmetric` has half of it). Under the
+task's stop rule (the pre-stated real-met expectations had failed by then) the
+physics was not changed; the fix (reflect at the ground after the last leg, as
+the turbulence step does) is left for the human, and the real-met comparison
+should be repeated after it.
+
+RESULTS-REALMET-TABLES
 
 ## 6. Conclusions
 
