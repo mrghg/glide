@@ -942,7 +942,47 @@ Convection off at 240 levels on 15 and 18 January uses seed 42, to pair with the
   a fourth. Whether the 240-level *values* or the level-assignment *rule* is responsible
   is what runs C and D decide (below). Until then the cause is not established.
 
-CD_RESULTS
+**Runs C and D: values or assignment rule?** (measured; 17 January, seed 42, option on,
+40 levels, one hold 05:30–05:44 on 20 December; prediction committed before the run, b7b97be;
+identity of every wrapper mode tested in `tests/test_convdays_diagnosis_swap.py`.)
+- *C* (`--variant diag240rule`): the 240-level fires and m_b, with the scheme's own rule
+  for base and top. The base is the run's own LCL index; the top is the first 40-level at
+  or above the 240-level buoyancy crossing. Offline, the tops agree with the run's own in
+  90% of columns and are two or more levels lower in 7%.
+- *D* (`--variant diag240mb`): the run's own fires, base and top, with the 240-level m_b
+  (0.976 of the run's own, on average).
+
+| receptor | R_on | R_swap (nearest rule) | R_C (own rule) *(20 Dec)* | R_D (m_b only) *(20 Dec)* | share of the swap's change: C | D |
+|---|---|---|---|---|---|---|
+| MHD | −1.23 ± 0.07 | −0.16 ± 0.08 | −1.11 ± 0.07 | −1.13 ± 0.07 | 0.11 ± 0.01 | 0.10 ± 0.01 |
+| TACd | −0.92 ± 0.04 | −0.29 ± 0.06 | −0.77 ± 0.04 | −0.85 ± 0.04 | 0.23 ± 0.02 | 0.10 ± 0.02 |
+| TACn | −0.39 ± 0.11 | −0.47 ± 0.11 | −0.61 ± 0.10 | −0.43 ± 0.11 | (swap change only +0.08) | |
+
+(Paired differences, jackknife: R_C − R_on is +0.12 ± 0.01 at Mace Head and +0.14 ± 0.02 by
+day; R_C − R_swap is −0.95 ± 0.03 and −0.48 ± 0.04.)
+
+**Outcome.**
+- *Mace Head.* C is close to R_on: it moves 0.12 points of the swap's 1.07. So the
+  240-level values under the scheme's own rule remove about a tenth of the remainder. The
+  nearest-level assignment rule does the rest, about 89% of the swap's change.
+- *Tacolneston by day.* The values account for 23% and the rule for 77%.
+- *Mace Head, amplitude.* D moves Mace Head by +0.10 ± 0.01 points, within the predicted
+  0.15. The whole effect of the values at Mace Head is the 2.4% smaller m_b: C and D agree
+  there.
+- *Pre-stated criteria.* C is not within 2 paired SE of R_on, since the paired SE is only
+  0.01. It is far from R_swap, so the outcome is the "between" case, with the rule
+  dominant.
+- *Scope.* One day and one seed. 19 January was not rerun.
+- *What it means* (argued):
+  - On 17 January the option-on remainder is mostly a matter of assigning the cloud base
+    and top to 40-level host cells. The scheme takes the first level above; the remainder
+    falls when they go to the nearest cell by height.
+  - The LCL pressure is the same on both grids. So the swap's cloud base equals what the
+    cheap candidate below would give, which assigns the run's own LCL height to the
+    nearest cell.
+  - The swap therefore estimates that candidate's effect on 17 January better than a
+    reference-grid diagnosis's. This is argued, not tested: the top in the swap still came
+    from the 240-level crossing.
 
 **For a fix, two candidates** (argued). Either one changes the 240-level reference
 too, so both grids would be rerun with the option on, and the remainder re-measured.
@@ -955,7 +995,10 @@ too, so both grids would be rerun with the option on, and the remainder re-measu
 - *Assigning base and top by interpolated height:* the LCL from p_lcl, the top from the
   buoyancy crossing, each to the nearest host cell.
   - It needs no second met read.
-  - It is untested. In the swap the whole cloud-base change was this assignment.
+  - It is untested as such. In the swap the whole cloud-base change was this assignment,
+    and on 17 January run C puts about 90% (Mace Head) and 77% (Tacolneston by day) of
+    the swap's effect on the assignment rule. It is the cheaper and, on this evidence,
+    the more promising candidate.
 
 **The non-convective day, 25 January** (measured; seed 2042; south-westerly flow; index
 0.0024 and 0.0018, ranked 29th of 29 at Mace Head).

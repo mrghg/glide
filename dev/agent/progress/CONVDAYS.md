@@ -191,3 +191,9 @@ What each result would mean:
 - Between: shared, reported as a fraction.
 - D is expected near R_on: |R_D − R_on| < 0.15 points at Mace Head (from the reviewer's
   linear bound of 0.12%). A larger shift would mean amplitude matters non-linearly.
+- *C and D outcome* (measured; hold 05:30–05:44, 14.4 min). R_C: MHD −1.11, TACd −0.77, TACn
+  −0.61. R_D: −1.13, −0.85, −0.43. Share of the swap's change: C 0.11 ± 0.01 (MHD) and
+  0.23 ± 0.02 (TACd); D 0.10 and 0.10. So the nearest-level assignment rule carries about
+  90% (MHD) and 77% (TACd) of the swap's effect. The values carry the rest, at MHD entirely
+  through m_b amplitude (D ≈ C). D is within the predicted 0.15 at MHD. The C criteria give
+  "between", with the rule dominant. 17 Jan only.
