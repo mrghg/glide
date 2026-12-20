@@ -2028,9 +2028,10 @@ def cmd_convdays_tables(args) -> int:
     res["pooled"] = {}
     md.append("\n## Mean of R over entries, and the cross-case member correlation (seed 42)\n")
     md.append(
-        "| variant | n | mean R % | naive SE | member-jackknife SE | SD between entries / √n | r, different days | r, same day |"
+        "| variant | n | mean R % | naive SE | member-jackknife SE | SD between entries / √n "
+        "| r of R residuals, different days | same day | r of 40-level footprint, different days |"
     )
-    md.append("|---|---|---|---|---|---|---|---|")
+    md.append("|---|---|---|---|---|---|---|---|---|")
     for v in CONVDAYS_VARIANTS:
         ent = [
             (d, s_)

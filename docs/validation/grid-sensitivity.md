@@ -588,7 +588,106 @@ committed at 19:47 UTC, scan 19:49–19:54, first new-day run 20:17).
 | earlier | 17 Jan | 0.0129 | 0.0079 | northerly |
 | earlier | 19 Jan | 0.0092 | 0.0064 | southerly to westerly |
 
-CONVDAYS_RESULTS_PLACEHOLDER
+**What ran** (measured; holds in `logs/holds.log`, queue in `logs/driver*.sh`). The
+GPU lock was shared by four agents tonight, with waits of 15–25 minutes per hold.
+- 15 and 18 January: production and option on at 40 and 240 levels; convection off at
+  40 levels only.
+- 25 January: CONVDAYS_N_STATUS
+- 29 January: no runs.
+- 17 January: second seed (1042) at 40 levels, production and option on. Its release
+  streams, 1042 + i, do not overlap seed 42's.
+- 15 January: second seed at 40 levels, option on.
+- Not run: convection off at 240 levels on any new day, and any 240-level second seed.
+  So the convective share is known only for 17 and 19 January, and the second seed checks
+  footprint levels, not R.
+
+Two or three 40-level runs shared a hold, which cost little extra time: 824–830 s per run
+two at a time and 1,075–1,080 s three at a time, against 742–790 s alone. 240-level runs
+ran alone: 700–780 s, 28.8–29.4 GiB host memory.
+
+**R, 0–40 m footprint, 40 levels against 240, %** (measured; `tables.md`; bold where
+|R| > 3 SE; 17 and 19 January from tasks A5, A5A-GRID and CONVFIX):
+
+CONVDAYS_TABLE_R
+
+**The option's effect on R** (derived, jackknife over members): the shift R_on − R_prod,
+and |R_on| − |R_prod|, which is positive where the option makes the grid error larger
+in magnitude.
+
+CONVDAYS_TABLE_SHIFT
+
+**Distribution over the receptor-times and days** (seed 42). The entries are the unit
+here, so the spread between them is the uncertainty that matters. The member-jackknife
+error of a mean over entries (member k deleted in every entry at once) is also given.
+Task SECHECK found that members sharing a seed correlate across cases, which would make a
+plain pooled member error too small. In these records the correlation is small:
+- the member residuals of R correlate between days at r = −0.03 to +0.02, and within a
+  day at −0.05 to +0.09;
+- the 40-level footprints themselves correlate between days at r = 0.04 to 0.14;
+- so the jackknife and naive errors agree.
+
+That correlation is far below SECHECK's 0.3–0.6, which was measured on other
+observables; it was not checked further here.
+
+CONVDAYS_TABLE_DIST
+
+**Second seed** (measured, 40 levels, seed 1042 against 42, unpaired). The level of the
+0–40 m footprint differs by between +0.07% and +0.18%, against combined member errors of
+0.11–0.21% (largest z 1.6; 17 January, both variants, all three receptor-times). This is
+consistent with the member-based errors on that day. It is not a check of R's errors:
+no 240-level second seed ran. CONVDAYS_SEED15
+
+**Offline: does ventilation of the lowest 40 m predict the option-on remainder?**
+(`analysis.py ventilation`; prediction written before any new-day run.)
+- *The measure.* V is the fraction of the 0–40 m air that one backward event with the
+  option on lifts above 40 m. It is computed with the exact operator in the upwind sector
+  of each receptor-time, over the 24 h before release, using up to 40 columns per window,
+  the same columns on both grids.
+- *V is larger on 40 levels than on 240 in every one of the 18 entries:* by 0.7% to 5.0%
+  of V240, with D = V40 − V240 from +0.4 × 10⁻³ to +1.6 × 10⁻³ per event.
+- *Cloud diagnosis.* The coarse grid's cloud top is higher in every entry (median LNB 4%
+  to 41% higher), and its cloud base is 4% to 10% higher. Its sector-mean m_b is 1.8% to
+  5.9% larger.
+- *The sign test passes but says nothing:* CONVDAYS_SIGN of the entries where both R_on
+  and D are clear agree with sign(R_on) = −sign(D). Because D > 0 everywhere, this only
+  restates that R_on is mostly negative.
+- *The size test fails.* The Spearman correlation of R_on with −D/V240 is CONVDAYS_RHO,
+  against the ≥ 0.5 predicted, and its sign is the opposite of the mechanism's.
+- *The largest relative excess* (19 January, Mace Head, +4.8%) goes with the one clearly
+  positive R_on (+0.70%). The smallest (17 January, Mace Head, +0.7%, not distinct from 0)
+  goes with the most negative (−1.23%).
+
+**So this offline measure does not predict the remainder** (measured). The coarse grid
+diagnoses deeper clouds, with more flux, that ventilate the surface layer more per event,
+on every day. But how much more does not track the sign or size of the particle-run
+remainder. What decides the remainder is therefore not captured by one event's
+ventilation in the upwind sector. Candidates, all argued and none tested:
+- where the coarse grid's deeper clouds detrain (index-linear detrainment);
+- the return of lofted particles to the surface layer;
+- columns along the 48 h path outside the 24 h, 1,000 km sector.
+
+The attribution of the remainder to the cloud diagnosis on grid levels therefore stays
+**argued**. A particle run with the cloud diagnosed on a fixed grid (option 4 of §5)
+remains the direct test.
+
+**Conclusions over all cases** (the earlier two days included; seed 42; one month,
+winter, two sites):
+CONVDAYS_CONCLUSIONS
+
+**Against the expectations written beforehand.**
+CONVDAYS_EXPECT
+
+**What this does not cover.**
+- One month (January 2024), winter only.
+- Two sites (Mace Head 10 m, Tacolneston 185 m) and three receptor-times.
+- One release hour per receptor-time per day, and one seed per entry, except the
+  40-level second seeds.
+- No summer or deep convection. No elevated inlet other than Tacolneston's 185 m. No
+  other observable than the 0–40 m footprint (concentration rows are in `tables.md`).
+- The convective share is measured on two days only.
+- The days were chosen by a convective index in the upwind sector. The index did not
+  order the production errors: 19 January has a lower index than 17 or 15 January and the
+  largest error.
 
 ## Appendix: working details of task A5A-GRID
 
