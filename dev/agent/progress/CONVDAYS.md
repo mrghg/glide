@@ -197,3 +197,8 @@ What each result would mean:
   90% (MHD) and 77% (TACd) of the swap's effect. The values carry the rest, at MHD entirely
   through m_b amplitude (D ≈ C). D is within the predicted 0.15 at MHD. The C criteria give
   "between", with the rule dominant. 17 Jan only.
+- *Item 4 outcome* (measured; 18 Jan production, s5042 against s42). TACn −0.73 ± 0.12
+  against −0.52 ± 0.12 (1.2 combined SE): within 2 SE, so the expectation is met. The
+  inverse-variance mean is −0.63 ± 0.08: 7 SE below 0, or 3.7 SE with SECHECK's factor 2.
+  **Night-time sign change established** by the pre-stated criterion. Also MHD +1.50
+  against +1.48 (0.3 SE) and TACd +1.12 against +0.75 (1.9 SE).
