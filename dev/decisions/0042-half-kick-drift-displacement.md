@@ -32,26 +32,32 @@ model as an option and tested it
   stable release (measured). It is not a second-order scheme: the transient
   error falls by 2.3–3.6 per halving, not a clean 4.
 - On real meteorology (six stable nights, two weakly convective days) no
-  sub-step dependence is resolved between 8 and 64 sub-steps with the option
-  (pooled differences against 128 within 0.2% at every inlet and count), where
-  production at 32 is +1% to +2.7% at Tacolneston (measured). Differences of
-  about 0.15% or less between counts are not resolved when every case uses
-  one seed. The 64-sub-step runs sit about 0.1–0.15% low at Tacolneston 10 m
-  against both 32 and 128 in 9 of 9 cases (reviewer's finding, rechecked).
-  Task HKLOOSE (20 Dec 2026) traced this to the noise: at one seed and count
-  every case draws the same normals particle for particle, so the seed-42 cases
-  share one realisation per count. Member values correlate across nights at
-  0.45, and the option and production runs at 0.94. At independent seeds the
-  offset is absent. It is not a property of 64 sub-steps (measured; the
-  validation page, "The 64-sub-step offset").
+  pooled sub-step dependence is resolved between 8 and 64 sub-steps with the
+  option, where production at 32 is +1% to +2.7% at Tacolneston (measured).
+  The pooled point estimates against 128 are within 0.2% at every inlet and
+  count, but all cases share seed 42: with the joint jackknife over members the
+  95% intervals reach about +0.35–0.4% at the 185 m inlet (8 and 32 sub-steps;
+  measured, task HKLOOSE, 20 Dec 2026). The data do not show that fewer than
+  32 sub-steps suffice: single cases reach +0.96% ± 0.24% at 8 and +0.73% ±
+  0.27% at 16 (17 Jan, 185 m), and the coupled convective column +0.3% at 8
+  and +0.2% at 16 (0–40 m; measured). Resolving 0.2% would take about 5 cases
+  per count, each with its own seed and 128 run, or 10–18 if the 185 m
+  within-case SE is optimistic by 1.5–2: 1–2 GPU-hours or more (derived).
+  The 64-sub-step runs sit about 0.1–0.15% low at Tacolneston 10 m against
+  both 32 and 128 in 9 of 9 cases (reviewer's finding, rechecked). Task
+  HKLOOSE accounts for this by the noise: at one seed and count the cases
+  share much of the draw sequence particle for particle, so the seed-42 cases
+  share much of one realisation per count. Member values correlate across
+  nights at 0.45, and the option and production runs at 0.94. At independent
+  seeds the offset is not seen (−0.03% ± 0.035%), which excludes −0.15% but
+  not about −0.08% (measured; the validation page, "The 64-sub-step offset").
 - Its cost is not measurable (step phase −1.2% ± 1.9%, eager GPU; measured);
   the compiled path was not benchmarked. On 20 Dec 2026 (task HKLOOSE), a cold
-  `GLIDE_COMPILE=1` compile with the Isambard toolchain finished in about 16 min
-  with the option on and 17.5 min with it off (`compiles=2`, no graph break). The
-  interleaved timing did not fit in the hold. One unsynchronised run each gave
-  26.6 ms (half) and 28.0 ms (full) per compiled step, against 325 ms eager:
-  no sign of a cost, but not a measurement of one (measured; the validation
-  page).
+  `GLIDE_COMPILE=1` compile with the Isambard toolchain completed with the
+  option on and off alike, in about 16–17.5 min (one concurrent run each), with
+  `compiles=2` and no graph break or recompile (measured). The cost on the
+  compiled path is not measured: the interleaved timing did not fit in the hold
+  (the validation page).
 - Its gate values sit closer to their limits (near-surface within 0.013 of 1
   at 8–32 sub-steps; σ-floor exchange ratio 1.16 → 1.07 at 16), and the
   existing gates pass with it forced on at their own seeds (measured).
@@ -106,7 +112,9 @@ model as an option and tested it
   sound against seed-to-seed spread: the reviewer's 24 comparisons give
   $\chi^2$/dof 28.0/24. They are not sound for a pool over cases that share
   a seed. HKLOOSE reads this residual as the same shared realisation, at seed 42
-  and 32 sub-steps: z +2.2 once the correlation is allowed for.)
+  and 32 sub-steps: against 128, +0.18% ± 0.081%, z +2.2 with the joint
+  jackknife over members, as on SECHECK's page; against the line through 8 and
+  128, z +1.9.)
 - Found on the way, not caused by the option: the slow gate
   `test_backward_footprint_equals_forward_concentration[convective_above_h]`
   fails on `main` at its own seed (agreement 0.894 against 0.90). That is a

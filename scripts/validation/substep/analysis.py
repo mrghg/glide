@@ -1320,6 +1320,17 @@ def _member_offsets(f: dict, site: str, lo: int, mid: int, hi: int | None) -> np
     return y[mid] - y[hi] - w * (y[lo] - y[hi])
 
 
+def _joint_jackknife(w: np.ndarray, loos: list[np.ndarray]) -> float:
+    """SE of the inverse-variance pooled value (weights ``w`` fixed) by the joint jackknife over
+    the member index: delete member k from every case at once (SECHECK's estimator). It allows
+    for any correlation between cases that share the member index, as cases sharing a seed do;
+    ``loos[i][k]`` is case i's value without member k."""
+
+    pk = (np.asarray(w)[:, None] * np.array(loos)).sum(0) / np.sum(w)
+    m = pk.size
+    return float(math.sqrt((m - 1) / m * ((pk - pk.mean()) ** 2).sum()))
+
+
 def cmd_count_offset(argv: list[str]) -> int:
     """HKLOOSE: is one sub-step count offset from its neighbours, and is the offset a property
     of the count or of one seed's noise?
@@ -1332,8 +1343,10 @@ def cmd_count_offset(argv: list[str]) -> int:
     Then, per option and seed class (42 or other), the inverse-variance pooled δ, the signs and
     the naive z treating cases as independent; the member correlation of δ between cases run
     with the SAME seed and between cases with different seeds; and the pooled SE inflated by
-    that same-seed correlation (cases sharing a seed share every normal drawn, particle for
-    particle, so they are not independent). Last, the member correlation of the footprint
+    that same-seed correlation (cases sharing a seed share the normals drawn, particle for
+    particle, until a data-dependent draw, so they are not independent), and the joint
+    jackknife over the member index (the estimator to quote; the correlation model is 0–17%
+    smaller). Last, the member correlation of the footprint
     itself between cases sharing a seed: at the same count and at different counts."""
 
     import itertools
@@ -1361,16 +1374,19 @@ def cmd_count_offset(argv: list[str]) -> int:
             if s not in f[a.mid]:
                 cells.append("—")
                 continue
-            v, se = jackknife(_offset_fn(f, s, a.lo, a.mid, hi), f[a.mid][s].size)
+            fn, m = _offset_fn(f, s, a.lo, a.mid, hi), f[a.mid][s].size
+            v, se = jackknife(fn, m)
+            loo = np.array([fn(np.arange(m) != k) for k in range(m)])
             rows.append({"option": opt, "seed": seed, "case": tag, "site": s, "d": v, "se": se,
-                         "members": _member_offsets(f, s, a.lo, a.mid, hi)})  # fmt: skip
+                         "members": _member_offsets(f, s, a.lo, a.mid, hi), "loo": loo})  # fmt: skip
             cells.append(pct((v, se)))
         print(f"| {opt} | {seed} | {tag} | " + " | ".join(cells) + " |")
 
     print("\nPooled (inverse variance), per option, seed class and site:\n")
     print("| option | seeds | site | cases | δ < 0 | pooled δ, cases independent | z | "
-          "same-seed member r of δ | other-seed r | pooled SE with that r | z |")  # fmt: skip
-    print("|---|---|---|---|---|---|---|---|---|---|---|")
+          "same-seed member r of δ | other-seed r | pooled SE with that r | z | "
+          "joint-jackknife SE | z |")  # fmt: skip
+    print("|---|---|---|---|---|---|---|---|---|---|---|---|---|")
     summary = []
     for opt in ("full", "half"):
         for cls in ("42", "other"):
@@ -1394,17 +1410,18 @@ def cmd_count_offset(argv: list[str]) -> int:
                     c = 1.0 if i == j else (rho if sel[i]["seed"] == sel[j]["seed"] else 0.0)
                     var += w[i] * w[j] * c * sd[i] * sd[j]
                 se1 = math.sqrt(var) / w.sum()
+                sejj = _joint_jackknife(w, [r["loo"] for r in sel])
                 neg = int((e < 0).sum())
                 summary.append({"option": opt, "seeds": cls, "site": s, "cases": len(sel),
                                 "negative": neg, "pooled": pooled, "se_indep": se0,
                                 "r_same_seed": rho if same else None,
                                 "r_other_seed": float(np.mean(other)) if other else None,
-                                "se_corr": se1})  # fmt: skip
+                                "se_corr": se1, "se_jj": sejj})  # fmt: skip
                 rs = f"{rho:+.2f} ({len(same)})" if same else "—"
                 ro = f"{np.mean(other):+.2f} ({len(other)})" if other else "—"
                 print(f"| {opt} | {cls} | {s} | {len(sel)} | {neg} | {pct((pooled, se0))} | "
                       f"{pooled / se0:+.1f} | {rs} | {ro} | {100 * se1:.3f}% | "
-                      f"{pooled / se1:+.1f} |")  # fmt: skip
+                      f"{pooled / se1:+.1f} | {100 * sejj:.3f}% | {pooled / sejj:+.1f} |")  # fmt: skip
 
     print("\nMember correlation of the footprint between cases run with the same seed "
           "(mean over case pairs and counts):\n")  # fmt: skip
@@ -1455,25 +1472,29 @@ def cmd_count_offset(argv: list[str]) -> int:
         if opt == "full" or len(cases) < 3 or len(counts) < 3:
             continue  # production has a real first-order trend: use δ above
         print(f"\nShared offset of each count, option {opt}, seed {seed}, {len(cases)} cases: "
-              "pooled y(n) = ln F(n) − mean over the counts; SE with the same-seed correlation; "
-              "z in brackets\n")  # fmt: skip
-        print("| site | " + " | ".join(str(n) for n in counts) + " | χ² of z (dof) |")
+              "pooled y(n) = ln F(n) − mean over the counts; SE with the same-seed correlation "
+              "(joint jackknife in brackets); z on the joint jackknife. Σz² is not χ² on "
+              "(counts − 1) dof: each z carries its own SE, which already includes the "
+              "constraint, so with no offset E[Σz²] = counts per site (equal SEs: "
+              "χ²(counts − 1) · counts/(counts − 1))\n")  # fmt: skip
+        print("| site | " + " | ".join(str(n) for n in counts) + " | Σz² (E with no offset) |")
         print("|---|" + "---|" * (len(counts) + 1))
         for s in _SITES:
             if not all(s in f[counts[0]] for f in cases):
                 continue
             cells, zs = [], []
             for n in counts:
-                vals, ses, mem = [], [], []
+                vals, ses, mem, loos = [], [], [], []
                 for f in cases:
                     m = f[n][s].size
-                    v, se = jackknife(
-                        lambda sel, f=f, n=n, s=s, counts=counts: (
-                            math.log(f[n][s][sel].mean())
-                            - np.mean([math.log(f[k][s][sel].mean()) for k in counts])
-                        ),
-                        m,
-                    )
+
+                    def fn(sel, f=f, n=n, s=s, counts=counts):
+                        return math.log(f[n][s][sel].mean()) - np.mean(
+                            [math.log(f[k][s][sel].mean()) for k in counts]
+                        )
+
+                    v, se = jackknife(fn, m)
+                    loos.append(np.array([fn(np.arange(m) != k) for k in range(m)]))
                     vals.append(v)
                     ses.append(se)
                     mem.append(np.log(f[n][s]) - np.mean([np.log(f[k][s]) for k in counts], 0))
@@ -1485,12 +1506,14 @@ def cmd_count_offset(argv: list[str]) -> int:
                 cov = rho * np.outer(w * sd, w * sd)
                 np.fill_diagonal(cov, (w * sd) ** 2)
                 se1 = math.sqrt(cov.sum()) / w.sum()
-                zs.append(pooled / se1)
-                cells.append(f"{100 * pooled:+.2f}% ± {100 * se1:.2f}% ({pooled / se1:+.1f})")
+                sejj = _joint_jackknife(w, loos)
+                zs.append(pooled / sejj)
+                cells.append(f"{100 * pooled:+.2f}% ± {100 * se1:.2f}% ({100 * sejj:.2f}%) "
+                             f"({pooled / sejj:+.1f})")  # fmt: skip
             chi2 = float((np.array(zs) ** 2).sum())
-            print(f"| {s} | " + " | ".join(cells) + f" | {chi2:.1f} ({len(zs) - 1}) |")
+            print(f"| {s} | " + " | ".join(cells) + f" | {chi2:.1f} ({len(zs)}) |")
     if a.json:
-        a.json.write_text(json.dumps({"rows": [{k: v for k, v in r.items() if k != "members"}
+        a.json.write_text(json.dumps({"rows": [{k: v for k, v in r.items() if k not in ("members", "loo")}
                                                for r in rows], "summary": summary}, indent=1))  # fmt: skip
     return 0
 

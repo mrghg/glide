@@ -13,22 +13,22 @@
 
 ## Summary of findings (details and tables: docs/validation/substep-error.md, "The 64-sub-step offset")
 
-- **A: the offset is not real as a count effect.** At one seed and count, every case draws the
-  same turbulence normals particle for particle (one batch, the default generators seeded by
-  `release.seed`, a fixed draw order). Member footprints therefore correlate across nights at
-  0.45 at the same count, against 0.13 at different counts, and production against the option
-  at 0.94 (measured, records). The seed-42 cases are about 2.2 independent ones, not 8. With
-  that allowed for, the TAC 10 m offset at 64 is −0.14% ± 0.054% (z −2.5). That is the largest
-  of 15 per-count shared offsets at seed 42 (χ² 17.4 on 12 dof). At five other seeds the
-  offset pools to −0.03% ± 0.035%, which refutes a persistent −0.15% at 3.4 SE (measured, A1).
-  SECHECK's production seeds on 29 Jan show no offset either.
-- HALFKICK's "185 m residual" at 32 is the same thing (seed 42 and 32, z +2.2 corrected).
-- Code: the count enters only as a loop trip count and the sub-step length (H2–H5 refuted).
-  The CPU closed column shows nothing at 64 or at 48–96.
-- For choosing a count: single-seed comparisons pooled over cases are unresolved below about
-  0.15%. HALFKICK's pooled SEs grow by about 1.9. Use distinct seeds per case.
+- **A: the offset is best read as one seed-42 realisation, not a count effect.** At one seed and
+  count, cases share much of the draw sequence particle for particle (one batch, generators
+  seeded by `release.seed`, a fixed order until a data-dependent convective draw). Member
+  footprints correlate across nights at 0.45 at the same count and production against the option
+  at 0.94 (measured). The seed-42 cases are about 2.2 independent ones (1.9–3.4). With the joint
+  jackknife the TAC 10 m δ at 64 is −0.14% ± 0.061% (z −2.2), unremarkable among 15 shared
+  offsets (Σz² 14.2, expected 15). Five other seeds pool to −0.03% ± 0.035%: excludes −0.15%, not
+  about −0.08%; seed 42 against them is 1.8–1.9σ. SECHECK's production seeds (29 Jan): +0.11% ±
+  0.05%, inconclusive by the pre-stated rule. Code: H2–H6 refuted. Cross-over (A2) not run.
+- Pooled seed-42 means show no count from 8 to 64 resolved from 128 with the option; that does
+  not show fewer than 32 sub-steps suffice (single cases and the convective column at 8–16).
+- **B:** both options compile cold without graph break (about 16–17.5 min); cost not measured.
 
 ## A. Pre-stated hypotheses and tests (written 20:54 UTC, before any new run)
+(Committed 21:01:11 in 64aea42: after hold A1 started its runs at 20:55:36, before any result at
+21:06. Text below unchanged since.)
 
 Established from the records before this was written (see the docs page): with the option on,
 seed 42, TAC 10 m, the 64-run sits below the mean of the 32 and 128 runs in 8 of 8 cases; seed
@@ -99,27 +99,37 @@ A2 dropped at 23:42 UTC, not run: the lock had not come back since 21:12, and th
 advised closing A (SECHECK reached the same reading independently) and giving the hold to B.
 
 ## B
-Hold B1 (00:19:20–00:37:45 UTC): a cold `GLIDE_COMPILE=1` compile, full and half at once, on
-the 2-h copy of the benchmark, with the gpu_env.sh toolchain and the caches on scratch. It
-finished in about 16 min (half) and 17.5 min (full); `compiles=2`, no graph break. It spent about
-15 min in Python-side tracing before inductor wrote anything. One unsynchronised run each gave
-26.6 / 28.0 ms per compiled step (half / full), against 325 ms eager. That is indicative only; it
-is NOT the requested interleaved measurement, which did not fit in the hold. Against the
-pre-statement: no graph break and no extra compile with the option; the cost is not measured.
-A warm-cache hold B2 was queued at 00:38 and stopped by me at 00:46 without having got the lock
-(the report deadline).
+Hold B1 (00:19:20–00:37:45 UTC): a cold `GLIDE_COMPILE=1` compile, full and half at once, 2-h
+benchmark copy, gpu_env.sh toolchain, caches on scratch. Both completed (about 16–17.5 min, one
+concurrent run each), `compiles=2`, no graph break; about 15 min of Python-side tracing before
+inductor wrote anything. Against the pre-statement: no graph break or extra compile with the
+option; the cost is not measured (the step-time windows ran under different CPU load). A warm
+hold B2 was queued at 00:38 and stopped by me at 00:46 without the lock.
 
 ## GPU time
 Hold A1 20:55:36–21:11:52 UTC (16.3 min: eight eager real-meteorology runs, option on, four at
 once; `outputs/agents/HKLOOSE/a1/gpu_holds.log`). Hold B1 00:19:20–00:37:45 (18.4 min). Total 34.7 min of 120.
 
 ## Not done
-- A2 (new seeds crossed over between nights): dropped, see above.
-- GPU neighbour counts 48–96 on real meteorology: dropped before running (no power at one seed).
-- The CPU column with each count's own noise is coarse (SE about 0.002); the coupled HALFKICK
-  columns carry the 0.001-level statement.
+- A2 (cross-over between nights) and GPU neighbour counts 48–96: dropped, see above.
 - SECHECK's production arms for 4, 17 and 19 Jan were not yet recorded; only 29 Jan is used.
-- A5A-SUB's pooled order interval was not recomputed with the same-seed correlation.
+
+## Review of PR #112 (applied 01:03–01:15 UTC 20 Dec; `outputs/agents/HKLOOSE/review/REVIEW.md`)
+Each finding checked against the code and rerun records (`outputs/agents/HKLOOSE/fix/`, from
+`count-offset`, which now gives the joint jackknife). I agree with all nine and the minor items:
+1. Scope: agreed; the 17 Jan entries reproduce (+0.96% ± 0.24% at 8, ln). The cost of resolving
+   0.2% (derived) is 1–2 GPU-hours for 5 cases; 10–18 cases would be about 4–7 h serial.
+2. 0.13: agreed; my release-draw attribution was argued and SECHECK measured r ≈ 0.
+3. Draw list: agreed; `rand_like` at hanna.py 2498 and the conditional `rand` at emanuel.py 1880.
+4. χ²: agreed. With joint-jackknife z, Σz² = 14.2 against E = 15 (chance about 0.5).
+5. Joint jackknife adopted on the page and in 0042; z −2.2 (δ), −1.8 (64 vs 128), +2.2 (185 m,
+   32 vs 128) now match SECHECK. n_eff 1.9–3.4 is the review's bootstrap, not rerun.
+6. Production new seeds: agreed, now "inconclusive by the pre-stated rule".
+7. Agreed. 3.4 SE (mine) against SECHECK's 3.6: the rounded −0.15% against seed 42's −0.153%.
+8. Agreed; the eager comparison is removed, not reworded into a speed-up.
+9. Agreed; SECHECK's p = 1.16 ± 0.18 cited.
+No disagreement on substance. Production's different-count r (+0.39 at TAC 10 m) is
+shown but not explained: I have no tested explanation.
 
 ## Incidents
 - The GPU lock is on NFS (/home is nfs4). My hold B1 waited from 21:12 and lost every race
@@ -130,15 +140,12 @@ once; `outputs/agents/HKLOOSE/a1/gpu_holds.log`). Hold B1 00:19:20–00:37:45 (1
 - I overwrote `hold_b1.sh` while a bash process was still executing it (bash reads scripts
   incrementally); that process then exited without logging. No GPU work was affected.
 - Progress-file times: I first wrote 21:20 and 22:27 for things done at 20:54 and 22:25;
-  corrected.
+  corrected. The 20:54 cannot be checked from git; the commit time (21:01) can.
 
 ## Regenerate
-- Offset tables: `PYTHONPATH=src python scripts/validation/substep/analysis.py count-offset
-  $M/HALFKICK/item4 $M/A5A-SUB/item4 $M/SECHECK/records [--hi 0]` and with `$M/HKLOOSE/a1
-  --hi 0` (M = outputs/agents of the main checkout); `--lo 128 --mid n --hi 0` gives the
-  corrected pooled e(n).
-- New-seed runs: `runner.py gpu-runs $M/HKLOOSE/a1 2024-01-19:6:32:100042 ... --slots 4
+- Tables: `analysis.py count-offset` over `M/HALFKICK/item4 M/A5A-SUB/item4 M/SECHECK/records`;
+  `M/HALFKICK/item4 M/HKLOOSE/a1 --hi 0`; `M/HALFKICK/item4 --lo 128 --mid n --hi 0`
+  (M = outputs/agents of the main checkout; outputs in `M/HKLOOSE/fix/`).
+- New-seed runs: `runner.py gpu-runs M/HKLOOSE/a1 2024-01-19:6:32:100042 ... --slots 4
   --drift-displacement half --met-cache /scratch/u6za/chxmr.u6za/HKLOOSE/met`.
-- Column: `runner.py specs wm_counts`, `launch` (3 jobs), `analysis.py wm ... wmn_stable_on`;
-  coupled: `analysis.py wm $M/HALFKICK/wm /scratch/u6za/chxmr.u6za/HALFKICK/particles/wm
-  wm_<regime>_on`.
+- Column: `runner.py specs wm_counts`, `launch` (3 jobs), `analysis.py wm ... wmn_stable_on`.
