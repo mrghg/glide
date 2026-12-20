@@ -116,24 +116,18 @@ yet a predictor.
 X2; 29 Jan: Mace Head between X1 and X2 (R_prod +0.2% to +1.5%, Δ_on −2% to −4%),
 Tacolneston as X2.
 
-## GPU plan as launched (20:03 UTC; `logs/driver.sh`)
+## Run plan as launched, and its revisions (queues in `logs/driver*.sh`, holds in `logs/holds.log`)
 
-A first hold of two 40-level runs side by side (17 Jan, seed 1042) took 824 and 830 s
-against 742–790 s alone (CONVFIX): two runs per hold nearly double the throughput, so
-40-level runs share holds (two or three), 240-level runs run alone. The queue follows the
-order above; the convection-off runs of 25 and 29 Jan are last and are the first dropped.
+- 20:03: two 40-level runs per hold took 824–830 s against 742–790 s alone, so 40-level
+  runs share holds (two or three). 240-level runs (29 GiB) run alone.
+- 21:10: 240-level prefetches (13–14 min, up to 33 GB) may not overlap a 240-level run.
+  Dropped convection off on 25 and 29 Jan, and the 240-level second seed on 15 Jan.
+- 22:50: 25 Jan moved ahead of the 240-level second seed.
+- 00:35: lock waits reached 35 min per hold, leaving two or three holds. Single,
+  self-contained holds go first: the 240-level second seed on 17 Jan, then the 15 Jan
+  40-level second seed (needed for two seeded cases), then convection off at 240 levels
+  on 18 and 15 Jan. 25 Jan goes last.
+- Every revision changed the order or dropped runs because of time and memory. None
+  chose a day by its footprints.
 
-**Revised at 21:10 UTC (before any 240-level run of a new day).** Lock waits and the
-240-level prefetches (13–14 min each, which may not overlap a 240-level run within 30 GB)
-leave about 200 GPU-minutes. Kept, in order: 15 and 18 Jan (all three variants), the second
-seed at 240 levels on 17 Jan, 25 and 29 Jan production and option on, convection off at
-240 levels on 15 and 18 Jan, then 29 Jan's 240-level pair. Dropped: convection off on
-25 and 29 Jan, and the second seed at 240 levels on 15 Jan (15 Jan keeps a 40-level
-second seed: unpaired level and paired option-vs-production checks). Queue
-`logs/driver4.sh`.
-
-**Revised at 22:50 UTC** (lock waits of 15–25 min per hold). Before any 240-level run of
-25 January, its pair moves ahead of the 240-level second seed. The second seed on two
-cases is kept at 40 levels: 17 January (done) and 15 January (option on, in the 25 January
-40-level hold). It is an unpaired check of each run's level against the member SEs. The
-240-level seed check on 17 January follows if the lock allows. Queue `logs/driver5.sh`.
+RESULTS_PLACEHOLDER
