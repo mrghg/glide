@@ -91,7 +91,11 @@ advection and turbulence"; numbers in the validation page).
   pre-stated expectations failed and survive the fix: a shift of the MHD
   footprint on the 25 January night (+1.6 km under `turbulence_first`; +2.4 km
   before the fix, a third of which was defect 1), and totals up to 1.0%.
-  MECHANISM_DECISION_PLACEHOLDER
+  The shift remains with the resolved $w$ set to zero (+3.8 km) and at a second
+  seed (+1.5 ± 0.5 km). With $w = 0$ the total changes can come only from the
+  turbulence column being read one advection step apart (argued). Whether the
+  shift within each age band comes from the column read or from the
+  non-telescoping advection-height term is not identified.
 - `symmetric` costs one extra RK2 advection per step (two extra wind
   evaluations): +1.7% per step on the CPU static path in the reciprocity
   column (measured); not resolved on the GPU in runs that shared the device.

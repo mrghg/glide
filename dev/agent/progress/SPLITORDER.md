@@ -132,3 +132,13 @@ Expectations for hold B (written 04:08, before it ran): jan25n, fixed code, w = 
 the MHD shift, it falls below +0.5 km; I expect it NOT to (argued: per-age-band shifts
 grow with age, as from a small change in the particles' mean height and so mean wind,
 which the column read can make without w); counts against: < +0.8 km.
+Checks at the fixed code (98d8c79): CPU smoke golden PASS bit-identical
+(`golden/smoke_cpu_3.out`); seeded digests equal to main e14c6f2 (`digests/`); full CPU
+suite 1173 passed, 32 skipped, 1 failed (test_convmem_scripts micro memory measurement
+under node load; passes 2/2 alone on the branch, 1/1 on main), preflight deselected.
+Hold B requested 04:07:26, started 04:36:05 (lock held by others until then).
+Hold B 04:36:05–04:45:08 (9.0 GPU-min; phase 2 total 20.6, all phases 54.2). MHD jan25n
+TF−AV: seed 2042 +1.49 ± 0.49 km (expectation (a) met); w = 0 (seed 1042) +3.79 ± 0.18 km,
+0–3 h total −1.71% (expectation (b) met: not the resolved w). With w = 0 total changes can
+only come from the column read position (argued). Per-band shift mechanism (column read
+via heights vs non-telescoping height term) NOT identified: needs a variant, not done.

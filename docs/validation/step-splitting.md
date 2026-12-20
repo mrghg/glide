@@ -54,7 +54,11 @@ under "Reproducing". The expectations were committed before any run
   under `turbulence_first` (+2.4 km before the fix; a third of that was the
   defect) and +0.7 km under `symmetric`. Totals change by up to +1.0% under
   `turbulence_first` and +0.5% under `symmetric` (predicted under 0.2%).
-  MECHANISM_SUMMARY_PLACEHOLDER
+  With $w$ set to zero the MHD shift remains, so it is not the resolved $w$.
+  The total changes then come from where the turbulence column is read, one
+  advection step apart in the two orders (argued). What drives the shift within
+  each age band (the column read through the particles' heights, or the
+  non-telescoping advection-height term) is not identified.
 - **Production's splitting error at 60 s in real footprints** (post-fix runs
   only; argued from measured differences): at most about 0.5% in a 0–40 m total
   (TAC at night), 0.15% in a first moment and 0.9% in the systematic per-cell
@@ -456,11 +460,12 @@ arrangement, paired member by member):
   +1.62 ± 0.14 km under `turbulence_first` (12 SE; +2.44 before) and
   +0.69 ± 0.15 km under `symmetric` (+1.07). About a third of the old shift was
   defect 1, through the near-receptor mass it lost. The rest is present in every
-  age band and grows with age. MHD_W0_PLACEHOLDER
+  age band and grows with age. It does not need the resolved $w$ (below, "The MHD
+  night shift").
 - *The TAC night total change on 17 January survives and grows* (measured):
   +0.98 ± 0.10% under `turbulence_first` (+0.78 before) and +0.53 ± 0.10% under
   `symmetric` (+0.41). Defect 1 had lowered it. It is concentrated at young
-  ages: +3.8 ± 0.3% at 0–3 h, +1.0–1.2% at 3–12 h. It is not the ground.
+  ages: +3.8 ± 0.3% at 0–3 h, +0.9–1.2% at 3–12 h. It is not the ground.
 
 ### Before the fix (affected by defect 1)
 
@@ -549,7 +554,55 @@ post-fix runs, with the pre-fix value where it differs):
 
 ### The MHD night shift
 
-MECHANISM_PLACEHOLDER
+Two runs after the fix tested it (expectations committed first, a3642d0):
+the 25 January case again with a second seed (2042, 16 members), and with the
+resolved $w$ set to zero in every met window (seed 1042;
+`runner.py realmet --zero-w`). Each pair is `turbulence_first` − `advect_first`
+at 60 s over all ages, measured. Records `realmet_fix1/tables_maps_s*.txt` and
+`bands_maps_s*.txt`.
+
+| MHD 10 m, 25 January | 0–40 m total | first moment | 0–3 h total | first moment by age band, 0–3 / 3–6 / 6–12 / 12–18 / 18–24 h |
+| --- | --- | --- | --- | --- |
+| seed 42 | +0.27 ± 0.03% | +1.62 ± 0.14 km | −0.31 ± 0.05% | +0.70 / +0.37 / +0.44 / +1.02 / +1.12 km |
+| seed 2042 | +0.18 ± 0.09% | +1.49 ± 0.49 km | −0.34 ± 0.04% | +0.73 / +0.45 / +0.62 / +1.29 / +1.03 km |
+| seed 1042, $w = 0$ | −0.35 ± 0.03% | +3.79 ± 0.18 km | −1.71 ± 0.06% | +0.83 / +0.46 / +0.97 / +1.09 / +1.58 km |
+
+- *The replicate agrees* (measured): +1.49 ± 0.49 km against +1.62 ± 0.14 km.
+  Its member SE is three times larger at the same number of members, a reminder
+  that one seed's member SE is itself uncertain (as SECHECK found). The two
+  seeds are not pooled.
+- *The resolved $w$ is not the mechanism* (measured): with $w = 0$ the shift is
+  still there in every age band, at about the same size or larger, and the
+  all-ages shift is larger (+3.8 km), because the 0–3 h total falls by 1.7%.
+  This counts against the expectation's alternative (a fall below +0.8 km);
+  the expectation that the shift does not need $w$ is met. Apart from the
+  ground loss already fixed, the resolved $w$ reduces the effect rather than
+  causing it.
+- *With $w = 0$ the total changes can come only from where the columns are
+  read* (argued from the code). Without $w$ an advection leg does not move the
+  height. The heights at the nodes then depend on the order only through the
+  horizontal positions at which the turbulence column ($h$, $u_\ast$, σ,
+  stability, wind axes) and the convection column are read, and the 0–40 m total
+  summed over the grid depends only on those heights (and on staying inside the
+  output grid and on the dry-air
+  density, which changes by much less than 1% over a kilometre). The members are
+  paired with the same random numbers. The two orders read the column one
+  advection step apart, $U\Delta t \approx$ 0.5–1 km at MHD that night
+  (`advect_first` at the advected position, `turbulence_first` before the leg).
+  So the −1.7% at 0–3 h with $w = 0$ is the column read, near a coast where
+  ERA5's surface fields change over a few grid cells.
+- *The first-moment shift within each age band is not identified* (stated
+  plainly). It grows with age, from about 0.7 km at 0–3 h to 1.0–1.6 km at
+  18–24 h, with or without $w$. Two candidates remain, and neither run separates
+  them. (a) The column read changes the particles' heights slightly (shown for
+  the totals above), and so the mean wind they are carried in, which adds up
+  with travel time; 1 km in 24 h is a mean speed difference of 0.012 m s⁻¹.
+  (b) The part of the advection-height term that does not telescope, bounded
+  by $\Delta t$ times the variation of the wind along the path at the particle's
+  height. That is up to about 1 km for 10–20 m s⁻¹ of variation over a day.
+  Separating them needs a variant that reads the column at the other order's
+  position while keeping the advection height, or the reverse. It was not done
+  in the time.
 
 ## 6. Conclusions
 
