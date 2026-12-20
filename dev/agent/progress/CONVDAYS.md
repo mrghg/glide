@@ -157,3 +157,18 @@ What each result would mean:
   19 Jan MHD, 0.51 against 0.46. |R_on| > |R_prod| in 8 of 18. Tables in `tables3.md`.
 - *Third phase GPU:* 8 holds, 105.8 min. The logs2 total is 163.1 of 172. Host peak 30.3
   GiB. Every queued command ran.
+
+**C and D on 19 Jan, prediction before running** (07:26 UTC; seed 42, option on, 40 levels,
+against the existing 19 Jan 240-level option-on run). The informative entries are TACd
+(R_on −0.53, R_swap +0.20) and TACn (R_on −0.36, R_swap +0.02); MHD was uninformative
+(the swap moved it −0.05 ± 0.09). Let s_C = (R_on − R_C)/(R_on − R_swap), C's share of the
+swap's change.
+- *C ≈ R_on* (within 2 paired SE; s_C near 0): the assignment rule carries the swap's effect
+  on 19 Jan too, as on 17 Jan (s_C 0.11 and 0.23).
+- *C ≈ R_swap* (s_C near 1): on 19 Jan the 240-level values carry it, and the 17 Jan
+  attribution does not generalise. The rule's share would then differ by day.
+- *Split* (neither): both carry a part, reported as s_C with its jackknife SE. With 17 Jan,
+  the two-day statement gives the rule's share as 1 − s_C per entry, with the range between
+  days.
+- *Expected, from 17 Jan:* s_C 0.1–0.3 at TACd and TACn. D (240-level m_b only): |R_D − R_on|
+  < 0.15 points.
