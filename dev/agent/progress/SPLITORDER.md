@@ -72,21 +72,29 @@ stable night; 16 members paired; arrangement minus today).
 - So: immaterial against the 1% tolerance on the ~25 km output grid. Counts against: a
   resolved (> 3 s.e.) change > 0.5% in the 0–40 m total or first moment.
 
-## Status (00:20 UTC)
+## Status (02:35 UTC)
 
 - [x] option on every path, 28 tests (`tests/test_step_splitting.py`), draft PR #114 (23:37)
 - [x] CPU smoke golden at the default: bit-identical at 058c95f (`golden/smoke_cpu_1.out`)
-- [~] reciprocity: seeds 1, 4, 7 at 60 s, surface cases (records `recip/`); 30 s to follow
-- [~] real met: three GPU holds queued (`realmet/gpu_queue.sh`, `realmet/gpu_holds.log`)
-- [~] docs page, decision 0044 (draft), physics.md §3/§6 entry
-- [ ] full CPU suite at the final head
+- [x] reciprocity: seeds 1, 4, 7 at 60 s, seeds 1, 4 at 30 s (`recip/`, `recip/tables.txt`)
+- [~] real met: jan25n 60 s and jan17 30 s done; jan17 60 s hold waiting for the lock
+- [x] docs page, decision 0044 (proposed), physics.md §3/§6 entry, decisions README row
+- [x] full CPU suite at 111766c: 1 failed (`test_scheme_kwargs_forwards_meander_only_for_
+  hanna`: it lists every forwarded keyword; my option added one; fixed in beb9b09 as
+  HALFKICK did); 1163 passed, 32 skipped, 16 deselected (preflight). Rerun at beb9b09 going.
+- [ ] CPU golden again at the final head
 
 ## Results against the expectations (filled as they come)
 
 - fwd TF equals the review's `cf_VA`: bit for bit at seed 1 (4 threads); at seeds 4 and 7
   (run with 2 threads) equal to 1e-11 relative, not bitwise (thread count, argued).
-- TF/TF pattern reversed as predicted. Its agreement is NOT ≈ AV/AV's (expectation wrong):
-  seed 1 convective 0.930 against AV/AV 0.832 and the mirror 0.895.
+- Mirrors and SYM/SYM flat against each other (≤ 0.1% paired), AV/AV the review's pattern,
+  TF/TF reversed at the same size, the sums unchanged, the stable low-row far deficit
+  left in the mirror (−3.2 ± 1.5%), the AV/AV pattern halved at 30 s: all as expected.
+- TF/TF agreement is NOT ≈ AV/AV's (expectation wrong): 0.926 ± 0.012 against 0.872 ±
+  0.025 (convective), 0.916 against 0.898 (stable).
+- Real met jan17 at 30 s (12 h): all changes small; TAC night total +0.42 ± 0.11% (TF),
+  +0.18 ± 0.08% (SYM); first moments within 0.11 km.
 
 - Real met jan25n (night, 60 s, 16 members, 24 h; measured 01:45): MHD 10 m TF−AV first
   moment +2.44 ± 0.15 km (+0.35%), share < 100 km −1.33 ± 0.04% rel, total −0.07 ± 0.03%;
@@ -108,7 +116,10 @@ stable night; 16 members paired; arrangement minus today).
   the real-met TF and SYM differences mix the order's effect with this loss. STOP RULE (my
   pre-stated real-met expectations failed): physics not changed; the fix (reflect at the
   ground after the last leg, as the turbulence step does) is left for the human.
-  Hold 4 cancelled before it ran.
+  Hold 4 cancelled before it ran, so its expectation was not tested.
+- My mistake: before the first commit I ran only tests/test_reciprocity.py and
+  tests/test_hanna.py, not tests/test_main_config.py, so the forwarding test failure was
+  found only by the full suite.
 
 ## Incidents
 
