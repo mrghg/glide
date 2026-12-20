@@ -54,7 +54,7 @@
 - Grid with all on (40 vs 240): as conv alone (17 Jan −1.2, −0.9, −0.4%;
   19 Jan +0.7, −0.5, −0.4%); an interaction is a difference > 3 SE.
 
-## Status (02:35 UTC, final)
+## Status (02:32 UTC, final)
 
 - CPU suite all on: 30 fail / 1106 pass / 32 skip; all classified, none a model fault.
 - Slow tier all on: 16 pass, 1 fail ([straddling_stencil], no power, known). Steady and
