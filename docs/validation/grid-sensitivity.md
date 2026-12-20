@@ -595,12 +595,12 @@ GPU lock was shared by four agents tonight, with waits of 15–25 minutes per ho
 - 25 January: no particle run. The lock did not come free in time; its offline
   ventilation is measured.
 - 29 January: no runs.
-- 17 January: second seed (1042) at 40 levels, production and option on. Its release
-  streams, 1042 + i, do not overlap seed 42's.
-- 15 January: second seed at 40 levels, option on.
-- Not run: convection off at 240 levels on any new day, and any 240-level second seed.
-  So the convective share is known only for 17 and 19 January, and the second seed checks
-  footprint levels, not R.
+- 17 January: second seed (1042) at 40 levels for production and option on, and at
+  240 levels for option on, so R with the option on has a second seed. Release streams
+  1042 + i do not overlap seed 42's.
+- Not run: convection off at 240 levels on any new day, and a second seed on a second
+  case (the 15 January hold did not get the lock in time). So the convective share is
+  known only for 17 and 19 January.
 
 Two or three 40-level runs shared a hold, which cost little extra time: 824–830 s per run
 two at a time and 1,075–1,080 s three at a time, against 742–790 s alone. 240-level runs
@@ -668,11 +668,21 @@ observables; it was not checked further here.
 | option on | 12 | -0.41 | 0.03 | 0.03 | 0.14 | +0.02 | -0.05 | +0.11 |
 | convection off | 6 | +0.16 | 0.04 | 0.05 | 0.06 | -0.01 | +0.02 | +0.04 |
 
-**Second seed** (measured, 40 levels, seed 1042 against 42, unpaired). The level of the
-0–40 m footprint differs by between +0.07% and +0.18%, against combined member errors of
-0.11–0.21% (largest z 1.6; 17 January, both variants, all three receptor-times). This is
-consistent with the member-based errors on that day. It is not a check of R's errors:
-no 240-level second seed ran. The 15 January second seed did not run.
+**Second seed, 17 January** (measured; seed 1042 against 42).
+- *40-level footprint levels* (unpaired, both variants, three receptor-times): they
+  differ by +0.07% to +0.18%, against combined member errors of 0.11–0.21%. The largest
+  difference is 1.6 SE. This is consistent with the member errors.
+- *R with the option on*, s42 against s1042:
+  - Mace Head −1.23% ± 0.07% against −1.10% ± 0.05% (difference 1.5 combined SE);
+  - Tacolneston by day −0.92% ± 0.04% against −0.86% ± 0.06% (0.7 SE);
+  - Tacolneston at night −0.39% ± 0.11% against −0.07% ± 0.10% (2.2 SE).
+- The night-time entry is the kind SECHECK warned about. Seed 42 gives 3.5 SE; seed
+  1042 gives a value not distinct from 0. So 17 January's night-time option-on R is a
+  best estimate, not an established negative.
+- One difference above 2 SE in three is what independent errors give about one time in
+  seven. It does not show that the member errors are too small, but it does not support
+  them either.
+- No second case has a second seed.
 
 **Offline: does ventilation of the lowest 40 m predict the option-on remainder?**
 (`analysis.py ventilation`; prediction written before any new-day run.)
@@ -772,8 +782,9 @@ winter, two sites):
 - X4 (night smaller than by day): production met on both new days. With the option on
   it failed on 15 January (−0.26% against −0.07%), and on 18 January the two are about
   equal (−0.70% against −0.78%).
-- X5 (second seed within 2 SE in at least 5 of 6 entries): met at 40 levels (6 of 6) on
-  17 January. Not tested on R.
+- X5 (second seed within 2 SE in at least 5 of 6 entries): footprint levels at 40
+  levels 6 of 6; R with the option on 2 of 3 (the night-time entry at 2.2 SE). Only
+  one case has a second seed, so X5 is only partly tested.
 - Against the current reading:
   - (a), whether convection carries most of the error: not testable on the new days
     (no 240-level convection-off run);

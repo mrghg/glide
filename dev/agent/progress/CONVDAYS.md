@@ -112,7 +112,7 @@ revisions were for time and memory, none chosen from footprints.
 ## Results (measured unless labelled; detail and tables in docs/validation/grid-sensitivity.md §7)
 
 - Runs: 15 and 18 Jan, production and option on, 40 and 240 levels; convection off at
-  40 levels only. Second seed at 40 levels on 17 Jan (both variants). 25 and 29 Jan have
+  40 levels only. Second seed on 17 Jan: 40 levels for both variants, 240 levels with the option on. 25 and 29 Jan have
   no runs: the GPU lock waits were 15–45 min per hold.
 - R, 0–40 m, 40 vs 240, 12 receptor-times on 4 days (17, 19, 15, 18 Jan), seed 42:
   - production −0.52% to +4.39%, median +0.59%, mean +0.86% ± 0.35% (entries as the unit);
@@ -132,13 +132,13 @@ revisions were for time and memory, none chosen from footprints.
   and 0.04–0.14 (levels); the member-jackknife error of the mean equals the naive one.
   The distribution is nevertheless quoted with entries as the unit.
 - Expectations: X1 met on 18 Jan and partly missed on 15 Jan (Δ_on −1.96%, outside the −3%
-  to −7% expected; |R_on| = |R_prod| at Mace Head). X4 met for production. X5 met at
-  40 levels. X2, (a) and (c) not testable. (b) not met.
+  to −7% expected; |R_on| = |R_prod| at Mace Head). X4 met for production. X5: 40-level
+  levels 6 of 6; R_on 2 of 3 (TACn −0.39 ± 0.11 against −0.07 ± 0.10, 2.2 SE, so a best estimate). X2, (a) and (c) not testable. (b) not met.
 
 ## Not done
 
-- 25 and 29 Jan particle runs; convection off at 240 levels on the new days; a 240-level
-  second seed; the 15 Jan 40-level second seed (all queued in `logs/driver7.sh`; the lock
+- 25 and 29 Jan particle runs; convection off at 240 levels on the new days; any second
+  seed on a second case (15 Jan) (all queued in `logs/driver7.sh`; the lock
   did not come free in time).
 
 ## Incidents
