@@ -168,3 +168,25 @@ Jan, 29 Jan at 240 (production, then option on), 15 Jan s4042 option on at 240. 
 40-level runs of 29 Jan and of the 15 Jan seed share item 4's 40-level hold at no extra
 hold cost. Expected to fit: about 68 of the 75 min, so the last two 240-level runs are
 likely left over.
+
+**Review 2 (`review2/REVIEW.md`), checked.** The scheme takes the first level above the LCL
+and the first level above that with B ≤ 0 (`emanuel.py:885–907`). The LCL pressure is the
+same on both grids. My nearest-level mapping lowered 42.6% of bases and 40.5% of tops by
+one level (17 Jan 12 UTC, reproduced offline). So the swap changed the rule as well as the
+values. Accepted.
+
+**Runs C and D, prediction before running** (17 Jan, seed 42, option on, 40 levels;
+`run_grid.py --variant diag240rule` / `diag240mb`; identity tested in
+`tests/test_convdays_diagnosis_swap.py`).
+- C: 240-level fires and m_b, with the scheme's own rule. Base = the run's own LCL index; top
+  = the first 40-level at or above the 240-level buoyancy crossing. Offline: tops are the
+  same in 90%, two or more levels lower in 7%.
+- D: the run's own fires, LCL and LNB, with the 240-level m_b (ratio 0.976).
+
+What each result would mean:
+- If R_C is within 2 SE (paired, against R_swap) of R_swap at Mace Head (−0.16%), the
+  240-level values carry the remainder.
+- If R_C is within 2 SE of R_on (−1.23%), the nearest-level rule carries it.
+- Between: shared, reported as a fraction.
+- D is expected near R_on: |R_D − R_on| < 0.15 points at Mace Head (from the reviewer's
+  linear bound of 0.12%). A larger shift would mean amplitude matters non-linearly.

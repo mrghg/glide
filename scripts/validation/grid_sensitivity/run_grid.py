@@ -19,8 +19,10 @@ Variants:
 - ``convfix``: production with ``convection.emanuel.mass_consistent_layers: true``
   (task CONVFIX);
 - ``diag240``: ``convfix`` with the per-column cloud diagnosis (fires, m_b, cloud base and
-  top) taken from the matching 240-level window (task CONVDAYS's diagnosis swap,
-  ``reference_diagnosis_column_state``; test-only wrapper, no configuration key);
+  top) taken from the matching 240-level window, base and top at the nearest level
+  (task CONVDAYS's diagnosis swap, ``reference_diagnosis_column_state``; test-only
+  wrapper, no configuration key); ``diag240rule``: the same values with the scheme's own
+  first-level-above rule; ``diag240mb``: the run's own diagnosis with the 240-level m_b;
 - ``cellconv``: placement only (task A5A-GRID's private switch, removed by task
   CONVFIX; its records stay, and the run needs main at 0d98143).
 
@@ -136,52 +138,97 @@ def constant_override(k_m2_s: float = 0.1, t_l_s: float = 100.0):
     return override
 
 
-def reference_diagnosis_column_state(cache_dirs: list[Path], levels: int, stats: dict):
-    """A wrapper of ``EmanuelReducedConvection.column_state`` (task CONVDAYS, variant
-    ``diag240``): the run's own diagnosis, with the per-column cloud diagnosis replaced
-    by the one on the matching ``levels``-level cached window (the same scheme
-    configuration, the same ``t_alpha``). ``fires``, ``m_b``, ``cape``, the buoyancy
-    excess and the cloud depth are taken as they are; the cloud-base (LCL) and
-    neutral-buoyancy (LNB) levels are mapped to the run's nearest level by height in
-    each column. Where the mapping puts the LNB at or below the LCL, the LNB is moved
-    one level above it (counted in ``stats``). The run's own profiles, layer pressures,
-    detrainment and placement are unchanged, so this separates the diagnosed values
-    from their representation on the run's levels. Test-only: no configuration key."""
+def reference_diagnosis_column_state(
+    cache_dirs: list[Path], levels: int, stats: dict, mode: str = "nearest", load=None
+):
+    """A wrapper of ``EmanuelReducedConvection.column_state`` (task CONVDAYS): the run's
+    own diagnosis with parts of the per-column cloud diagnosis taken from the matching
+    ``levels``-level cached window (the same scheme configuration and ``t_alpha``).
+
+    ``mode``:
+    - ``"nearest"`` (variant ``diag240``): ``fires`` and ``m_b`` from the reference; its
+      cloud base (LCL) and top (LNB) mapped to the run's *nearest* level by height. Where
+      that puts the LNB at or below the LCL, the LNB goes one level above it. Note: this
+      changes the level-assignment rule too (the scheme takes the first level above the
+      LCL, and the first level above it with B <= 0; task CONVDAYS review 2).
+    - ``"rule"`` (variant ``diag240rule``): ``fires`` and ``m_b`` from the reference, the
+      scheme's own rule for base and top: the run's own LCL index (the LCL pressure is the
+      same on both grids, the parcel being level 0 at 0 m) and, for the top, the first
+      run level at or above the reference's buoyancy crossing (midpoint of its last
+      buoyant level and its LNB; at least one level above the LCL).
+    - ``"mb"`` (variant ``diag240mb``): the run's own ``fires``, LCL and LNB, with the
+      reference m_b where both grids fire (the run's own m_b where only the run fires).
+
+    CAPE, the buoyancy excess and the cloud depth are taken from the reference in the first
+    two modes but nothing downstream uses them. The run's profiles, layer pressures,
+    detrainment and placement are unchanged. ``load(time_start)`` returns the reference
+    window (default: the cached window of ``levels`` levels). Test-only: no
+    configuration key."""
 
     from lpdm.convection.emanuel import EmanuelReducedConvection
 
+    if mode not in ("nearest", "rule", "mb"):
+        raise ValueError(f"unknown mode {mode}")
     original = EmanuelReducedConvection.column_state
     held: dict = {}  # the last reference window by start time
+
+    def default_load(t0):
+        path = find_window(cache_dirs, levels, t0)
+        stats["windows"].append(path.name)
+        return torch.load(path, weights_only=False)
+
+    loader = load or default_load
 
     def column_state(self, met_window, *, t_alpha, device, dtype):
         own = original(self, met_window, t_alpha=t_alpha, device=device, dtype=dtype)
         t0 = met_window.metadata.time_start
         if t0 not in held:
-            path = find_window(cache_dirs, levels, t0)
-            ref_window = torch.load(path, weights_only=False)
-            if (not np.allclose(ref_window.metadata.lon, met_window.metadata.lon)
-                    or not np.allclose(ref_window.metadata.lat, met_window.metadata.lat)
+            ref_window = loader(t0)
+            lon_r, lon_m = np.asarray(ref_window.metadata.lon), np.asarray(met_window.metadata.lon)
+            lat_r, lat_m = np.asarray(ref_window.metadata.lat), np.asarray(met_window.metadata.lat)
+            if (lon_r.shape != lon_m.shape or lat_r.shape != lat_m.shape
+                    or not np.allclose(lon_r, lon_m) or not np.allclose(lat_r, lat_m)
                     or ref_window.metadata.time_end != met_window.metadata.time_end):  # fmt: skip
-                raise RuntimeError(f"reference window {path} does not match the run's window")
+                raise RuntimeError("reference window does not match the run's window")
             held.clear()
             held[t0] = ref_window
-            stats["windows"].append(path.name)
         ref = original(self, held[t0], t_alpha=t_alpha, device=device, dtype=dtype)
-        h_ref = ref.height_m.to(own.height_m.dtype)
-        n_ref, n_own = h_ref.shape[1], own.height_m.shape[1]
-
-        def to_own(i_ref: torch.Tensor) -> torch.Tensor:
-            h = h_ref.gather(1, i_ref.clamp(0, n_ref - 1).unsqueeze(1))  # [C, 1]
-            i = (own.height_m - h).abs().argmin(dim=1)
-            return torch.where(i_ref >= 0, i, i_ref)
-
-        i_lcl, i_lnb = to_own(ref.i_lcl), to_own(ref.i_lnb)
-        bump = ref.fires & (i_lnb <= i_lcl)
-        i_lnb = torch.where(bump, (i_lcl + 1).clamp(max=n_own - 1), i_lnb)
-        fires = ref.fires & (i_lnb > i_lcl)
         stats["calls"] += 1
         stats["fires_ref"] += int(ref.fires.sum())
         stats["fires_own"] += int(own.fires.sum())
+        if mode == "mb":
+            both = own.fires & ref.fires
+            m_b = torch.where(both, ref.m_b.to(own.m_b.dtype), own.m_b)
+            stats["mb_ratio_sum"] = stats.get("mb_ratio_sum", 0.0) + float(
+                ref.m_b[both].sum() / own.m_b[both].sum().clamp(min=1e-30)
+            )
+            return own._replace(m_b=m_b)
+        h_ref = ref.height_m.to(own.height_m.dtype)
+        n_ref, n_own = h_ref.shape[1], own.height_m.shape[1]
+
+        def ref_height(i_ref: torch.Tensor) -> torch.Tensor:
+            return h_ref.gather(1, i_ref.clamp(0, n_ref - 1).unsqueeze(1))  # [C, 1]
+
+        if mode == "nearest":
+
+            def to_own(i_ref: torch.Tensor) -> torch.Tensor:
+                i = (own.height_m - ref_height(i_ref)).abs().argmin(dim=1)
+                return torch.where(i_ref >= 0, i, i_ref)
+
+            i_lcl, i_lnb = to_own(ref.i_lcl), to_own(ref.i_lnb)
+        else:  # "rule": the scheme's own first-level-above assignment
+            i_lcl = own.i_lcl
+            # The reference's B <= 0 crossing lies between its last buoyant level and its
+            # LNB: take the midpoint, and the first run level at or above it.
+            z_top = 0.5 * (ref_height(ref.i_lnb - 1) + ref_height(ref.i_lnb))
+            above = own.height_m >= z_top - 1e-3  # [C, Z_own]
+            first = torch.where(above.any(dim=1), above.float().argmax(dim=1),
+                                torch.full_like(i_lcl, n_own - 1))  # fmt: skip
+            i_lnb = torch.where(ref.i_lnb >= 0, first, ref.i_lnb)
+        valid = i_lcl >= 0
+        bump = ref.fires & valid & (i_lnb <= i_lcl)
+        i_lnb = torch.where(bump, (i_lcl + 1).clamp(max=n_own - 1), i_lnb)
+        fires = ref.fires & valid & (i_lnb > i_lcl)
         stats["lnb_bumped"] += int(bump.sum())
         stats["dropped"] += int((ref.fires & ~fires).sum())
         return own._replace(
@@ -242,7 +289,8 @@ CASES = {
     for d in range(3, 32)
 }  # fmt: skip
 TAGS = {"closure": "", "ref40": "ftref40", "const": "ftconst", "noconv": "noconv",
-        "cellconv": "cellconv", "convfix": "convfix", "diag240": "convfix_diag240"}  # fmt: skip
+        "cellconv": "cellconv", "convfix": "convfix", "diag240": "convfix_diag240",
+        "diag240rule": "convfix_diag240rule", "diag240mb": "convfix_diag240mb"}  # fmt: skip
 
 
 LOCK = "/home/u6za/chxmr.u6za/code/glide/outputs/agents/gpu.lock"
@@ -383,15 +431,25 @@ def main(argv: list[str] | None = None) -> int:
             "main at 0d98143"
         )
     diag: dict = {}
-    if args.variant == "diag240":  # task CONVDAYS: the option on, the 240-level cloud diagnosis
+    if args.variant.startswith(
+        "diag240"
+    ):  # task CONVDAYS: the option on, the 240-level cloud diagnosis
         from lpdm.convection.emanuel import EmanuelReducedConvection
 
         diag = {"windows": [], "calls": 0, "fires_ref": 0, "fires_own": 0, "lnb_bumped": 0,
                 "dropped": 0}  # fmt: skip
         EmanuelReducedConvection.column_state = reference_diagnosis_column_state(
-            [A5_CACHE, args.own_cache, *CONVFIX_CACHES], 240, diag
+            [A5_CACHE, args.own_cache, *CONVFIX_CACHES],
+            240,
+            diag,
+            mode={"diag240": "nearest", "diag240rule": "rule", "diag240mb": "mb"}[args.variant],
         )
-    if args.variant in ("convfix", "diag240"):  # convection.emanuel.mass_consistent_layers on
+    if args.variant in (
+        "convfix",
+        "diag240",
+        "diag240rule",
+        "diag240mb",
+    ):  # convection.emanuel.mass_consistent_layers on
         prev_fix = run_realmet.build_config
 
         def build_config_convfix(a, out):
