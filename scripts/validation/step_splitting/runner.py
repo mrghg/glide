@@ -11,7 +11,7 @@ come from ``analysis.py`` beside it.
         [run_realmet options: --dt, --hours, --members, --n-particles, --device ...] \
         [--maps DIR] [--own-cache DIR]
     PYTHONPATH=src python scripts/validation/step_splitting/runner.py gpu OUT LOG \
-        case:split:dt:hours [case:split:dt:hours ...]
+        case:split:dt:hours[:seed[:w0]] [...]
 
 ``recip``: the steady reciprocity cases of ``tests/test_reciprocity.py`` through the
 test's own procedure (``tr.reciprocity``: selection runs, bootstrap, verdict), with the
@@ -217,6 +217,9 @@ def realmet(argv: list[str]) -> int:
     ap.add_argument("--case", choices=["jan17", "jan25n"], default="jan17")
     ap.add_argument("--maps", type=Path, default=Path("/scratch/u6za/chxmr.u6za/SPLITORDER/maps"))
     ap.add_argument("--own-cache", type=Path, default=OWN_CACHE)
+    ap.add_argument("--zero-w", action="store_true",
+                    help="set the resolved vertical wind to zero in every met window "
+                    "read (after the cache, which keeps the true windows)")  # fmt: skip
     a, rest = ap.parse_known_args(argv)
 
     lpdm_path = _assert_worktree_lpdm()
@@ -239,7 +242,28 @@ def realmet(argv: list[str]) -> int:
         return cfg
 
     rm.build_config = build_config
-    rm.install_met_cache = lambda _dir: install_layered_cache(READ_CACHES, a.own_cache)
+
+    def install_met_cache(_dir):
+        stats = install_layered_cache(READ_CACHES, a.own_cache)
+        if a.zero_w:
+            from dataclasses import replace
+
+            from lpdm.met_reader import ArcoEra5ZarrReader
+
+            layered = ArcoEra5ZarrReader.fetch_hourly_window
+
+            def zero_w(self, request):
+                window = layered(self, request)
+                i = window.channel_names.index("w")
+                start, end = window.hour_start.clone(), window.hour_end.clone()
+                start[i] = 0.0
+                end[i] = 0.0
+                return replace(window, hour_start=start, hour_end=end)
+
+            ArcoEra5ZarrReader.fetch_hourly_window = zero_w
+        return stats
+
+    rm.install_met_cache = install_met_cache
     orig_observables = rm.observables
     a.maps.mkdir(parents=True, exist_ok=True)
 
@@ -255,6 +279,7 @@ def realmet(argv: list[str]) -> int:
         out = orig_observables(store)
         out["lpdm"] = lpdm_path
         out["step_splitting"] = split
+        out["zero_w"] = bool(a.zero_w)
         stem = store.parent.name.removeprefix("run_")
         np.savez_compressed(
             a.maps / f"{stem}.npz", sfc=sfc.astype(np.float32), sfc_bins=bins,
@@ -302,10 +327,19 @@ def hold_inner(argv: list[str]) -> int:
     env = dict(os.environ, OMP_NUM_THREADS="1")
     procs = []
     for spec in specs:
-        case, split, dt, hours = spec.split(":")
+        # case:split:dt:hours[:seed[:w0]]; a seed or the w0 variant gets its own maps
+        case, split, dt, hours, *more = spec.split(":")
+        maps = "maps" + "".join(f"_s{m}" if k == 0 else f"_{m}" for k, m in enumerate(more))
         cmd = [sys.executable, __file__, "realmet", str(out), "--case", case, "--split", split,
                "--dt", dt, "--hours", hours, "--device", "cuda",
-               "--maps", str(out / "maps")]  # fmt: skip
+               "--maps", str(out / maps)]  # fmt: skip
+        if more:
+            cmd += ["--seed", more[0]]
+        if more[1:] == ["w0"]:
+            # the run name does not carry the variant: give w0 runs a seed of their own
+            cmd += ["--zero-w"]
+        elif more[1:]:
+            raise SystemExit(f"unknown variant in {spec!r}")
         procs.append((spec, time.time(), subprocess.Popen(cmd, env=env)))
     rc_all = 0
     for spec, t0, proc in procs:

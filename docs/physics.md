@@ -1223,11 +1223,14 @@ reciprocity harness. The reciprocity test's forward run used the same order as
 the backward run, so the two differed by $\Delta t\ [U(z_S) - U(z_R)]$, which
 produced most of its along-wind pattern (A6TABLE review; measured again in
 task SPLITORDER: the true mirror removes it, and `symmetric` against itself
-agrees with the mirror). A known gap of the two non-default arrangements: the
-advection leg after the turbulence step is not followed by the ground
-reflection, so the resolved $w$ can leave a node below the ground, where the
-gridder does not count it (measured; a reflection after the last leg is the
-proposed fix). Measured effects, on the reciprocity cases and on real
+agrees with the mirror). The ground: an advection leg moves the height by the
+resolved $w$ with no clamp. Under `advect_first` the turbulence step that follows
+reflects any particle the leg took below the ground, with the smooth-wall map
+$(z, w') \to (-z, -w')$ at the end of its first sub-step. A leg that ends the
+step (`turbulence_first`, the second half leg of `symmetric`) gets the same joint
+map right after it (`TurbulenceScheme.ground_after_advection`), so no node is
+below the ground in any arrangement (before this, found in task SPLITORDER, such
+particles were left below the ground at the node and not counted). Measured effects, on the reciprocity cases and on real
 footprints, are in [validation/step-splitting.md](validation/step-splitting.md).
 
 ---
