@@ -40,7 +40,7 @@ every table are under "Reproducing" at the end.
   see "The 64-sub-step offset", which accounts for that offset as one
   realisation of seed 42's noise, shared by every case run with that seed, and
   not seen at independent seeds); its cost is not
-  measurable. The
+  resolved, eager (−1.2% ± 1.9%) or compiled (−0.7% ± 1.3%, warm cache). The
   pre-stated interface test failed in 2 of 24 entries; the reviewer's analysis
   attributes the change beside $h$ to the bulk correction, not to the
   interface. The correction is not the right one where the sub-step approaches
@@ -373,7 +373,9 @@ option-off runs' endpoints are identical; the option-on endpoints differ from
 them. The compiled path (`GLIDE_COMPILE=1`) was not benchmarked: its cold
 compile had not finished after 13 minutes and was stopped. The option adds one
 multiply-subtract per particle and sub-step inside the compiled body (argued:
-negligible there too).
+negligible there too). Task HKLOOSE has since benchmarked the compiled path:
+−0.7% ± 1.3% with a warm cache ("The option's cost on the compiled CUDA path"
+below).
 
 **Real meteorology** (A5's real-met harness: Tacolneston 185 m and 10 m, Mace
 Head 10 m; one-hour release, 12 h back, 16 members × 20,000, seed 42, the
@@ -815,49 +817,56 @@ where marked):
   coupling.
 
 **The option's cost on the compiled CUDA path** (task HKLOOSE, 20 Dec 2026;
-measured): **the cold compile now completes with the option off and on alike,
-without a graph break, but the cost is not measured: the interleaved timing was
-not run.** The hold came at
-00:19 UTC, after the shared lock had been taken since 21:12. No time was left
-before this report for a second hold.
+measured): **no cost is resolved. With a warm cache, the step phase with the
+option differs from the step phase without it by −0.7% ± 1.3% (three interleaved
+runs per arm); a cost above about 2% is excluded at roughly 2 SE, or above about
+3% with a t interval on three runs.** Both options compile without a graph break
+or recompile. Two holds were used. Hold B1 (HKLOOSE) did the cold compile. Hold B2
+(05:03:23–05:10:43 UTC), which did the timed runs, was run by the coordinating
+session with the script HKLOOSE left, unchanged.
 
-- *The hold.* 00:19:20–00:37:45 UTC (`outputs/agents/HKLOOSE/gpu_holds.log`,
-  `bench/b1_monitor.log`, `bench/b1_cold_{full,half}.md`). Two processes ran at
-  once, `GLIDE_COMPILE=1`, on HALFKICK's benchmark cut to 2 h, with the same
-  releases and particle buffer (240,000 particles): `full`, the code path of
-  `main` with the option off, and `half`. The toolchain came from
-  `scripts/gpu_env.sh`: GCC 14, cudatoolkit 12.6. The inductor and triton caches
-  were under `/scratch/u6za/chxmr.u6za/HKLOOSE/`, with
-  `TORCH_LOGS=graph_breaks,recompiles`.
-- *Compile.* Both reached `torch.compile ... enabled for the whole per-step core`
-  at 00:20:03. For about 15 min after that the cache did not grow. Each main thread
-  ran at 94–98% of one core in pure Python frames (an `eu-stack` sample), the GPU
-  was at 0%, and RSS grew slowly from 5.7 to 6.2 GB. Inductor and triton output
-  came at 00:35–00:37 (113 files, 54 MB; 961 triton files).
-- *Finish.* `half` finished its 360 steps at 00:36:20 (process wall 1020 s) and
-  `full` at 00:37:42 (1104 s). Both report `compiles=2`, and no graph break or
-  recompile was logged. The cold compile took about 16–17.5 min for both (one
-  concurrent run each, so the two times do not show a difference between the
-  options), most of it before inductor writes anything. The 19 Dec attempt
-  stopped at 13 min, before that point.
-- *Indicative step time, not the requested measurement.* From the log
-  timestamps, steps 100 to 300 took 5.32 s with `half` (26.6 ms per step) and
-  5.60 s with `full` (28.0 ms per step). The two windows ran under different CPU
-  load: during `half`'s, `full` was in its inductor and triton burst; during
-  `full`'s, `half` had finished. This is one run each, the window includes
-  hourly meteorology and convection work, and the 5% difference is of the size
-  unmatched conditions can produce. HALFKICK's eager figure, about 325 ms, is a
-  different measure (the `step` phase timer of a 12-h eager benchmark) from a
-  different run, so the two do not give a like-for-like speed-up. None of this
-  measures the option's cost: there is no scatter, and the brief asked for three
-  or more interleaved runs.
-- *Not done.* The timed runs. The hold was set to start them only if one would
-  end within 23 min of its start, and the cold compile used 18.5 min. Because the
-  warm inductor cache is kept, a next hold can run the interleaved timing
-  soon: `bash outputs/agents/HKLOOSE/bench/hold_b1_block.sh b2`. Its first phase,
-  the 2-h runs, then measures the warm start (dynamo still traces). After that
-  come the interleaved 12-h timed runs while the hold has time. How long a warm
-  start takes was not measured.
+- *Timed runs (hold B2; measured).* Configurations `bench/bench_full.yaml` and
+  `bench/bench_half.yaml`: HALFKICK's benchmark, 12 h (960 steps), 12 releases ×
+  20,000 particles in one batch, 32 sub-steps. The two files differ only in
+  `turbulence.drift_displacement` and the output path. The runs used one GPU,
+  `GLIDE_COMPILE=1`, `GLIDE_PHASE_TIMERS=1` with GPU synchronisation, and the warm
+  inductor and triton caches from B1. They ran one at a time, interleaved full,
+  half, full, half, full, half, and all exited with rc 0. Records:
+  `outputs/agents/HKLOOSE/bench/b2_t{1..6}_{full,half}.{json,md}` and
+  `gpu_holds.log`.
+
+  | run | 1 full | 2 half | 3 full | 4 half | 5 full | 6 half |
+  |---|---|---|---|---|---|---|
+  | `step` phase (s, 960 calls) | 19.60 | 19.02 | 19.05 | 19.47 | 19.68 | 19.44 |
+  | process wall (s) | 62.6 | 64.4 | 64.1 | 64.0 | 64.1 | 65.1 |
+
+  Mean step phase: full 19.44 s (20.3 ms per step), half 19.31 s. The difference,
+  half − full, is −0.13 s ± 0.25 s (Welch; derived from the table), or −0.7% ±
+  1.3%. Adjacent pairs give the same, −0.13 s ± 0.29 s. The process wall
+  (setup, gridder and meteorology included) differs by +0.9 s ± 0.6 s
+  (+1.4% ± 0.9%), also unresolved. Every run's log shows `compiles=2` and no
+  graph-break or recompile line (`TORCH_LOGS=graph_breaks,recompiles`).
+- *Against eager.* HALFKICK's eager benchmark used the same configuration and
+  the same synchronised `step` timer: 303–316 s over 960 steps (316–330 ms per
+  step; `outputs/agents/HALFKICK/bench/eager_*`). The compiled step phase is about
+  16 times faster (measured, on a different day and in a different hold).
+- *Warm start (hold B2's first phase; measured).* The 2-h runs, started
+  concurrently with the warm cache, took 51.5 s (full) and 51.7 s (half) of
+  process wall, against 1020–1104 s cold.
+- *The cold compile (hold B1, 00:19:20–00:37:45 UTC; HKLOOSE's hold).* Records:
+  `gpu_holds.log`, `bench/b1_monitor.log`, `bench/b1_cold_{full,half}.md`. Two
+  processes ran at once, `GLIDE_COMPILE=1`, on the benchmark cut to 2 h. The
+  toolchain came from `scripts/gpu_env.sh` (GCC 14, cudatoolkit 12.6), with the
+  caches under `/scratch/u6za/chxmr.u6za/HKLOOSE/`.
+  - Both reached `torch.compile ... enabled for the whole per-step core` at
+    00:20:03.
+  - For about 15 min the cache did not grow. The main threads were in pure Python
+    frames at 94–98% of a core, and the GPU was at 0%.
+  - Inductor and triton output came at 00:35–00:37.
+  - Both completed in about 16–17.5 min: one concurrent run each, so the two times
+    show no difference between the options. Both logged `compiles=2`, and neither
+    logged a graph break or recompile.
+  - The 19 Dec attempt stopped at 13 min, before that point.
 
 ## Reproducing
 

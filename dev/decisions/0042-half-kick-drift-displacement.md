@@ -51,13 +51,18 @@ model as an option and tested it
   nights at 0.45, and the option and production runs at 0.94. At independent
   seeds the offset is not seen (−0.03% ± 0.035%), which excludes −0.15% but
   not about −0.08% (measured; the validation page, "The 64-sub-step offset").
-- Its cost is not measurable (step phase −1.2% ± 1.9%, eager GPU; measured);
-  the compiled path was not benchmarked. On 20 Dec 2026 (task HKLOOSE), a cold
-  `GLIDE_COMPILE=1` compile with the Isambard toolchain completed with the
-  option on and off alike, in about 16–17.5 min (one concurrent run each), with
-  `compiles=2` and no graph break or recompile (measured). The cost on the
-  compiled path is not measured: the interleaved timing did not fit in the hold
-  (the validation page).
+- Its cost is not resolved, eager or compiled (measured). On the eager GPU path,
+  the step phase differs by −1.2% ± 1.9%. On the compiled path (20 Dec 2026, task
+  HKLOOSE), the step phase differs by −0.7% ± 1.3% (half − full). That figure is
+  from three runs per arm of `bench_full.yaml`/`bench_half.yaml` (12 h, 960
+  steps, 12 × 20,000 particles), run one at a time and interleaved on one GPU with
+  a warm inductor cache. Those timed runs (05:03–05:11 UTC) were run by the
+  coordinating session with HKLOOSE's script. A cost above about 2% is excluded at
+  roughly 2 SE (about 3% with a t interval on three runs). The cold
+  `GLIDE_COMPILE=1` compile with the Isambard toolchain completes with the option
+  on and off alike, in about 16–17.5 min (one concurrent run each). Every
+  compiled run logged `compiles=2` and no graph break or recompile (the
+  validation page).
 - Its gate values sit closer to their limits (near-surface within 0.013 of 1
   at 8–32 sub-steps; σ-floor exchange ratio 1.16 → 1.07 at 16), and the
   existing gates pass with it forced on at their own seeds (measured).

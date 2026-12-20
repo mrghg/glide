@@ -24,7 +24,8 @@
   0.05%, inconclusive by the pre-stated rule. Code: H2–H6 refuted. Cross-over (A2) not run.
 - Pooled seed-42 means show no count from 8 to 64 resolved from 128 with the option; that does
   not show fewer than 32 sub-steps suffice (single cases and the convective column at 8–16).
-- **B:** both options compile cold without graph break (about 16–17.5 min); cost not measured.
+- **B:** both options compile cold without graph break (about 16–17.5 min). Warm, interleaved,
+  3 runs per arm: step phase half − full −0.7% ± 1.3%, no cost resolved (hold B2, coordinator).
 
 ## A. Pre-stated hypotheses and tests (written 20:54 UTC, before any new run)
 (Committed 21:01:11 in 64aea42: after hold A1 started its runs at 20:55:36, before any result at
@@ -103,12 +104,20 @@ Hold B1 (00:19:20–00:37:45 UTC): a cold `GLIDE_COMPILE=1` compile, full and ha
 benchmark copy, gpu_env.sh toolchain, caches on scratch. Both completed (about 16–17.5 min, one
 concurrent run each), `compiles=2`, no graph break; about 15 min of Python-side tracing before
 inductor wrote anything. Against the pre-statement: no graph break or extra compile with the
-option; the cost is not measured (the step-time windows ran under different CPU load). A warm
-hold B2 was queued at 00:38 and stopped by me at 00:46 without the lock.
+option. A warm hold B2 was queued at 00:38 and stopped by me at 00:46 without the lock.
+Hold B2 05:03:23–05:10:43 UTC was run by the coordinating session (`hold_b1_block.sh b2`,
+unchanged): warm-start 2-h pair (51.5 / 51.7 s wall), then six 12-h runs, one at a time,
+interleaved F H F H F H, all rc 0. I checked these from `bench/b2_t*.md` and the logs on scratch
+(05:11 UTC). Step phase (s): full 19.60, 19.05, 19.68; half 19.02, 19.47, 19.44. Half − full =
+−0.13 ± 0.25 s (Welch), −0.7% ± 1.3%; pairs −0.13 ± 0.29 s; wall +1.4% ± 0.9%. Every run
+logged `compiles=2` and no graph-break or recompile line. Against the pre-statement: the
+difference is within the scatter (run SD 0.25–0.34 s), and there was no graph break or extra
+compile with the option. The expectation holds (measured).
 
 ## GPU time
 Hold A1 20:55:36–21:11:52 UTC (16.3 min: eight eager real-meteorology runs, option on, four at
-once; `outputs/agents/HKLOOSE/a1/gpu_holds.log`). Hold B1 00:19:20–00:37:45 (18.4 min). Total 34.7 min of 120.
+once; `outputs/agents/HKLOOSE/a1/gpu_holds.log`). Hold B1 00:19:20–00:37:45 (18.4 min). Total 34.7 min of 120 in my holds; B2 (7.3 min) was
+the coordinator's.
 
 ## Not done
 - A2 (cross-over between nights) and GPU neighbour counts 48–96: dropped, see above.
