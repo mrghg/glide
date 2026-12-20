@@ -43,10 +43,12 @@ combine runs with different seeds.
   TBD-SUMREP
 - **With all four on, the sub-step dependence is half alone's and the grid dependence is
   conv alone's** (measured; one exception at 3.5 SE in the grid test, the stable night at
-  Tacolneston on 17 January, +0.56% ± 0.16%). TBD-SUMSUB
-- **The total change** from today's defaults at 0–40 m is −2% to −6% (−3.0% to −4.6% at
-  Tacolneston at night, −2.1% to −5.8% in the day), except Mace Head at 06 UTC on
-  17 January (−0.3% ± 0.2%). At 1–5 km it is +4% to +14%. Near the
+  Tacolneston on 17 January, +0.56% ± 0.16%). At 32 sub-steps the footprint is within
+  0.3% of 128 sub-steps at every receptor on two stable nights and a convective day,
+  against +2.0% to +3.7% in production at Tacolneston at night.
+- **The total change** from today's defaults at 0–40 m is −2% to −6% over 48 hours (−3.0% to −4.6% at
+  Tacolneston at night, −2.1% to −5.8% in the day), and −0.3% to −4.2% over the 12-hour
+  cases. At 1–5 km it is +4% to +14%. Near the
   receptor the changes are 1–5% per cell (measured; "How far default footprints move").
 - **Adopting them** needs four small code or fixture changes first: a conditional
   meander default, the scope of a warning, `sp` in a fixture, and test helpers. Then one
@@ -429,7 +431,42 @@ records (`HALFKICK/item4`); production (all off) is A5A-SUB's (config hashes rep
 | | 16 | +0.02% ± 0.14% | −0.15% ± 0.15% | +0.18% ± 0.20% | |
 | | 32 | −0.11% ± 0.18% | +0.04% ± 0.14% | −0.14% ± 0.23% | −0.04% ± 0.14% |
 
-TBD-SUBMORE
+*19 January, 06 UTC (stable night):*
+
+| receptor | n | all on | half alone | all on − half alone | production (all off) |
+| --- | --- | --- | --- | --- | --- |
+| TAC 185 m | 8 | +0.14% ± 0.16% | +0.27% ± 0.16% | −0.13% ± 0.23% | |
+| | 16 | −0.09% ± 0.10% | +0.03% ± 0.13% | −0.12% ± 0.16% | |
+| | 32 | +0.28% ± 0.10% | +0.30% ± 0.10% | −0.01% ± 0.14% | +2.49% ± 0.12% |
+| TAC 10 m | 8 | +0.03% ± 0.13% | +0.02% ± 0.14% | +0.01% ± 0.19% | |
+| | 16 | −0.06% ± 0.11% | −0.14% ± 0.12% | +0.09% ± 0.16% | |
+| | 32 | +0.04% ± 0.10% | +0.02% ± 0.09% | +0.03% ± 0.13% | +1.95% ± 0.10% |
+| MHD 10 m | 8 | −0.10% ± 0.14% | +0.10% ± 0.20% | −0.20% ± 0.25% | |
+| | 16 | −0.02% ± 0.17% | +0.13% ± 0.19% | −0.15% ± 0.26% | |
+| | 32 | +0.04% ± 0.18% | +0.18% ± 0.17% | −0.14% ± 0.25% | −0.52% ± 0.14% |
+
+*17 January, 12 UTC (convective day; the all-off record at 32 sub-steps is a new run,
+the day case having no production record):*
+
+| receptor | n | all on | half alone | all on − half alone |
+| --- | --- | --- | --- | --- |
+| TAC 185 m | 8 | +0.09% ± 0.15% | +0.04% ± 0.14% | +0.05% ± 0.21% |
+| | 16 | +0.06% ± 0.14% | +0.10% ± 0.12% | −0.04% ± 0.18% |
+| | 32 | +0.08% ± 0.10% | +0.04% ± 0.10% | +0.04% ± 0.15% |
+| TAC 10 m | 8 | −0.10% ± 0.12% | −0.10% ± 0.11% | −0.00% ± 0.17% |
+| | 16 | −0.11% ± 0.12% | −0.12% ± 0.12% | +0.01% ± 0.17% |
+| | 32 | −0.02% ± 0.12% | −0.04% ± 0.11% | +0.02% ± 0.16% |
+| MHD 10 m | 8 | −0.32% ± 0.18% | +0.23% ± 0.16% | −0.55% ± 0.24% |
+| | 16 | −0.17% ± 0.23% | +0.14% ± 0.23% | −0.30% ± 0.32% |
+| | 32 | −0.28% ± 0.12% | +0.15% ± 0.12% | −0.44% ± 0.17% |
+
+**Reading** (measured). With all four on, 32 sub-steps are within 0.3% of 128 at every
+receptor of the three cases, as with half alone; production's +2.0% to +3.7% at
+Tacolneston at night is gone. All on minus half alone is under 3 SE in all 27 entries.
+The largest, Mace Head in the day, is −0.44% ± 0.17% (2.6 SE) at 32 sub-steps and
+−0.55% ± 0.24% (2.3 SE) at 8: same sign at all three counts, so possibly a small
+convection × sub-step term at the one receptor where the day case convects. It is
+not established, and at 0.3–0.5% it is below the sub-step error production carries.
 
 **Grid** (measured; the grid case above at 40 and 240 levels, 17 and 19 January; the
 240-level all-off and conv records and the 19 January 40-level ones are A5's and
@@ -473,16 +510,23 @@ over the cells holding at least 1% of the box's largest:
 | 17 Jan night, 12 h | TAC 185 m | −4.23% ± 0.15% | +0.47% ± 0.02% | — | — | — | — | — | — |
 | | TAC 10 m | −3.07% ± 0.05% | +0.86% ± 0.02% | — | — | — | — | — | — |
 | | MHD 10 m | −0.26% ± 0.15% | −0.24% ± 0.01% | — | — | — | — | — | — |
-TBD-TOTALMORE
+| 19 Jan night, 12 h | TAC 185 m | −2.85% ± 0.06% | +0.21% ± 0.01% | +6.32% ± 0.17% | — | — | — | — | — |
+| | TAC 10 m | −2.56% ± 0.03% | +0.33% ± 0.01% | +6.64% ± 0.15% | — | — | — | — | — |
+| | MHD 10 m | −0.65% ± 0.08% | −2.17% ± 0.03% | +3.51% ± 0.06% | — | — | — | — | — |
+| 17 Jan day, 12 h | TAC 185 m | −1.61% ± 0.07% | −0.53% ± 0.01% | ×4.0 (small base) | +0.11% ± 0.39% | −0.17% ± 0.19% | −1.61% ± 0.07% | −1.61% ± 0.07% | 0.8% (11 cells, 2 > 3 SE) |
+| | TAC 10 m | −1.26% ± 0.05% | −0.49% ± 0.01% | ×4.2 (small base) | +0.26% ± 0.11% | +0.19% ± 0.08% | −1.26% ± 0.05% | −1.26% ± 0.05% | 1.1% (11 cells, 2 > 3 SE) |
+| | MHD 10 m | −0.66% ± 0.10% | −0.52% ± 0.02% | +28.5% ± 0.8% | +0.42% ± 0.11% | −0.29% ± 0.13% | −0.66% ± 0.10% | −0.66% ± 0.10% | 1.4% (7 cells, 5 > 3 SE) |
 
 (The 19 January all-off record is CONVFIX's, which predates the near-receptor box and
 regional sums, so those columns are empty there. The 12-hour night case has almost no
-footprint in 1–5 km. At TACn on 17 January the whole 48-hour 0–40 m footprint lies inside
+footprint in 1–5 km on 17 January; in the 17 January day case the Tacolneston 1–5 km
+footprint is 0.2% of the column in production and 0.9% with all four on, from conv. At TACn on 17 January the whole 48-hour 0–40 m footprint lies inside
 both regions.)
 
 **Size by regime** (measured, these cases): near the ground (0–40 m), the default
-footprint falls by 2–6% with all four on: 3.0–4.6% at Tacolneston at night, 2–6% at the
-daytime receptors (Mace Head at 06 UTC on 17 January is the exception, −0.3%). The 1–5 km footprint rises by 4–14%, mostly from conv, which moves
+footprint falls with all four on. Over 48 hours it falls by 2–6%: 3.0–4.6% at Tacolneston
+at night, 2.1–5.8% at the daytime receptors. Over the 12-hour cases it falls by 2.6–4.2%
+at Tacolneston at night and by 0.3–1.6% elsewhere. The 1–5 km footprint rises by 4–14%, mostly from conv, which moves
 convected air higher. Near the receptor the change is smaller and noisier: the receptor
 cell moves −3% ± 2% (night) and −1% to +0.6% (day), with per-cell changes of 2–5% rms
 beyond noise in the near-receptor box. The regional sums follow the 0–40 m totals,

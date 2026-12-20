@@ -112,7 +112,7 @@ What each decision said it still needed, what ALLON added, and what is still ope
   four on at that seed, identical to half alone, M); its companion `[straddling_stencil]`, which has no
   power. ALLON adds a missed expectation: half moves daytime 0–40 m footprints by +1.0%
   (MHD and TACd on 17 January, M), where its single-option record had been read as
-  within ±0.7%. With all four on, the sub-step dependence on the 17 January night is half alone's within noise (M; validation page).
+  within ±0.7%. With all four on, the sub-step dependence on two stable nights and a convective day is half alone's: all 27 differences under 3 SE, the largest −0.44% ± 0.17% at Mace Head in the day (M; validation page).
 - **All four together (new).** The compiled CUDA core with all four took 16.7 min to
   compile with a cold Inductor cache on the GPU node (M), and about 1 min warm. The
   default graph's cold compile time on the same node was not measured, so whether the
@@ -145,7 +145,7 @@ What each decision said it still needed, what ALLON added, and what is still ope
   well-mixed and grid tests) addresses a defect that otherwise stays in the tagged model.
 - **half changes footprints by regime (M).** −2.9% on the stable night at TACn, +1.0% in
   the day at MHD and TACd (0–40 m, 17 January). 0042's open question is the v1 default
-  itself; the sub-step evidence is the case for it: on the 17 January night, 32 sub-steps against 128 differ by +0.14% and +0.27% at Tacolneston with all four on, against +3.74% and +2.55% in production (M).
+  itself; the sub-step evidence is the case for it: with all four on, 32 sub-steps are within 0.3% of 128 at every receptor on the nights of 17 and 19 January and the day of 17 January; production is +2.0% to +3.7% at Tacolneston on those nights (M).
 - **Doing nothing has a cost too (A).** Each option fixes a defect found and measured in
   its own task (CPU-only coupling of release times and starting velocities; a meander
   start that biases the near-receptor rows; layer masses inconsistent with the host cells;
