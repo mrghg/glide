@@ -16,7 +16,42 @@ under "Reproducing". The expectations were committed before any run
 
 ## Summary
 
-RESULTS-SUMMARY
+- **The order matters at first order, and the test measured it** (derived and
+  measured). Each step advects with the wind at the starting height, then runs
+  the turbulence step at the advected column. Under vertical shear this errs by
+  $\pm\tfrac12\Delta t\ [U(z_n) - U(z_0)]$ (opposite signs for the two orders),
+  and the Strang split (`symmetric`) is second order. The reciprocity test ran
+  the forward reference in the same order as the backward run, so the two
+  differed by $\Delta t\ [U(z_S) - U(z_R)]$.
+- **Reciprocity, three seeds at 60 s** (measured): the same order both ways
+  gives, paired against the true mirror, +9.6% near and −2.9% far in the
+  convective upper rows and −3.3% far in the stable case. The reverse order
+  reverses it at the same size, and it halves at 30 s. Both mirror pairs and
+  `symmetric` against itself agree to 0.1%. The sums do not move. A shift of
+  each row by $\Delta t\ [U(z_r) - U(z_R)]$ predicts the same-order pairs from
+  the mirror to about a tenth of the effect.
+- **The stable low-row far deficit of about −3% is not the splitting** (as
+  expected): it is −3.2 ± 1.5% in the mirror, and the same order adds −1.6%.
+- **Production's own error from the order** in the same column at 60 s,
+  backward `advect_first` against backward `symmetric`: −1.0% (convective) and
+  −1.7% (stable) far, up to +8% in the upper rows near, under 1% in the lowest
+  rows, half at 30 s (measured).
+- **Real footprints** (January 2024; 16 paired members): TAC 185 m shifts
+  toward the receptor at night by 0.1–0.4 km, as predicted. Contrary to the
+  prediction, MHD 10 m on the 25 January night moves 2.4 km further away under
+  `turbulence_first` (half under `symmetric`), and totals change by up to 0.4%
+  (predicted under 0.2%). Changes from `advect_first` to `symmetric` stay within
+  0.25% in total and first moment in every case. A **defect of the new
+  option** found on the way: under `turbulence_first` and `symmetric` the
+  resolved $w$ can leave a node below the ground, uncounted (up to 4% of
+  near-ground particles in a test column). The real-met numbers for those two
+  arrangements include it. Physics not changed after the failed expectations
+  (stop rule); the fix is left for the human.
+- **Recommendation** (argued): keep `advect_first` as the default; make the
+  reciprocity test compare backward `advect_first` with forward
+  `turbulence_first`; consider `symmetric` for v1 only after the ground fix and
+  a repeated real-meteorology comparison. The option is off by default and the
+  CPU smoke golden is bit-identical.
 
 ## 1. What the code does (read)
 
@@ -355,7 +390,45 @@ Against the expectations:
 
 ## 6. Conclusions
 
-RESULTS-CONCLUSIONS
+**Is the effect material against the 1% tolerance?** For the reciprocity
+test, yes: the same order both ways is most of its along-wind pattern (up to
++10–13% near and −3 to −5% far in row groups), so the test as written measures
+the splitting more than reciprocity. For production's own footprints, the
+error of `advect_first` from the order is measured in the column against the
+second-order `symmetric` at 60 s: about −1% to −1.7% in the far columns and up
+to +8% in the upper rows' near columns, under 1% in the lowest rows, half at
+30 s (measured). On real footprints the changes of the 0–40 m total and first
+moment from `advect_first` to `symmetric` stay within 0.25% in every case
+measured, with systematic per-cell changes up to 0.7% (measured), but these
+include the below-ground loss of the option and an MHD night shift whose
+mechanism is unknown; they are an indication, not the size of production's
+error (argued).
+
+**Which arrangement for v1, at what cost?** Keep `advect_first` for now.
+`symmetric` is the principled arrangement: second order, its own time reverse,
+centred column read, and cheap (+1.7 ± 0.9% per step on the CPU static path (50 000 particles, 2 threads, five interleaved repeats; `outputs/agents/SPLITORDER/cost/cpu_static_n50k.json`) in
+the column, measured; four wind evaluations per step against two). It should
+not become the default before its last leg is followed by the ground
+reflection and the real-meteorology comparison is repeated. `turbulence_first`
+has no advantage over `advect_first`: the same error with the other sign.
+
+**What should the reciprocity test compare?** The backward run with its true
+mirror: backward `advect_first` (production) against forward
+`turbulence_first`. That tests production's backward scheme itself;
+`symmetric` against itself tests a different scheme and gives the same verdict
+to 0.1% in these cases (measured). The test file is shared with task A6 (PR
+#109), so the change is left to the human.
+
+**What is still unknown.**
+
+- The mechanism of the MHD night shift (2.4 km at 60 s, half for
+  `symmetric`); a variant that changes only the column read, or only the
+  advection height, would separate the candidates.
+- What remains in the mirrored reciprocity pairs: the stable lowest rows' far
+  deficit (−3.2 ± 1.5% over three seeds) and the convective upper rows' near
+  excess (+3.6 ± 2.8%, not resolved). Not the splitting; not resolved whether
+  it depends on Δt (two seeds at 30 s).
+- The real-meteorology comparison after the ground fix, and over more days.
 
 ## Reproducing
 
