@@ -1855,10 +1855,20 @@ def cmd_convdays_tables(args) -> int:
 
     from scipy.stats import spearmanr
 
-    dirs = [Path(d) for d in (args.records, CONVFIX_RECORDS, A5_RECORDS, A5A_RECORDS)]
+    extra = [Path(d) for d in args.extra_records.split(",") if d]
+    dirs = [*extra, *(Path(d) for d in (args.records, CONVFIX_RECORDS, A5_RECORDS, A5A_RECORDS))]
     names = ("0–40 m", "concentration")
 
-    def load(day: int, variant: str, g: str, seed: int = 42):
+    def _day_seeds(spec: str) -> dict[int, int]:
+        return {int(a): int(b) for a, b in (x.split(":") for x in spec.split(",") if x)}
+
+    first_seed = _day_seeds(args.seeds)  # a day's first seed (default 42)
+    second_seed = _day_seeds(args.second_seeds)  # a day's second seed, if any
+
+    def load(day: int, variant: str, g: str, seed: int | None = None):
+        if seed is None:
+            # The day's first seed; convection off stays on 42 where its 40-level arm is.
+            seed = first_seed.get(day, 42)
         tag = CONVDAYS_VARIANTS[variant] + ("" if day == 17 else f"_jan{day:02d}")
         f = BASE.format(g=g, tag=tag).replace("_s42", f"_s{seed}")
         for d in dirs:
@@ -1929,25 +1939,29 @@ def cmd_convdays_tables(args) -> int:
                     e[f"|R on| minus |R prod| / {n}"] = {"rel": rel, "se": se}
             ent[s] = e
         res["days"][str(day)] = ent
-    # The second seed (1042) against the first (42), the same day and variant.
+    # The second seed against the first, the same day and variant.
     res["seed"] = []
+    res["seeds"] = {"first": first_seed, "second": second_seed}
     for day in days:
+        if day not in second_seed:
+            continue
         for v in CONVDAYS_VARIANTS:
-            o2 = {g: load(day, v, g, 1042)[0] for g in ("40", "240")}
-            o1 = {g: load(day, v, g, 42)[0] for g in ("40", "240")}
+            o2 = {g: load(day, v, g, second_seed[day])[0] for g in ("40", "240")}
+            o1 = {g: load(day, v, g)[0] for g in ("40", "240")}
             for s in SITES:
-                row = {"day": day, "variant": v, "site": s}
+                row = {"day": day, "variant": v, "site": s,
+                       "seeds": [first_seed.get(day, 42), second_seed[day]]}  # fmt: skip
                 if all(o is not None for o in (*o1.values(), *o2.values())):
                     r1 = grading.paired_ratio(o1["40"][s]["0–40 m"], o1["240"][s]["0–40 m"])
                     r2 = grading.paired_ratio(o2["40"][s]["0–40 m"], o2["240"][s]["0–40 m"])
-                    row["R s42"], row["R s1042"] = r1, r2
+                    row["R first"], row["R second"] = r1, r2
                 if o1["40"] is not None and o2["40"] is not None:
                     # Unpaired: the same configuration, independent seeds.
                     a, b = o2["40"][s]["0–40 m"], o1["40"][s]["0–40 m"]
-                    row["40 levels s1042 vs s42"] = grading.unpaired_ratio(
+                    row["40 levels second vs first"] = grading.unpaired_ratio(
                         a.mean(), a.std(ddof=1) / np.sqrt(a.size), b.mean(), b.std(ddof=1) / np.sqrt(b.size)
                     )  # fmt: skip
-                if len(row) > 3:
+                if len(row) > 4:
                     res["seed"].append(row)
     md.append("\n## R (40 vs 240 levels), 0–40 m footprint, % (member-based SE)\n")
     md.append(
@@ -1987,27 +2001,32 @@ def cmd_convdays_tables(args) -> int:
                      for v in CONVDAYS_VARIANTS]  # fmt: skip
             md.append(f"| {day} Jan | {s} | " + " | ".join(cells) + " |")
     if res["seed"]:
-        md.append("\n## Second seed (1042) against the first (42)\n")
+        md.append("\n## Second seed against the first\n")
         md.append(
-            "| day | variant | receptor | R s42 | R s1042 | difference / combined SE | 40 levels, s1042 vs s42 (unpaired) |"
+            "| day | variant | receptor | seeds | R first | R second | difference / combined SE | 40 levels, second vs first (unpaired) |"
         )
-        md.append("|---|---|---|---|---|---|---|")
+        md.append("|---|---|---|---|---|---|---|---|")
         for row in res["seed"]:
-            if "R s42" in row:
-                a, b = row["R s42"], row["R s1042"]
+            if "R first" in row:
+                a, b = row["R first"], row["R second"]
                 z = (b["rel"] - a["rel"]) / np.hypot(a["se"], b["se"])
                 row["z"] = float(z)
                 c = [cell(a), cell(b), f"{z:+.2f}"]
             else:
                 c = ["—", "—", "—"]
-            u = row.get("40 levels s1042 vs s42")
+            u = row.get("40 levels second vs first")
             c.append(f"{100 * u['rel']:+.2f} ± {100 * u['se']:.2f}" if u else "—")
+            sd = "/".join(str(x) for x in row["seeds"])
             md.append(
-                f"| {row['day']} Jan | {row['variant']} | {row['site']} | " + " | ".join(c) + " |"
+                f"| {row['day']} Jan | {row['variant']} | {row['site']} | {sd} | "
+                + " | ".join(c)
+                + " |"
             )
     # Distribution over entries (seed 42).
     res["distribution"] = {}
-    md.append("\n## Distribution over receptor-times and days (seed 42), 0–40 m R, %\n")
+    md.append(
+        "\n## Distribution over receptor-times and days (each day's first seed), 0–40 m R, %\n"
+    )
     md.append("| variant | n | min | 25% | median | 75% | max | mean | mean abs | entries > 3 SE |")
     md.append("|---|---|---|---|---|---|---|---|---|---|")
     for v in CONVDAYS_VARIANTS:
@@ -2026,7 +2045,7 @@ def cmd_convdays_tables(args) -> int:
     # three errors: naive (independent entries), jackknife over the member index deleting
     # member k in every entry at once, and the spread between entries (entries as the unit).
     res["pooled"] = {}
-    md.append("\n## Mean of R over entries, and the cross-case member correlation (seed 42)\n")
+    md.append("\n## Mean of R over entries, and the cross-case member correlation (first seeds)\n")
     md.append(
         "| variant | n | mean R % | naive SE | member-jackknife SE | SD between entries / √n "
         "| r of R residuals, different days | same day | r of 40-level footprint, different days |"
@@ -2186,6 +2205,11 @@ def main(argv: list[str] | None = None) -> int:
     p.set_defaults(func=cmd_convfix_tables)
     p = sub.add_parser("convdays-tables", help=cmd_convdays_tables.__doc__.split("\n")[0])
     p.add_argument("--records", type=Path, default=Path(CONVDAYS_RECORDS))
+    p.add_argument("--extra-records", default="", help="comma-separated record dirs searched first")
+    p.add_argument(
+        "--seeds", default="", help="a day's first seed, e.g. 25:2042,29:3042 (default 42)"
+    )
+    p.add_argument("--second-seeds", default="17:1042", help="e.g. 17:1042,15:4042,18:5042")
     p.add_argument("--days", default="17,19,15,18,25,29")
     p.add_argument("--ventilation", type=Path, default=None)
     p.add_argument("--out-json", type=Path, default=None)
