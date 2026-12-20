@@ -139,6 +139,9 @@ before §7. Also fixed the incomplete run example. No disagreements.
   above before those runs.
 - 20 Dec 00:04: started the review-round queue with `CUDA_VISIBLE_DEVICES` empty (it would have
   hidden the GPU from the runs); stopped it by PID within 15 s, before it had the lock; restarted.
+- 20 Dec 08:22: I updated PR #110's body from `prbody.md` in the shared session scratchpad, which
+  another session (CONVDAYS) had overwritten with its own PR body; #110 showed CONVDAYS's text
+  for about a minute until I restored it from a private file. Lesson: private subfolder only.
 
 ## GPU holds (`outputs/agents/SECHECK/gpu_holds.log`)
 19:48 (failed, 10 s); 20:02-20:17 (19 Jan); 20:35-20:55 (29 Jan); 21:11-21:22 (grid);
