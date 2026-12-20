@@ -1,6 +1,6 @@
 # CONVDAYS — the vertical-grid error on more January days, with and without the convection option
 
-- status: IN PROGRESS (study only: no change to `src/`)
+- status: DONE, draft PR #111 (study only: no change to `src/`)
 - queue: run of 19 Dec 2026   model: claude-opus-5-5   branch: agent/CONVDAYS (from origin/main 4f1cfc9)
 - started: 2026-12-19 19:43 UTC   **final report due 2026-12-20 02:43 UTC** (7 h); draft PR due by 21:43 UTC
 - limits: 10 CPU threads, 30 GB host memory, 4 GPU-hours (GPU only under the shared lock, holds < 25 min)
@@ -32,23 +32,13 @@ January 2024 store (`analysis.py pick-days`).
   5. (budget permitting) S2, the largest I_max; 6. N2, the smallest I_max.
 - The scan also reports 17 and 19 January's indices, for context only.
 
-## Budget, run order and what is dropped first (written before any run)
+## Budget, run order and what is dropped first (written before any run; full text in 042c246)
 
-Each day needs 6 runs (production, option on, convection off; 40 and 240 levels), 12–13 min
-each (CONVFIX holds: 12.5–14 min). 240-level runs take about 29 GiB host memory, so they
-run one per hold; 40-level runs (6.5 GiB) may run up to three at a time in one hold if a
-first test shows that this does not lengthen them much. 4 GPU-hours is about 18 single
-holds: 3 full days, or 4 days if 40-level runs share holds; the lock is shared by four
-agents tonight, so fewer may be reached. Order (most informative first):
-
-1. S_M and S_T, production and option on, 40 and 240 levels;
-2. second seed (1042; release seeds 1042–1089 do not overlap 42–89): option on, 40 and
-   240 levels, on 17 January (A5's cache) and on S_M; production at 40 levels alongside;
-3. N and W, production and option on, 40 and 240;
-4. convection off, 40 and 240, on S_M, S_T, W, then N.
-
-Dropped first: convection off on N; then convection off on W; then day W; then S2/N2 are
-never started.
+Six runs a day (three variants × 40 and 240 levels), 12–14 min each. 240-level runs (29 GiB)
+run one per hold; 40-level runs may share holds. 4 GPU-hours ≈ 3–4 days. Order: (1) S_M, S_T
+production and option on; (2) second seed 1042 (release seeds 1042–1089, no overlap with
+42–89), option on, 40 and 240, on 17 Jan and S_M; (3) N, W production and option on;
+(4) convection off on S_M, S_T, W, N. Dropped first: convection off on N, then on W, then W.
 
 ## Expectations, written before any particle run of a new day (and what would count against)
 
@@ -92,8 +82,7 @@ leaves fewer backward particles there, so R_on < 0 where D > 0.
 
 ## The picks (`analysis.py pick-days`, scan 19:49–19:54 UTC; record `offline/pick_days.json`)
 
-Index I in kg m⁻² s⁻¹ (sector mean m_b over the 24 h before release); wind direction at
-the release slot, degrees from.
+I in kg m⁻² s⁻¹; flow = wind direction (from) at the release slot. S2, N2: 22, 21 Jan.
 
 | pick | day | I_M | I_T | flow at MHD / TAC 13 / TAC 06 |
 |---|---|---|---|---|
@@ -101,33 +90,69 @@ the release slot, degrees from.
 | S_T | 18 Jan | 0.0126 | 0.0090 | 349 / 334 / 326 |
 | N | 25 Jan | 0.0024 | 0.0018 | 216 / 229 / 215 |
 | W | 29 Jan | 0.0076 | 0.0019 | 1 / 215 / 233 |
-| (S2, N2) | 22, 21 Jan | | | not planned |
 | context: 17 Jan | | 0.0129 | 0.0079 | 17 / 24 / 287 |
 | context: 19 Jan | | 0.0092 | 0.0064 | 201 / 266 / 300 |
 
-Median I_max over the 27 candidates 0.0075. S_M and S_T are northerly outbreaks like
-17 January; W is convective upwind of Mace Head only (Tacolneston in south-westerly,
-non-convective flow), so it adds a receptor contrast. 19 January, the largest production
-grid error so far, has a lower index than 17 January: the index is a regime label, not
-yet a predictor.
+Median I_max 0.0075. 19 Jan has a lower index than 17 Jan (a regime label, not a predictor).
 
 **Per-case expectations (before any run of these days):** 15 and 18 Jan as X1, close to
 17 Jan (R_prod MHD +0.5% to +3%, R_on −1.5% to +0.5%, Δ_on MHD −4% to −6%); 25 Jan as
 X2; 29 Jan: Mace Head between X1 and X2 (R_prod +0.2% to +1.5%, Δ_on −2% to −4%),
 Tacolneston as X2.
 
-## Run plan as launched, and its revisions (queues in `logs/driver*.sh`, holds in `logs/holds.log`)
+## Run plan and revisions (queues `logs/driver*.sh`, holds `logs/holds.log`)
 
-- 20:03: two 40-level runs per hold took 824–830 s against 742–790 s alone, so 40-level
-  runs share holds (two or three). 240-level runs (29 GiB) run alone.
-- 21:10: 240-level prefetches (13–14 min, up to 33 GB) may not overlap a 240-level run.
-  Dropped convection off on 25 and 29 Jan, and the 240-level second seed on 15 Jan.
-- 22:50: 25 Jan moved ahead of the 240-level second seed.
-- 00:35: lock waits reached 35 min per hold, leaving two or three holds. Single,
-  self-contained holds go first: the 240-level second seed on 17 Jan, then the 15 Jan
-  40-level second seed (needed for two seeded cases), then convection off at 240 levels
-  on 18 and 15 Jan. 25 Jan goes last.
-- Every revision changed the order or dropped runs because of time and memory. None
-  chose a day by its footprints.
+20:03: 40-level runs share holds (2 at once 824–830 s vs 742–790 s alone); 240-level runs
+alone. 21:10: 240-level prefetches (up to 33 GB) may not overlap a 240-level run; dropped
+convection off on 25/29 Jan and the 15 Jan 240-level seed. 22:50: 25 Jan ahead of the
+240-level seed. 00:35: lock waits ~35 min; self-contained holds first (17 Jan 240-level
+seed, 15 Jan 40-level seed, convection off at 240 on 18/15 Jan), 25 Jan last. All
+revisions were for time and memory, none chosen from footprints.
 
-RESULTS_PLACEHOLDER
+## Results (measured unless labelled; detail and tables in docs/validation/grid-sensitivity.md §7)
+
+- Runs: 15 and 18 Jan, production and option on, 40 and 240 levels; convection off at
+  40 levels only. Second seed at 40 levels on 17 Jan (both variants). 25 and 29 Jan have
+  no runs: the GPU lock waits were 15–45 min per hold.
+- R, 0–40 m, 40 vs 240, 12 receptor-times on 4 days (17, 19, 15, 18 Jan), seed 42:
+  - production −0.52% to +4.39%, median +0.59%, mean +0.86% ± 0.35% (entries as the unit);
+  - option on −1.23% to +0.70%, median −0.41%, mean −0.41% ± 0.14%; mean |R| 0.53%
+    against 0.94%;
+  - the option lowers R in every entry (by 0.18 to 3.70 points). It raises |R| by at
+    most +0.25 ± 0.07 points (17 Jan Tacolneston by day) and lowers it by up to 3.70 points;
+  - option vs production on 40 levels: Mace Head −1.96% to −6.09%.
+- Convective share (17 and 19 Jan only): all of the Mace Head error; about 2/3 to 3/4 by
+  day at Tacolneston.
+- Night-time Tacolneston, production: +0.44%, +0.23%, +0.06% and −0.52% ± 0.12% (18 Jan);
+  the sign changes with the day.
+- Offline ventilation prediction: **failed**. V40 > V240 in all 18 entries, so the sign
+  test (8 of 9) is uninformative. Spearman ρ(R_on, −D/V240) = −0.39 (predicted ≥ 0.5). The
+  cause of the remainder stays argued.
+- SECHECK point: in these records members correlate across days at r ≈ 0 (R residuals)
+  and 0.04–0.14 (levels); the member-jackknife error of the mean equals the naive one.
+  The distribution is nevertheless quoted with entries as the unit.
+- Expectations: X1 met on 18 Jan and partly missed on 15 Jan (Δ_on −1.96%, outside the −3%
+  to −7% expected; |R_on| = |R_prod| at Mace Head). X4 met for production. X5 met at
+  40 levels. X2, (a) and (c) not testable. (b) not met.
+
+## Not done
+
+- 25 and 29 Jan particle runs; convection off at 240 levels on the new days; a 240-level
+  second seed; the 15 Jan 40-level second seed (all queued in `logs/driver7.sh`; the lock
+  did not come free in time).
+
+## Incidents
+
+- A 240-level prefetch replayed cached windows at 33 GB RSS, over the 30 GB limit, for
+  about 6 min (20:41–20:47); stopped by PID once its misses were written. Prefetches were
+  serialised after that.
+- The queue was replaced five times by hand (`driver.log`), each time between steps or
+  while a sweep was waiting for the lock. No hold was cut.
+- The 19 Jan offline windows were read from task CONVFIX's scratch met cache (read only).
+
+## Checks and regenerate
+
+- `tests/test_convection_mass_layers.py`, `tests/test_ft_fields_override.py`: 46 passed,
+  1 skipped (CUDA), CPU. No src change, so no golden comparison.
+- `scripts/check_docs_math.py` on the touched docs: OK. Regenerate commands: page,
+  "Regenerating".

@@ -8,8 +8,8 @@ is labelled **measured** (with the record), **derived** (with how) or
 summary is in [dev/agent/progress/A5A-GRID.md](../../dev/agent/progress/A5A-GRID.md);
 the working details are in the appendix below, and the chronological record in
 git history. Task CONVFIX (§6) corrected both convection defects behind an option
-and re-measured. Task CONVDAYS (§7) measured the 40-vs-240-level error on four more
-January days, with and without the option.
+and re-measured. Task CONVDAYS (§7) measured the 40-vs-240-level error on two more
+January days (of four chosen), with and without the option.
 
 ## The question
 
@@ -553,8 +553,8 @@ rebuilt pressure would pair 10 m temperature with surface pressure.
 ## 7. More January days (task CONVDAYS)
 
 Before this task the 40-vs-240-level error had been measured on two days, 17 and
-19 January 2024. Two days cannot show what is typical. Task CONVDAYS adds four more
-January 2024 days, with the same three receptor-times and the same configuration
+19 January 2024. Two days cannot show what is typical. Task CONVDAYS chose four more
+January 2024 days by a rule fixed in advance, and ran two of them (15 and 18 January) with the same three receptor-times and the same configuration
 (16 releases × 20,000 particles, 48 h back, 32 sub-steps, January store), and three
 variants: production, the option on (§6), and convection off. Records:
 `$GLIDE_AGENT_OUTPUTS/CONVDAYS/` (`records/`, `offline/`, `logs/`, `tables.md`). The
@@ -562,7 +562,7 @@ rule, the expectations and the offline prediction were written in
 [dev/agent/progress/CONVDAYS.md](../../dev/agent/progress/CONVDAYS.md) before any run.
 R below is the 0–40 m footprint on 40 levels against 240, same variant, paired over
 the 16 releases. **Every ± is a member-based standard error from one seed.** Task
-SECHECK is testing whether those errors are too small, so no conclusion here rests on
+SECHECK found that those errors are sound within a case. No conclusion here rests on
 one entry under 3 of them.
 
 **How the days were chosen** (meteorology only; `analysis.py pick-days`; rule
@@ -748,7 +748,8 @@ winter, two sites):
 - **Does the option make the grid error materially worse anywhere?** |R_on| − |R_prod|
   (jackknife):
   - the largest increases are 17 January at Tacolneston by day, +0.25 ± 0.07 points,
-    and at night on 15 January, +0.21 ± 0.08, and on 18 January, +0.18 ± 0.03;
+    and at night on 18 January, +0.18 ± 0.03, and on 15 January, +0.21 ± 0.08 (a
+    best estimate at 2.6 SE);
   - 17 January at Mace Head is +0.19 ± 0.09 and at night +0.16 ± 0.21, both under 3 SE;
   - no increase exceeds 0.25 points;
   - the largest decreases are 3.70 ± 0.25 points (19 January, Mace Head) and
@@ -767,6 +768,7 @@ winter, two sites):
     (−1.96%);
   - R_off: not measured at 240 levels.
 - X2 (25 January, non-convective): not tested (no run).
+- X3 (29 January, weakly convective): not tested (no run).
 - X4 (night smaller than by day): production met on both new days. With the option on
   it failed on 15 January (−0.26% against −0.07%), and on 18 January the two are about
   equal (−0.70% against −0.78%).
@@ -937,7 +939,8 @@ python $G/run_grid.py sweep $D/records $D/logs --own-cache DIR closure:240@jan15
     closure:240@jan29 convfix:240@jan29
 python $G/analysis.py ventilation $D/offline/ventilation.json --days 17,19,15,18,25,29 --max-columns 40 \
     --cache-dirs /scratch/u6za/chxmr.u6za/glide-A5-metcache,DIR,/scratch/u6za/chxmr.u6za/CONVFIX/metcache
-python $G/analysis.py convdays-tables --ventilation $D/offline/ventilation.json \
+# the queue above was cut by the deadline: §7 "What ran" lists the runs made
+python $G/analysis.py convdays-tables --days 17,19,15,18 --ventilation $D/offline/ventilation.json \
     --out-json $D/tables.json --out-md $D/tables.md
 ```
 
