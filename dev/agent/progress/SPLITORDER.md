@@ -142,3 +142,23 @@ TF−AV: seed 2042 +1.49 ± 0.49 km (expectation (a) met); w = 0 (seed 1042) +3.
 0–3 h total −1.71% (expectation (b) met: not the resolved w). With w = 0 total changes can
 only come from the column read position (argued). Per-band shift mechanism (column read
 via heights vs non-telescoping height term) NOT identified: needs a variant, not done.
+
+## Third round (review findings; from 06:00 UTC, limit 07:10, CPU only)
+Checked each finding of outputs/agents/SPLITORDER/review/REVIEW.md; all accepted, with:
+- Mechanism: reproduced with my own 6 h CPU pair + code (mechanism/telescoped.py): shift
+  +1.01 ± 0.12 km, telescoped +0.69 km (reviewer 0.61; bilinear vs nearest-column receptor
+  wind), remainder +0.31 ± 0.12. Decomposition reproduced (decompose.py): re-weight
+  +0.86 ± 0.14, within +0.76 ± 0.02 km. Reservation: the reviewer's below-40 m particles
+  move only +0.08 km at 6 h, so the within-band footprint shift is not simply displacement
+  of counted particles; how it divides is left open (page says so).
+- Estimators: reproduced t = −2.5 (MHD jan17 moment), +2.6 / +2.3 (TACd total / moment).
+- Cell rms bootstrap SD 0.20% (reproduced). Cost paired SE 0.55% (taken from reviewer).
+- Seed 2042: not a layout or runner difference (same records). Member maps diverge in all
+  members at once at ages 9–12 h (L1 0.03→0.08; seed 42 0.03→0.04): the shared default
+  generator desynchronised. Candidate: convection's position-dependent draw count (code
+  read); a 4×2000 CPU pair made identical draw sequences, so not reproduced. Paired SE still
+  valid (independent members), not efficient; unpaired values given.
+- Tests: tests/test_step_splitting_coverage.py (9): reviewer's hook test + varying-field
+  column/leg-time test; scratch-src mutations each caught (mutations_coverage.log).
+- Not done: src docstring/assert for `_half_leg_alphas` (documented in the page instead,
+  to keep src identical to the compiled-golden commit).

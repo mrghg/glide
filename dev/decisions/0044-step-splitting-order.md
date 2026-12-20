@@ -38,11 +38,13 @@ put the alternatives behind one option and measured them
   (below).
 - Keep `advect_first` as the default unless `symmetric` can go into the same
   fixture regeneration as the adoption in draft PR #113 (decision 0043), which
-  is the human's choice. Production's splitting error measured on real
-  footprints at 60 s, after the fixes, is at most about 0.5% in a 0–40 m total
-  and 0.15% in a first moment in five receptor-cases. That is within a 1%
-  tolerance, so `symmetric` is not needed to meet it there, but adopting it
-  after #113 would mean a second regeneration.
+  is the human's choice. Production's splitting error on real footprints at
+  60 s, after the fixes, has point estimates of at most about 0.5% in a 0–40 m
+  total and 0.3 km (0.15%) or 0.7–0.8 km (0.10–0.12%) in a first moment in five
+  receptor-cases: below 1%. The per-cell systematic rms reaches
+  0.85 ± 0.20% and approaches 1%. This is not a bound (one seed per case, two
+  January days, eager CUDA only). So `symmetric` is not needed to meet 1% on
+  totals there, but adopting it after #113 would mean a second regeneration.
 
 **Defects found and fixed in this task.** (1) Found at about 01:50 UTC on 20
 December with a diagnostic column: under `turbulence_first` and `symmetric` the
@@ -75,9 +77,13 @@ advection and turbulence"; numbers in the validation page).
 - Measured in the steady reciprocity cases (three seeds, 60 s; the validation
   page): the same order both ways produces, paired against the true mirror,
   +9.6% near and −2.9% far in the convective upper rows and −3.3% far in the
-  stable case, reversed in sign by the reverse order, halved at 30 s; the two
-  mirror pairs and `symmetric` against itself agree to 0.1%; the sums do not
-  move. The stable low-row far deficit (about −3%) remains in the mirror: it is
+  stable case, reversed in sign by the reverse order, halved at 30 s. Against
+  the true mirror the pattern falls to within noise; it does not vanish
+  (+3.6 ± 2.8% remains in the convective upper rows near the receptor).
+  `symmetric` against itself agrees with the mirror to 0.1%, and the two mirror
+  pairs agree with each other to 0.4%. The sums do not move. The stable low-row
+  far residual of −3.2 ± 1.5% (t = 2.1 on 2 dof, per seed −4.6, −4.7, −0.2%) is
+  not significant; it is common to every splitting-consistent pairing, so it is
   not the splitting.
 - Production's own error from the order, backward `advect_first` against
   backward `symmetric` in the same column at 60 s: −1.0% (convective) and
@@ -86,19 +92,30 @@ advection and turbulence"; numbers in the validation page).
 - Real footprints (January 2024, 16 paired members, MHD 10 m and TAC 185 m,
   day and night; after the fixes): from `advect_first` to `symmetric` the 0–40 m
   total changes by at most 0.53 ± 0.10% (TAC at night) and the first moment by
-  at most 0.15%; systematic per-cell changes are up to 0.9%. `turbulence_first`
-  moves about twice as far, the other way from production's error. Two of the
+  at most 0.32 km (0.15%, at 1.9 SE); systematic per-cell changes reach
+  0.85 ± 0.20%. `turbulence_first` moves about twice as far, the other way from
+  production's error. The two estimators of production's error (minus
+  `symmetric` − `advect_first`, and minus half of `turbulence_first` −
+  `advect_first`) disagree at 2.3–2.6 SE in two of the five receptor-cases (MHD
+  and TAC by day on 17 January): a part of the difference between the orders,
+  up to about 0.1%, that is not antisymmetric. Two of the
   pre-stated expectations failed and survive the fix: a shift of the MHD
   footprint on the 25 January night (+1.6 km under `turbulence_first`; +2.4 km
   before the fix, a third of which was defect 1), and totals up to 1.0%.
   The shift remains with the resolved $w$ set to zero (+3.8 km) and at a second
-  seed (+1.5 ± 0.5 km). With $w = 0$ the total changes can come only from the
-  turbulence column being read one advection step apart (argued). Whether the
-  shift within each age band comes from the column read or from the
-  non-telescoping advection-height term is not identified.
+  seed (+1.5 ± 0.5 km). Its mechanism is mostly identified, by the PR's
+  independent reviewer (measured; I reproduced it): it is the order term
+  itself. `turbulence_first` particles end about 1 km further upwind at 6 h,
+  with unchanged heights. About 0.6–0.7 km of that is the telescoped term, from
+  12 m s⁻¹ at the receptor and 22 m s⁻¹ upstream; the rest does not telescope.
+  In the footprint it is about half a re-weighting of the 0–3 h near field
+  (attributed by argument to the column read, one advection step apart) and half
+  a within-band shift growing with age. The prediction of no shift failed
+  because it assumed the same near-ground wind at both ends of the path.
 - `symmetric` costs one extra RK2 advection per step (two extra wind
   evaluations): +1.7% per step on the CPU static path in the reciprocity
-  column (measured); not resolved on the GPU in runs that shared the device.
+  column (measured; paired SE 0.55%); not resolved on the GPU in runs that
+  shared the device.
 
 **Rejected alternatives.**
 
@@ -112,7 +129,8 @@ advection and turbulence"; numbers in the validation page).
   error untouched; the option covers both.
 
 **Status.** Proposed; option added, default `advect_first` unchanged (CPU
-smoke golden bit-identical; seeded digests of the default path equal to
+smoke golden bit-identical; compiled CUDA smoke golden bit-identical at a commit
+with the head's `src/`, measured by the coordinating session; seeded digests of the default path equal to
 `main`'s). Both defects of the non-default arrangements are fixed. Left for the
 human: (1) whether the reciprocity test compares the true mirror (backward
 `advect_first` against forward `turbulence_first`; recommended, it tests
@@ -120,4 +138,6 @@ production's backward scheme) or `symmetric` against itself. The test file is
 shared with A6 (draft PR #109, the reciprocity tables), whose verdicts would
 change. (2) Whether `symmetric` becomes the v1 default. If so, it should join
 the fixture regeneration of decision 0043 (draft PR #113) rather than need a
-second one.
+second one. Not checked: `symmetric` and `turbulence_first` on the compiled CUDA path to
+completion (a compiled `symmetric` smoke ran 900 of about 1500 steps with no
+graph break or recompile logged, then hit its hold's time limit).

@@ -1200,12 +1200,17 @@ x_n^{A\ T} - x_n = +\tfrac12\ \Delta t\ \big[U(z_n) - U(z_0)\big],
 x_n^{T\ A} - x_n = -\tfrac12\ \Delta t\ \big[U(z_n) - U(z_0)\big]
 $$
 
-(derived; $x$ measured along the direction of integration's displacement, so
-$A$ then $T$ falls short upwind when the particle has risen into faster wind
-and over-travels when it has come down). The error is first order in
-$\Delta t$, of opposite sign for the two orders, and a boundary term: it does
-not grow with travel time, and at a node it depends only on the current height
-and the release height. Neither order is the more accurate. `symmetric` (half
+(derived; $x$ is the ordinary downwind coordinate and the backward path is
+$x_0 - \int U\ ds$, so $A$ then $T$ falls short upwind when the particle has
+risen into faster wind and over-travels when it has come down). The error is
+first order in $\Delta t$, of opposite sign for the two orders, and with $U$ a
+function of height alone a boundary term: it does not grow with travel time, and
+at a node it depends only on the current height and the release height. With
+$U(x, z, t)$ it is $\tfrac12\Delta t$ times the difference between the wind at
+the node and at the release, plus a part that does not telescope where the
+profile changes along the path. A particle counted near the ground far upwind
+then carries the difference between the near-ground winds at the two ends, which
+need not be small (task SPLITORDER, Mace Head on 25 January 2024). Neither order is the more accurate. `symmetric` (half
 the advection, $T$, the other half: Strang splitting) gives the trapezoid,
 $O(\Delta t^2)$; its half legs take the wind at their own midpoint times
 ($t - \Delta t/4$, $t - 3\Delta t/4$) and the turbulence column at the
