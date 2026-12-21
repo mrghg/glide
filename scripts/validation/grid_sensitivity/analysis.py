@@ -521,6 +521,318 @@ def cmd_pick_case(args) -> int:
 
 
 # ---------------------------------------------------------------------------
+# pick-days (task CONVDAYS)
+# ---------------------------------------------------------------------------
+
+RECEPTORS = {  # name: (lon, lat, release hour UTC); the study's three receptor-times
+    "MHD": (-9.9046, 53.3267, 13),
+    "TACd": (1.1387, 52.5176, 13),
+    "TACn": (1.1387, 52.5176, 6),
+}
+SECTOR_KM = (50.0, 1000.0)
+SECTOR_HALF_DEG = 45.0
+WIND_TOP_M = 1500.0
+
+
+def _jan_reader(levels: int = 40):
+    from lpdm.met_reader import ArcoEra5ZarrReader
+    from lpdm.vertical_grid import stretched_agl_levels
+
+    repo = Path(__file__).resolve().parents[3]
+    return ArcoEra5ZarrReader(
+        zarr_store=str(repo / JAN_STORE),
+        channel_names=("u", "v", "w", "blh", "sp", "t", "q"),
+        device="cpu",
+        agl_levels_m=stretched_agl_levels(levels, 15000.0),
+    )
+
+
+def _fetch(reader, t0):
+    from datetime import timedelta
+
+    from lpdm.met_reader import BoundingBoxRequest, SpatialBounds, TimeBounds
+
+    spatial = SpatialBounds(
+        lon_min=-60.0, lon_max=30.0, lat_min=30.0, lat_max=75.0, z_min=0.0, z_max=15000.0
+    )
+    return reader.fetch_hourly_window(
+        BoundingBoxRequest(spatial=spatial, time=TimeBounds(start=t0, end=t0 + timedelta(hours=1)))
+    )
+
+
+def release_slots(day: int, hour: int) -> list:
+    """The four 6-hourly window starts (00, 06, 12, 18 UTC) in (release - 24 h, release],
+    the release slot first."""
+
+    from datetime import UTC, datetime, timedelta
+
+    rel = datetime(2024, 1, day, hour, tzinfo=UTC)
+    first = rel.replace(hour=(hour // 6) * 6)
+    return [first - timedelta(hours=6 * k) for k in range(4)]
+
+
+def upwind_sector(window, site: tuple[float, float]) -> tuple[np.ndarray, float]:
+    """Columns (flat index iy * n_lon + ix) 50-1,000 km from ``site`` whose bearing from it
+    is within 45 degrees of the direction the mean 0-1,500 m wind comes from (wind at
+    the grid point nearest the site, t_alpha 0.5); and that direction (degrees)."""
+
+    lon = np.asarray(window.metadata.lon, dtype=np.float64)
+    lat = np.asarray(window.metadata.lat, dtype=np.float64)
+    lev = np.asarray(window.metadata.level, dtype=np.float64)
+    ix, iy = int(np.abs(lon - site[0]).argmin()), int(np.abs(lat - site[1]).argmin())
+    low = lev <= WIND_TOP_M
+    uv = []
+    for name in ("u", "v"):
+        a, b = window.channel(name)
+        col = 0.5 * (a[:, iy, ix] + b[:, iy, ix])
+        uv.append(float(col.double().numpy()[low].mean()))
+    from_deg = (np.degrees(np.arctan2(uv[0], uv[1])) + 180.0) % 360.0
+    lon2, lat2 = np.meshgrid(lon, lat)
+    p1, p2 = np.radians(site[1]), np.radians(lat2)
+    dl = np.radians(lon2 - site[0])
+    bearing = (
+        np.degrees(
+            np.arctan2(
+                np.sin(dl) * np.cos(p2),
+                np.cos(p1) * np.sin(p2) - np.sin(p1) * np.cos(p2) * np.cos(dl),
+            )
+        )
+        % 360.0
+    )
+    d = np.ravel(
+        2 * 6371.0 * np.arcsin(np.sqrt(np.sin((p2 - p1) / 2) ** 2 + np.cos(p1) * np.cos(p2) * np.sin(dl / 2) ** 2))
+    )  # fmt: skip
+    off = np.abs((bearing.ravel() - from_deg + 180.0) % 360.0 - 180.0)
+    keep = (d >= SECTOR_KM[0]) & (d <= SECTOR_KM[1]) & (off <= SECTOR_HALF_DEG)
+    return np.flatnonzero(keep), float(from_deg)
+
+
+def cmd_pick_days(args) -> int:
+    """Task CONVDAYS's days by the rule committed in dev/agent/progress/CONVDAYS.md before
+    any scan or run (meteorology only; production scheme, stretched 40 levels, windows
+    read from the January 2024 store). Candidates: release days 3-31 January 2024
+    except 17 and 19. Upwind sector of a receptor-time (MHD 13 UTC, TACd 13 UTC, TACn
+    06 UTC): from the window starting at the release's 6-hourly slot (12 or 06 UTC;
+    t_alpha 0.5), the mean wind over levels <= 1,500 m AGL at the grid point nearest the
+    receptor; every column 50-1,000 km away whose bearing from the receptor is within
+    45 degrees of the direction the wind comes from. Index I: the sector mean of the
+    cloud-base mass flux m_b (non-firing columns count as 0; column_state, t_alpha 0.5),
+    averaged over the four 6-hourly windows (00, 06, 12, 18 UTC) whose start lies in
+    (release - 24 h, release]; the sector fixed at the release slot. Per day I_M = I(MHD),
+    I_T = mean(I(TACd), I(TACn)), I_max = max(I_M, I_T). Picks in order, each from the
+    days not yet picked, ties to the earliest: 1 S_M largest I_M; 2 S_T largest I_T; 3 N
+    smallest I_max; 4 W I_max closest to the median of I_max over all candidates; 5 S2
+    largest I_max; 6 N2 smallest I_max. 17 and 19 January are reported for context."""
+
+    from datetime import datetime
+
+    from lpdm.convection.emanuel import EmanuelReducedConvection
+
+    torch.set_grad_enabled(False)
+    reader = _jan_reader(40)
+    days = list(range(3, 32))
+    candidates = [d for d in days if d not in (17, 19)]
+
+    slots = release_slots
+
+    need = sorted({t for d in days for (_, _, h) in RECEPTORS.values() for t in slots(d, h)})
+    m_b: dict[datetime, np.ndarray] = {}
+    sectors: dict[tuple[int, str], tuple[np.ndarray, float]] = {}
+    slot_of = {(d, r): slots(d, h)[0] for d in days for r, (_, _, h) in RECEPTORS.items()}
+    for t in need:
+        w = _fetch(reader, t)
+        c = EmanuelReducedConvection().column_state(
+            w, t_alpha=0.5, device=torch.device("cpu"), dtype=torch.float32
+        )
+        m_b[t] = c.m_b.numpy().astype(np.float64)
+        for (d, r), ts in slot_of.items():
+            if ts == t:
+                sectors[(d, r)] = upwind_sector(w, RECEPTORS[r][:2])
+        print(f"{t:%Y-%m-%dT%H}: domain mean m_b {m_b[t].mean():.5f}", flush=True)
+        del w, c
+    rows = []
+    for d in days:
+        row: dict = {"day": f"2024-01-{d:02d}", "candidate": d in candidates}
+        for r, (_, _, h) in RECEPTORS.items():
+            idx, from_deg = sectors[(d, r)]
+            vals = [float(m_b[t][idx].mean()) for t in slots(d, h)]
+            row[r] = {"I": float(np.mean(vals)), "per_window": vals,
+                      "wind_from_deg": from_deg, "n_columns": int(idx.size)}  # fmt: skip
+        row["I_M"] = row["MHD"]["I"]
+        row["I_T"] = 0.5 * (row["TACd"]["I"] + row["TACn"]["I"])
+        row["I_max"] = max(row["I_M"], row["I_T"])
+        rows.append(row)
+        print(
+            f"{row['day']}: I_M {row['I_M']:.5f}  I_T {row['I_T']:.5f}  "
+            f"(MHD from {row['MHD']['wind_from_deg']:.0f}, TAC13 from "
+            f"{row['TACd']['wind_from_deg']:.0f}, TAC06 from {row['TACn']['wind_from_deg']:.0f})",
+            flush=True,
+        )
+    cand = [r for r in rows if r["candidate"]]
+    median = float(np.median([r["I_max"] for r in cand]))
+    picks: list[tuple[str, dict]] = []
+
+    def take(label, key, sign):
+        left = [r for r in cand if r["day"] not in {p["day"] for _, p in picks}]
+        best = min(left, key=lambda r: (sign * key(r), r["day"]))
+        picks.append((label, best))
+
+    take("S_M", lambda r: r["I_M"], -1)
+    take("S_T", lambda r: r["I_T"], -1)
+    take("N", lambda r: r["I_max"], +1)
+    take("W", lambda r: abs(r["I_max"] - median), +1)
+    take("S2", lambda r: r["I_max"], -1)
+    take("N2", lambda r: r["I_max"], +1)
+    out = {
+        "rule": cmd_pick_days.__doc__,
+        "median_I_max": median,
+        "rows": rows,
+        "picks": [{"label": lab, "day": p["day"], "I_M": p["I_M"], "I_T": p["I_T"]} for lab, p in picks],
+    }  # fmt: skip
+    Path(args.out).write_text(json.dumps(out, indent=1))
+    for p in out["picks"]:
+        print(f"pick {p['label']}: {p['day']}  I_M {p['I_M']:.5f}  I_T {p['I_T']:.5f}", flush=True)
+    return 0
+
+
+def _cached_window(caches: list[Path], levels: int, t, readers: dict):
+    stamp = f"{t:%Y%m%dT%H%M}"
+    for d in caches:
+        hits = sorted(Path(d).glob(f"L{levels}_{stamp}_*.pt"))
+        if len(hits) == 1:
+            return torch.load(hits[0], weights_only=False), str(hits[0].parent)
+    if levels not in readers:
+        readers[levels] = _jan_reader(levels)
+    return _fetch(readers[levels], t), "store"
+
+
+def surface_ventilation(heights, prob, layer_pressure, top_m: float = 40.0, n_quad: int = 1000):
+    """Fraction of the air in 0-``top_m`` (distributed by the option's own air mass) that
+    one backward event takes above ``top_m``: the exact operator of ``column_test``
+    (host cells, stayers, movers placed in their cell by mass)."""
+
+    bins = ((0.0, top_m), (top_m, float(heights[-1])))
+    edges = sub_bin_edges(heights, bins)
+    centre = 0.5 * (edges[:-1] + edges[1:])
+    low = centre < top_m
+    m0 = true_sub_bin_mass(edges, heights, layer_pressure) * low
+    place = placement_matrix(heights, layer_pressure, edges, n_quad)
+    m1 = evolve(m0, edges, heights, prob, place, 1)[0]
+    return 1.0 - m1[low].sum() / m0.sum()
+
+
+def cmd_ventilation(args) -> int:
+    """Task CONVDAYS item 4, offline, option on: how the cloud diagnosis and the
+    ventilation of the lowest 40 m differ between 40 and 240 levels in the upwind sector
+    of each receptor-time (``upwind_sector``, from the 40-level window at the release
+    slot), over the four 6-hourly windows of the 24 h before release (``release_slots``;
+    t_alpha 0.5). Per window and grid: firing share, sector-mean m_b (non-firing 0),
+    median cloud base and top heights of firing columns, and the sector-mean
+    ventilation V (``surface_ventilation``; 0 for non-firing columns), from up to
+    ``--max-columns`` columns firing on either grid (seeded subsample, the same columns
+    on both grids). The prediction tested is in dev/agent/progress/CONVDAYS.md."""
+
+    from lpdm.convection.emanuel import EmanuelReducedConvection
+
+    torch.set_grad_enabled(False)
+    cpu = torch.device("cpu")
+    caches = [Path(c) for c in args.cache_dirs.split(",")]
+    readers: dict = {}
+    conv = EmanuelReducedConvection(mass_consistent_layers=True)
+    res: dict = {"method": cmd_ventilation.__doc__, "days": {}}
+    if args.out.exists():
+        res = json.loads(args.out.read_text())
+    for day in [int(d) for d in args.days.split(",")]:
+        key = f"2024-01-{day:02d}"
+        if key in res["days"]:
+            continue
+        # Latest first: each receptor's release slot (its sector) comes before its other windows.
+        times = sorted(
+            {t for (_, _, h) in RECEPTORS.values() for t in release_slots(day, h)}, reverse=True
+        )
+        slot = {r: release_slots(day, h) for r, (_, _, h) in RECEPTORS.items()}
+        sectors = {}
+        per: dict = {r: [] for r in RECEPTORS}
+        for t in times:
+            cols, src = {}, {}
+            for g in (40, 240):
+                w, src[g] = _cached_window(caches, g, t, readers)
+                cols[g] = conv.column_state(w, t_alpha=0.5, device=cpu, dtype=torch.float32)
+                for r in RECEPTORS:
+                    if g == 40 and slot[r][0] == t:
+                        sectors[r] = upwind_sector(w, RECEPTORS[r][:2])
+                del w
+            for r in RECEPTORS:
+                if t not in slot[r]:
+                    continue
+                idx, from_deg = sectors[r]
+                row: dict = {"when": f"{t:%Y%m%dT%H%M}", "sources": src, "n_sector": int(idx.size)}
+                fires = {g: cols[g].fires.numpy()[idx] for g in cols}
+                union = idx[fires[40] | fires[240]]
+                rng = np.random.default_rng(day * 1000 + t.hour * 10 + list(RECEPTORS).index(r))
+                pick = (
+                    np.sort(rng.choice(union, args.max_columns, replace=False))
+                    if union.size > args.max_columns
+                    else union
+                )
+                for g, c in cols.items():
+                    f = fires[g]
+                    h = c.height_m.numpy()
+                    fi = idx[f]
+                    v = np.zeros(pick.size)
+                    on = c.fires.numpy()[pick]
+                    if on.any():
+                        use = torch.as_tensor(pick[on])
+                        prob = conv.transition_matrices(c, use, backward=True).double().numpy()
+                        hp = c.height_m[use].double().numpy()
+                        lp = c.layer_pressure_pa[use].double().numpy()
+                        v[on] = [
+                            surface_ventilation(hp[k], prob[k], lp[k]) for k in range(use.numel())
+                        ]
+                    row[str(g)] = {
+                        "fire_share": float(f.mean()),
+                        "m_b_sector_mean": float(c.m_b.numpy()[idx].mean()),
+                        "z_lcl_median_m": float(np.median(h[fi, c.i_lcl.numpy()[fi]])) if fi.size else None,
+                        "z_lnb_median_m": float(np.median(h[fi, c.i_lnb.numpy()[fi]])) if fi.size else None,
+                        "ventilation_sector_mean": float(union.size / max(1, idx.size) * v.mean()) if pick.size else 0.0,
+                        "n_ventilation_columns": int(pick.size),
+                    }  # fmt: skip
+                per[r].append(row)
+                print(
+                    f"{key} {r} {row['when']}: V40 {row['40']['ventilation_sector_mean']:.5f} "
+                    f"V240 {row['240']['ventilation_sector_mean']:.5f}  m_b {row['40']['m_b_sector_mean']:.5f}"
+                    f"/{row['240']['m_b_sector_mean']:.5f}  LNB {row['40']['z_lnb_median_m']}/"
+                    f"{row['240']['z_lnb_median_m']}",
+                    flush=True,
+                )  # fmt: skip
+            del cols
+        out_day = {}
+        for r, rows in per.items():
+            v40 = np.array([x["40"]["ventilation_sector_mean"] for x in rows])
+            v240 = np.array([x["240"]["ventilation_sector_mean"] for x in rows])
+            d = v40 - v240
+            summ = {"wind_from_deg": sectors[r][1], "windows": rows,
+                    "V40": float(v40.mean()), "V240": float(v240.mean()),
+                    "V40_minus_V240": float(d.mean()),
+                    "V40_minus_V240_se": float(d.std(ddof=1) / np.sqrt(d.size))}  # fmt: skip
+            for q in ("m_b_sector_mean", "fire_share"):
+                a = np.mean([x["40"][q] for x in rows])
+                b = np.mean([x["240"][q] for x in rows])
+                summ[f"{q}_40_240"] = [float(a), float(b)]
+            for q in ("z_lcl_median_m", "z_lnb_median_m"):
+                a = [x["40"][q] for x in rows if x["40"][q] is not None]
+                b = [x["240"][q] for x in rows if x["240"][q] is not None]
+                summ[f"{q}_40_240"] = [
+                    float(np.mean(a)) if a else None,
+                    float(np.mean(b)) if b else None,
+                ]
+            out_day[r] = summ
+        res["days"][key] = out_day
+        args.out.write_text(json.dumps(res, indent=1))
+    return 0
+
+
+# ---------------------------------------------------------------------------
 # tables (task A5A-GRID)
 # ---------------------------------------------------------------------------
 
@@ -1412,9 +1724,11 @@ def cmd_hanna_density(args) -> int:
 # convfix-tables (task CONVFIX)
 # ---------------------------------------------------------------------------
 
-CONVFIX_RECORDS = "outputs/agents/CONVFIX/records"
-A5A_RECORDS = "outputs/agents/A5A-GRID/records"
-A5_RECORDS = "outputs/agents/A5/records/realmet"
+# Record directories relative to the repository root (independent of the working directory).
+_REPO = Path(__file__).resolve().parents[3]
+CONVFIX_RECORDS = str(_REPO / "outputs/agents/CONVFIX/records")
+A5A_RECORDS = str(_REPO / "outputs/agents/A5A-GRID/records")
+A5_RECORDS = str(_REPO / "outputs/agents/A5/records/realmet")
 
 
 def cmd_convfix_tables(args) -> int:
@@ -1512,6 +1826,549 @@ def cmd_convfix_tables(args) -> int:
 
 
 # ---------------------------------------------------------------------------
+# convdays-tables (task CONVDAYS)
+# ---------------------------------------------------------------------------
+
+CONVDAYS_RECORDS = str(_REPO / "outputs/agents/CONVDAYS/records")
+CONVDAYS_VARIANTS = {"production": "", "option on": "_convfix", "convection off": "_noconv"}
+
+
+def _jackknife(fn, *samples) -> tuple[float, float]:
+    """``fn(*samples)`` and its delete-one jackknife standard error over members."""
+
+    n = len(samples[0])
+    full = fn(*samples)
+    loo = np.array([fn(*[np.delete(s, i) for s in samples]) for i in range(n)])
+    return float(full), float(np.sqrt((n - 1) / n * ((loo - loo.mean()) ** 2).sum()))
+
+
+def _ratio(a, b) -> float:
+    return float(np.mean(a) / np.mean(b) - 1.0)
+
+
+def cmd_convdays_tables(args) -> int:
+    """Task CONVDAYS's tables: for every day with records (17 and 19 January from tasks
+    A5, A5A-GRID and CONVFIX, the rest from CONVDAYS), each variant's 40-vs-240 ratio of
+    the 0-40 m footprint (and concentration) per receptor-time, paired by member (16;
+    member-based SE); the option against production on 40 and 240 levels; the convective
+    part (production minus convection off, jackknife SE); the second seed against the
+    first; the distribution over entries; and the ventilation prediction
+    (``ventilation`` record) against the option-on remainder."""
+
+    from scipy.stats import spearmanr
+
+    extra = [Path(d) for d in args.extra_records.split(",") if d]
+    dirs = [*extra, *(Path(d) for d in (args.records, CONVFIX_RECORDS, A5_RECORDS, A5A_RECORDS))]
+    missing = [str(d) for d in dirs if not d.is_dir()]
+    if missing:  # a table of dashes would look like a result
+        raise SystemExit(f"convdays-tables: record directories not found: {missing}")
+    names = ("0–40 m", "concentration")
+
+    def _day_seeds(spec: str) -> dict[int, int]:
+        return {int(a): int(b) for a, b in (x.split(":") for x in spec.split(",") if x)}
+
+    first_seed = _day_seeds(args.seeds)  # a day's first seed (default 42)
+    second_seed = _day_seeds(args.second_seeds)  # a day's second seed, if any
+
+    def load(day: int, variant: str, g: str, seed: int | None = None):
+        if seed is None:
+            # The day's first seed; convection off stays on 42 where its 40-level arm is.
+            seed = first_seed.get(day, 42) if variant != "convection off" else 42
+        tag = {
+            **CONVDAYS_VARIANTS,
+            "diagnosis swap": "_convfix_diag240",
+            "swap, own rule": "_convfix_diag240rule",
+            "240-level m_b only": "_convfix_diag240mb",
+        }[variant] + ("" if day == 17 else f"_jan{day:02d}")
+        f = BASE.format(g=g, tag=tag).replace("_s42", f"_s{seed}")
+        for d in dirs:
+            if (d / f).exists():
+                rec = json.loads((d / f).read_text())
+                return analyse.realmet_observables(rec), str(d / f)
+        return None, None
+
+    days = [int(d) for d in args.days.split(",")]
+    res: dict = {"days": {}, "files": {}}
+    md = [
+        "Each ± is a member-based standard error (16 paired releases, one seed); bold where",
+        "|value| > 3 SE. R = 40 levels against 240, same variant.\n",
+    ]
+
+    def cell(r):
+        s = f"{100 * r['rel']:+.2f} ± {100 * r['se']:.2f}"
+        return f"**{s}**" if abs(r["rel"]) > 3 * r["se"] else s
+
+    all_obs: dict = {}
+    for day in days:
+        obs = all_obs.setdefault(day, {})
+        for v in CONVDAYS_VARIANTS:
+            for g in ("40", "240"):
+                o, f = load(day, v, g)
+                if o is not None:
+                    obs[(v, g)] = o
+                    res["files"][f"{day}/{v}/{g}"] = f
+        ent: dict = {}
+        for s in SITES:
+            e: dict = {}
+            for n in names:
+                for v in CONVDAYS_VARIANTS:
+                    if (v, "40") in obs and (v, "240") in obs:
+                        e[f"R {v} / {n}"] = grading.paired_ratio(
+                            obs[(v, "40")][s][n], obs[(v, "240")][s][n]
+                        )
+                if ("option on", "40") in obs and ("production", "240") in obs:
+                    # The option's 40-level footprint against the production 240-level one.
+                    e[f"40 on vs 240 production / {n}"] = grading.paired_ratio(
+                        obs[("option on", "40")][s][n], obs[("production", "240")][s][n]
+                    )
+                for g in ("40", "240"):
+                    if ("option on", g) in obs and ("production", g) in obs:
+                        e[f"option vs production {g} / {n}"] = grading.paired_ratio(
+                            obs[("option on", g)][s][n], obs[("production", g)][s][n]
+                        )
+                for v in ("production", "option on"):
+                    keys = [
+                        (v, "40"),
+                        (v, "240"),
+                        ("convection off", "40"),
+                        ("convection off", "240"),
+                    ]
+                    if all(k in obs for k in keys):
+                        x = [obs[k][s][n] for k in keys]
+                        rel, se = _jackknife(lambda a, b, c, d: _ratio(a, b) - _ratio(c, d), *x)
+                        e[f"R {v} minus R off / {n}"] = {"rel": rel, "se": se}
+                keys = [
+                    ("option on", "40"),
+                    ("option on", "240"),
+                    ("production", "40"),
+                    ("production", "240"),
+                ]
+                if all(k in obs for k in keys):
+                    x = [obs[k][s][n] for k in keys]
+                    # The option's shift of R, and its change of |R| (> 0: the option makes it worse).
+                    rel, se = _jackknife(lambda a, b, c, d: _ratio(a, b) - _ratio(c, d), *x)
+                    e[f"R on minus R prod / {n}"] = {"rel": rel, "se": se}
+                    rel, se = _jackknife(
+                        lambda a, b, c, d: abs(_ratio(a, b)) - abs(_ratio(c, d)), *x
+                    )
+                    e[f"|R on| minus |R prod| / {n}"] = {"rel": rel, "se": se}
+            ent[s] = e
+        res["days"][str(day)] = ent
+    # The second seed against the first, the same day and variant.
+    res["seed"] = []
+    res["seeds"] = {"first": first_seed, "second": second_seed}
+    for day in days:
+        if day not in second_seed:
+            continue
+        for v in CONVDAYS_VARIANTS:
+            o2 = {g: load(day, v, g, second_seed[day])[0] for g in ("40", "240")}
+            o1 = {g: load(day, v, g)[0] for g in ("40", "240")}
+            for s in SITES:
+                row = {"day": day, "variant": v, "site": s,
+                       "seeds": [first_seed.get(day, 42), second_seed[day]]}  # fmt: skip
+                if all(o is not None for o in (*o1.values(), *o2.values())):
+                    r1 = grading.paired_ratio(o1["40"][s]["0–40 m"], o1["240"][s]["0–40 m"])
+                    r2 = grading.paired_ratio(o2["40"][s]["0–40 m"], o2["240"][s]["0–40 m"])
+                    row["R first"], row["R second"] = r1, r2
+                if o1["40"] is not None and o2["40"] is not None:
+                    # Unpaired: the same configuration, independent seeds.
+                    a, b = o2["40"][s]["0–40 m"], o1["40"][s]["0–40 m"]
+                    row["40 levels second vs first"] = grading.unpaired_ratio(
+                        a.mean(), a.std(ddof=1) / np.sqrt(a.size), b.mean(), b.std(ddof=1) / np.sqrt(b.size)
+                    )  # fmt: skip
+                if len(row) > 4:
+                    res["seed"].append(row)
+    md.append("\n## R (40 vs 240 levels), 0–40 m footprint, % (member-based SE)\n")
+    md.append(
+        "| day | receptor | production | option on | convection off | option vs production, 40 | option vs production, 240 | 40 on vs 240 production |"
+    )
+    md.append("|---|---|---|---|---|---|---|---|")
+    for day in days:
+        for s in SITES:
+            e = res["days"][str(day)][s]
+            cells = [
+                cell(e[k]) if k in e else "—"
+                for k in ("R production / 0–40 m", "R option on / 0–40 m", "R convection off / 0–40 m",
+                          "option vs production 40 / 0–40 m", "option vs production 240 / 0–40 m",
+                          "40 on vs 240 production / 0–40 m")
+            ]  # fmt: skip
+            md.append(f"| {day} Jan | {s} | " + " | ".join(cells) + " |")
+    md.append(
+        "\n## Convective part (R minus R with convection off) and the option's effect on R, 0–40 m, % (jackknife SE)\n"
+    )
+    md.append(
+        "| day | receptor | production minus off | option on minus off | R on minus R prod | abs(R on) minus abs(R prod) |"
+    )
+    md.append("|---|---|---|---|---|---|")
+    for day in days:
+        for s in SITES:
+            e = res["days"][str(day)][s]
+            cells = [cell(e[k]) if k in e else "—"
+                     for k in ("R production minus R off / 0–40 m", "R option on minus R off / 0–40 m",
+                               "R on minus R prod / 0–40 m", "|R on| minus |R prod| / 0–40 m")]  # fmt: skip
+            md.append(f"| {day} Jan | {s} | " + " | ".join(cells) + " |")
+    md.append("\n## Concentration, R (40 vs 240), % (member-based SE)\n")
+    md.append("| day | receptor | production | option on | convection off |")
+    md.append("|---|---|---|---|---|")
+    for day in days:
+        for s in SITES:
+            e = res["days"][str(day)][s]
+            cells = [cell(e[f"R {v} / concentration"]) if f"R {v} / concentration" in e else "—"
+                     for v in CONVDAYS_VARIANTS]  # fmt: skip
+            md.append(f"| {day} Jan | {s} | " + " | ".join(cells) + " |")
+    if res["seed"]:
+        md.append("\n## Second seed against the first\n")
+        md.append(
+            "| day | variant | receptor | seeds | R first | R second | difference / combined SE | 40 levels, second vs first (unpaired) |"
+        )
+        md.append("|---|---|---|---|---|---|---|---|")
+        for row in res["seed"]:
+            if "R first" in row:
+                a, b = row["R first"], row["R second"]
+                z = (b["rel"] - a["rel"]) / np.hypot(a["se"], b["se"])
+                row["z"] = float(z)
+                c = [cell(a), cell(b), f"{z:+.2f}"]
+            else:
+                c = ["—", "—", "—"]
+            u = row.get("40 levels second vs first")
+            c.append(f"{100 * u['rel']:+.2f} ± {100 * u['se']:.2f}" if u else "—")
+            sd = "/".join(str(x) for x in row["seeds"])
+            md.append(
+                f"| {row['day']} Jan | {row['variant']} | {row['site']} | {sd} | "
+                + " | ".join(c)
+                + " |"
+            )
+    # Distribution over entries (seed 42).
+    res["distribution"] = {}
+    md.append(
+        "\n## Distribution over receptor-times and days (each day's first seed), 0–40 m R, %\n"
+    )
+    md.append("| variant | n | min | 25% | median | 75% | max | mean | mean abs | entries > 3 SE |")
+    md.append("|---|---|---|---|---|---|---|---|---|---|")
+    for v in CONVDAYS_VARIANTS:
+        rs = [(res["days"][str(d)][s][f"R {v} / 0–40 m"]) for d in days for s in SITES
+              if f"R {v} / 0–40 m" in res["days"][str(d)][s]]  # fmt: skip
+        if not rs:
+            continue
+        x = 100 * np.array([r["rel"] for r in rs])
+        sig = sum(abs(r["rel"]) > 3 * r["se"] for r in rs)
+        q = np.percentile(x, [0, 25, 50, 75, 100])
+        res["distribution"][v] = {"values_pct": x.tolist(), "n_above_3se": int(sig)}
+        md.append(f"| {v} | {x.size} | " + " | ".join(f"{t:+.2f}" for t in q)
+                  + f" | {x.mean():+.2f} | {np.abs(x).mean():.2f} | {sig} |")  # fmt: skip
+    # Members share random numbers across cases with the same seed (task SECHECK): the
+    # cross-case correlation of the member residuals of R, and the mean over entries with
+    # three errors: naive (independent entries), jackknife over the member index deleting
+    # member k in every entry at once, and the spread between entries (entries as the unit).
+    res["pooled"] = {}
+    md.append("\n## Mean of R over entries, and the cross-case member correlation (first seeds)\n")
+    md.append(
+        "| variant | n | mean R % | naive SE | member-jackknife SE | SD between entries / √n "
+        "| r of R residuals, different days | same day | r of 40-level footprint, different days |"
+    )
+    md.append("|---|---|---|---|---|---|---|---|---|")
+    for v in CONVDAYS_VARIANTS:
+        ent = [
+            (d, s_)
+            for d in days
+            for s_ in SITES
+            if (v, "40") in all_obs[d] and (v, "240") in all_obs[d]
+        ]
+        if len(ent) < 2:
+            continue
+        a = np.array([all_obs[d][(v, "40")][s_]["0–40 m"] for d, s_ in ent])  # [entry, member]
+        b = np.array([all_obs[d][(v, "240")][s_]["0–40 m"] for d, s_ in ent])
+        e = a / a.mean(axis=1, keepdims=True) - b / b.mean(axis=1, keepdims=True)
+        c = np.corrcoef(e)
+        same = [c[i, j] for i in range(len(ent)) for j in range(i) if ent[i][0] == ent[j][0]]
+        diff = [c[i, j] for i in range(len(ent)) for j in range(i) if ent[i][0] != ent[j][0]]
+        cl = np.corrcoef(a)  # the 40-level footprint itself, member by member
+        diff_level = [cl[i, j] for i in range(len(ent)) for j in range(i) if ent[i][0] != ent[j][0]]
+        mean_r = lambda aa, bb: float(np.mean(aa.mean(axis=1) / bb.mean(axis=1) - 1.0))  # noqa: E731
+        full = mean_r(a, b)
+        m = a.shape[1]
+        loo = np.array([mean_r(np.delete(a, k, 1), np.delete(b, k, 1)) for k in range(m)])
+        jk = float(np.sqrt((m - 1) / m * ((loo - loo.mean()) ** 2).sum()))
+        ses = np.array([res["days"][str(d)][s_][f"R {v} / 0–40 m"]["se"] for d, s_ in ent])
+        naive = float(np.sqrt((ses**2).sum()) / len(ent))
+        rel = np.array([res["days"][str(d)][s_][f"R {v} / 0–40 m"]["rel"] for d, s_ in ent])
+        between = float(rel.std(ddof=1) / np.sqrt(len(ent)))
+        res["pooled"][v] = {"n": len(ent), "mean": full, "naive_se": naive, "jackknife_se": jk,
+                            "between_se": between, "r_different_days": float(np.mean(diff)) if diff else None,
+                            "r_same_day": float(np.mean(same)) if same else None,
+                            "r_level40_different_days": float(np.mean(diff_level)) if diff_level else None}  # fmt: skip
+        md.append(
+            f"| {v} | {len(ent)} | {100 * full:+.2f} | {100 * naive:.2f} | {100 * jk:.2f} | {100 * between:.2f} | "
+            f"{np.mean(diff) if diff else float('nan'):+.2f} | {np.mean(same) if same else float('nan'):+.2f} | "
+            f"{np.mean(diff_level) if diff_level else float('nan'):+.2f} |"
+        )  # fmt: skip
+    # The same receptor across days (review of PR #111): members of one receptor use the
+    # same random-number slots on every day with the same seed; different receptors do not.
+    res["same_receptor"] = {}
+    md.append(
+        "\n## The same receptor across days: member correlation (40 levels; seed 42 days only)\n"
+    )
+    md.append(
+        "| variant | receptor | days | r of 40-level footprint | r, ages 0–3 h | r of R residuals |"
+    )
+    md.append("|---|---|---|---|---|---|")
+    for v in CONVDAYS_VARIANTS:
+        for s_ in SITES:
+            # Days whose arm of this variant is on seed 42 (convection off always is).
+            dd = [d for d in days if (v, "40") in all_obs[d]
+                  and (v == "convection off" or first_seed.get(d, 42) == 42)]  # fmt: skip
+            if len(dd) < 2:
+                continue
+            pair = lambda x: float(np.mean([x[i, j] for i in range(len(x)) for j in range(i)]))  # noqa: E731
+            f40 = np.array([all_obs[d][(v, "40")][s_]["0–40 m"] for d in dd])
+            young = np.array([all_obs[d][(v, "40")][s_]["age 0–3 h"] for d in dd])
+            row = {
+                "days": dd,
+                "r_level40": pair(np.corrcoef(f40)),
+                "r_age0_3h": pair(np.corrcoef(young)),
+            }
+            d2 = [d for d in dd if (v, "240") in all_obs[d]]
+            if len(d2) > 1:
+                a = np.array([all_obs[d][(v, "40")][s_]["0–40 m"] for d in d2])
+                b = np.array([all_obs[d][(v, "240")][s_]["0–40 m"] for d in d2])
+                row["r_R_residual"] = pair(
+                    np.corrcoef(a / a.mean(1, keepdims=True) - b / b.mean(1, keepdims=True))
+                )
+            res["same_receptor"][f"{v}/{s_}"] = row
+            rr = row.get("r_R_residual")
+            md.append(f"| {v} | {s_} | {len(dd)} | {row['r_level40']:+.2f} | {row['r_age0_3h']:+.2f} | "
+                      + ("—" if rr is None else f"{rr:+.2f}") + " |")  # fmt: skip
+    # Per receptor-time over days, and the pooled summary with and without one entry.
+    res["per_receptor"] = {}
+    md.append("\n## Per receptor-time over days, 0–40 m R, % (SE = SD over days / √days)\n")
+    md.append("| variant | receptor | days | mean | SE over days | min | max | mean abs | RMS |")
+    md.append("|---|---|---|---|---|---|---|---|---|")
+    for v in CONVDAYS_VARIANTS:
+        for s_ in SITES:
+            x = 100 * np.array([res["days"][str(d)][s_][f"R {v} / 0–40 m"]["rel"] for d in days
+                                if f"R {v} / 0–40 m" in res["days"][str(d)][s_]])  # fmt: skip
+            if x.size < 2:
+                continue
+            se = x.std(ddof=1) / np.sqrt(x.size)
+            res["per_receptor"][f"{v}/{s_}"] = {"values_pct": x.tolist(), "se_days": float(se)}
+            md.append(f"| {v} | {s_} | {x.size} | {x.mean():+.2f} | {se:.2f} | {x.min():+.2f} | {x.max():+.2f} | "
+                      f"{np.abs(x).mean():.2f} | {np.sqrt((x**2).mean()):.2f} |")  # fmt: skip
+    md.append(
+        "\nPooled over entries where both variants have R, with and without the largest entry:\n"
+    )
+    md.append(
+        "| entries | n | mean abs R production | mean abs R option on | RMS production | RMS option on | abs(R on) > abs(R prod) |"
+    )
+    md.append("|---|---|---|---|---|---|---|")
+    both = [(d, s_) for d in days for s_ in SITES
+            if "R production / 0–40 m" in res["days"][str(d)][s_] and "R option on / 0–40 m" in res["days"][str(d)][s_]]  # fmt: skip
+    if both:
+        xp = {k: 100 * res["days"][str(k[0])][k[1]]["R production / 0–40 m"]["rel"] for k in both}
+        xo = {k: 100 * res["days"][str(k[0])][k[1]]["R option on / 0–40 m"]["rel"] for k in both}
+        top = max(both, key=lambda k: abs(xp[k]))
+        res["pooled_abs"] = {}
+        for label, ks in (
+            ("all", both),
+            (f"without {top[0]} Jan {top[1]}", [k for k in both if k != top]),
+        ):
+            a, o = np.array([xp[k] for k in ks]), np.array([xo[k] for k in ks])
+            worse = int((np.abs(o) > np.abs(a)).sum())
+            res["pooled_abs"][label] = {"n": len(ks), "mean_abs_prod": float(np.abs(a).mean()),
+                                        "mean_abs_on": float(np.abs(o).mean()), "rms_prod": float(np.sqrt((a**2).mean())),
+                                        "rms_on": float(np.sqrt((o**2).mean())), "n_on_larger": worse}  # fmt: skip
+            md.append(f"| {label} | {len(ks)} | {np.abs(a).mean():.2f} | {np.abs(o).mean():.2f} | "
+                      f"{np.sqrt((a**2).mean()):.2f} | {np.sqrt((o**2).mean()):.2f} | {worse} of {len(ks)} |")  # fmt: skip
+    # When the remainder builds up: the part of R from ages over 12 h and over 24 h.
+    res["age_split"] = {}
+    md.append(
+        "\n## Part of R from older ages, 0–40 m, % of the 240-level footprint (jackknife SE)\n"
+    )
+    md.append(
+        "| day | receptor | production R | from ages > 12 h | from > 24 h | option on R | from > 12 h | from > 24 h |"
+    )
+    md.append("|---|---|---|---|---|---|---|---|")
+    for day in days:
+        obs = all_obs[day]
+        for s_ in SITES:
+            cells, row = [], {}
+            for v in ("production", "option on"):
+                if (v, "40") not in obs or (v, "240") not in obs:
+                    cells += ["—"] * 3
+                    continue
+                a, b = obs[(v, "40")][s_], obs[(v, "240")][s_]
+                a12 = a["age 12–24 h"] + a["age 24–∞ h"]
+                b12 = b["age 12–24 h"] + b["age 24–∞ h"]
+                part = lambda x, y, z: (np.mean(x) - np.mean(y)) / np.mean(z)  # noqa: E731
+                r = {"rel": _ratio(a["0–40 m"], b["0–40 m"]), "se": 0.0}
+                c12 = _jackknife(part, a12, b12, b["0–40 m"])
+                c24 = _jackknife(part, a["age 24–∞ h"], b["age 24–∞ h"], b["0–40 m"])
+                row[v] = {"R": r["rel"], "from_12h": c12, "from_24h": c24}
+                cells += [f"{100 * r['rel']:+.2f}", f"{100 * c12[0]:+.2f} ± {100 * c12[1]:.2f}",
+                          f"{100 * c24[0]:+.2f} ± {100 * c24[1]:.2f}"]  # fmt: skip
+            if row:
+                res["age_split"][f"{day}/{s_}"] = row
+                md.append(f"| {day} Jan | {s_} | " + " | ".join(cells) + " |")
+    # The diagnosis swap (variant diag240): the option on at 40 levels with the 240-level
+    # cloud diagnosis, against the 240-level option-on run.
+    res["swap"] = {}
+    rows_swap = []
+    for day in days:
+        o_sw, _f = load(day, "diagnosis swap", "40")
+        obs = all_obs[day]
+        if o_sw is None or ("option on", "240") not in obs:
+            continue
+        res["files"][f"{day}/diagnosis swap/40"] = _f
+        for s_ in SITES:
+            sw, on40, on240 = (
+                o_sw[s_]["0–40 m"],
+                obs[("option on", "40")][s_]["0–40 m"],
+                obs[("option on", "240")][s_]["0–40 m"],
+            )
+            r_sw = grading.paired_ratio(sw, on240)
+            d_on = _jackknife(lambda x, y, z: _ratio(x, z) - _ratio(y, z), on40, sw, on240)
+            row = {"R_swap": r_sw, "R_on_minus_R_swap": d_on}
+            if ("convection off", "40") in obs and ("convection off", "240") in obs:
+                off40, off240 = (
+                    obs[("convection off", "40")][s_]["0–40 m"],
+                    obs[("convection off", "240")][s_]["0–40 m"],
+                )
+                row["R_swap_minus_R_off"] = _jackknife(
+                    lambda x, y, z, w: _ratio(x, y) - _ratio(z, w), sw, on240, off40, off240
+                )
+                row["fraction"] = _jackknife(
+                    lambda x, y, z, u, w: (_ratio(x, z) - _ratio(y, z)) / (_ratio(x, z) - _ratio(u, w)),
+                    on40, sw, on240, off40, off240)  # fmt: skip
+            for lay in ("40–1,000 m", "1–5 km"):
+                row[f"R_swap {lay}"] = grading.paired_ratio(
+                    o_sw[s_][lay], obs[("option on", "240")][s_][lay]
+                )
+                row[f"R_on {lay}"] = grading.paired_ratio(
+                    obs[("option on", "40")][s_][lay], obs[("option on", "240")][s_][lay]
+                )
+            res["swap"][f"{day}/{s_}"] = row
+            rows_swap.append((day, s_, row))
+    if rows_swap:
+        md.append(
+            "\n## Diagnosis swap: the option on at 40 levels with the 240-level cloud diagnosis, against the 240-level option-on run\n"
+        )
+        md.append(
+            "| day | receptor | R_on | R_swap | R_on − R_swap | R_swap − R_off | (R_on − R_swap)/(R_on − R_off) | R_on / R_swap, 40–1,000 m | R_on / R_swap, 1–5 km |"
+        )
+        md.append("|---|---|---|---|---|---|---|---|---|")
+        for day, s_, row in rows_swap:
+            e = res["days"][str(day)][s_]
+            f = row.get("fraction")
+            jc = lambda t: cell({"rel": t[0], "se": t[1]})  # noqa: E731
+            md.append(
+                f"| {day} Jan | {s_} | {cell(e['R option on / 0–40 m'])} | {cell(row['R_swap'])} | {jc(row['R_on_minus_R_swap'])} | "
+                + (jc(row["R_swap_minus_R_off"]) if "R_swap_minus_R_off" in row else "—") + " | "
+                + ("—" if f is None else f"{f[0]:+.2f} ± {f[1]:.2f}") + " | "
+                + f"{cell(row['R_on 40–1,000 m'])} / {cell(row['R_swap 40–1,000 m'])} | {cell(row['R_on 1–5 km'])} / {cell(row['R_swap 1–5 km'])} |"
+            )  # fmt: skip
+    # Runs C and D of review 2: the 240-level values under the scheme's own level rule, and
+    # the 240-level m_b alone; each paired with the option-on 40-level run and the swap.
+    res["swap_cd"] = {}
+    rows_cd = []
+    for day in days:
+        obs = all_obs[day]
+        o_sw = load(day, "diagnosis swap", "40")[0]
+        for v in ("swap, own rule", "240-level m_b only"):
+            o_v, _f = load(day, v, "40")
+            if o_v is None or ("option on", "240") not in obs or ("option on", "40") not in obs:
+                continue
+            res["files"][f"{day}/{v}/40"] = _f
+            for s_ in SITES:
+                x, on40, on240 = (
+                    o_v[s_]["0–40 m"],
+                    obs[("option on", "40")][s_]["0–40 m"],
+                    obs[("option on", "240")][s_]["0–40 m"],
+                )
+                row = {"R": grading.paired_ratio(x, on240),
+                       "minus_R_on": _jackknife(lambda a, b, c: _ratio(a, c) - _ratio(b, c), x, on40, on240)}  # fmt: skip
+                if o_sw is not None:
+                    sw = o_sw[s_]["0–40 m"]
+                    row["minus_R_swap"] = _jackknife(
+                        lambda a, b, c: _ratio(a, c) - _ratio(b, c), x, sw, on240
+                    )
+                    # Share of the swap's change that this run reproduces.
+                    row["share_of_swap"] = _jackknife(
+                        lambda a, b, d, c: (_ratio(b, c) - _ratio(a, c)) / (_ratio(b, c) - _ratio(d, c)),
+                        x, on40, sw, on240)  # fmt: skip
+                res["swap_cd"][f"{day}/{v}/{s_}"] = row
+                rows_cd.append((day, v, s_, row))
+    if rows_cd:
+        md.append(
+            "\n## Runs C and D (review 2): 0–40 m R against the 240-level option-on run, % (paired jackknife SE)\n"
+        )
+        md.append(
+            "| day | run | receptor | R | minus R_on | minus R_swap | share of the swap's change |"
+        )
+        md.append("|---|---|---|---|---|---|---|")
+        for day, v, s_, row in rows_cd:
+            jc = lambda t: cell({"rel": t[0], "se": t[1]})  # noqa: E731
+            sh = row.get("share_of_swap")
+            md.append(f"| {day} Jan | {v} | {s_} | {cell(row['R'])} | {jc(row['minus_R_on'])} | "
+                      + (jc(row["minus_R_swap"]) if "minus_R_swap" in row else "—") + " | "
+                      + ("—" if sh is None else f"{sh[0]:+.2f} ± {sh[1]:.2f}") + " |")  # fmt: skip
+    # The ventilation prediction.
+    if args.ventilation and Path(args.ventilation).exists():
+        vent = json.loads(Path(args.ventilation).read_text())["days"]
+        rows = []
+        for day in days:
+            key = f"2024-01-{day:02d}"
+            for s in SITES:
+                e = res["days"][str(day)][s]
+                if key in vent and "R option on / 0–40 m" in e:
+                    vv = vent[key][s]
+                    rows.append({"day": day, "site": s, "R_on": e["R option on / 0–40 m"],
+                                 "R_prod": e.get("R production / 0–40 m"),
+                                 "D": vv["V40_minus_V240"], "D_se": vv["V40_minus_V240_se"],
+                                 "V240": vv["V240"], "diag": {k: vv[k] for k in vv if k.endswith("_40_240")}})  # fmt: skip
+        if rows:
+            strong = [r for r in rows if abs(r["R_on"]["rel"]) > 3 * r["R_on"]["se"]
+                      and abs(r["D"]) > 2 * r["D_se"]]  # fmt: skip
+            agree = sum(np.sign(r["R_on"]["rel"]) == -np.sign(r["D"]) for r in strong)
+            x = [r["R_on"]["rel"] for r in rows]
+            y = [-r["D"] / r["V240"] if r["V240"] > 0 else 0.0 for r in rows]
+            rho = spearmanr(x, y).statistic if len(rows) > 2 else float("nan")
+            yp = [-r["D"] for r in rows]
+            rho_prod = (
+                spearmanr([r["R_prod"]["rel"] for r in rows if r["R_prod"]], [-r["D"] for r in rows if r["R_prod"]]).statistic
+                if len(rows) > 2 else float("nan")
+            )  # fmt: skip
+            res["ventilation_test"] = {"rows": rows, "n_strong": len(strong), "sign_agree": int(agree),
+                                       "spearman_R_on_vs_minus_D_rel": float(rho),
+                                       "spearman_R_prod_vs_minus_D": float(rho_prod),
+                                       "n": len(rows), "minus_D": yp}  # fmt: skip
+            md.append("\n## Offline ventilation (option on) against the option-on remainder\n")
+            md.append(
+                "| day | receptor | R_on % | V40 − V240 (×10⁻³ per event) | (V40 − V240)/V240 % | m_b 40/240 | LCL 40/240 m | LNB 40/240 m |"
+            )
+            md.append("|---|---|---|---|---|---|---|---|")
+            for r in rows:
+                dg = r["diag"]
+                lcl, lnb = dg["z_lcl_median_m_40_240"], dg["z_lnb_median_m_40_240"]
+                fmt_h = lambda p: "—" if p[0] is None or p[1] is None else f"{p[0]:.0f}/{p[1]:.0f}"  # noqa: E731
+                md.append(
+                    f"| {r['day']} Jan | {r['site']} | {cell(r['R_on'])} | {1e3 * r['D']:+.3f} ± {1e3 * r['D_se']:.3f} | "
+                    f"{100 * r['D'] / r['V240'] if r['V240'] else 0:+.1f} | "
+                    f"{dg['m_b_sector_mean_40_240'][0]:.5f}/{dg['m_b_sector_mean_40_240'][1]:.5f} | {fmt_h(lcl)} | {fmt_h(lnb)} |"
+                )  # fmt: skip
+            md.append(
+                f"\nSign test (|R_on| > 3 SE and |D| > 2 SE): {agree} of {len(strong)} agree with "
+                f"sign(R_on) = −sign(D). Spearman ρ(R_on, −D/V240) = {rho:+.2f} over {len(rows)} "
+                f"entries; ρ(R_prod, −D) = {rho_prod:+.2f}."
+            )
+    text = "\n".join(md) + "\n"
+    if args.out_json:
+        Path(args.out_json).write_text(json.dumps(res, indent=1))
+    if args.out_md:
+        Path(args.out_md).write_text(text)
+    print(text)
+    return 0
+
+
+# ---------------------------------------------------------------------------
 # Command line
 # ---------------------------------------------------------------------------
 
@@ -1556,6 +2413,12 @@ def main(argv: list[str] | None = None) -> int:
     add("fixture", cmd_fixture)
     add("diagnosis", cmd_diagnosis, grids="40,240", every=6)
     add("pick-case", cmd_pick_case, cache=False)
+    add("pick-days", cmd_pick_days, cache=False)
+    p = add("ventilation", cmd_ventilation, cache=False)
+    p.add_argument("--days", required=True, help="comma-separated January days, e.g. 17,19")
+    p.add_argument("--cache-dirs", default=A5_CACHE,
+                   help="comma-separated met caches searched in order; misses read the store")  # fmt: skip
+    p.add_argument("--max-columns", type=int, default=30)
     add("hanna-density", cmd_hanna_density, grids="40,240", every=6)
     p = sub.add_parser("convfix-tables", help=cmd_convfix_tables.__doc__.split("\n")[0])
     p.add_argument("--records", type=Path, default=Path(CONVFIX_RECORDS))
@@ -1564,6 +2427,18 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--out-json", type=Path, default=None)
     p.add_argument("--out-md", type=Path, default=None)
     p.set_defaults(func=cmd_convfix_tables)
+    p = sub.add_parser("convdays-tables", help=cmd_convdays_tables.__doc__.split("\n")[0])
+    p.add_argument("--records", type=Path, default=Path(CONVDAYS_RECORDS))
+    p.add_argument("--extra-records", default="", help="comma-separated record dirs searched first")
+    p.add_argument(
+        "--seeds", default="", help="a day's first seed, e.g. 25:2042,29:3042 (default 42)"
+    )
+    p.add_argument("--second-seeds", default="17:1042", help="e.g. 17:1042,15:4042,18:5042")
+    p.add_argument("--days", default="17,19,15,18,25,29")
+    p.add_argument("--ventilation", type=Path, default=None)
+    p.add_argument("--out-json", type=Path, default=None)
+    p.add_argument("--out-md", type=Path, default=None)
+    p.set_defaults(func=cmd_convdays_tables)
     args = ap.parse_args(argv)
     return args.func(args)
 
