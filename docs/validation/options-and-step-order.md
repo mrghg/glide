@@ -235,7 +235,34 @@ runs in its hold, so not exclusive; from the compile message to step 100): all f
 open point on the default graph's cold compile. The all four + `advect_first` compiled
 run also completed with `compiles=2` and no graph break or recompile.
 
-COMPILED_EAGER_PARITY
+**CPU/CUDA parity, all four + `symmetric`** (measured; CPU eager at 2 threads against
+CUDA compiled, smoke configuration, seeds 42, 1042, 2042 on each;
+`scripts/validation/cpu_gpu_parity.py`, `outputs/agents/COMBO/parity/parity_on4_sym.md`):
+
+| summary | CUDA − CPU | SE of difference | z |
+| --- | ---: | ---: | ---: |
+| total | −0.004% | 0.023% | −0.2 |
+| lowest layer | −0.393% | 0.219% | −1.8 |
+| 40–1,000 m layer | +0.200% | 0.148% | +1.4 |
+| upper layer | −0.196% | 0.188% | −1.0 |
+| receptor cell | +0.153% | 0.421% | +0.4 |
+| ring around it | −1.411% | 1.066% | −1.3 |
+
+Cell-wise, the lowest layer differs between a CPU and a CUDA run by 0.0422 of its total
+(L1, 9 pairs), as between two seeds on one device (0.0413, 6 pairs). Every summary is
+within 1.8 SE; as in ALLON, the SEs have 2 degrees of freedom per device, so only
+layer-sum differences above about 1% would show.
+
+**Compiled against eager on CUDA** (measured; seed 42, all four + `symmetric`, the eager
+run in H6; `analysis.py runs`, `parity/compiled_vs_eager.txt`): eager/compiled − 1 is
++0.53%, +0.72%, −0.91% in the three layers and −0.06% in the total; the lowest layer's
+cell-wise L1 is 0.044, the same as between two compiled seeds (0.039 and 0.043). The two
+paths decorrelate completely (as expected: the known last-bit differences grow
+chaotically). The layer differences are 1.9–2.4 times the seed s.d. of a
+difference of two runs on CUDA (derived from the three compiled seeds), with one eager
+seed; the three-seed CPU-eager against CUDA-compiled comparison above, with the opposite
+sign in the two upper layers, bounds a systematic eager/compiled layer difference to
+about 0.4–0.6% (2 SE). Compiled and eager agree within seed noise at this power.
 
 ### 4.2 Interaction of the step order with the four options (the pre-registered test)
 
@@ -352,7 +379,32 @@ are resolved in only some cases and have errors of 0.1–6%; two exceed 1% at ju
   options-off change at TAC 185 m is +3.56 ± 0.44% (patch) and at Mace Head on the
   25 January night −0.71 ± 0.04% (§4.2).
 
-SUBSTEP_SECTION
+### 4.5 Sub-steps with all four on (part 4)
+
+32 against 128 sub-steps under each order, all four on, 12 h, three receptors released
+together: TAC 185 m, TAC 10 m and MHD 10 m at 06 UTC (stable night, seed 3601) and at
+12 UTC (day, seed 3701) on 17 January (measured; `analysis.py substeps`,
+`tables_substeps.txt`; joint jackknife over the four runs; members of 32 and 128 are not
+paired, r −0.36 to +0.79):
+
+| case, receptor | 32/128 − 1, AV | 32/128 − 1, SYM | D = r_SYM − r_AV | SYM − AV at 128 |
+| --- | ---: | ---: | ---: | ---: |
+| night, TAC 185 m | +0.20 ± 0.29% | +0.09 ± 0.30% | −0.11 ± 0.17% | +0.67 ± 0.09% |
+| night, TAC 10 m | −0.02 ± 0.06% | −0.01 ± 0.08% | +0.02 ± 0.07% | +0.06 ± 0.04% |
+| night, MHD 10 m | −0.06 ± 0.17% | +0.09 ± 0.19% | +0.14 ± 0.17% | −0.30 ± 0.12% |
+| day, TAC 185 m | −0.04 ± 0.14% | +0.01 ± 0.13% | +0.05 ± 0.04% | +0.22 ± 0.03% |
+| day, TAC 10 m | −0.08 ± 0.08% | −0.13 ± 0.09% | −0.04 ± 0.02% | +0.18 ± 0.02% |
+| day, MHD 10 m | −0.04 ± 0.19% | −0.08 ± 0.21% | −0.04 ± 0.13% | −0.15 ± 0.11% |
+
+- 32 sub-steps are within 0.3% of 128 under both orders at every receptor, as point
+  estimates (largest 0.20%); the errors reach 0.3% at Tacolneston 185 m at night, so
+  there the statement is "not distinguishable from 0.3%" rather than "within" (member
+  SEs, possibly 1.5–2 times too small).
+- D is within 2.0 SE at every receptor and |D| ≤ 0.14% (expected within 3 SE and ≤ 0.2%):
+  the order does not change the sub-step dependence. The step-order change itself does
+  not depend on the sub-step count: SYM − AV at 32 and at 128 differ by D, within 2 SE.
+- These two cases have their own seeds (ALLON's sub-step result shared seed 42).
+
 
 ### 4.6 Reciprocity with all four on, and the planted straddling stencil (part 5, CPU)
 
