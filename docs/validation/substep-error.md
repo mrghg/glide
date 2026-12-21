@@ -994,6 +994,28 @@ own error is bounded below.
   +2.94% ± 0.31% (seed 1042). All agree within about 0.2% (derived).
 - With the half kick, the same cases at 32 are −0.37%, −0.17% and +0.03% at TAC 185 m.
 
+### Cost (eager, measured)
+
+The setup:
+- one GPU, solo, half kick, 17 Jan;
+- 48 releases × 20,000 particles, 3 h;
+- `GLIDE_PHASE_TIMERS=1` with CUDA sync;
+- run order 8, 16, 32 at seed 691000, then 8, 16, 32 at seed 692000.
+
+The step phase per 60 s step:
+
+| n | ms per step (two runs) | against 32 | timed wall per run (s) |
+|---|---|---|---|
+| 8 | 61.6, 56.9 | −71% | 22, 21 |
+| 16 | 104.4, 109.7 | −48% | 32, 33 |
+| 32 | 209.7, 198.1 | — | 58, 55 |
+
+- The step phase is close to linear in the count: about 6.1 ms per sub-step plus about 10 ms
+  per step (derived).
+- At 12 h with three runs sharing the GPU, the contended walls follow the same pattern:
+  74 s at 8, 142 s at 16, 261 s at 32 and 925 s at 128, over 8 runs each (measured).
+- Compiled timing was not run (see "Not done").
+
 ### Closed columns with the half kick (CPU; measured)
 
 These are HALFKICK's coupled closed columns, with the option on:

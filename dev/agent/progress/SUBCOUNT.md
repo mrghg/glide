@@ -111,3 +111,12 @@ floors.
   kick, `DAY:HOUR:COUNT:SEED:full`) and are compared with the shared-seed half 128 (and with
   full 128 where H6–H9 supply it). H5 = eager cost (3 h, solo).
 - 17:40 incident (mine): my 17:19 docs edit had dropped the `## Reproducing` heading; restored.
+- H3 (half N04+D27, full 16/32 N17+N19) 18:40:56–19:01:49 (1,253 s); H4 (half N02+N25, full
+  16/32 N29+D17) 19:30:44–19:51:31 (1,247 s); H5 (eager cost, 3 h, solo) 20:12:28–20:16:57
+  (269 s). All rc 0.
+- 19:55 queue v4: the 17 Jan TAC 185 m entry at 8 (+0.70% ± 0.22%, z 3.2) is the only one
+  meeting a pre-stated criterion, so H6 replicates 17 Jan (half, seed 690000, labelled
+  `_rep690000`, never pooled) beside full 128 on N17+N19; H7 full 128 N29+N04 and full 16/32
+  on N02, N25, N04, D27; H8 full 128 N02, N25, D17. **Deviation from the drop order:** half 64
+  dropped (HKLOOSE measured 64 at independent seeds) to make room for the replicate.
+- 19:5x minor (mine): the queue.sh v4 comment says 19:58; it was written at 19:55.
