@@ -70,11 +70,45 @@ Expected in G2, before it runs:
 - The one-line change in a scratch copy of `src/` (column read half way along the AV
   leg, `outputs/agents/NEARREC/srcfix.diff`): AV_fix as AVcm, SYM/AV_fix − 1 within 2 SE of 0.
 
+## G2 outcome (23:33 UTC)
+
+Second seed (4001): D +3.70 ± 0.33%, AVcm share 0.87 ± 0.06, AVhm 0.86 ± 0.07. 30 s:
+AVcm share 0.81 ± 0.07. h ± 2 m: +23% / −18% near (d ln R/dh = 0.10 per m). 29 Jan:
+AVz0 share 0.98 ± 0.05, AVcm 0.15 ± 0.04 (as predicted: there it is w). Scratch-src
+one-line change: SYM/AV_fix − 1 = +0.23 ± 0.25% near (from +3.33%).
+
+## Predictions for the eight other nights (committed 23:40 UTC, before their runs)
+
+From ERA5 alone (`analysis.py predictor`, `outputs/agents/NEARREC/predictor.json`), the
+form revised after G1/G2 and after seeing 17/29/31 (so those three are not a test):
+the leading leg's gap change dg_leg = −Δt(U·∇h − w) on the 185 m mean-wind path within
+50 km; sign of D = sign of −dg_leg; size D_mix = −(dg_leg/2)·d ln K/dh with
+K ∝ z^0.8 h^0.2 (1 − z/h) (Hanna stable), for an inlet inside the boundary layer; the
+capture regime (inlet above h on the near path, as 17 Jan) is not covered by D_mix.
+On the known nights D_mix gives +1.3% (29 Jan, measured +0.92%) and +1.8% (31 Jan,
+measured +0.21%; inlet near h on half the path): factor 1.4–9 high.
+
+| night (seed) | g at 06 UTC | dg_leg near | predicted sign | D_mix (near 0–3 h) |
+| --- | ---: | ---: | --- | ---: |
+| 5 Jan (6001) | +345 m | +1.45 m | negative | −0.12% |
+| 11 Jan (6101) | +198 m | +3.15 m | negative | −0.32% |
+| 14 Jan (6201) | +90 m | −0.70 m | positive | +0.41% |
+| 16 Jan (6301) | +70 m | −0.50 m | positive | +0.46% |
+| 18 Jan (6401) | +81 m | +1.46 m | negative | −0.34% |
+| 19 Jan (6501) | +24 m | −0.43 m | positive | +0.62% |
+| 27 Jan (6601) | +63 m | −0.51 m | positive | +0.28% |
+| 28 Jan (6701) | +139 m | −0.09 m | positive | +0.02% |
+
+Expected: none of the eight above 1% near the receptor (all have h well above the inlet
+on the near path); the sign right on at least 6 of the 8 where resolved; sizes within a
+factor of 3 where |D| > 0.2%. TAC 10 m on every night: |D| < 0.3%. Counts against: a
+resolved |D| > 1% on any of them, or the sign wrong on 3 or more resolved nights.
+
 ## Status
 
 - [x] hypotheses committed and pushed (ab55933)
-- [ ] idealised column (CPU)
-- [ ] real night, variants and per-step diagnostics (GPU)
+- [x] idealised column (CPU) launched; stratified cases running
+- [x] real night, variants and per-step diagnostics (GPU): G1, G2
 - [ ] predictor and other nights
 - [ ] Q4 scratch-src test, Q5 prose sign, page, 0044 addition, PR
 

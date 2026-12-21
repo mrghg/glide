@@ -1212,6 +1212,19 @@ def path_predictor(day: int, z_m: float = 185.0, dt: float = 60.0, hours: float 
         rows_out = r_sym / r_av - 1.0 if r_av > 0 else float("nan")
         capture[key] = float(rows_out)
         capture[f"R_capture sigma{sig:.0f} (steps)"] = float(r_sym)
+    # Mixing proxy (page section 5): with the inlet inside a stable boundary layer the rate
+    # of mixing down scales with K = sigma_w^2 T_Lw at the inlet, prop. to z^0.8 h^0.2 (1 - z/h)
+    # (Hanna's stable profiles), so d ln K / d h = 0.2/h + z / (h (h - z)); `advect_first`
+    # sees h + dg_leg/2: D_mix = -(dg_leg/2) d ln K/dh, averaged over the near steps with
+    # g > 5 m (fraction of near steps used: mix_frac).
+    inside = near & (r[:, 3] > z_m + 5.0)
+    if inside.any():
+        hh = r[inside, 3]
+        dlnk = 0.2 / hh + z_m / (hh * (hh - z_m))
+        capture["D_mix"] = float(np.mean(-0.5 * r[inside, 4] * dlnk))
+    else:
+        capture["D_mix"] = float("nan")
+    capture["mix_frac"] = float(inside.sum() / max(near.sum(), 1))
     out = {**capture, "day": day, "h_receptor_06": float(r[0, 3]), "g_receptor_06": float(r[0, 3] - z_m),
            "h_path_mean": float(r[:, 3].mean()), "end_distance_km": float(r[-1, 0]),
            "near_steps": int(near.sum())}  # fmt: skip
@@ -1239,7 +1252,7 @@ def cmd_predictor(days: list[int], js: Path | None, s_per_m: float | None) -> di
         keys = ("g_receptor_06", "h near (m)", "frac g>0 near", "U.grad h near (m/s)",
                 "w near (m/s)", "dg_leg near (m)", "dg_leg 3h (m)", "D_pred near", "D_pred 3h",
                 "R_capture sigma10 (steps)", "D_capture sigma5", "D_capture sigma10",
-                "D_capture sigma20")  # fmt: skip
+                "D_capture sigma20", "D_mix", "mix_frac")  # fmt: skip
         print(f"{d:2d} Jan: " + ", ".join(f"{k} {p[k]:+.4g}" for k in keys if k in p), flush=True)
     if js:
         js.write_text(json.dumps(out, indent=1))

@@ -277,13 +277,17 @@ COLUMN_LAT0 = 45.0
 
 def column_met(h0: float, *, grad_m_per_km: float = 0.0, h_end: float | None = None,
                w0: float = 0.0, u_sfc: float = 2.5, u_top: float = 8.0, shear: bool = True,
-               ustar: float = 0.2, shf: float = -15.0, span_h: float = 4.0):  # fmt: skip
+               ustar: float = 0.2, shf: float = -15.0, span_h: float = 4.0,
+               theta_h: float | None = None):  # fmt: skip
     """A steady or slowly changing idealised window, ``tests/test_reciprocity.reciprocity_met``
     (θ constant below ``h0``, N = 0.015 s⁻¹ above, hydrostatic p and T) with: h varying
     linearly along x (``grad_m_per_km``, h increasing eastward = downwind), h changing in
     time from ``h0`` at the window start to ``h_end`` at its end, a resolved w of ``w0``
     m s⁻¹ above h0 falling linearly to 0 at the ground, and a westerly wind rising
-    from ``u_sfc`` to ``u_top`` at h0 (``shear``) or ``u_top`` everywhere."""
+    from ``u_sfc`` to ``u_top`` at h0 (``shear``) or ``u_top`` everywhere. ``theta_h``: the
+    height of the θ inversion and of the top of the wind ramp, if not ``h0`` (with h
+    changing in time, the stratification can be put at the lowest h, so that the air
+    above every h of the window is stably stratified)."""
 
     import sys
     from dataclasses import replace
@@ -293,7 +297,8 @@ def column_met(h0: float, *, grad_m_per_km: float = 0.0, h_end: float | None = N
     sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tests"))
     import test_reciprocity as tr
 
-    met = tr.reciprocity_met(h0, ustar, shf, u_surface=u_sfc if shear else u_top, u_top=u_top)
+    hp = h0 if theta_h is None else theta_h
+    met = tr.reciprocity_met(hp, ustar, shf, u_surface=u_sfc if shear else u_top, u_top=u_top)
     md = met.metadata
     names = list(met.channel_names)
     level = np.asarray(md.level, dtype=float)
@@ -305,7 +310,7 @@ def column_met(h0: float, *, grad_m_per_km: float = 0.0, h_end: float | None = N
     shape = start.shape[1:]
     start[ib] = torch.as_tensor(h_x, dtype=start.dtype).view(1, 1, -1).expand(shape)
     end[ib] = start[ib] + (0.0 if h_end is None else (h_end - h0))
-    wcol = w0 * np.clip(level / h0, 0.0, 1.0)
+    wcol = w0 * np.clip(level / hp, 0.0, 1.0)
     start[iw] = torch.as_tensor(wcol, dtype=start.dtype).view(-1, 1, 1).expand(shape)
     end[iw] = start[iw]
     md = replace(md, time_end=md.time_start + timedelta(hours=span_h))

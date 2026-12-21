@@ -522,6 +522,13 @@ COLUMN_CASES: dict[str, tuple[dict, float]] = {
     "jan17like": (dict(h0=277.0, h_end=168.0, grad_m_per_km=1.3), 185.0),
     "jan17like_nograd": (dict(h0=277.0, h_end=168.0), 185.0),
     "jan17like_w_down": (dict(h0=277.0, h_end=168.0, w0=-0.005), 185.0),
+    # the same with the θ inversion (and the top of the wind ramp) at the lowest h, 168 m,
+    # so that the air above h is stably stratified at every time (in the three cases above
+    # it is neutral up to 277 m, an unrealistic free troposphere)
+    "jan17s": (dict(h0=277.0, h_end=168.0, grad_m_per_km=1.3, theta_h=168.0), 185.0),
+    "jan17s_nograd": (dict(h0=277.0, h_end=168.0, theta_h=168.0), 185.0),
+    "jan17s_w_down": (dict(h0=277.0, h_end=168.0, w0=-0.005, theta_h=168.0), 185.0),
+    "jan17s_grad_down": (dict(h0=277.0, h_end=168.0, grad_m_per_km=-1.3, theta_h=168.0), 185.0),
 }
 
 

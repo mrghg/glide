@@ -121,8 +121,13 @@ $$
   travel time, and at a node depends only on the current height and the release
   height. A particle counted near the ground from a surface receptor then
   carries almost none of it, and one counted near the ground from a tall-tower
-  inlet carries $\tfrac12\Delta t\ [U(z_{\rm sfc}) - U(z_{\rm inlet})]$, toward
-  the receptor for `advect_first` when the wind falls toward the ground. That
+  inlet carries $\tfrac12\Delta t\ [U(z_{\rm sfc}) - U(z_{\rm inlet})]$: with $x$
+  downwind and the wind falling toward the ground this is negative, so the
+  `advect_first` node lies *upwind* of the trapezoid path, away from the receptor
+  (it used the faster inlet wind half a step too long), and the `turbulence_first`
+  node the same distance toward it. (Corrected 21 Dec 2026, task NEARREC: this
+  sentence said "toward the receptor for `advect_first`", the opposite of the formula,
+  of physics.md §6 and of the measured along-wind moments.) That
   "almost none" holds only if the near-surface wind is the same at both ends and
   the profile does not change along the path. In real meteorology the term is
   $\tfrac12\Delta t$ times the difference between the wind at the node and at
