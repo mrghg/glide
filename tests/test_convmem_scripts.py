@@ -138,3 +138,22 @@ def test_micro_compare_max_difference_is_chunked() -> None:
     rec = micro.compare(out, ref, chunk=3)
     assert rec == {"bit_identical": False, "max_abs_diff": 0.25}
     assert micro.compare(ref.clone(), ref, chunk=3) == {"bit_identical": True, "max_abs_diff": 0.0}
+
+
+def test_micro_synthetic_columns_leave_every_optional_field_unset() -> None:
+    """Review of PR #119: `synthetic_columns` zero-filled every field it did not name, so
+    the fields `ColumnConvection` gained with a None default (task CLOUDHT's
+    ``xi_base``/``xi_top``, before that task CONVFIX's ``layer_pressure_pa``) became zero
+    tensors and the benchmark built a degenerate matrix (no updraft: ξ_b = ξ_t = 0). Every
+    field with a None default must stay None, and the matrix must move air off the
+    diagonal (the default path's cloud from Z/8 to 3Z/4)."""
+
+    from lpdm.convection.emanuel import ColumnConvection, EmanuelReducedConvection
+
+    cols = micro.synthetic_columns(4, 40, "cpu", torch.float32)
+    for name, default in ColumnConvection._field_defaults.items():
+        if default is None:
+            assert getattr(cols, name) is None, name
+    prob = EmanuelReducedConvection().transition_matrices(cols, torch.arange(4))
+    off = prob - torch.diag_embed(torch.diagonal(prob, dim1=1, dim2=2))
+    assert float(off.amax()) > 1e-3
