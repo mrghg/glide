@@ -371,9 +371,8 @@ def smoke_config(argv: list[str]) -> int:
     ap.add_argument("--output", type=Path, required=True)
     ap.add_argument("--bench", action="store_true")
     a = ap.parse_args(argv)
-    import yaml
-
     import run_allon
+    import yaml
 
     if a.bench:
         src = Path("/home/u6za/chxmr.u6za/code/glide/outputs/agents/ALLON/bench/bench_off.yaml")
