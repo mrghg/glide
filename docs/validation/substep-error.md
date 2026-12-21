@@ -46,6 +46,15 @@ every table are under "Reproducing" at the end.
   interface. The correction is not the right one where the sub-step approaches
   $T_L$ (steep column: +0.12 left at $\Delta/T_L$ up to 3.75). Steady
   reciprocity is 1.026 ± 0.011 at 128, the rest unexplained.
+- With every case at its own seed (task SUBCOUNT, eight real cases, three receptors;
+  measured):
+  - With the option, 8, 16 and 32 sub-steps agree with 128 to within 0.15% in the case
+    means. The worst single entry is +0.70% ± 0.22% at 8, and it did not replicate at a
+    second seed. 8 leaves a resolved deficit of about 0.2% in young air near the receptor.
+  - Without the option, 32 is +2.0% to +2.8% above its own 128 on stable nights at
+    Tacolneston 185 m. That 128 is itself 0.6–1.1% high, and the error is first order.
+  - See "How few sub-steps suffice with the half kick", which also gives the status of each
+    earlier sub-step estimate.
 - Found on the way: the slow gate
   `test_backward_footprint_equals_forward_concentration[convective_above_h]`
   fails on `main`'s code at its own seed (agreement fraction 0.894 against
