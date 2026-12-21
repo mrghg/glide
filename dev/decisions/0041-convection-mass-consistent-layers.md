@@ -95,6 +95,17 @@ in `runtime.convection` of run_metadata.json). With it on:
   uncertainty. With two cases nothing can be said about whether the option
   typically shrinks or grows the grid sensitivity. Convection off on 19 Jan, 40 vs 240: +0.18% ± 0.17% (Mace
   Head), +0.18% ± 0.18%, −0.01% ± 0.03% (Tacolneston day, night).
+- *Qualified, 21 Dec 2026 (task CONVDAYS, PR #111;
+  [grid-sensitivity.md §7](../../docs/validation/grid-sensitivity.md)).* Six January
+  days now. The option makes the 40-vs-240 difference larger in magnitude in 8 of 18
+  entries; on 29 January at Mace Head it creates −1.09% ± 0.08% where production has
+  +0.02% ± 0.07%. The remainder argued above to come from the grid-level cloud
+  diagnosis was measured in particle runs: with the 240-level diagnosis swapped in,
+  0.48–0.89 of the change is the rule that assigns cloud base and top to grid levels
+  (first level above against nearest), 0.11–0.52 the 240-level values (four entries,
+  two days, one seed). Whether the option's footprints are closer to the truth is not
+  shown, and the 240-level production run, which carries the placement defect, is not
+  a converged reference (argued; all-options-on.md, "Grid").
 - Runtime: the same operations plus a few gathers per mover. Wall time of the
   48 h runs (GH200, shared node): 723, 784 and 787 s on 40, 160 and 240 levels,
   against 724, 734 and 749 s for placement only (measured once each; the
@@ -145,4 +156,7 @@ Matt's decision and new golden fixtures. Code: `src/lpdm/convection/emanuel.py`
 evidence: [validation/grid-sensitivity.md §6](../../docs/validation/grid-sensitivity.md). More days
 (task CONVDAYS, §7): on 40 levels the option shifts the 0–40 m footprint by −0.7% to −6%
 against production, more than the 40-vs-240-level error of either variant, and the
-grid comparison alone cannot say which 240-level run is right.
+grid comparison alone cannot say which 240-level run is right. *(Qualified, 21 Dec
+2026: that range is the four convective days; with the two days of the 20 December
+addition it is −0.22% (29 January, Tacolneston at night) to −6.09%, still larger than
+either variant's 40-vs-240 error on every entry.)*

@@ -14,6 +14,10 @@ it carries most of the stable-night sub-step error that
 synthetic night and 88–89% of it on two real nights. Task HALFKICK put it in the
 model as an option and tested it
 ([docs/validation/substep-error.md](../../docs/validation/substep-error.md)).
+*Qualified, 21 Dec 2026:* the 88–89% is a point estimate from seed-42 runs; at the
+185 m inlet seed 42 sits +0.32% ± 0.12% above independent seeds in the
+32-against-128 ratio
+([docs/validation/standard-errors.md](../../docs/validation/standard-errors.md) §2).
 
 **Decision (proposed, for Matt's review).**
 
@@ -43,6 +47,9 @@ model as an option and tested it
   and +0.2% at 16 (0–40 m; measured). Resolving 0.2% would take about 5 cases
   per count, each with its own seed and 128 run, or 10–18 if the 185 m
   within-case SE is optimistic by 1.5–2: 1–2 GPU-hours or more (derived).
+  *(Qualified, 21 Dec 2026: SECHECK's merged page withdraws that factor; the
+  within-case SE is sound, λ̂ 1.04, 95% 0.78–1.30, so about 5 cases per count is
+  the estimate.)*
   The 64-sub-step runs sit about 0.1–0.15% low at Tacolneston 10 m against
   both 32 and 128 in 9 of 9 cases (reviewer's finding, rechecked). Task
   HKLOOSE accounts for this by the noise: at one seed and count the cases
@@ -71,6 +78,12 @@ model as an option and tested it
   criterion fails in 11 of 27 runs off and 0 of 27 on, the verdict in 16 and 6;
   on the moving-h surface receptor (seeds 0–2) the mean sum goes from 1.0065 to
   1.0001 (reviewer's runs; counts recomputed from its records).
+  *Qualified, 21 Dec 2026* (task A6TABLE, PR #109, 8 seeds per case;
+  [docs/VALIDATION.md §3](../../docs/VALIDATION.md)): the sum fails in 16 of 40
+  runs off and 1 of 40 on, the verdict in 23 and 7. Cell failures remain at the two
+  surface receptors with the option on, mostly from the order of advection and
+  turbulence within a step (draft PR #114), not from the sub-step; a perfect model
+  fails a single-seed run 7.5–14% of the time there (that task's review).
 - The choices inside it follow from the derivation: the boundary rules see the
   end-of-sub-step velocity (the reflection is the mirror of the
   constant-acceleration path; crossings are decided from positions); the 4σ clip
@@ -119,14 +132,23 @@ model as an option and tested it
   a seed. HKLOOSE reads this residual as the same shared realisation, at seed 42
   and 32 sub-steps: against 128, +0.18% ± 0.081%, z +2.2 with the joint
   jackknife over members, as on SECHECK's page; against the line through 8 and
-  128, z +1.9.)
+  128, z +1.9.) *Qualified, 21 Dec 2026:* every seed-42 entry at 185 m carries
+  a shared high draw (seed 42 sits +0.32% ± 0.12% above six independent seeds per
+  night in the production ratio; argued to apply to the half kick too), and
+  HALFKICK's own noise test (H0) is, by its own pre-stated rule, confirmed as
+  noise once the members are kept as the unit (1.8σ;
+  [docs/validation/standard-errors.md](../../docs/validation/standard-errors.md) §4).
 - Found on the way, not caused by the option: the slow gate
   `test_backward_footprint_equals_forward_concentration[convective_above_h]`
   fails on `main` at its own seed (agreement 0.894 against 0.90). That is a
   seed fluctuation, which the option does not fix (0.906 with it at that seed,
   but the reviewer's seeds 0–5 fail once each way). Its planted-fault companion
   `[straddling_stencil]` has no power: the fault is applied to the forward runs
-  too, which preserves reciprocity.
+  too, which preserves reciprocity. *(Qualified, 21 Dec 2026: task A6TABLE found
+  a different reason. The fault breaks reciprocity grossly, a one-way valve at
+  $h$, but the joint cell selection removes every cell where it shows; the
+  0.938 → 0.894 change of `[convective_above_h]` is one seed's scatter,
+  docs/VALIDATION.md §3.)*
 - Adding the key changes `resolved_config_sha256` with the option off
   (footprints and endpoints bit-identical); provenance keyed on that hash will
   see a change.

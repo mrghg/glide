@@ -711,8 +711,12 @@ matters in stable and neutral conditions only (decision 0032).
 outer step, with every coefficient re-evaluated at the particle's height at the
 start of each (decision 0027, [physics.md](physics.md) §6). It is a physics
 setting: the default, 32 for v1 (16 until 30 Nov 2026), keeps the near-surface
-well-mixed error within the tested tolerance at `dt_seconds: 60` and the
-predicted enhancement within about 1% of the converged limit (decision 0027). It is a **count, not a length**: the sub-step is
+well-mixed error within the tested tolerance at `dt_seconds: 60`; on the
+emission-pulse case the predicted enhancement is about 1% below the 128-sub-step
+result, the finest count tested, and 32 is not shown to meet a 1% tolerance
+(decision 0027, "Revised for v1"). On stable nights on real meteorology the
+0–40 m footprint at 32 is +1% to +3.7% above 128 (decision 0038,
+[validation/substep-error.md](validation/substep-error.md)). It is a **count, not a length**: the sub-step is
 `dt_seconds / n_substeps`, so changing `dt_seconds` changes it. If you change
 `dt_seconds`, keep `dt_seconds / n_substeps` at or below 1.875 s; the run logs the
 sub-step length, warns when it is longer than 1.875 s (60 s over the default
@@ -729,7 +733,9 @@ sub-step's own drift kick $\Delta a$ the sub-step's displacement carries:
 drift displaces it by $a\Delta^2$; `half` moves it with $w' - \Delta a/2$, the
 displacement of a constant acceleration, and keeps the whole kick in the stored
 $w'$. `full` leaves a first-order error in the well-mixed state; `half` removes
-its leading term. Why, what the boundary rules see, and the evidence:
+its leading term. On real meteorology the sub-step dependence left with `half` is
+below what the one-seed studies resolve; they do not show that fewer than 32
+sub-steps suffice. Why, what the boundary rules see, and the evidence:
 [physics.md](physics.md) §6 ("The drift in the displacement") and
 [validation/substep-error.md](validation/substep-error.md); the proposal to turn
 it on is [decision 0042](../dev/decisions/0042-half-kick-drift-displacement.md).

@@ -96,6 +96,13 @@ $n = 8$ and 16 (reference config, 3 seeds: 0–40 m within 0.4% median, at most
 not the footprints, is what sets the count; 16 costs 4.7 ms more per step than
 8 (13.4 against 8.7 ms, about 80 s or 7% of the reference run's wall time;
 decision 0028 adds 1.6 ms per step at $n = 16$).
+*Qualified, 21 Dec 2026:* "converged between 8 and 16" holds for that reference
+config's medians only. On stable nights at Tacolneston the 0–40 m footprint at 32
+sub-steps is +1% to +3.7% above 128 (tasks A5 and A5A-SUB, seed 42, reproduced at
+independent seeds; [0038](0038-v1-numerical-defaults.md),
+[docs/validation/substep-error.md](../../docs/validation/substep-error.md)), mostly a
+first-order error of the sub-step itself, which the proposed option of
+[0042](0042-half-kick-drift-displacement.md) removes.
 The BL half of the exceedance counter is structurally zero under the defaults
 ($T_{Lw} \ge 30$ s in the boundary layer, so $\Delta t_{\mathrm{sub}} > 0.5\,T_{Lw}$
 needs $\Delta t/n > 15$ s, i.e. $n < 4$ at 60 s); it is kept for runs with

@@ -41,20 +41,25 @@ combine runs with different seeds.
   to within 0.36%, where the changes themselves are 2–5% (0–40 m) and 6–14% (1–5 km). The
   concentration-like number at TACn misses by 0.71%: the pre-registered test flagged it at
   −4.1 SE. Its physics component did not reproduce at a second seed (the two seeds disagree
-  at 3.0 SE, at the receptor where task SECHECK puts member SEs 1.5–2 times too small), and
+  at 3.0 member SE, at Tacolneston 185 m, where member SEs were once suspected low; task
+  SECHECK's merged page finds them sound there, the earlier excess being seed 42's high
+  draw, so the disagreement is unexplained), and
   its rng component is argued to be noise and was not replicated. Half × conv at Mace Head
   is real: −0.13% ± 0.04% and −0.21% ± 0.06% at two seeds, pooled −0.15% ± 0.03%, in a
   −3.9% change.
 - **Sub-steps and grid with all four on** (measured). At 32 sub-steps the 0–40 m footprint
   is within 0.3% of 128 at every receptor on two stable nights and a convective day, as
   point estimates, against +2.0% to +3.7% in production at Tacolneston at night. This is
-  one seed (42) shared by the three cases, whose members correlate across nights at r 0.54–0.64.
+  one seed (42) shared by the three cases, whose members correlate across nights at r 0.54–0.64,
+  and at Tacolneston 185 m seed 42 sits about 0.3% high in the production 32-against-128
+  ratio (SECHECK); the data do not show that fewer than 32 sub-steps suffice.
   The pre-stated sub-step interaction criterion *is met* at Mace Head in the day: all on
   minus half alone is −0.44% ± 0.09% (−5.1 SE) at 32 sub-steps and −4.0 SE at 8.
   Conv is the likely partner (argued, as at the same receptor over 48 hours); the sub-step
   case has no arms that could tell. The grid dependence is conv alone's in five of six
   receptor-days. The exception, Tacolneston on the 17 January night (+0.56% ± 0.15%,
-  3.8 SE), is about 2 SE after SECHECK's caveat for that receptor.
+  3.8 member SE), is one entry of six; SECHECK's merged page withdraws the caveat for
+  that receptor that once put it at about 2 SE.
 - **The total change** from today's defaults at 0–40 m is −2% to −6% over 48 hours. At
   1–5 km it is +4% to +14%. Conv supplies most of it: 57–147% of the 0–40 m fall in five of
   six receptor-days, and 90–99% of the 1–5 km rise in all six. The 12-hour night falls of
@@ -491,7 +496,11 @@ each comparison the error of the pairing it actually has.
   inconsistent at 3.0 SE (−0.34% ± 0.14% against +0.24% ± 0.13%), so at least one is a
   large fluctuation or the SEs are too small. TACn is Tacolneston 185 m at night, where
   SECHECK puts member SEs 1.5–2 times too small. With a factor of 2, the pre-registered
-  −4.1 SE becomes about −2 SE and its physics part −1.2 SE. The pooled value, −0.02% ±
+  −4.1 SE becomes about −2 SE and its physics part −1.2 SE. *(Qualified, 21 Dec 2026:
+  that factor was SECHECK's interim reading; its merged page withdraws it, λ̂ 0.99
+  (0.63–1.67) at Tacolneston 185 m with new seeds only,
+  [standard-errors.md §2](standard-errors.md#2-seed-replicates-does-the-member-se-predict-the-scatter-between-seeds).
+  The sentences of this page that divide by it should be read at the member SEs.)* The pooled value, −0.02% ±
   0.10% (± 0.2% with the factor of 2), bounds any half × meander interaction there to a few
   tenths of a per cent. Over all 35 pooled entries with SEs, the two seeds agree with
   χ² = 48.9 on 35 degrees of freedom (P ≈ 0.06, treating the entries as independent; the
@@ -586,7 +595,7 @@ the day case having no production record):*
 - *Elsewhere* all on minus half alone is under 3 SE, except Tacolneston 185 m on the
   17 January night at 16 sub-steps (−0.65% ± 0.18%, −3.6 SE). That is the receptor where
   task SECHECK finds member SEs 1.5–2 times too small, so it is about 2 SE after that
-  caveat. Its neighbours at 8 and 32 sub-steps are −1.2 and −1.3 SE.
+  caveat *(withdrawn by SECHECK's merged page; see the qualified note under "Replicate")*. Its neighbours at 8 and 32 sub-steps are −1.2 and −1.3 SE.
 - *One seed.* All three cases use seed 42, so member k shares its random numbers across
   cases. With all four on at 32 sub-steps, the member footprints correlate between the two
   nights at r 0.64, 0.54 and 0.56 (TAC 185 m, TAC 10 m, MHD), and the per-member
@@ -616,7 +625,8 @@ That is CONVFIX's result: production's 1–5 km differences (−0.6% to −2.9%)
 on 17 January: +0.17% against −0.39% (paired, +0.56% ± 0.15%, 3.8 SE), back at production's
 +0.23%. This is Tacolneston 185 m at night, where SECHECK puts member SEs 1.5–2 times too
 small, so it is about 1.9–2.5 SE after that caveat, and one entry of six: not a robust
-interaction. There conv does not touch the particles near the receptor (its near-receptor
+interaction. *(Qualified, 21 Dec 2026: the caveat is withdrawn by SECHECK's merged page;
+the entry stands at 3.8 member SE, one entry of six from one seed.)* There conv does not touch the particles near the receptor (its near-receptor
 cells are identical with conv on and off, above), so the candidate is half's own grid
 dependence on a stable night. Half alone at 240 levels was not run, so that is not
 established. On 19 January the same receptor agrees to 0.02%.
@@ -716,7 +726,9 @@ sensitivities, before any change in the inferred fluxes.
   to the truth.
 - Member SEs at Tacolneston 185 m at night may be 1.5–2 times too small (SECHECK), and the
   seed χ² of the replicate hints at about 1.2 overall. Entries near 3 SE should be read
-  with that in mind.
+  with that in mind. *(Qualified, 21 Dec 2026: SECHECK's merged page withdraws the
+  Tacolneston factor, λ̂ 0.99 (0.63–1.67) with new seeds; the earlier excess came from
+  seed 42 drawing high. The replicate's hint of 1.2 is this study's own.)*
 - Real-meteorology arms that include rng pair only loosely with arms without it
   (different release times), so rng's own effect is tested only for a zero mean.
 - The meander reciprocity harness ran at a tenth of MEANDER's sizes on CPU.

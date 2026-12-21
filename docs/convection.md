@@ -486,6 +486,17 @@ mover lands, and which masses the layers have, depends on one option
   [0041](../dev/decisions/0041-convection-mass-consistent-layers.md) (proposed)
   sets out what turning it on changes.
 
+  That is the operator's correctness. For footprints it is not shown: on six
+  January days (task CONVDAYS,
+  [validation/grid-sensitivity.md](validation/grid-sensitivity.md) §7) the option
+  lowers the default 0–40 m footprint by more than the 40-vs-240-level difference
+  of either variant, makes that difference larger in magnitude in 8 of 18
+  entries, and on 29 January at Mace Head creates −1.09% ± 0.08% where production
+  has +0.02% ± 0.07%. Most of its remainder comes from assigning the cloud base
+  and top to the first level above (0.48–0.89 of a diagnosis swap's change, two
+  days, one seed). The 240-level production run is not a converged reference
+  (argued), and no tracer or observation comparison has been made.
+
 Only
 altitude changes — longitude, latitude and weight are untouched, so the particle
 count and total mass are exactly conserved.

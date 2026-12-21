@@ -5,10 +5,15 @@ what GLIDE is, see [README.md](README.md); for the physics and engineering, see
 [docs/](docs/); for why the major choices were made, see
 [dev/decisions/](dev/decisions/). Narrative history lives in git.
 
-_Last updated: 2026-12-18._
+_Last updated: 2026-12-21 (sub-steps, reciprocity, convection and grid, seeds: the state merged at 369e676)._
 
 > **Research code under active development. The physics has not been validated
 > against other models or observations. Not for production use.**
+
+**Open decisions (for the human; none taken):** which of the four proposed options
+to adopt ([decision 0043](dev/decisions/0043-adopting-the-four-proposed-options.md));
+the order of advection and turbulence within a step (draft PR #114); the reciprocity
+gate; a seed rule for validation runs. Each is under Known follow-ups.
 
 ---
 
@@ -16,9 +21,9 @@ _Last updated: 2026-12-18._
 
 | Area | State |
 | --- | --- |
-| **Core backward LPDM** | RK2 advection, exact-OU Langevin turbulence with the full Thomson well-mixed drift and Stohl–Thomson density correction, ground reflection, turbulence sub-stepping with one fixed count for every particle (32 at the 60 s step for v1, about 1% below the 128-sub-step result, the finest count tested, on the predicted enhancement, a documented limitation, see Known follow-ups; 16 until 30 Nov 2026), every coefficient re-evaluated each sub-step (decision 0027); the boundary-layer top treated as a Thomson–Physick–Maryon interface (decision 0028), with the analytic drift gradient where the stencil is cut at $h$ or meets the σ_w floor (decision 0030; the floor's value, which sets exchange across a stable $h$, is open). Mass-conserving. ([docs/physics.md](docs/physics.md)) |
+| **Core backward LPDM** | RK2 advection, exact-OU Langevin turbulence with the full Thomson well-mixed drift and Stohl–Thomson density correction, ground reflection, turbulence sub-stepping with one fixed count for every particle (32 at the 60 s step for v1, about 1% below the 128-sub-step result, the finest count tested, on the predicted enhancement, a documented limitation; on stable nights at Tacolneston the 0–40 m footprint at 32 is +1% to +3.7% above 128, a first-order error of the sub-step that a proposed option removes, see Known follow-ups; 16 until 30 Nov 2026), every coefficient re-evaluated each sub-step (decision 0027); the boundary-layer top treated as a Thomson–Physick–Maryon interface (decision 0028), with the analytic drift gradient where the stencil is cut at $h$ or meets the σ_w floor (decision 0030; the floor's value, which sets exchange across a stable $h$, is open). Mass-conserving. ([docs/physics.md](docs/physics.md)) |
 | **Turbulence** | Hanna (1982) in three regimes, aligned to FLEXPART v11; gradient-Richardson free-troposphere closure; Maryon meander. Behind a swappable `TurbulenceScheme` interface. ([docs/turbulence.md](docs/turbulence.md)) |
-| **Convection** | Reduced Emanuel mass-flux scheme, non-divergent matrix, in each meteorology column, once per meteorology interval. Cloud-base mass flux from FLEXPART's steady-state buoyancy closure, applied as the exact exponential of the rate matrix over the met interval, so the transport per firing column no longer depends on the vertical grid or the met cadence (decision 0033). FLEXPART's cloud-base trigger without memory (decision 0034, 28 Nov 2026): fires in 49–60% of column-hours against FLEXPART's 56–61% (GLIDE's earlier trigger: 0.5–1.3%), domain-total cloud-base flux 91–96% of FLEXPART's, grid-independent to ±7% on 23/40/80 levels; Jungfraujoch 0–40 m +3.0%. Open: the cloud top (first, not highest, LNB) and the detrainment profile, which leave the lift above 3 km at 7% (Jan) and 40% (Jul) of FLEXPART's. ([docs/convection.md](docs/convection.md)) |
+| **Convection** | Reduced Emanuel mass-flux scheme, non-divergent matrix, in each meteorology column, once per meteorology interval. Cloud-base mass flux from FLEXPART's steady-state buoyancy closure, applied as the exact exponential of the rate matrix over the met interval, so the transport per firing column no longer depends on the vertical grid or the met cadence (decision 0033). FLEXPART's cloud-base trigger without memory (decision 0034, 28 Nov 2026): fires in 49–60% of column-hours against FLEXPART's 56–61% (GLIDE's earlier trigger: 0.5–1.3%), domain-total cloud-base flux 91–96% of FLEXPART's, grid-independent to ±7% on 23/40/80 levels; Jungfraujoch 0–40 m +3.0%. Open: the cloud top (first, not highest, LNB) and the detrainment profile, which leave the lift above 3 km at 7% (Jan) and 40% (Jul) of FLEXPART's. Two defects of the particle redistribution (movers placed half a layer low, a near-massless bottom layer) are corrected behind `convection.emanuel.mass_consistent_layers`, off by default (decision 0041, proposed); its effect on footprints is not validated (Known follow-ups, "Convection option and the vertical grid"). ([docs/convection.md](docs/convection.md)) |
 | **Terrain-following vertical coordinate** | Meteorology resampled onto a fixed AGL grid per window, with slope-corrected vertical velocity. Fixed the zero-surface-footprint problem over high terrain. |
 | **Model-level meteorology** | Reader auto-detects hybrid model levels and reconstructs per-level pressure hydrostatically. **Validated and the default** (task A01, [decision 0017](dev/decisions/0017-model-levels-default.md)): runs end to end on a GH200 with graph capture intact; the hydrostatic pressure matches ECMWF's L137 a/b to under 1 Pa near the surface where the surface geopotential is consistent (not in steep terrain on ARCO stores: see A01's progress file); with the same surface fields, 0–40 m sensitivity changes by +0.5 to +3.5% against pressure levels. Built-in grid: 40 stretched levels. |
 | **Meteorology input** | Met format 2.0 ([docs/met_schema.md](docs/met_schema.md); decisions [0019](dev/decisions/0019-met-format-versioning.md), [0020](dev/decisions/0020-time-meaning-of-period-fields.md)): provenance attributes, a fill rule for isolated missing source values, and per-variable labels for means and accumulations, which the reader holds through the window they average (as NAME does). Where no grid point lies on a `met_domain` bound, the reader also reads the first point beyond it. u\* comes from the surface stresses. Stores are prepared by [met-bazarr](https://github.com/mrghg/met-bazarr) `v0.2.0` ([decision 0018](dev/decisions/0018-met-bazarr.md)): ERA5 from the ARCO copy (bit-identical to GLIDE's own downloader apart from u\*) and the Met Office UM analyses NAME runs on. ERA5 straight from ECMWF is a separate, later source. |
@@ -172,7 +177,7 @@ scope and release gate, and the sequence. The tasks themselves are in
    with a float64 accumulator, the default since 30 Nov 2026, decision 0029);
    local coordinates and half-precision meteorology (A4). Next: sorting particles for memory locality
    (A4b); the reciprocity test
-   (A6); the convergence studies (A5,
+   (A6, measured, its gate open); the convergence studies (A5 and A5a measured, A5b not run;
    [docs/validation/convergence.md](docs/validation/convergence.md),
    [decision 0038](dev/decisions/0038-v1-numerical-defaults.md): no default
    changed; the vertical grid is not shown to be converged); particle-subset
@@ -233,6 +238,27 @@ relevant docs page with its consequence.
   [dev/roadmap.md](dev/roadmap.md) §5). Tables:
   [docs/VALIDATION.md](docs/VALIDATION.md) §3, "Re-measured on the v0-physics
   candidate".
+  - *Real meteorology (A5, A5a; 18–20 Dec 2026).* On stable nights the error is
+    larger and of the other sign: the 0–40 m footprint at Tacolneston at 32
+    sub-steps is +1% to +3.7% above 128 on six January 2024 nights (seed 42;
+    reproduced at independent seeds, +2.18% and +2.04% means over six seeds on
+    19 and 29 Jan), and −0.5% to −0.6% by day
+    ([decision 0038](dev/decisions/0038-v1-numerical-defaults.md), proposed).
+    Most of it is a first-order error of the sub-step: the drift kick displaces
+    the particle twice as far as a constant acceleration would
+    ([docs/validation/substep-error.md](docs/validation/substep-error.md)).
+  - *The half kick* (`turbulence.drift_displacement: half`, off by default;
+    [decision 0042](dev/decisions/0042-half-kick-drift-displacement.md),
+    proposed) removes that term: closed columns within 0.006 of well mixed from 8
+    to 64 sub-steps; no step-phase cost resolved (compiled −0.7% ± 1.3%). On real
+    meteorology what is left is below what the one-seed studies resolve, and they
+    do not show that fewer than 32 sub-steps suffice; the "185 m residual" and the
+    "64-sub-step offset" are not established as sub-step errors (the second is a
+    seed-42 realisation).
+  - *A5b* (integrator prototypes in a column) has not been run.
+  - *Open for the human:* whether to adopt the half kick (0042; with the other
+    proposed options, [decision 0043](dev/decisions/0043-adopting-the-four-proposed-options.md));
+    whether 32 stands for v1 (0038, proposed).
 - **Per-column vertical interpolation.** Uses the bounding-box mean. Convection
   now works column by column (task A02, decision 0023).
 - **Near-surface well-mixed error at the 60 s step: fixed (decision 0027).**
@@ -259,7 +285,8 @@ relevant docs page with its consequence.
   rate, at every count tested ([docs/physics.md](docs/physics.md) §5, §6). On
   the reference multi-site run the 0–40 m footprint is +48% against the
   fixtures (median over releases, 3 seeds, seed spread 0.2%; total −4.2%) and
-  now converged in the sub-step count (8 against 16 sub-steps: 0.4%); the
+  converged in the sub-step count in those medians (8 against 16 sub-steps:
+  0.4%; stable nights are not, see the sub-step entry above); the
   Mace Head smoke run's 0–40 m footprint nearly doubles (+94%). The golden
   fixtures were regenerated on 30 Nov 2026 (task FIXREGEN).
 - **Orientation of horizontal turbulence: fixed, `wind` is the default since
@@ -291,95 +318,93 @@ relevant docs page with its consequence.
   ≤ 0.01%); in an idealised stable column the 1-h horizontal spread changes by
   2–4%.
 - **Forward/backward reciprocity test** (task A6, `tests/test_reciprocity.py`,
-  `tests/test_reciprocity_moving_h.py`; **open**). The backward *sign
-  construction* is confirmed exactly: in a steady column the backward step is
-  the forward step with w′ → −w′, bit for bit. The **moving-h case** (time-varying
-  h, u*, heat flux, wind and free-troposphere σ; the backward run reads the met
-  in reverse, so it is not the mirror of the forward run) tests the backward
-  formulation itself: at 64 sub-steps 5 of 6 runs (2 receptors, 3 seeds)
-  pass the plan's criteria, the sixth by one cell short; at 16 the entrained
-  receptor passes in 2 of 3 seeds and the surface receptor fails (sum 1–3%
-  high, as in a steady control: the near-surface error). (These and the next
-  sentence's counts predate decisions 0036 and 0037; rerun on the v0-physics
-  candidate, task RERUN, 3, 0 and 3 of 9 fail at 16, 32 and 64, and the
-  16-to-32 plateau did not reproduce: [docs/VALIDATION.md](docs/VALIDATION.md)
-  §3.) Same code, 9 runs
-  per count (surface, entrained, steady-control surface; seeds 0–2; task
-  A6-32): 5, 4 and 1 fail at 16, 32 and 64 (measured; the counts and
-  failure modes are the evidence; about 1.2 of 9 would fail by chance if
-  cells and runs were independent, which they are not, so that figure is
-  illustrative). The surface backward/forward sum excess, a reciprocity
-  diagnostic on each run's selected cells, is +1.9%, +2.0% and +0.1% at 16,
-  32 and 64 (3-seed means, ±0.6%). Pooled with the steady control it is
-  consistent with first order (χ² P = 0.18; second order P = 0.013) but
-  shows no measurable fall from 16 to 32, and at 32 the ratio is 1.4 ± 0.6%
-  above 64 (derived). That is not the change in a prediction: for one
-  prescribed pulse the backward enhancement at 32 is −0.7% against 64
-  (PR #89). Its planted faults
-  (carry removed; met time axis reversed in the backward run) fail clearly,
-  at 16 and at 32, but the cell test resolves only shifts of ~10% per cell or ~2% in the sum
-  (a carry weakened to ratio^0.75 is not detected). A **row-level diagnostic
-  across a stable h** (not a gate: it duplicates decision 0030's gate) sees
-  the boundary-layer source rows the cell test drops: pooled 1.13 at 16
-  sub-steps, 0.96–0.98 at 64, 3.0–3.8 with the pre-0030 drift gradient.
-  Still outstanding against the
-  plan's criteria at the default 32 sub-steps (the items below other than the
-  surface sums were measured at 16, the default until 30 Nov 2026): the
-  near-surface well-mixed error (surface sums +0.7% ± 0.4% high at 32 pooled
-  over moving and steady, 1–3% at 16), a first-order sub-step
-  asymmetry of 1.3 for boundary-layer rows 40–160 m below a stable h, and
-  the tight 90% criterion. **The five steady cases at current main** (task
-  A6TABLE, 19 Dec 2026; 8 seeds each at 32 sub-steps, seeds 0–5 the review of
-  #105's; measured, docs/VALIDATION.md §3): this replaces a one-seed table at
-  16 sub-steps (26 Nov), whose verdicts no longer stand, because the default
-  became 32 and one seed cannot separate a case from chance. Agreement varies
-  by 0.014–0.080 (sd) from seed to seed, so 0.01 of agreement is within noise.
-  Off, 23 of 40 runs fail: the two surface receptors (convective 7 of 8,
-  stable 8 of 8) and the receptor just below a stable h (5 of 8) robustly,
-  through sums 0.7–1.2% off and too few cells agreeing; the two receptors
-  above h fail 1 and 2 of 8, as chance would. For the 0.938 → 0.894 change of
-  the convective receptor above h no change is resolved, to about ±0.03 in mean
-  agreement (the 26 Nov commit at 16 sub-steps, 6 seeds, 0.958 ± 0.024; main
-  at 16, 0.951 ± 0.030; paired −0.006 ± 0.013); the step at seed 0 is within
-  one seed's scatter. With the half kick (decision 0042, merged off by
-  default) 7 of 40 fail: no sum fails beyond one marginal run, and the below-h
-  receptor passes all 8. The two surface receptors still agree less than an
-  exact null run through the same procedure (null 0.93–0.96, 2 of 40 runs
-  fail; perfect-model level 0.943–0.944 by the review's double bootstrap):
-  convective 0.046 below it (t = 3.9; nominal p 0.007, about 0.06 after Holm
-  over 10 comparisons), stable 0.029 below (t = 2.0, not resolved by the
-  agreement alone). Their remaining cell failures are partly systematic: an
-  along-wind gradient of the backward/forward ratio, above 1 near the receptor
-  and below 1 far upwind. Its main measured cause is the outer step's operator
-  splitting, which is not the time reverse of itself between the directions
-  (each step advects at the height before the turbulence step, in both
-  directions, so the two displacements differ by Δt·[u(z_source) −
-  u(z_receptor)]): the review of this PR reran the forward maps with the step
-  order reversed (forward maps only, scored against this task's noise ranges;
-  option on 5 seeds, off 2), which flattens the pattern and raises surface
-  agreement by +0.049 ± 0.006 (convective) and +0.032 ± 0.008 (stable), to
-  within one standard error of the perfect-model level, sums unchanged; this
-  task's full-procedure rerun with the order reversed agrees (its own selection and bootstrap, option on, 5 seeds each: +0.049 ± 0.005 and +0.028 ± 0.009).
-  At half the outer step the agreement rises +0.02 at both surface receptors
-  and the elevated rows' excess falls about 40% (it looked unchanged in
-  column totals, which the low rows dominate). Unexplained: a far deficit of
-  about −3% in the stable surface receptor's low rows. Not tested: the
-  reversed order going backward, and at 30 s. Which order the model should
-  use, or whether a symmetric split is wanted, is an open physics question
-  for the human; nothing here changes the model. The
-  straddling-stencil planted fault detects nothing as coded (the joint cell
-  selection removes every cell where its fault shows). A
-  comparison with too few tested cells (fewer than 20, or more than 10% of the
-  backward sensitivity excluded by the forward-50 rule; provisional, to be
-  agreed before release validation) is reported as insufficient coverage and
-  fails both the production cases and the planted-fault checks. **Before
-  sign-off** the steady and moving cases and both planted faults are rerun
-  together on the final physics (these numbers predate decision 0035), and the
-  surface receptor's expected failure at the default sub-step count (32) is
-  reported explicitly (it passes at 32 on the RERUN code, production start, but
-  stays marked: +0.7% ± 0.4% surface excess).
-  Slow cases are a release check (`GLIDE_SLOW_TESTS=1`;
-  [docs/VALIDATION.md](docs/VALIDATION.md) §3).
+  `tests/test_reciprocity_moving_h.py`; **open**). Measured; the tables and the
+  history (16-sub-step tables, the moving $h$ runs at 16 and 64, the row-level
+  diagnostic across a stable $h$) are in [docs/VALIDATION.md](docs/VALIDATION.md) §3
+  and §6.
+  - The backward *sign construction* is confirmed exactly: in a steady column the
+    backward step is the forward step with w′ → −w′, bit for bit. The sign-flip and
+    interface planted faults are detected in every run.
+  - *Steady cases at the default 32 sub-steps* (task A6TABLE, 19 Dec 2026, 8 seeds
+    per case): 23 of 40 runs fail the plan's criteria, robustly at the two surface
+    receptors and just below a stable h, through sums 0.7–1.2% off (16 of 40 runs
+    fail the sum) and too few agreeing cells. With the half kick (decision 0042,
+    off by default) 7 of 40 fail and the sum fails once. The remaining cell
+    failures are at the two surface receptors and come mostly from the order of
+    advection and turbulence within a step, which is not the time reverse of itself
+    between the directions: reversing the forward order raises surface agreement by
+    +0.049 ± 0.006 and +0.032 ± 0.008, to about the perfect-model level. Unexplained:
+    a far-upwind deficit of about −3% in the stable surface receptor's low rows.
+  - *Noise.* Agreement varies by 0.014–0.080 (sd) from seed to seed; a perfect
+    reciprocal model fails a single-seed run 7.5–14% of the time at the surface
+    receptors (the A6TABLE review's double bootstrap). The 0.938 → 0.894 change of
+    `[convective_above_h]` is one seed's scatter (no change resolved to about ±0.03),
+    and its slow test fails on `main` at its seed for that reason.
+  - *The `[straddling_stencil]` companion has no power as coded:* its fault breaks
+    reciprocity grossly, but the joint cell selection removes every cell where it
+    shows, and the coverage verdict does not measure forward sensitivity lost to the
+    backward rule.
+  - *Moving h* (the test of the backward formulation itself; v0-physics candidate,
+    task RERUN): 3, 0 and 3 of 9 runs fail at 16, 32 and 64 sub-steps; the surface
+    receptor's slow test stays marked as an expected failure (+0.7% ± 0.4% surface
+    excess at 32).
+  - *Open for the human:* the step order (draft PR #114, proposed decision 0044, an
+    option off by default; deciding it after the options of 0043 would mean a second
+    fixture regeneration); the reciprocity gate itself (a single-seed criterion, the
+    coverage rule's gap, the companion without power, the provisional coverage
+    constants); the release checklist of VALIDATION.md §6, rerun on the final
+    physics. Slow cases are a release check (`GLIDE_SLOW_TESTS=1`).
+- **Convection option and the vertical grid** (tasks A5, A5A-GRID, CONVFIX,
+  CONVDAYS; **open**;
+  [docs/validation/grid-sensitivity.md](docs/validation/grid-sensitivity.md)). The
+  40-level default grid is not shown to be converged. Over 18 receptor-times on six
+  January 2024 days (one seed per entry) the 0–40 m footprint on 40 levels against
+  240 runs from −0.52% to +4.39% (median +0.45%). The free-troposphere closure does
+  not explain it; convection carries all of it at Mace Head and half to all at
+  Tacolneston by day on the four days with convection off at both grids; at night
+  it is mixed (18 Jan: −0.93% ± 0.10% with convection off). Two defects of the convective
+  redistribution are corrected behind `convection.emanuel.mass_consistent_layers`
+  (off by default; [decision 0041](dev/decisions/0041-convection-mass-consistent-layers.md),
+  proposed): a well-mixed column then stays well mixed within 0.02% per event against
+  the true air mass. On 40 levels the option lowers the default 0–40 m footprint by
+  0.22% to 6.09%, more than either variant's grid difference. It does not remove the
+  grid sensitivity: the difference is larger in magnitude with it in 8 of 18 entries,
+  and on 29 Jan at Mace Head it creates −1.09% ± 0.08% where production has
+  +0.02% ± 0.07%. Most of its remainder comes from the rule that assigns cloud base
+  and top to grid levels (0.48–0.89 of a diagnosis swap's change, two days, one
+  seed). Whether its footprints are closer to the truth is not shown, and the
+  240-level production run is not a converged reference (argued). *Open for the
+  human:* whether to adopt the option (0041, 0043); the candidate fix of the
+  remainder (assign cloud base and top by interpolated height: a `src/` change,
+  untested); whether 40 levels stand for v1
+  ([decision 0038](dev/decisions/0038-v1-numerical-defaults.md), proposed).
+- **Standard errors and seeds** (task SECHECK,
+  [docs/validation/standard-errors.md](docs/validation/standard-errors.md)). Within
+  one case the member-based standard errors of the real-meteorology studies are
+  sound (inflation 1.04, 95% 0.78–1.30, for the 32-against-128 ratio). At
+  Tacolneston 185 m, where they were once suspected low, seed 42 drew high: it sits
+  +0.32% ± 0.12% above six independent seeds per night in that ratio, a draw shared
+  by every seed-42 entry there (argued). Cases run with one seed share their random
+  numbers member by member, so errors pooled over such cases were too small by
+  1.5–2.2, and `simulation.rng_streams: independent` does not stop the sharing.
+  Pooled seed-42 statements of the sub-step studies fall below 2.3σ with the members
+  kept as the unit, and 12 within-case entries stated at 2.0–2.6σ are best
+  estimates. *Open for the human:* the seed rule SECHECK recommends (a seed of its
+  own for every case, at least 48 apart; a second seed before relying on one entry
+  near 2–4 SE) is not yet recorded as a project rule or decision.
+- **The four proposed options** (decisions 0039–0042, all off by default; task
+  ALLON, [docs/validation/all-options-on.md](docs/validation/all-options-on.md);
+  [decision 0043](dev/decisions/0043-adopting-the-four-proposed-options.md),
+  proposed). Run together they are
+  additive on real meteorology (17 January, three receptor-times): on every layer total the
+  all-on change is the sum of the single changes to within 0.36%, with one real interaction (half kick × convection option at Mace
+  Head, −0.15% ± 0.03% in a −3.9% change). Together they move default footprints by
+  −2% to −6% at 0–40 m and +4% to +14% at 1–5 km over 48 hours, mostly through the
+  convection option. Adopting them needs four small code or fixture changes first,
+  then one default flip and one fixture regeneration. *Open for the human:* which
+  to adopt (all four, three while holding the convection option, another subset, or
+  none) and the order relative to the step-order option (draft PR #114). None has
+  been adopted.
 - **The source of u\*.** From the surface stresses for v1; ERA5's `zust` is
   the alternative, about half as large over land. To compare against the
   tracer experiments and radon after v1 (roadmap §5).

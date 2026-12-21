@@ -62,7 +62,7 @@ inlets today, column and satellite releases on the roadmap.
 | **Transport** | First-order Lagrangian stochastic model (Thomson 1987). RK2 midpoint advection; exact-OU turbulent velocity update with the full well-mixed drift and the Stohl–Thomson density correction, sign-flipped for backward integration. |
 | **Vertical coordinate** | Geometric metres above ground, on a fixed terrain-following grid. Meteorology is resampled onto it once per hour and the vertical velocity is transformed into that frame. |
 | **Turbulence** | Hanna (1982) in three stability regimes, aligned to FLEXPART v11; gradient-Richardson closure above the boundary layer; optional Maryon (1998) unresolved-mesoscale meander. |
-| **Convection** | Reduced Emanuel & Živković-Rothman mass-flux scheme, in each meteorology column, once per meteorology window, with a non-divergent flux matrix sampled by its transpose in backward mode. Cloud-base mass flux from FLEXPART's steady-state buoyancy closure, applied as the exact exponential of the rate matrix over the window (decision 0033; `convection.emanuel.closure` / `application`, the previous scheme selectable). FLEXPART's cloud-base trigger without memory (decision 0034; `convection.emanuel.trigger: flexpart_cloud_base`, the default; `glide`, the previous trigger, selectable with its `trigger_dtv_k`, `min_cape_j_kg` and `min_cloud_depth_m`, which are warned and ignored under the default). Option `convection.emanuel.mass_consistent_layers` (off by default; task CONVFIX, decision 0041 proposed) makes the layers the particles' host cells with their air masses and places movers in their cell by mass. |
+| **Convection** | Reduced Emanuel & Živković-Rothman mass-flux scheme, in each meteorology column, once per meteorology window, with a non-divergent flux matrix sampled by its transpose in backward mode. Cloud-base mass flux from FLEXPART's steady-state buoyancy closure, applied as the exact exponential of the rate matrix over the window (decision 0033; `convection.emanuel.closure` / `application`, the previous scheme selectable). FLEXPART's cloud-base trigger without memory (decision 0034; `convection.emanuel.trigger: flexpart_cloud_base`, the default; `glide`, the previous trigger, selectable with its `trigger_dtv_k`, `min_cape_j_kg` and `min_cloud_depth_m`, which are warned and ignored under the default). Option `convection.emanuel.mass_consistent_layers` (off by default; task CONVFIX, decision 0041 proposed) makes the layers the particles' host cells with their air masses and places movers in their cell by mass; that keeps a well-mixed column well mixed, but its effect on footprints is not validated, and it does not remove the 40-vs-240-level sensitivity (larger with it in 8 of 18 entries over six January days; [docs/validation/grid-sensitivity.md](docs/validation/grid-sensitivity.md) §7). |
 | **Boundaries** | Smooth-wall ground reflection flipping both position and vertical velocity; constant-statistics basal layer; drop-and-count at the domain edge. |
 | **Output** | Streaming 5-D Zarr footprint store `(release × time_ago × z × lat × lon)`, plus endpoint particles, diagnostics, and run metadata. |
 
@@ -230,8 +230,10 @@ sub-step. `full` is GLIDE's behaviour: the particle moves with the updated
 vertical velocity, so the drift displaces it by twice what a constant
 acceleration would, a first-order error in the well-mixed state (a surplus of
 residence near the ground on stable nights, a deficit by day). `half` moves it
-with the updated velocity less half the kick. It is off by default; whether to
-turn it on is proposed in
+with the updated velocity less half the kick. It removes the leading term of
+that error; on real meteorology what is left is below what the one-seed studies
+resolve, and they do not show that fewer than 32 sub-steps suffice. It is off by
+default; whether to turn it on is proposed in
 [decision 0042](dev/decisions/0042-half-kick-drift-displacement.md)
 ([docs/physics.md](docs/physics.md) §6,
 [docs/validation/substep-error.md](docs/validation/substep-error.md)).
@@ -280,7 +282,11 @@ generators are seeded as before, so the turbulence, meander and convection noise
 and the starting velocities are drawn as under `legacy`. Turning it on changes
 the release times (and heights) of every seeded run, on CPU and CUDA, so seeded
 output moves by sampling noise and the golden fixtures would need regenerating.
-It has no effect on a run without a seed.
+It has no effect on a run without a seed. Neither value stops runs made with the
+same seed from sharing their turbulence draws member by member (the device
+generator is seeded with the run seed either way), so cases meant to be
+independent need different seeds
+([docs/validation/standard-errors.md](docs/validation/standard-errors.md) §3).
 
 Memory controls live under `memory:` — `met_cache_max_hours` (set it above
 `simulation.length_seconds/3600 + batch_advance_hours` or consecutive batches

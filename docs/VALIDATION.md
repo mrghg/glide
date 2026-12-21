@@ -114,7 +114,10 @@ Counts in the table are the tests collected on `main` at ee2e7a1 (18 Dec 2026), 
 
 These are the ones that matter for physics confidence: each compares the model
 against a closed-form or independently-computed reference, and each has "teeth" —
-a companion test showing the check *fails* when the physics is wrong.
+a companion test showing the check *fails* when the physics is wrong. One
+companion does not: the reciprocity test's `[straddling_stencil]` fault detects
+nothing as coded, because the cell selection removes every cell where it shows
+(task A6TABLE, "The companions" below).
 
 ### OU statistics and Taylor dispersion — `test_dispersion_analytic.py`
 
@@ -225,7 +228,7 @@ an error is "forward" or "backward". Two limits:
 | `test_backward_step_is_the_forward_step_with_the_velocity_negated` (8) | the sign construction, exactly: backward with $\eta$ equals forward with $-\eta$ and negated start velocities, bit for bit (positions after every step, $u', v', w'$ of opposite sign), stable and convective, both step paths, positions in degrees and in the local metric frame (task A4), 30 steps with ground reflection and crossings of $h$; with the backward sign flip removed it breaks (about 5 s each) |
 | `test_removing_the_backward_sign_flip_breaks_reciprocity_quick` | quick companion (about 55 s on 8 threads): without the backward sign flip ≤ 30% of the cells agree (measured 5–8%, 3 seeds), with it ≥ 80% (89–95%) |
 | `test_backward_footprint_equals_forward_concentration` (slow, 5 cases) | **release check**, the plan's criteria; does not pass at the defaults (below) |
-| `test_reciprocity_fails_when_the_physics_is_broken` (slow, 3 companions) | the plan's criteria fail without the sign flip, without the interface rule, and with the drift stencil straddling $h$, on an adequately sampled comparison (verdict "fail"; the coverage verdict of the moving-$h$ section below applies to these cases too) |
+| `test_reciprocity_fails_when_the_physics_is_broken` (slow, 3 companions) | the plan's criteria fail without the sign flip, without the interface rule, and with the drift stencil straddling $h$, on an adequately sampled comparison (verdict "fail"; the coverage verdict of the moving-$h$ section below applies to these cases too). The first two are detected in every run; the straddling-stencil companion is not (at 32 sub-steps, seeds 0–2: "insufficient", "insufficient" and a chance "fail" on 32 cells without the half kick, "pass" three times with it), so its slow test fails: it has no power as coded (task A6TABLE, "The companions" below) |
 | `test_steady_result_with_an_empty_selection_is_insufficient` | default suite, deterministic: the steady result class gives "insufficient" for an empty selection and for one agreeing cell, so neither a case nor a companion can succeed on no comparison |
 
 **The slow cases are an explicit release check** (`GLIDE_SLOW_TESTS=1`,
@@ -2195,7 +2198,20 @@ degrades to eager rather than killing the run.
 
 **Reciprocity at the defaults.** The forward–backward reciprocity test (§3,
 task A6) confirms the backward *sign construction* exactly (pathwise, bit for
-bit) and through its companions. Beyond the signs it tests the transfer
+bit) and through its sign-flip and interface companions (the straddling-stencil
+companion has no power as coded). At the default 32 sub-steps (task A6TABLE,
+19 Dec 2026, 8 seeds per steady case; §3) 23 of 40 steady-case runs fail the
+plan's criteria: the two surface receptors and the receptor just below a stable
+$h$ robustly, through sums 0.7–1.2% off (16 of 40 runs fail the sum) and too few
+agreeing cells. With the half kick (`turbulence.drift_displacement: half`, off
+by default, decision 0042 proposed) 7 of 40 fail and the sum fails once; the
+remaining cell failures are at the two surface receptors and come mostly from
+the order of advection and turbulence within a step (draft PR #114, an option
+off by default). A perfect reciprocal model would fail a single-seed run of the
+criterion 7.5–14% of the time at those receptors (the A6TABLE review's double
+bootstrap), so one seed per gate cannot separate a case from chance. Which
+order the model should use, and the gate itself, are open. The rest of this
+paragraph is the earlier state. Beyond the signs it tests the transfer
 symmetry of the scheme both directions share, and at 16 sub-steps (the
 default until 30 Nov 2026; at the default 32 the moving-$h$ cases pass on 3 of 3
 seeds, §3 RERUN) that does not pass the validation plan's criteria in every case: near the
@@ -2390,6 +2406,14 @@ still flagged. The manifest's hash is that of the fixture's own configuration.
 | --- | --- |
 | CPU (eager) | footprint and endpoint particles bit-identical |
 | CUDA (static path) | per footprint cell \|a − b\| ≤ 1e-5 \|b\| + 1e-7 max\|b\| (max over the release), and each release's total within 1e-6 relative; endpoint particles reported, not judged |
+
+The CUDA fixtures are compiled-path fixtures: compare them with `GLIDE_COMPILE=1`
+and 8 threads (`OMP_NUM_THREADS=8`), as they were made. An eager CUDA run does not
+reproduce them and fails the comparison by design (task ALLON measured an eager run
+8.3e-4 off in the release total, with 982 cells differing, at 4 threads; the
+comparison's own notes flag both mismatches;
+[validation/all-options-on.md](validation/all-options-on.md), "What this study does
+not cover").
 
 CUDA's `scatter_add_` adds the dry-air-weighted contributions (decision 0022)
 in an order that varies from run to run, so two same-seed GPU runs differ in
@@ -2805,7 +2829,17 @@ through where it places moved particles, which is inconsistent with its own
 layer masses and raises the default Mace Head 0–40 m footprint by about 5%.
 Under that sits a second error, a near-zero bottom-layer mass. A fix needs
 both corrections, and no particle run with both exists yet (flagged, not
-fixed).
+fixed). *Qualified, 21 Dec 2026:* both are now corrected behind
+`convection.emanuel.mass_consistent_layers` (off by default; task CONVFIX,
+decision 0041 proposed; grid-sensitivity.md §6), and task CONVDAYS (§7 there)
+measured the 40-against-240-level difference on six January days. Production's
+runs from −0.52% to +4.39%; with the option the difference is larger in 8 of
+18 entries, and on 29 January at Mace Head the option creates −1.09% ± 0.08%
+where production has +0.02% ± 0.07%. The option's remainder comes mostly from
+the rule that assigns cloud base and top to grid levels (0.48–0.89 of the
+diagnosis swap's change, four entries on two days, one seed). Whether the
+option's footprints are closer to the truth is not shown, and the 240-level
+production run is not a converged reference (argued; all-options-on.md, "Grid").
 
 What it found, in short (all measured; the page has the tables and what each
 comparison is paired on):
@@ -2845,7 +2879,15 @@ comparison is paired on):
   boundary-layer-top interface carries about 9% in the synthetic case and is
   not excluded as the source of the +0.3-0.4% left at 185 m. Five further
   stable nights give +1.0% to +2.7% at Tacolneston; pooled, the order is
-  1.16 (1.04-1.28). In the same study the steady-column reciprocity check
+  1.16 (1.04-1.28). *Qualified, 21 Dec 2026* (task SECHECK,
+  [validation/standard-errors.md](validation/standard-errors.md)): these are
+  seed-42 runs. The 88-89% is a point estimate from one seed. At the 185 m inlet
+  seed 42 sits +0.32% ± 0.12% above six independent seeds per night in the
+  32-against-128 ratio, a shared high draw that every seed-42 entry there carries
+  (argued there); the interface was refuted as the source of what is left
+  (task HALFKICK), and that "185 m residual" is not established as a sub-step
+  error. The pooled order has an SE of 0.18 once the nights' shared random
+  numbers are allowed for (1.16 ± 0.18). In the same study the steady-column reciprocity check
   (receptor 17 m above a held stable top) is off by 10%: backward/forward
   1.101 ± 0.021 at 128 sub-steps (1.03 with the half kick), not explained
   ([physics.md §8](physics.md#8-known-approximations);
@@ -2870,12 +2912,20 @@ comparison is paired on):
   valve at $h$), but the joint selection removes every cell where it shows
   (§3, task A6TABLE; that the fault is applied to the forward runs too is not
   the reason)
-  ([validation/substep-error.md](validation/substep-error.md)).
+  ([validation/substep-error.md](validation/substep-error.md)). *Qualified, 21 Dec 2026:* over 8 seeds per case (task A6TABLE, §3)
+  the sum fails in 1 of 40 runs on against 16 of 40 off, the verdict in 7 and
+  23; the remaining surface cell failures come mostly from the step order
+  (draft PR #114), not the turbulence scheme.
 - *Vertical grid.* Not shown to be converged: the 40-level default is +0.2% to
   +1.0% from 240 levels (a grid added afterwards), and at Mace Head the steps
   between grids grow as the grid is refined. Under the plan's rule the default
   fails against this study's noise at all three receptors and against one
-  production release's noise at Mace Head.
+  production release's noise at Mace Head. *Qualified, 21 Dec 2026:* that range
+  is one day (17 January). Over six January days (task CONVDAYS,
+  [grid-sensitivity.md §7](validation/grid-sensitivity.md#7-more-january-days-task-convdays))
+  the production difference runs from −0.52% to +4.39% (median +0.45%), and
+  convection carries all of it at Mace Head on the four days with
+  convection-off runs at both grids.
 - *Particle count.* The RMS error falls as N^−½: plume −0.52 ± 0.03, pass;
   emission pulse −0.52 ± 0.02, pass (a sweep added afterwards, not in the
   design); real meteorology −0.52 to −0.60 (± 0.09), pass, except the
@@ -2911,7 +2961,14 @@ The sweeps themselves need the GPU node and the ERA5 store, and are not run by
 Task SECHECK asked whether the member-based standard errors of the
 real-meteorology studies predict the scatter between seeds:
 **[validation/standard-errors.md](validation/standard-errors.md)**. Within one
-case they do for run means and are not shown to be too small for the
-sub-step ratios (one receptor, Tacolneston 185 m, is undetermined); pooled
-over nights that were all run at one seed they are 1.5–2.1 times too small,
-because those nights share their random numbers member by member.
+case they do: for run means (inflation 0.94, 95% 0.78–1.05) and for the
+32-against-128 ratio (1.04, 95% 0.78–1.30). At Tacolneston 185 m, where they were
+once suspected low, the excess came from seed 42, which sits +0.32% ± 0.12% above
+six independent seeds per night in that ratio, a high draw shared by every
+seed-42 entry there. Pooled over nights that were all run at one seed they are
+1.5–2.2 times too small, because those nights share their random numbers member
+by member; pooled seed-42 statements (the half kick's "185 m residual", the
+64-sub-step offset) fall below 2.3σ once the members are kept as the unit, and
+12 within-case entries stated at 2.0–2.6σ are best estimates. (This paragraph
+said "1.5–2.1" and "Tacolneston 185 m undetermined" until 21 Dec 2026; the page
+it summarises gives the numbers above.)

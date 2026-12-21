@@ -92,6 +92,30 @@ seeds per night λ̂ 0.99 (0.63–1.67); the excess was seed 42 drawing high. Tr
 | 62 | all-options-on.md:725-732 | eager CUDA vs compiled fixture | i | L (agrees) |
 | 63 | 0028–0037, 0039, 0040 | searched | — | L (nothing affected) |
 
+Found while editing (added to the inventory):
+
+| # | file:line (at 369e676) | statement | finding | treatment |
+|---|---|---|---|---|
+| 64 | substep-error.md:474-475 | replicates: distinct seeds "or `rng_streams: independent`" | a | A |
+| 65 | substep-error.md:553-554 | the same, for future replicates | a | A |
+
+## Outcome (21 Dec 2026)
+
+65 entries: 20 corrected in place, 38 annotated ("Qualified, 21 Dec 2026"), 7 left.
+Two short inline pointers added in 0038 (body lines 211 and 242) to the new note, and one
+in substep-error.md (the "10–18" cases), so each superseded number sits near its note.
+Checks: links 55 added, 0 bad (own script, GitHub slugs); `check_docs_math.py` problem
+counts unchanged on every touched file (VALIDATION 49, physics 49, convection 7, 0027 5,
+turbulence 2, others 0); no regenerate command touched; superseded-number greps: every
+hit is next to a note, on the owning page, or a different quantity (list in the PR body).
+
 ## Incidents
 
-(none yet)
+- My own slips, caught before commit: (1) STATUS and 0038 first said convection carries
+  the grid error "not at night"; grid-sensitivity §7 says mixed at night (all of it on
+  19 Jan). Fixed. (2) The VALIDATION §8 note first named `compare_golden.py` as the
+  source of the mismatch notes; the ALLON page does not name the script. Reworded to what
+  the page says. (3) physics.md first rounded the 95% upper bounds to "+0.35–0.4%"; the
+  page says +0.4% at 8 and +0.34% at 32. Fixed. (4) A §11 note in VALIDATION.md was first
+  inserted mid-bullet; moved to the bullet's end. (5) A new STATUS line had `moving-$h$`,
+  which the math checker flags; reworded.
