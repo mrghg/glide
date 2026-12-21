@@ -263,52 +263,174 @@ $p$ against a uniform distribution.
   smallest block $p$ 0.0013 and total $p$ 0.037; mean $T^2 - B$ between −0.8
   and +1.2 per case.
 
-### B5. Pathwise coverage (candidate c)
+**Bootstrap of the mixed design** (backward against forward; each arm's
+particles resampled, the difference recentred on the run's own so the truth is
+exact reciprocity; seeds 0–3, 200 replicates each, so 800 per case):
 
-Two new default-suite tests (`tests/test_reciprocity_gate_v2.py`), measured
-passing:
+| Case | Replicates | Block $\chi^2$: $p$ < 0.05 | $p$ < 0.001 | Total: $p$ < 0.05 | $p$ < 0.0005 |
+| --- | --- | --- | --- | --- | --- |
+| convective_surface | 800 | 55/800 (0.05–0.09) | 4/800 (0.00–0.01) | 48/800 (0.04–0.08) | 1/800 (0.00–0.01) |
+| convective_above_h | 800 | 46/800 (0.04–0.08) | 1/800 (0.00–0.01) | 40/800 (0.04–0.07) | 1/800 (0.00–0.01) |
+| stable_surface | 800 | 36/800 (0.03–0.06) | 1/800 (0.00–0.01) | 54/800 (0.05–0.09) | 2/800 (0.00–0.01) |
+| stable_below_h | 800 | 28/800 (0.02–0.05) | 0/800 (0.00–0.00) | 35/800 (0.03–0.06) | 0/800 (0.00–0.00) |
+| stable_above_h | 800 | 38/800 (0.03–0.06) | 4/800 (0.00–0.01) | 40/800 (0.04–0.07) | 0/800 (0.00–0.00) |
 
-- `test_sign_construction_holds_with_sheared_wind_in_every_arrangement`
-  (12 cases: two regimes × three arrangements × two step paths, half kick,
-  30 steps, 1,500 particles, through crossings of $h$ and ground reflections).
-  The backward run with noise $\eta$ and the forward run in the same
-  arrangement with $-\eta$ give the same heights and opposite $w'$, and are
-  mirrored along the wind: each run's displacement less the same run's without
-  wind is the advection, equal and opposite (to 0.16 m of 11 km), and equal to
-  the arrangement's $\Delta t \sum U$ at the shared heights (within 2.4 m; the
-  other arrangements miss by 70–180 m). Not bit for bit as the no-wind identity
-  of `test_reciprocity.py` is: the two runs read the uniform column at mirrored
-  horizontal positions, whose interpolation rounds differently (heights agree to
-  at most 7 mm over 30 steps, measured; one path in the full-kick convective
-  `turbulence_first` run separated by 38 m after a rounding-flipped interface
-  draw, so 99% of paths are required). **A backward drift scaled by 1% breaks it
-  for 79–80% of the paths** (more than 1 cm), where the statistical gate does
-  not resolve it at 8 seeds (B4).
-- `test_mirror_arrangement_reverses_the_advection_along_turbulent_paths`
-  (both step paths): vertical paths recorded from a production backward run
-  (half kick, `advect_first`, convective, crossing $h$ and reflecting at the
-  ground), replayed backward under `advect_first` and then in reverse forward
-  under `turbulence_first`, return to the start along the wind within 0.2 m;
-  forward under `advect_first` misses by exactly $\Delta t\ [U(z_n) - U(z_0)]$.
+- At 5% the bootstrap agrees with the analytic null (3.5–6.9% per case). **In
+  the tail it does not quite**: pooled over the five cases, 10 of 4,000 block
+  $p$-values fall below the block test's 0.1% (0.25%, interval 0.12–0.46%),
+  and 4 of 4,000 total $p$-values below the total's 0.05% (0.10%, interval
+  0.03–0.26%) (measured). If the bootstrap's tail is right, the gate's
+  false-positive rate is about 0.35–0.5% per case rather than the designed
+  0.2%, and about 2–2.5% for the five cases rather than 1% (derived from the
+  measured tail rates and the union bound). The heavy-tailed per-particle
+  contributions of the sparse blocks are the likely reason (argued). The
+  split-half nulls cannot see this (0 of 240 below 0.001; 0.24 expected at the
+  nominal rate). Two remedies, neither applied (that would be tuning on the
+  runs being judged): thresholds taken from a bootstrap of each comparison, or
+  a block test at 0.04% for the same nominal rate. This is a decision for the
+  human (0046).
 
-What is exact and what is statistical (argued, with the tests as evidence):
+### B3. The correct model and the four configurations (measured)
 
-| Part of the model | Pathwise (exact) | Statistical only |
-| --- | --- | --- |
-| sign of every backward term (drift pieces, displacement, advection), any arrangement, both paths, wind and shear | yes: any backward-only change breaks the sign construction (a 1% drift error, the sign flip) | — |
-| advection legs and their order, given the vertical path | yes: the mirror arrangement reverses them exactly | — |
-| ground reflection (deterministic map) | its sign construction, yes | its reversibility, with the velocity |
-| boundary-layer-top interface (randomised transmission) | its sign construction, yes (shared draws) | its reciprocity: a rule applied alike in both directions (the valve, the straddling stencil, no interface) keeps the sign construction exactly and is invisible to any pathwise test |
-| the Langevin sub-step (drift, update-then-move order, half or full kick) | its sign construction, yes | its reversibility in law: a reversed path needs different noise ($\eta' = a\eta - (1-a^2)w/b$ for the exact OU update) and the update-then-move order is not its own reverse, so no replay reproduces it |
-| counting and normalisation (Δt/ρ at the nodes) | no (not a path property) | yes |
-| meander (horizontal OU, same noise mechanism) | its sign construction, yes (inert in this horizontally uniform column) | its reversibility in law |
+The proposed gate (b2) on the correct model at each configuration the task
+names, plus the full kick with the mirror. "Gate fails" counts comparisons that
+fail at $k$ = 1 and at $k$ = 4 (disjoint groups of seeds); the last columns
+pool every seed run (the null 95% range of $T^2$ is that of $\chi^2$ on the
+blocks tested; that of the total is ±1.96 standard errors).
 
-So the pathwise tests cover defect class 1 (a wrong or mis-scaled backward
-term) completely and at any size, and the arrangement of the advection; classes
-2–4 (a non-reciprocal shared rule, counting, a first-order step asymmetry) need
-the statistical gate. With the mirror arrangement, the two pathwise properties
-reduce the cell-level comparison to the reversibility in law of the vertical
-turbulent chain (argued).
+| Configuration (backward : forward) | Case | Seeds | Gate fails, k = 1 | k = 4 | seeds 0–7 pooled | All seeds pooled: $T^2$ / blocks (null 95%) | total b/f (null ±) | $z$ | verdict |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| today: full kick, AV : AV | convective_surface | 8 | 7/8 | 2/2 | fail | 254.7 / 19 (9–33) | 1.0070 (±0.0022) | +6.3 | **fail** |
+| today: full kick, AV : AV | convective_above_h | 8 | 0/8 | 0/2 | pass | 22.1 / 19 (9–33) | 0.9998 (±0.0029) | -0.2 | **pass** |
+| today: full kick, AV : AV | stable_surface | 8 | 3/8 | 2/2 | fail | 192.8 / 15 (6–27) | 0.9880 (±0.0029) | -8.2 | **fail** |
+| today: full kick, AV : AV | stable_below_h | 8 | 1/8 | 1/2 | fail | 73.3 / 18 (8–32) | 1.0066 (±0.0038) | +3.4 | **fail** |
+| today: full kick, AV : AV | stable_above_h | 8 | 0/8 | 0/2 | pass | 27.4 / 13 (5–25) | 1.0010 (±0.0032) | +0.6 | **pass** |
+| half kick, AV : AV | convective_surface | 16 | 7/16 | 4/4 | fail | 377.3 / 19 (9–33) | 1.0003 (±0.0015) | +0.4 | **fail** |
+| half kick, AV : AV | convective_above_h | 16 | 0/16 | 0/4 | pass | 33.9 / 19 (9–33) | 0.9989 (±0.0021) | -1.0 | **pass** |
+| half kick, AV : AV | stable_surface | 16 | 3/16 | 4/4 | fail | 152.8 / 15 (6–27) | 0.9994 (±0.0020) | -0.6 | **fail** |
+| half kick, AV : AV | stable_below_h | 16 | 0/16 | 0/4 | fail | 73.9 / 18 (8–32) | 0.9999 (±0.0028) | -0.1 | **fail** |
+| half kick, AV : AV | stable_above_h | 16 | 0/16 | 0/4 | pass | 27.7 / 14 (6–26) | 1.0007 (±0.0022) | +0.6 | **pass** |
+| half kick, AV : TF (true mirror) | convective_surface | 24 | 0/24 | 0/6 | pass | 37.0 / 19 (9–33) | 1.0010 (±0.0012) | +1.6 | **pass** |
+| half kick, AV : TF (true mirror) | convective_above_h | 24 | 0/24 | 0/6 | pass | 19.7 / 19 (9–33) | 0.9989 (±0.0017) | -1.2 | **pass** |
+| half kick, AV : TF (true mirror) | stable_surface | 24 | 0/24 | 0/6 | pass | 16.4 / 15 (6–27) | 1.0002 (±0.0017) | +0.2 | **pass** |
+| half kick, AV : TF (true mirror) | stable_below_h | 24 | 0/24 | 0/6 | pass | 16.0 / 18 (8–32) | 0.9992 (±0.0022) | -0.7 | **pass** |
+| half kick, AV : TF (true mirror) | stable_above_h | 24 | 0/24 | 0/6 | pass | 23.9 / 14 (6–26) | 1.0009 (±0.0018) | +0.9 | **pass** |
+| half kick, SYM : SYM | convective_surface | 8 | 0/8 | 0/2 | pass | 27.1 / 19 (9–33) | 0.9998 (±0.0022) | -0.2 | **pass** |
+| half kick, SYM : SYM | convective_above_h | 8 | 0/8 | 0/2 | pass | 17.8 / 19 (9–33) | 0.9982 (±0.0030) | -1.2 | **pass** |
+| half kick, SYM : SYM | stable_surface | 8 | 0/8 | 0/2 | pass | 16.3 / 15 (6–27) | 0.9994 (±0.0029) | -0.4 | **pass** |
+| half kick, SYM : SYM | stable_below_h | 8 | 0/8 | 0/2 | pass | 13.6 / 18 (8–32) | 1.0016 (±0.0038) | +0.8 | **pass** |
+| half kick, SYM : SYM | stable_above_h | 8 | 0/8 | 0/2 | pass | 22.9 / 13 (5–25) | 1.0003 (±0.0032) | +0.2 | **pass** |
+| full kick, AV : TF (mirror) | convective_surface | 16 | 2/16 | 4/4 | fail | 141.2 / 19 (9–33) | 1.0076 (±0.0015) | +9.8 | **fail** |
+| full kick, AV : TF (mirror) | convective_above_h | 16 | 0/16 | 0/4 | pass | 15.1 / 19 (9–33) | 0.9993 (±0.0021) | -0.6 | **pass** |
+| full kick, AV : TF (mirror) | stable_surface | 16 | 5/16 | 4/4 | fail | 191.4 / 15 (6–27) | 0.9878 (±0.0020) | -11.7 | **fail** |
+| full kick, AV : TF (mirror) | stable_below_h | 16 | 0/16 | 0/4 | pass | 55.1 / 18 (8–32) | 1.0049 (±0.0027) | +3.5 | **fail** |
+| full kick, AV : TF (mirror) | stable_above_h | 16 | 0/16 | 0/4 | pass | 43.0 / 14 (6–26) | 1.0014 (±0.0022) | +1.2 | **fail** |
+
+- **Half kick with the true mirror passes in all five cases**: 0 of 120 single
+  comparisons fail, 0 of 30 at $k$ = 4, and every case passes with all 24 seeds
+  pooled (largest $T^2$ 37.0 on 19 blocks, $p$ = 0.008, convective surface;
+  totals within 0.11% of 1). **Symmetric both ways passes too** (8 seeds).
+- **Today's defaults fail** at the convective surface, stable surface and
+  stable below $h$ receptors (pooled 8 seeds). Two errors add up there: the
+  same-order reference shifts each row along the wind (the block $\chi^2$),
+  and the full kick changes the totals (+0.70%, −1.20%, +0.66%).
+- **The half kick alone (same order) fails the same three cases**, through the
+  block $\chi^2$ only (the totals are within 0.1% of 1): the shift along the
+  wind of the same-order reference, which the true mirror removes.
+- **The full kick with the mirror fails four cases** through the totals
+  (+0.76% convective surface, −1.22% stable surface, +0.49% stable below $h$)
+  and the block $\chi^2$ (stable above $h$, $p$ = 8.5 × 10⁻⁵): a real
+  non-reciprocity of the full kick at first order, as decision 0042 states.
+- **All four options on: not run.** The other three options (independent
+  release streams, stationary meander start, mass-consistent convective
+  layers) act on parts of the model this harness does not use (its release
+  heights come from the test's own generator, there is no convection scheme,
+  and the column is horizontally uniform), so with the half kick they should
+  give the half-kick result; argued, not checked.
+
+### B4. Power against the planted faults (measured)
+
+Each fault on the case it acts in, the correct model's rows first (its
+false-positive rate). Candidates: (a) the present criterion, selection from
+the next seed's runs; (d) the same with the coverage made symmetric; (b1) the
+seed-mean of the agreement fraction against the A6TABLE exact-null reference,
+one-sided at 0.2%; (b2) the proposed gate; (b3) the structured $\chi^2(4)$ at
+0.2% (reported only). Detection counts with 95% Clopper–Pearson intervals;
+"seeds for 80%" is derived from all the seeds run (B1's plug-in: the block
+noncentrality and the total's mean $z$ scaled with $k$), noisy when the
+effect is small.
+
+| Fault | Case | Seeds | (a) fail / insufficient, k = 1 | (d) not pass, k = 1 | (b1), k = 1 · 2 · 4 · 8 | (b2) gate, k = 1 | k = 2 | k = 4 | k = 8 | (b2) seeds for 80% (derived) | (b3), k = 1 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| correct (half, AV:TF) | convective_surface | 24 | 0 / 0 | 0 | 0/24 · 0/12 · 0/6 · 0/3 | 0/24 (0.00–0.14) | 0/12 (0.00–0.26) | 0/6 (0.00–0.46) | 0/3 (0.00–0.71) | — | 0/24 |
+| correct (half, AV:TF) | convective_above_h | 24 | 4 / 0 | 4 | 1/24 · 0/12 · 0/6 · 0/3 | 0/24 (0.00–0.14) | 0/12 (0.00–0.26) | 0/6 (0.00–0.46) | 0/3 (0.00–0.71) | — | 0/24 |
+| correct (half, AV:TF) | stable_surface | 24 | 3 / 0 | 3 | 1/24 · 0/12 · 0/6 · 0/3 | 0/24 (0.00–0.14) | 0/12 (0.00–0.26) | 0/6 (0.00–0.46) | 0/3 (0.00–0.71) | — | 0/24 |
+| correct (half, AV:TF) | stable_below_h | 24 | 1 / 0 | 1 | 0/24 · 0/12 · 0/6 · 0/3 | 0/24 (0.00–0.14) | 0/12 (0.00–0.26) | 0/6 (0.00–0.46) | 0/3 (0.00–0.71) | — | 0/24 |
+| correct (half, AV:TF) | stable_above_h | 24 | 4 / 0 | 4 | 2/24 · 0/12 · 0/6 · 0/3 | 0/24 (0.00–0.14) | 0/12 (0.00–0.26) | 0/6 (0.00–0.46) | 0/3 (0.00–0.71) | — | 0/24 |
+| signflip | convective_surface | 8 | 8 / 0 | 8 | 8/8 · 4/4 · 2/2 · 1/1 | 8/8 (0.63–1.00) | 4/4 (0.40–1.00) | 2/2 (0.16–1.00) | 1/1 (0.03–1.00) | 1 | 8/8 |
+| nointerface | convective_above_h | 8 | 8 / 0 | 8 | 8/8 · 4/4 · 2/2 · 1/1 | 8/8 (0.63–1.00) | 4/4 (0.40–1.00) | 2/2 (0.16–1.00) | 1/1 (0.03–1.00) | 1 | 8/8 |
+| straddling | convective_above_h | 8 | 0 / 0 | 8 | 0/8 · 0/4 · 0/2 · 0/1 | 8/8 (0.63–1.00) | 4/4 (0.40–1.00) | 2/2 (0.16–1.00) | 1/1 (0.03–1.00) | 1 | 0/8 |
+| straddling, full kick | convective_above_h | 8 | 1 / 7 | 8 | 0/8 · 0/4 · 0/2 · 0/1 | 8/8 (0.63–1.00) | 4/4 (0.40–1.00) | 2/2 (0.16–1.00) | 1/1 (0.03–1.00) | 1 | 0/8 |
+| valve 0.2 | convective_above_h | 8 | 8 / 0 | 8 | 8/8 · 4/4 · 2/2 · 1/1 | 8/8 (0.63–1.00) | 4/4 (0.40–1.00) | 2/2 (0.16–1.00) | 1/1 (0.03–1.00) | 1 | 8/8 |
+| valve 0.05 | convective_above_h | 16 | 12 / 0 | 12 | 3/16 · 4/8 · 4/4 · 2/2 | 0/16 (0.00–0.21) | 0/8 (0.00–0.37) | 1/4 (0.01–0.81) | 2/2 (0.16–1.00) | 6 | 0/16 |
+| drift +1% | convective_surface | 8 | 0 / 0 | 0 | 0/8 · 0/4 · 0/2 · 0/1 | 0/8 (0.00–0.37) | 0/4 (0.00–0.60) | 0/2 (0.00–0.84) | 0/1 (0.00–0.97) | 24 | 0/8 |
+| drift +1% | stable_surface | 8 | 1 / 0 | 1 | 1/8 · 0/4 · 0/2 · 0/1 | 0/8 (0.00–0.37) | 0/4 (0.00–0.60) | 0/2 (0.00–0.84) | 0/1 (0.00–0.97) | 96 | 0/8 |
+| drift +2% | convective_surface | 16 | 1 / 0 | 1 | 0/16 · 0/8 · 0/4 · 0/2 | 0/16 (0.00–0.21) | 0/8 (0.00–0.37) | 0/4 (0.00–0.60) | 2/2 (0.16–1.00) | 12 | 0/16 |
+| drift +2% | stable_surface | 16 | 4 / 0 | 4 | 3/16 · 1/8 · 1/4 · 1/2 | 0/16 (0.00–0.21) | 2/8 (0.03–0.65) | 1/4 (0.01–0.81) | 2/2 (0.16–1.00) | 8 | 0/16 |
+| drift +5% | convective_surface | 16 | 7 / 0 | 7 | 1/16 · 1/8 · 2/4 · 2/2 | 1/16 (0.00–0.30) | 5/8 (0.24–0.91) | 4/4 (0.40–1.00) | 2/2 (0.16–1.00) | 3 | 0/16 |
+| drift +5% | stable_surface | 16 | 15 / 0 | 15 | 14/16 · 8/8 · 4/4 · 2/2 | 10/16 (0.35–0.85) | 8/8 (0.63–1.00) | 4/4 (0.40–1.00) | 2/2 (0.16–1.00) | 2 | 3/16 |
+| count +half step | convective_surface | 16 | 7 / 0 | 7 | 0/16 · 0/8 · 0/4 · 0/2 | 16/16 (0.79–1.00) | 8/8 (0.63–1.00) | 4/4 (0.40–1.00) | 2/2 (0.16–1.00) | 1 | 13/16 |
+| count +half step | stable_surface | 16 | 4 / 0 | 4 | 2/16 · 1/8 · 0/4 · 1/2 | 16/16 (0.79–1.00) | 8/8 (0.63–1.00) | 4/4 (0.40–1.00) | 2/2 (0.16–1.00) | 1 | 3/16 |
+| full kick, AV:TF | convective_surface | 16 | 11 / 0 | 11 | 0/16 · 0/8 · 0/4 · 0/2 | 2/16 (0.02–0.38) | 4/8 (0.16–0.84) | 4/4 (0.40–1.00) | 2/2 (0.16–1.00) | 3 | 0/16 |
+| full kick, AV:TF | convective_above_h | 16 | 3 / 0 | 3 | 0/16 · 0/8 · 0/4 · 0/2 | 0/16 (0.00–0.21) | 0/8 (0.00–0.37) | 0/4 (0.00–0.60) | 0/2 (0.00–0.84) | > 256 | 0/16 |
+| full kick, AV:TF | stable_surface | 16 | 14 / 0 | 14 | 5/16 · 2/8 · 2/4 · 2/2 | 5/16 (0.11–0.59) | 7/8 (0.47–1.00) | 4/4 (0.40–1.00) | 2/2 (0.16–1.00) | 2 | 1/16 |
+| full kick, AV:TF | stable_below_h | 16 | 2 / 0 | 2 | 0/16 · 0/8 · 0/4 · 0/2 | 0/16 (0.00–0.21) | 0/8 (0.00–0.37) | 0/4 (0.00–0.60) | 0/2 (0.00–0.84) | 16 | 1/16 |
+| full kick, AV:TF | stable_above_h | 16 | 2 / 0 | 2 | 1/16 · 1/8 · 0/4 · 0/2 | 0/16 (0.00–0.21) | 0/8 (0.00–0.37) | 0/4 (0.00–0.60) | 0/2 (0.00–0.84) | 24 | 0/16 |
+| half kick, AV:AV | convective_surface | 16 | 4 / 0 | 4 | 1/16 · 1/8 · 1/4 · 2/2 | 7/16 (0.20–0.70) | 7/8 (0.47–1.00) | 4/4 (0.40–1.00) | 2/2 (0.16–1.00) | 2 | 6/16 |
+| half kick, AV:AV | convective_above_h | 16 | 3 / 0 | 3 | 2/16 · 0/8 · 0/4 · 0/2 | 0/16 (0.00–0.21) | 0/8 (0.00–0.37) | 0/4 (0.00–0.60) | 0/2 (0.00–0.84) | 48 | 0/16 |
+| half kick, AV:AV | stable_surface | 16 | 4 / 0 | 4 | 2/16 · 2/8 · 1/4 · 1/2 | 3/16 (0.04–0.46) | 2/8 (0.03–0.65) | 4/4 (0.40–1.00) | 2/2 (0.16–1.00) | 4 | 2/16 |
+| half kick, AV:AV | stable_below_h | 16 | 0 / 0 | 0 | 0/16 · 0/8 · 0/4 · 0/2 | 0/16 (0.00–0.21) | 0/8 (0.00–0.37) | 0/4 (0.00–0.60) | 1/2 (0.01–0.99) | 12 | 0/16 |
+| half kick, AV:AV | stable_above_h | 16 | 2 / 0 | 2 | 1/16 · 0/8 · 0/4 · 0/2 | 0/16 (0.00–0.21) | 0/8 (0.00–0.37) | 0/4 (0.00–0.60) | 0/2 (0.00–0.84) | 48 | 0/16 |
+
+What the table says:
+
+- **False positives on the correct model** (rows 1–5, $k$ = 1): (a) and (d)
+  12 of 120 (10%, interval 5.3–16.8%); (b1) 4 of 120 (3.3%: its A6TABLE null
+  reference is from same-direction nulls with 8 seeds per case, so its 0.2%
+  is not what it delivers); (b2) 0 of 120; (b3) 0 of 120.
+- **Gross faults** (sign flip, no interface, straddling stencil, valve 0.2):
+  (b2) detects each at every seed (8/8, interval 0.63–1.00, $p$-values
+  effectively 0), so the A5 requirement (90% at the slow tier's seed count) is
+  met with a large margin in effect size (measured), though 8 seeds cannot
+  bound the rate above 0.63 by themselves. (a) misses the straddling stencil
+  at every seed (B4b); at today's full kick it returns "insufficient" for it
+  in 7 of 8 seeds and "fail" in 1: there the fault works the other way (the
+  backward total exceeds the forward by 12.8%), and the forward rule drops
+  11.5–11.6% of the backward sensitivity, just over the 10% cap.
+- **Counting error** (half a step at the release node, 0.4% of the total):
+  (b2) 16/16 at $k$ = 1 in both cases, through the block $\chi^2$ (the error
+  sits in one block); (a) 7/16 and 4/16.
+- **Same-order step** (half kick, AV : AV): (b2) flags the convective surface
+  in 7/16 single comparisons, 7/8 at $k$ = 2 and 4/4 at $k$ = 4; the stable
+  surface 3/16, 2/8, 4/4; derived 80% at 2–4 seeds. Not flagged above $h$.
+- **Full kick** (with the mirror): (b2) 2/16, 4/8, 4/4 at the convective
+  surface and 5/16, 7/8, 4/4 at the stable surface; derived 80% at 2–3 seeds.
+  (a) flags it more often in single runs (11/16, 14/16), at its 10%
+  false-positive rate.
+- **Valve 0.05**: (b2) 0/16, 0/8, 1/4, 2/2 (derived 80% at 6 seeds); (a)
+  12/16 single runs, at its 10–17% false-positive rate for that case (4/24);
+  (b1) 3/16, 4/8, 4/4 but at a false-positive rate it does not control.
+- **Backward drift error**: 5% flagged by (b2) at 2–4 seeds; 2% at about 8–12
+  seeds (2/2 at $k$ = 8); 1% not flagged at 8 seeds in either case (derived
+  80% at 24 and 96 seeds, not reliable at this effect size). **The pathwise
+  sign-construction test catches a 1% backward drift error exactly** in one
+  run (B5), so the statistical gate does not need to.
+- (b3), the structured fit, is reported, not part of the verdict. It flags
+  12 comparisons that (b2) passes, all in the configurations with a known
+  first-order error (same order or full kick; 8 of them at stable below $h$,
+  at $k$ = 1–4), and no comparison of the correct model at any $k$. Adding it
+  to the verdict would add power against smooth errors and would take a
+  share of the false-positive budget (a decision for the human).
 
 ### B4a. The straddling stencil's own unit test
 
@@ -361,6 +483,53 @@ mirror; the same pattern at today's full kick, seeds 0–7, in B4):
   not see it ($T^2$ 6.8 on the 5 blocks both arms sample, $p = 0.24$).
 - **Candidate (c), pathwise**, cannot see it: the fault is applied alike in both
   directions, so the sign construction holds exactly (argued from B5's table).
+
+### B5. Pathwise coverage (candidate c)
+
+Two new default-suite tests (`tests/test_reciprocity_gate_v2.py`), measured
+passing:
+
+- `test_sign_construction_holds_with_sheared_wind_in_every_arrangement`
+  (12 cases: two regimes × three arrangements × two step paths, half kick,
+  30 steps, 1,500 particles, through crossings of $h$ and ground reflections).
+  The backward run with noise $\eta$ and the forward run in the same
+  arrangement with $-\eta$ give the same heights and opposite $w'$, and are
+  mirrored along the wind: each run's displacement less the same run's without
+  wind is the advection, equal and opposite (to 0.16 m of 11 km), and equal to
+  the arrangement's $\Delta t \sum U$ at the shared heights (within 2.4 m; the
+  other arrangements miss by 70–180 m). Not bit for bit as the no-wind identity
+  of `test_reciprocity.py` is: the two runs read the uniform column at mirrored
+  horizontal positions, whose interpolation rounds differently (heights agree to
+  at most 7 mm over 30 steps, measured; one path in the full-kick convective
+  `turbulence_first` run separated by 38 m after a rounding-flipped interface
+  draw, so 99% of paths are required). **A backward drift scaled by 1% breaks it
+  for 79–80% of the paths** (more than 1 cm), where the statistical gate does
+  not resolve it at 8 seeds (B4).
+- `test_mirror_arrangement_reverses_the_advection_along_turbulent_paths`
+  (both step paths): vertical paths recorded from a production backward run
+  (half kick, `advect_first`, convective, crossing $h$ and reflecting at the
+  ground), replayed backward under `advect_first` and then in reverse forward
+  under `turbulence_first`, return to the start along the wind within 0.2 m;
+  forward under `advect_first` misses by exactly $\Delta t\ [U(z_n) - U(z_0)]$.
+
+What is exact and what is statistical (argued, with the tests as evidence):
+
+| Part of the model | Pathwise (exact) | Statistical only |
+| --- | --- | --- |
+| sign of every backward term (drift pieces, displacement, advection), any arrangement, both paths, wind and shear | yes: any backward-only change breaks the sign construction (a 1% drift error, the sign flip) | — |
+| advection legs and their order, given the vertical path | yes: the mirror arrangement reverses them exactly | — |
+| ground reflection (deterministic map) | its sign construction, yes | its reversibility, with the velocity |
+| boundary-layer-top interface (randomised transmission) | its sign construction, yes (shared draws) | its reciprocity: a rule applied alike in both directions (the valve, the straddling stencil, no interface) keeps the sign construction exactly and is invisible to any pathwise test |
+| the Langevin sub-step (drift, update-then-move order, half or full kick) | its sign construction, yes | its reversibility in law: a reversed path needs different noise ($\eta' = a\eta - (1-a^2)w/b$ for the exact OU update) and the update-then-move order is not its own reverse, so no replay reproduces it |
+| counting and normalisation (Δt/ρ at the nodes) | no (not a path property) | yes |
+| meander (horizontal OU, same noise mechanism) | its sign construction, yes (inert in this horizontally uniform column) | its reversibility in law |
+
+So the pathwise tests cover defect class 1 (a wrong or mis-scaled backward
+term) completely and at any size, and the arrangement of the advection; classes
+2–4 (a non-reciprocal shared rule, counting, a first-order step asymmetry) need
+the statistical gate. With the mirror arrangement, the two pathwise properties
+reduce the cell-level comparison to the reversibility in law of the vertical
+turbulent chain (argued).
 
 ### B6. The stable low-row far-upwind deficit (task item 5)
 
