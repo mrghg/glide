@@ -169,4 +169,56 @@ sub-step case.
 
 ## 4. Results
 
-(To be filled.)
+Records: `outputs/agents/COMBO/` (`real/`, `tests/`, `recip/`, `parity/`, `cost/`, `gpu/`);
+maps and run directories under `/scratch/u6za/chxmr.u6za/COMBO/`. Tables come from
+`scripts/validation/combo/analysis.py` (one command per table, §6). ± is the paired member
+jackknife unless stated; "z" is the entry over its SE.
+
+### 4.1 Correctness of the combination (part 2)
+
+**Unit tests with all four on and `symmetric` as defaults** (measured;
+`ALLON_OPTIONS=all ALLON_STEP_SPLITTING=symmetric`, the plugin extended by this task;
+19 files: step splitting (2), Hanna (2), horizontal frame and gradient, near-surface and
+boundary-layer-top well-mixed, meander start, convection (4), reciprocity (5);
+`outputs/agents/COMBO/tests/all_sym.log`). 337 passed, 29 failed, 18 skipped. Both
+switches were in force: `HannaScheme` was built with `symmetric` in 181 tests, the
+runtime's symmetric legs ran in 38, the static path's half-leg weights in 43; the options
+were used in 32 (rng), 31 (meander), 31 (conv) and 128 (half) tests. A test used both an
+option and the symmetric order in 20 (rng), 17 (meander), 53 (half) and **0 (conv)**
+tests: no unit test steps particles with the convection option on (none did in ALLON's
+whole-suite run either). The four together with the symmetric order are exercised only
+by the runs of §4.1 (compiled smoke) and §4.3 (real meteorology), where the runner
+asserts every setting in the resolved configuration and records each convection call.
+
+Classification (`tests/failure_classification.json`):
+- 19 failures are ALLON's, with ALLON's causes: 8 expects-default, 7 reference built on
+  the old behaviour, 3 test-harness signatures, 1 adoption issue (the trigger fixture
+  lacks `sp`).
+- 2 new, expects-default: `test_step_splitting` asserts the `advect_first` default.
+- 8 new, reference built on the old behaviour: the six parametrizations of
+  `test_horizontal_frame::test_static_and_dynamic_paths_agree_in_the_wind_frame` and
+  `test_reciprocity::test_forward_step_static_and_dynamic_paths_agree` give the dynamic
+  path one full leading leg by hand (the `advect_first` runtime);
+  `test_meander_start::test_the_start_reads_sigma_m_where_the_update_does_after_advection`
+  takes σ_m at the position after the whole advection, where `symmetric` reads it after
+  the leading half leg. Evidence: the same 10 tests pass with all four on and
+  `advect_first`, and fail with `symmetric` alone; scratch copies with the references
+  rewritten for `symmetric` (`tests/scratch/test_scratch_sym_refs.py`, not added to the
+  suite) pass: static and dynamic paths bit-identical (largest difference 0.0 in every
+  column, six parametrizations), and u_m/σ_m at the half-leg position has variance 0.998,
+  1.031, 0.999, 1.013 by band (at the fully advected position 1.59–1.24). The forward
+  static/dynamic comparison under `symmetric` is
+  `test_step_splitting::test_static_and_dynamic_paths_agree_for_every_arrangement[forward]`,
+  which passed (to 1e-4, not bit identity).
+- Real faults: none.
+
+**Compiled CUDA, all four + `symmetric`, to completion** (measured; hold H1, seed 42,
+smoke configuration, own inductor and triton caches, `GLIDE_COMPILE=1`,
+`OMP_NUM_THREADS=8`, `TORCH_LOGS=graph_breaks,recompiles`;
+`gpu/logs/H1_compiled_on4_SYM_s42.log`). Cold compile 15:48:14–16:04:09 (15.9 min, beside
+four eager runs); then all 1,500 steps in 2.3 min; `LPDM run complete`, exit 0;
+`compiles=2` at the end of the batch (as ALLON's compiled smoke), no graph-break or
+recompile line logged. `run_metadata.json` confirms `symmetric`, `independent`, `half`,
+`stationary_start: true`, `mass_consistent_layers: true`.
+
+(Compiled against eager, CPU/CUDA parity and the default golden: §4.1b, below.)

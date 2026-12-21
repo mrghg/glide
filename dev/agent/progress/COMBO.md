@@ -43,14 +43,39 @@ budget, written before any run). Runner `scripts/validation/combo/runner.py`.
 | jan17, jan25n | SPLITORDER's cases (interaction replicas) | 42 (as the reused records) |
 | sub17n, sub17d | TAC 185 m, TAC 10 m, MHD 10 m, 06 and 12 UTC 17 Jan, 12 h | 3601, 3701 |
 
-## Status
+## Status (16:20 UTC)
 
 - [x] branch, merge, links (the two permitted stores, individually), runner, expectations
-- [ ] draft PR
-- [ ] GPU holds (log: `outputs/agents/COMBO/gpu/gpu_holds.log`)
+- [x] draft PR #115 (15:46)
+- [x] part 2 tests, all four + SYM: 29 failed / 337 passed; 19 as in ALLON, 2 expects-default,
+  8 old-reference (hand-coded advect_first leg); scratch SYM references pass; no real fault
+  (`outputs/agents/COMBO/tests/failure_classification.json`)
+- [x] compiled CUDA all four + SYM completes, compiles=2, no graph break/recompile (H1)
+- [ ] GPU holds H2–H9 (log: `outputs/agents/COMBO/gpu/gpu_holds.log`; chain H4–H6 queued)
+- [ ] CPU parity (s42 running), reciprocity (convective s1, s4 running)
+- [ ] analysis, page §4, decisions 0043/0044 evidence, final suite
+
+## GPU holds (minutes of lock held)
+
+| hold | jobs | minutes | job rc |
+| --- | --- | --- | --- |
+| H1 | compiled all4+SYM s42; tacn17, mhd19 on4 AV/SYM | 19.4 | all 0 |
+| H2 | tacn25, mhd15 on4 AV/SYM | 15.4 | all 0 |
+| H3 | mhd25d, tac10d18 on4 AV/SYM | 15.6 | all 0 |
+
+From H4 (16:38) holds go through `outputs/agents/gpu_hold.sh` (coordinator's change at
+~16:35: fair node-local queue; one waiter per agent). My chain of H4–H6, not yet queued,
+was stopped by PID and requeued as one chain through the wrapper: H4 (golden +
+interaction replicas), H5 (sub17n + compile all4+AV), H6 (sub17d + compiled SYM
+s1042/s2042 for parity + eager SYM s42), H7 (eager cost), H7b (compiled cost), H8 (on3).
 
 ## Incidents
 
 - 15:4x UTC: my first CPU met-cache prefetch launched ten cases into one output directory;
   `run_realmet --prefetch` names its run by hours and seed only, so they collided. I stopped
   them by PID and relaunched each into its own directory. No met data written in error.
+- 16:0x UTC: `runner.py recip` first launch failed at once (KeyError: the variant loop had
+  its key and value swapped). Fixed; relaunched. No records written by the failed launch.
+- 16:0x UTC: my first `change` table printed the 1–5 km total in km (unit chosen by "km" in
+  the label). Fixed before any number was used.
+- Another process (pytest in the main checkout, not mine, ~6 CPUs) shares the node; left alone.

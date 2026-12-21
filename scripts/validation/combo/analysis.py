@@ -387,6 +387,8 @@ def interaction_site(oa: Run, ob: Run, fa: Run, fb: Run, site: str) -> dict:
         if band == "all ages":
             continue
         arrs = [b[:, m].sum((1, 2, 3)) for b in bins]
+        if arrs[2].sum() < 0.02 * fa.layers[idx, 0].sum() or not all((x > 0).all() for x in arrs):
+            continue  # under 2% of the 0-40 m total, or a member never reaches 0-40 m
         out[f"I 0-40 m {band}"] = jackknife(inter, *arrs)
     lon, lat = oa.x["lon"], oa.x["lat"]
     east, north, dist = geometry(lon, lat, site)
@@ -418,9 +420,55 @@ def interaction_site(oa: Run, ob: Run, fa: Run, fb: Run, site: str) -> dict:
                     for k in range(n)])  # fmt: skip
     se = np.sqrt((n - 1) / n * ((loo - loo.mean(0)) ** 2).sum(0))
     tot, noise = float(np.sqrt(np.mean(ic**2))), float(np.sqrt(np.mean(se**2)))
+
+    def beyond(fl):
+        icb = (fl[1].sum(0) / fl[0].sum(0)) - (fl[3].sum(0) / fl[2].sum(0))
+        m = fl[0].shape[0]
+        lo = np.array([((np.delete(fl[1], k, 0).sum(0) / np.delete(fl[0], k, 0).sum(0))
+                        - (np.delete(fl[3], k, 0).sum(0) / np.delete(fl[2], k, 0).sum(0)))
+                       for k in range(m)])  # fmt: skip
+        sb = np.sqrt((m - 1) / m * ((lo - lo.mean(0)) ** 2).sum(0))
+        return float(np.sqrt(max(0.0, np.mean(icb**2) - np.mean(sb**2))))
+
+    rng = np.random.default_rng(11)
+    boots = []
+    for _ in range(100):  # members resampled jointly in the four runs
+        k = rng.integers(0, n, n)
+        boots.append(beyond([f[k] for f in flat]))
     out["I cells 90%"] = {"cells": int(keep.size), "rms": tot, "noise": noise,
-                          "beyond_noise": float(np.sqrt(max(0.0, tot**2 - noise**2)))}  # fmt: skip
+                          "beyond_noise": float(np.sqrt(max(0.0, tot**2 - noise**2))),
+                          # Resampled members repeat, which shrinks the noise term, so the
+                          # replicates are biased up: the SD is a spread only, not an interval.
+                          "beyond_noise_boot_sd": float(np.std(boots, ddof=1)),
+                          "z2_mean": float(np.mean((ic / se) ** 2))}  # fmt: skip
     return out
+
+
+def mean_interaction(runs: dict, arm: str) -> dict:
+    """The mean of I (0-40 m total) over the five receptor-cases, with one joint jackknife
+    over the member index (member k deleted from every run and every receptor at once: the
+    receptor-cases share seed 42, so they are not independent)."""
+
+    cols = []
+    for case in SPLITORDER_CASES:
+        a, b = runs.get((case, arm, "AV", 32, False)), runs.get((case, arm, "SYM", 32, False))
+        if a is None or b is None:
+            continue
+        r = [Run(a["path"]), Run(b["path"]), *off_runs(case)]
+        for site in r[0].sites():
+            idx = r[0].idx(site)
+            cols.append([x.layers[idx, 0] for x in r])
+    if not cols:
+        return {}
+    arr = np.stack([np.stack(c, axis=1) for c in cols], axis=2)  # [member, run(4), receptor]
+
+    def mean_i(x):
+        s = x.sum(0)  # [4, receptor]
+        return float(np.mean((s[1] / s[0] - 1.0) - (s[3] / s[2] - 1.0)))
+
+    v = jackknife(mean_i, arr)
+    print(f"\nmean I over {arr.shape[2]} receptor-cases (0-40 m): {fmt(v)}")
+    return {"receptor_cases": int(arr.shape[2]), "mean_I_0_40m": v}
 
 
 def cmd_interaction(real: Path, arm: str, js: Path | None) -> dict:
@@ -444,8 +492,10 @@ def cmd_interaction(real: Path, arm: str, js: Path | None) -> dict:
             c = e["I cells 90%"]
             print(
                 f"  I cells 90% ({c['cells']}): rms {100 * c['rms']:.2f}%, noise "
-                f"{100 * c['noise']:.2f}%, beyond noise {100 * c['beyond_noise']:.2f}%"
+                f"{100 * c['noise']:.2f}%, beyond noise {100 * c['beyond_noise']:.2f}% "
+                f"(bootstrap SD {100 * c['beyond_noise_boot_sd']:.2f}%; replicates biased up)"
             )
+    table["mean over receptor-cases"] = mean_interaction(runs, arm)
     if js:
         js.write_text(json.dumps(table, indent=1) + "\n")
     return table
