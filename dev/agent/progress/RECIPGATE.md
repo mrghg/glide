@@ -92,3 +92,5 @@ missed.
   outputs/agents/A6TABLE/null --max-seed 23 --boot 200`, then
   `analyse_gate.py --tables OUT.json`.
 - Slow tests: `GLIDE_SLOW_TESTS=1 pytest tests/test_reciprocity_gate_v2.py -k proposed_gate`.
+- 21:24 slow tests at 8 threads: 9 passed, 45.4 min (A7 budget 45 min: at the
+  edge). Recorded in B7.

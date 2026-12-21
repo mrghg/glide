@@ -663,9 +663,16 @@ configuration, measured):
   about 14 s each, not "seconds" as A7 put it; the quick statistical check
   stays inside A7's 2 minutes.
 - **Slow tier** (the nine slow tests, all passing): 47.5 min at 4 threads
-  with the node loaded by two full suites (load average about 28); SLOW8 at 8
-  threads with the node otherwise quiet. A7's budget was 45 minutes on 8
-  threads. The five pass tests share their forward runs, two per seed (one
+  with the node loaded by two full suites (load average about 28); **45.4 min
+  at 8 threads** with no other job of this task running (load average about
+  14 from other users). A7's budget was 45 minutes on 8 threads: the tier is
+  at its edge, not inside it. Eight threads barely help over four (the runs
+  are 40,000- and 130,000-particle loops, not thread-bound), so the levers
+  are the work, not the threads. Split from the test times: the forward runs
+  (one per regime and seed) about 8 minutes per regime at four seeds, the
+  backward runs about 4 minutes per case, the four fault tests 10 minutes.
+  Three seeds would bring the tier to about 37 minutes (derived, not
+  measured), at some cost in power for the graded errors (B4). The five pass tests share their forward runs, two per seed (one
   per regime); the four fault tests each need a backward and a forward run.
 - **Configurations not tested, documented here** (B3): today's defaults, the
   half kick in the same order, and the full kick with the mirror all fail the
