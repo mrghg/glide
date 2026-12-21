@@ -107,3 +107,20 @@ only. Seeds: 17 Jan 1042, 19 Jan 42 (pairs with the existing seed-42 records), 2
   `outputs/agents/CLOUDHT/logs/driver1.sh`, code at f383e4f; src unchanged since).
 - Offline prototype, 17 Jan, 4 columns per window (not the result): the 40-level V moves
   toward the 240-level V under `interpolated` in most windows; `nearest` moves it away.
+- 17:02 offline (step 4) done, before any particle run had started:
+  `outputs/agents/CLOUDHT/offline_17_19.{json,md}` (60 columns per window, 4 windows
+  per receptor-day). Measured: (a) `interpolated` puts the base at the same height on
+  both grids (medians agree to ≤ 4 m; `first_above` to ≤ 10 m, `nearest` 30–70 m low on
+  40 levels). (b) It changes the 40-level per-event ventilation V of 0–40 m by at most
+  0.5% of V (first_above → interpolated); `nearest` raises it by 4–8%. (c) The grid
+  difference V40 − V240 (+0.3 to +1.1e-3, about +1–3% of V) shrinks under
+  `interpolated` in 3 of 6 receptor-days and grows in 2 (17 TACn: 0.34 → 0.67e-3); the
+  layer-exchange difference grows on 17 Jan and shrinks on 19 Jan. (d) With the
+  +⅙-cell bias gone, the 40-level mean detrainment height falls (17 MHD 1223 → 1177 m)
+  and moves *away* from the 240-level value (1301 m) at MHD and TACn on 17 Jan, toward it on
+  19 Jan: the index-linear profile is a different function of height on the two grids,
+  and that, not the base and top, dominates the remaining operator difference.
+- **Revised expectation (offline; committed before any particle result):** the option's
+  0–40 m shift at 40 levels is small, |shift| < 0.2% in most entries, and ΔR is well
+  below E1's 20–50% of the remainder, probably unresolved (< 3 SE) in most entries.
+  E1 is now unlikely; §2 stands as written for the record.
