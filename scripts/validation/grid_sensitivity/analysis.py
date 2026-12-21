@@ -2636,6 +2636,7 @@ LEGACY = {
 CLOUDHT_RECORDS = str(_REPO / "outputs/agents/CLOUDHT/records")
 CLOUDHT_TAGS = {
     "interpolated": "_convfix_cloudht",  # option on, with mass_consistent_layers
+    "interpolated_skip": "_convfix_cloudhtskip",  # the review's variant: default top search
     "mcl only": "_convfix",
     "production": "",
     "convection off": "_noconv",
@@ -2654,7 +2655,11 @@ def cmd_cloudht_tables(args) -> int:
     (interpolated against mcl only, paired) on 40 and on 240 levels; ΔR = R_interpolated
     − R_mcl (jackknife over the 16 members, four arms paired); the share of the
     convective remainder removed, ΔR / (R_off − R_mcl) (SE from ΔR alone); the layers
-    40-1,000 m and 1-5 km; and R by particle age."""
+    40-1,000 m and 1-5 km; and R by particle age. With ``interpolated_skip`` records (the
+    partial cells with the default's top search), the two changes separated: on each
+    grid, interpolated_skip against mcl only (the partial cells) and interpolated against
+    interpolated_skip (starting the top search at the base), paired; where its 240-level
+    arm is missing, its R is against `interpolated`'s 240-level arm (marked ‡)."""
 
     dirs = [Path(args.records), *(Path(d) for d in args.extra_records.split(",") if d)]
     dirs += [Path(d) for d in (CONVDAYS_RECORDS, CONVFIX_RECORDS, A5_RECORDS, A5A_RECORDS)]
@@ -2684,7 +2689,7 @@ def cmd_cloudht_tables(args) -> int:
             return "—"
         s = f"{scale * r['rel']:+.{digits}f} ± {scale * r['se']:.{digits}f}"
         s = f"**{s}**" if abs(r["rel"]) > 3 * r["se"] else s
-        return s + ("†" if r.get("unpaired_seed") else "")
+        return s + ("†" if r.get("unpaired_seed") else "") + ("‡" if r.get("approx") else "")
 
     for day in days:
         obs, seed_of = {}, {}
@@ -2736,6 +2741,22 @@ def cmd_cloudht_tables(args) -> int:
                             e[f"{v} vs production {g} / {n}"] = grading.paired_ratio(
                                 obs[(v, g)][s][n], obs[("production", g)][s][n]
                             )
+                k40 = ("interpolated_skip", "40")
+                if k40 in obs:  # the two changes separated (review of PR #119)
+                    for g in ("40", "240"):
+                        kg = ("interpolated_skip", g)
+                        if kg in obs and ("mcl only", g) in obs:
+                            e[f"skip vs mcl {g} / {n}"] = grading.paired_ratio(
+                                obs[kg][s][n], obs[("mcl only", g)][s][n]
+                            )
+                        if kg in obs and ("interpolated", g) in obs:
+                            e[f"interp vs skip {g} / {n}"] = grading.paired_ratio(
+                                obs[("interpolated", g)][s][n], obs[kg][s][n]
+                            )
+                    if ("interpolated_skip", "240") not in obs and ("interpolated", "240") in obs:
+                        r = grading.paired_ratio(obs[k40][s][n], obs[("interpolated", "240")][s][n])
+                        r["approx"] = True
+                        e[f"R interpolated_skip / {n}"] = r
                 keys = [("interpolated", "40"), ("interpolated", "240"),
                         ("mcl only", "40"), ("mcl only", "240")]  # fmt: skip
                 if all(k in obs for k in keys) and len({seed_of[k] for k in keys}) == 1:
@@ -2748,9 +2769,16 @@ def cmd_cloudht_tables(args) -> int:
                     e[f"d|R| / {n}"] = {"rel": rel, "se": se}
                     off, mcl = e.get(f"R convection off / {n}"), e.get(f"R mcl only / {n}")
                     if off is not None and mcl is not None and off["rel"] != mcl["rel"]:
+                        # The denominator's error is propagated too, its two R taken as
+                        # independent (they are at different seeds on 17 Jan; at one seed,
+                        # paired, on 19 Jan, where this overstates it). Review of PR #119.
                         den = off["rel"] - mcl["rel"]
-                        e[f"share removed / {n}"] = {"rel": e[f"dR / {n}"]["rel"] / den,
-                                                     "se": e[f"dR / {n}"]["se"] / abs(den),
+                        se_den = float(np.hypot(off["se"], mcl["se"]))
+                        sh = e[f"dR / {n}"]["rel"] / den
+                        d_r = e[f"dR / {n}"]
+                        se_sh = float(np.hypot(d_r["se"] / den, d_r["rel"] * se_den / den**2))
+                        e[f"share removed / {n}"] = {"rel": sh, "se": se_sh,
+                                                     "se_dR_only": e[f"dR / {n}"]["se"] / abs(den),
                                                      "unpaired_seed": off["unpaired_seed"]}  # fmt: skip
             ent[s] = e
         res["days"][str(day)] = ent
@@ -2763,9 +2791,10 @@ def cmd_cloudht_tables(args) -> int:
         "interpolated` with `mass_consistent_layers`; mcl only = `mass_consistent_layers` alone.\n",
     ]
     md.append("\n### R, 0–40 m footprint, %\n")
-    md.append("| day (seed) | receptor | interpolated | mcl only | production | convection off | "
-              "diagnosis swap | ΔR = interp − mcl (jackknife) | share of R_off − R_mcl removed |")  # fmt: skip
-    md.append("|---|---|---|---|---|---|---|---|---|")
+    md.append("| day (seed) | receptor | interpolated | interpolated_skip | mcl only | production | "
+              "convection off | diagnosis swap | ΔR = interp − mcl (jackknife) | "
+              "share of R_off − R_mcl removed |")  # fmt: skip
+    md.append("|---|---|---|---|---|---|---|---|---|---|")
     for day in days:
         for s in SITES:
             e = res["days"][str(day)][s]
@@ -2774,6 +2803,21 @@ def cmd_cloudht_tables(args) -> int:
             cells = [cell(e.get(f"R {v} / {n}")) for v in CLOUDHT_TAGS]
             cells += [cell(e.get(f"dR / {n}")), cell(share, 100.0, 0)]
             md.append(f"| {day} Jan ({seeds.get(day, 42)}) | {s} | " + " | ".join(cells) + " |")
+    md.append("\n### The two changes separated, 0–40 m, % (‡: R against interpolated's 240)\n")
+    md.append("| day | receptor | R mcl only | R interpolated | R interpolated_skip | "
+              "skip vs mcl, 40 | interp vs skip, 40 | skip vs mcl, 240 | interp vs skip, 240 |")  # fmt: skip
+    md.append("|---|---|---|---|---|---|---|---|---|")
+    for day in days:
+        for s in SITES:
+            e = res["days"][str(day)][s]
+            n = "0–40 m"
+            ks = (f"R mcl only / {n}", f"R interpolated / {n}", f"R interpolated_skip / {n}",
+                  f"skip vs mcl 40 / {n}", f"interp vs skip 40 / {n}",
+                  f"skip vs mcl 240 / {n}", f"interp vs skip 240 / {n}")  # fmt: skip
+            if f"skip vs mcl 40 / {n}" in e:
+                md.append(f"| {day} Jan | {s} | " + " | ".join(cell(e.get(k)) for k in ks) + " |")
+    md.append("\nThe share's SE includes the denominator R_off − R_mcl, its two R taken as")
+    md.append("independent (17 Jan: R_off at seed 42, unpaired; 19 Jan: same seed, overstated).")
     for n in CLOUDHT_OBS:
         md.append(f"\n### The option's own shift (interpolated against mcl only), {n}, %\n")
         md.append("| day | receptor | 40 levels | 240 levels | R interpolated | R mcl only | ΔR |")
