@@ -423,7 +423,10 @@ entry). Two more exceed 1% at just over 2 SE (TAC 10 m −1.8 ± 0.8% and MHD 25
 +3.1 ± 1.5%, both at 400 km), single entries under 3 SE.
 
 - Against the expectations: at the elevated inlet at night the receptor source changes by
-  +4.0% (patch) and +5.6% (cell), above the 1–3% expected; Mace Head on 25 January changes
+  +4.0% (patch) and +5.6% (cell), above the 1–3% expected. **This is one night (17
+  January) at two seeds** (3001 here; 42 in the replica, §4.2): the other part-3 night
+  at the inlet (25 January) has no near-receptor footprint at all (the release stays above
+  a boundary layer of about 100 m). Two more nights follow in §4.9. Mace Head on 25 January changes
   by −1.3% to −1.5%, above the < 1% expected for surface receptors (the same receptor and
   date as the step-order study's 25 January shift, which was released at night).
   Upwind patches are below 1% wherever resolved (two are unresolved: −7.0 ± 9.8% and
@@ -608,6 +611,43 @@ part-3 runs, for TAC 185 m on the 17 January night (3001) and Mace Head on 19 Ja
   on3 interaction replicas, so the "recurs in the on3 arm" clause of the interaction rule
   (§2) could not be applied; no entry needed it (none beyond 3 SE).
 
+### 4.9 Follow-up: the near-receptor change at Tacolneston 185 m (outer step, two more nights, theory)
+
+Near-receptor = the 0–40 m footprint in the cells whose centres lie within 50 km of the
+receptor; "0–3 h" and "all ages" are age bands of it (24 h runs); totals are whole-domain
+0–40 m (measured; `analysis.py nearrec`, records `tables_nearrec_*.txt`). Within one
+outer step the orders share the seed and pair by member; across outer steps the joint
+jackknife over the member index is used whatever the pairing (r is reported).
+
+FOLLOWUP_A
+
+FOLLOWUP_B
+
+**(c) Theory** (derived from `docs/validation/step-splitting.md` §2 and the code).
+`advect_first` advects each outer step with the height at its start
+(`HannaScheme._step_core`), so a particle that has come down from the inlet into slower
+near-surface air has used the faster inlet wind for half a step too long: by the
+document's own formula, x_n^AV − x_n = +½Δt [U(z_n) − U(z_0)], which with x decreasing
+upwind and U(z_n) < U(z_0) puts the `advect_first` node ½Δt [U(z_0) − U(z_n)] *further
+upwind* than the trapezoid path, and `turbulence_first` the same distance downwind.
+(The prose under the formula says "toward the receptor for `advect_first`"; that does not
+follow from the formula with these signs, and the measured along-axis moment agrees with
+the formula: SYM − AV = −0.22 ± 0.09 km at 17 January, §4.3.) On the 17 January night the
+ERA5 wind at the receptor is 6.9–10.3 m s⁻¹ at 185 m and 2.4–4.4 m s⁻¹ at 20 m between 03
+and 07 UTC (difference 3.5–5.9, mean about 4.5 m s⁻¹), so the shift is about
+½ × 60 s × 4.5 m s⁻¹ ≈ 135 m at 60 s (68 m at 30 s). Moving the `advect_first` mean map
+135 m toward the receptor along its axis changes the near-receptor sum by **+0.3%** at
+0–3 h and **+0.8–0.9%** at all ages (the two axis choices; `analysis.py shiftpred`),
+against the measured SYM/AV − 1 of +3.3 ± 0.5% and +3.75 ± 0.46% (seed 3001). A horizontal
+shift moves sensitivity between cells and does not change the whole-domain 0–3 h total,
+which changes by +2.0 ± 0.4% (seed 3001) and +2.3 ± 0.3% (seed 42).
+- The formula predicts the sign of the near-receptor change (SYM above AV) and about a
+  tenth (0–3 h) to a quarter (all ages) of its size; it predicts no change of the
+  whole-domain 0–3 h near-surface residence, which is what carries most of the
+  near-receptor change. So most of the measured change is a change in how long particles
+  from the elevated inlet spend in the 0–40 m layer in their first hours, not the
+  horizontal boundary term (derived). The code path for that is not identified here.
+
 ## 5. Conclusions
 
 **(a) Interaction.** No interaction by the pre-stated rule: on the five reused
@@ -634,7 +674,7 @@ The three-option arm (convection option off) was run for two cases: conv × orde
 `advect_first` changes every layer total by at most 0.33% and every first moment by at
 most 0.16% of its value, in six cases with their own seeds (measured, §4.3). Above 1%
 are near-receptor quantities and one upwind single cell: the 0–3 h near-surface residence at Tacolneston 185 m
-on a stable night (+2.0 ± 0.4%), and the
+on one stable night (17 January, two seeds: +2.0 ± 0.4% and +2.3 ± 0.3%), and the
 enhancement from a compact source at the receptor, +4.0% (patch) to +5.6% (single cell)
 there and −1.3% to −1.5% at Mace Head on the least convective day (§4.4). Patch
 sources 75 km and 400 km upwind change by less than 1% wherever resolved. A single cell
@@ -655,7 +695,7 @@ over 2 SE.
   Its step-phase cost is not distinguishable from `advect_first` (+2.6 ± 5.1% eager,
   +1.6 ± 2.0% compiled, §4.7).
 - *Against:* it changes near-receptor quantities by more than 1% at the elevated inlet at
-  night (+4–6% for a source at the receptor) and at Mace Head on 25 January (−1.5%), so
+  night (+4–6% for a source at the receptor, one night at two seeds before §4.9) and at Mace Head on 25 January (−1.5%), so
   any comparison with earlier runs needs both changes accounted for; ten tests would need
   their references or default assertions rewritten for `symmetric` (eight encode the
   `advect_first` leg, two pin the default; §4.1); no unit test exercises conv with
