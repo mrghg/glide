@@ -1308,7 +1308,128 @@ particle result). That was wrong:
 - The footprint depends on where lofted air goes, and no one-event layer summary
   predicted the sign of the particle-run shift.
 
-RESULTS_PLACEHOLDER
+**What ran** (measured; holds in `logs/holds.log`, queue in `logs/driver1.sh` and `driver3.sh`):
+- 16 members × 20,000 particles, 48 h back, 60 s step, 32 sub-steps, January store.
+- The option and `mass_consistent_layers` both on, on 40 and 240 levels.
+- Seeds: 17 Jan 1042, 19 Jan 42, 29 Jan 3042, 25 Jan 2042. Each arm pairs by member with
+  the existing mcl-only arm of the same day and seed. 19 Jan reuses the seed-42 records,
+  and for 17 Jan the production 240-level arm, convection off and the swap exist only at
+  seed 42; they are marked † and are not paired with the other arms.
+- GPU_PLACEHOLDER
+
+**R, 0–40 m footprint, 40 against 240 levels** (measured; `$GLIDE_AGENT_OUTPUTS/CLOUDHT/tables.md`,
+which also has the layers, concentration and age bands):
+
+| day (seed) | receptor | interpolated | mcl only | production | convection off | diagnosis swap | ΔR = interp − mcl (jackknife) | share of R_off − R_mcl removed |
+|---|---|---|---|---|---|---|---|---|
+| 17 Jan (1042) | MHD | **-0.59 ± 0.05** | **-1.10 ± 0.05** | **+1.21 ± 0.11**† | -0.02 ± 0.04† | -0.16 ± 0.08† | **+0.51 ± 0.03** | **+47 ± 3**† |
+| 17 Jan (1042) | TACd | **-0.49 ± 0.07** | **-0.86 ± 0.06** | **+0.73 ± 0.09**† | **+0.24 ± 0.04**† | **-0.29 ± 0.06**† | **+0.37 ± 0.03** | **+34 ± 2**† |
+| 17 Jan (1042) | TACn | -0.11 ± 0.10 | -0.07 ± 0.10 | +0.31 ± 0.23† | **+0.38 ± 0.08**† | **-0.47 ± 0.11**† | -0.04 ± 0.02 | -9 ± 5† |
+| 19 Jan (42) | MHD | +0.35 ± 0.21 | **+0.70 ± 0.19** | **+4.39 ± 0.21** | +0.18 ± 0.17 | **+0.75 ± 0.18** | -0.34 ± 0.12 | +67 ± 24 |
+| 19 Jan (42) | TACd | -0.10 ± 0.12 | **-0.53 ± 0.14** | **+0.79 ± 0.15** | +0.18 ± 0.18 | +0.20 ± 0.14 | **+0.43 ± 0.04** | **+61 ± 5** |
+| 19 Jan (42) | TACn | **-0.17 ± 0.04** | **-0.36 ± 0.04** | **+0.44 ± 0.04** | -0.01 ± 0.03 | +0.02 ± 0.04 | **+0.19 ± 0.02** | **+54 ± 6** |
+| 29 Jan (3042) | MHD | **-0.74 ± 0.07** | **-1.09 ± 0.08** | +0.02 ± 0.07 | — | — | **+0.35 ± 0.03** | — |
+| 29 Jan (3042) | TACd | +0.30 ± 0.12 | +0.25 ± 0.10 | **+0.56 ± 0.11** | — | — | +0.05 ± 0.05 | — |
+| 29 Jan (3042) | TACn | -0.02 ± 0.10 | +0.01 ± 0.10 | +0.08 ± 0.11 | — | — | -0.03 ± 0.02 | — |
+
+ΔR is R with the option minus R with mcl only. Its SE is the jackknife over the 16
+members, with the four arms paired. The share removed is ΔR / (R_off − R_mcl); its SE
+comes from ΔR alone.
+
+**The option's own shift** (option against mcl only, the same grid, paired; 0–40 m):
+
+| entry | 40 levels | 240 levels |
+|---|---|---|
+| 17 Jan Mace Head | **+0.57 ± 0.03** | **+0.06 ± 0.02** |
+| 17 Jan Tacolneston day | **+0.44 ± 0.03** | **+0.06 ± 0.02** |
+| 19 Jan Tacolneston day | **+0.45 ± 0.03** | +0.02 ± 0.02 |
+| 19 Jan Tacolneston night | **+0.20 ± 0.02** | +0.01 ± 0.01 |
+| 19 Jan Mace Head | −0.16 ± 0.09 | +0.18 ± 0.08 |
+| 29 Jan Mace Head | **+0.42 ± 0.03** | +0.06 ± 0.02 |
+| the other three | within ±0.05 | within ±0.11 |
+
+Where the 0–40 m footprint rises, the 1–5 km footprint falls. On 40 levels that is
+−1.67 ± 0.04 (17 Jan Mace Head), −1.41 ± 0.06 (19 Jan Tacolneston day) and −0.47 ± 0.04
+(29 Jan Mace Head). The 40–1,000 m layer moves with 0–40 m.
+
+**By particle age** (measured): ΔR is zero below 3 h. It builds over 12–24 h and beyond
+24 h, for example on 17 Jan at Mace Head +0.65 ± 0.06 and +0.94 ± 0.05, and on 29 Jan at
+Mace Head +0.71 ± 0.05 and +0.72 ± 0.10. That fits a change in how far up convection
+carries air, which surface-released particles meet only after hours.
+
+**Against the expectations** (committed at 16:43, before any run):
+- E1: met in 3 of the 4 informative entries. On 19 Jan at Tacolneston by day the option
+  removed more than the stated range (61%; expected 20–50%).
+- E2: met for 17 Jan Tacolneston at night. For 19 Jan Mace Head, ΔR is −0.34 ± 0.12,
+  above 0.2 but under 3 SE.
+- E3 (29 Jan): met. Mace Head moves from −1.09 to −0.74, reduced but not removed;
+  production there is +0.02.
+- E4: the 240-level shift is a tenth of the 40-level one where the latter is resolved.
+- E5: met (+0.57 and +0.42 at Mace Head).
+- Neither stated test settles the hypothesis. The brief's says the option removes the
+  larger part of the remainder: it removes less than half in 2 of the 4 informative
+  entries (47%, 34%), against the "3 of 4" that would have counted against it. Mine
+  against the derivation (R within 2 SE of the swap's R on 17 Jan) is not met either: the
+  swap's −0.16 and −0.29 at seed 42 lie more than 2 SE from −0.59 and −0.49.
+- The offline revision of E1, made before any particle result, was wrong (above).
+
+DAY25_PLACEHOLDER
+
+**What it would change in default footprints**, adopted together with
+`mass_consistent_layers` (measured; against production at the same seed, 40 levels,
+0–40 m):
+
+| entry | both options | mcl only |
+|---|---|---|
+| 17 Jan Mace Head | **−4.28 ± 0.04** | **−4.83 ± 0.04** |
+| 17 Jan Tacolneston day | **−2.58 ± 0.04** | **−3.00 ± 0.04** |
+| 17 Jan Tacolneston night | **−1.54 ± 0.04** | **−1.51 ± 0.03** |
+| 19 Jan Mace Head | **−6.24 ± 0.22** | **−6.09 ± 0.18** |
+| 19 Jan Tacolneston day | **−1.89 ± 0.05** | **−2.33 ± 0.04** |
+| 19 Jan Tacolneston night | **−1.55 ± 0.03** | **−1.75 ± 0.03** |
+| 29 Jan Mace Head | **−1.81 ± 0.06** | **−2.22 ± 0.06** |
+| 29 Jan Tacolneston day | **−0.95 ± 0.11** | **−0.89 ± 0.08** |
+| 29 Jan Tacolneston night | **−0.23 ± 0.03** | **−0.22 ± 0.03** |
+
+So on 40 levels the option gives back up to 0.55 points of mcl's fall in the 0–40 m
+footprint. Most of mcl's effect, the placement correction, remains.
+
+**Conclusions** (each labelled). This is not a recommendation to adopt either option.
+- *Does it reduce the 40-level grid error?* Yes, where there is a convective error to
+  reduce (measured). It reduces |R| in all six entries where the mcl-only R is resolved
+  and convective (17 and 29 Jan Mace Head, 17 and 19 Jan Tacolneston by day, 19 Jan
+  Tacolneston at night, and 19 Jan Mace Head at 2.8 SE). The reduction is 0.19–0.51
+  points, or 34–61% of the convective remainder where that is known (67% ± 24% on 19 Jan
+  at Mace Head). Where mcl-only R is
+  within noise (17 Jan and 29 Jan Tacolneston at night, 29 Jan Tacolneston by day), it
+  changes R by at most 0.05. It never makes |R| larger by a resolved amount. Seven
+  entries on three days is not a typical-case statement.
+- *29 January, Mace Head:* the error that mcl creates (−1.09%, where production has
+  +0.02%) falls to −0.74% ± 0.07%. It is not removed.
+- *Where the change comes from* (measured and argued): almost all of it is on the
+  40-level grid; the 240-level arms move by at most 0.18. It appears only at particle
+  ages over 3 h, and it lowers the 40-level 1–5 km footprint. Two parts of the option
+  could carry it: the base and top no longer rounded to cells, and the top search no
+  longer skipping the first level above the LCL. On 40 levels the second deepens 14–17%
+  of firing clouds by more than 200 m, against 1–7% on 240 levels. These runs do not
+  separate the two parts (argued: the skip's grid dependence is the larger candidate,
+  since the rounding is unbiased).
+- *Footprints, if adopted with mcl* (measured, table above): on 40 levels the 0–40 m
+  footprint is 0.4–0.6 points less low than with mcl alone at Mace Head (17 and 29 Jan)
+  and Tacolneston by day. Elsewhere it is within ±0.2. The 1–5 km footprint is up to
+  1.9 points less high.
+- *Cost* (measured): none resolved (below).
+- *What remains unexplained:*
+  - R with both options is still −0.6% (17 Jan Mace Head), −0.5% (17 Jan Tacolneston by
+    day) and −0.7% (29 Jan Mace Head), all resolved. That is outside the convection-off R
+    (−0.02%, +0.24%, none run on 29 Jan).
+  - The index-linear detrainment profile is a different function of height on the two
+    grids. Offline it moves the mean detrainment height by about 120 m between the grids
+    on 17 Jan at Mace Head (derived and measured, `offline_17_19.md`). It is the next
+    candidate and was not tested.
+  - The swap's R on 17 Jan (−0.16, −0.29, seed 42) is closer to zero than the option's.
+    So the 240-level diagnosis carries something the option does not: m_b amplitude, by
+    §7, or the detrainment shape.
 
 **Gates with the option on** (measured; the option and `mass_consistent_layers` forced on
 as defaults by `scripts/validation/allon/allon_plugin.py`, `ALLON_OPTIONS=conv,cloudht`,
@@ -1326,13 +1447,24 @@ which also counts that the option's code ran):
   - 2 on a 12-level synthetic column, where the parcel is at −0.01 K at the first level
     above the LCL. Today's skip of that level lets the cloud reach 11 km; the option
     gives a one-cell cloud (above).
-- SLOW_TIER_PLACEHOLDER
+- *Slow tier* (`GLIDE_SLOW_TESTS=1`, the HALFKICK/ALLON selection, `tests/slow_tier.sh`,
+  1 h 46 min): 13 passed, 4 failed. The option's code, and mcl's, ran in 0 of the 17
+  tests, because convection is off in all of them. Three steady reciprocity cases fail:
+  - [convective_surface]: sum ratio 1.0089;
+  - [convective_above_h]: agreement 0.894 against 0.90;
+  - [stable_surface].
+
+  [substep-error.md](substep-error.md) records the same 0.894 failure, and sum failures
+  at these cases, on code bit-identical to main with the default `drift_displacement:
+  full`; ALLON passed them with `half` on. `straddling_stencil` failed in ALLON too.
+  None of the four is attributable to this option.
 
 **Cost** (measured; `logs/cost_probe.txt`):
 - CPU, one window: `column_state` +2%; the transition matrices within noise.
 - The 40-level particle runs took 1,086–1,096 s with three per hold, against
   1,060–1,076 s for the comparable mcl-only holds (shared node; not resolved).
-- 240-level runs: COST240_PLACEHOLDER.
+- 240-level runs: 707–759 s against 710–780 s for the mcl-only runs; peak host RSS
+  29.0–29.2 GiB against 29.2–29.8 GiB (one run each; not resolved).
 - No host synchronisation added; convection runs eagerly outside the compiled step.
 
 ## Appendix: working details of task A5A-GRID
