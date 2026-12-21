@@ -92,9 +92,9 @@ def run_task(root: Path, task: str, lpdm_file: str) -> None:
     t0 = time.perf_counter()
     case = _case(name, int(seed_s))
     if kind == "bwd":
-        arms = {None: g2.backward_arm(case, cfg)}
+        arms = {None: g2.backward_arm(case, cfg, seeds="inherited")}
     elif kind == "fwd":
-        arms = g2.forward_arms(case, cfg, RECEPTOR_ROWS[case.regime])
+        arms = g2.forward_arms(case, cfg, RECEPTOR_ROWS[case.regime], seeds="inherited")
     else:
         raise SystemExit(f"task kind {kind!r}")
     for rr, arm in arms.items():

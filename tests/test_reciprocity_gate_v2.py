@@ -212,19 +212,52 @@ def _inv_rho_max(case: Case) -> float:
     return float(inv.max())
 
 
-def backward_arm(case: Case, cfg: Config, *, n_boot: int = N_BOOT) -> Arm:
-    """The backward map of ``case`` under ``cfg``, with the test's seeds
-    (generator 2000 + 21 + seed, run seed 21 + seed: the map equals
-    ``test_reciprocity.reciprocity``'s for the same physics). ``count`` adds the
-    release node's half step (½ dt/ρ at the release cell) for the counting
-    fault."""
+# Seeds. "inherited" is the existing test's scheme (backward generator
+# 2000 + 21 + s and run seed 21 + s for every case; forward generator 1000 + s and
+# run seed 11 + s for every regime): the cases of one regime share their backward
+# seeds, and backward seed s and forward seed s + 10 share a torch seed. The
+# study's records (scripts/validation/reciprocity/run_gate.py) were made with it.
+# "independent", the default here and in the slow tests: every case has its own
+# backward seed base (1,000 apart, so seeds 0-999 never collide), every regime its
+# own forward base, and no backward run shares a torch seed or a generator seed
+# with any forward run. The forward run of a regime still serves all its receptor
+# rows (one run per regime and seed, as in the existing test).
+SEED_SCHEME = "independent"
+_CASE_INDEX = {(c.regime, c.receptor_row): i for i, c in enumerate(CASES.values())}
+_REGIME_INDEX = {"convective": 0, "stable": 1}
 
-    grid, rr, seed = case.grid, case.receptor_row, 21 + case.seed
+
+def seeds_for(kind: str, case: Case, scheme: str | None = None) -> tuple[int, int]:
+    """``(generator seed, run seed)`` of a backward (``kind`` "backward") or
+    forward run of ``case`` at its ``seed``, under ``scheme``."""
+
+    scheme = scheme or SEED_SCHEME
+    s = case.seed
+    if scheme == "inherited":
+        return (2000 + 21 + s, 21 + s) if kind == "backward" else (1000 + s, 11 + s)
+    if scheme != "independent":
+        raise ValueError(scheme)
+    if kind == "backward":
+        i = _CASE_INDEX[(case.regime, case.receptor_row)]
+        return 200_000 + 1000 * i + s, 100_000 + 1000 * i + s
+    j = _REGIME_INDEX[case.regime]
+    return 400_000 + 1000 * j + s, 300_000 + 1000 * j + s
+
+
+def backward_arm(case: Case, cfg: Config, *, n_boot: int = N_BOOT, seeds: str | None = None) -> Arm:
+    """The backward map of ``case`` under ``cfg``, with the seeds of ``seeds_for``
+    (under "inherited" the map equals ``test_reciprocity.reciprocity``'s for the
+    same physics). ``count`` adds the release node's half step (½ dt/ρ at the
+    release cell) for the counting fault."""
+
+    grid, rr = case.grid, case.receptor_row
+    gseed, seed = seeds_for("backward", case, seeds)
     met = reciprocity_met(*REGIMES[case.regime])
-    gen = torch.Generator().manual_seed(2000 + seed)
+    gen = torch.Generator().manual_seed(gseed)
     z0 = _release_heights(grid.z_edges, range(rr, rr + 1), case.n_back, gen)
+    valve_seed = case.seed if (seeds or SEED_SCHEME) == "inherited" else seed
     contrib, visited = run_particles(
-        cfg.scheme(case.n_substeps, case.seed), met, z0, forward=False, grid=grid,
+        cfg.scheme(case.n_substeps, valve_seed), met, z0, forward=False, grid=grid,
         n_steps=case.n_steps, dt=case.dt, seed=seed,
     )  # fmt: skip
     if cfg.fault == "count":
@@ -241,17 +274,20 @@ def backward_arm(case: Case, cfg: Config, *, n_boot: int = N_BOOT) -> Arm:
                count, dev, c_max)  # fmt: skip
 
 
-def forward_arms(case: Case, cfg: Config, receptor_rows, *, n_boot: int = N_BOOT) -> dict:
+def forward_arms(case: Case, cfg: Config, receptor_rows, *, n_boot: int = N_BOOT,
+                 seeds: str | None = None) -> dict:  # fmt: skip
     """The forward maps of ``case``'s regime under ``cfg`` for each receptor row,
-    from one forward run (``n_fwd`` particles per source row; the test's seeds,
-    generator 1000 + seed, run seed 11 + seed). Returns ``{row: Arm}``."""
+    from one forward run (``n_fwd`` particles per source row; the seeds of
+    ``seeds_for``). Returns ``{row: Arm}``."""
 
     grid, seed = case.grid, case.seed
-    gen = torch.Generator().manual_seed(1000 + seed)
+    gseed, run_seed = seeds_for("forward", case, seeds)
+    gen = torch.Generator().manual_seed(gseed)
     z0 = _release_heights(grid.z_edges, range(grid.n_rows), case.n_fwd, gen)
+    valve_seed = case.seed if (seeds or SEED_SCHEME) == "inherited" else run_seed
     contrib, visited = run_particles(
-        cfg.scheme(case.n_substeps, case.seed), reciprocity_met(*REGIMES[case.regime]), z0,
-        forward=True, grid=grid, n_steps=case.n_steps, dt=case.dt, seed=11 + seed,
+        cfg.scheme(case.n_substeps, valve_seed), reciprocity_met(*REGIMES[case.regime]), z0,
+        forward=True, grid=grid, n_steps=case.n_steps, dt=case.dt, seed=run_seed,
     )  # fmt: skip
     shape = (grid.n_rows, case.n_fwd, grid.n_rows, grid.n_k)
     cf_all = contrib.view(shape).float()
@@ -526,6 +562,10 @@ def _advection_sum_m(z: torch.Tensor, split: str, regime: str, dt: float = 60.0)
     return dt * w.sum(0)
 
 
+SIGN_N = 300  # particles per run of the sign-construction test
+SIGN_STEPS = 30  # outer steps of 60 s per run of the sign-construction test
+
+
 @pytest.mark.parametrize("static", [False, True], ids=["dynamic", "static"])
 @pytest.mark.parametrize("split", list(SPLITS))
 @pytest.mark.parametrize("regime", list(REGIMES))
@@ -542,7 +582,7 @@ def test_sign_construction_holds_with_sheared_wind_in_every_arrangement(
       without wind (``test_reciprocity.py``): the two runs read the uniform
       column at mirrored horizontal positions, whose interpolation rounds
       differently, so heights agree to millimetres (measured: at most 7 mm over
-      30 steps; a rounding-flipped interface draw could separate one path, so
+      30 steps at 1,500 particles; a rounding-flipped interface draw could separate one path, so
       99% of the particles are required);
     - are mirrored along the wind: each run's displacement less that of the same
       run without wind (the turbulent part, identical with and without wind in
@@ -552,19 +592,26 @@ def test_sign_construction_holds_with_sheared_wind_in_every_arrangement(
       ``symmetric``; within 5 m of 11 km, where the other arrangements miss by
       70-180 m).
 
-    Teeth: a backward drift scaled by 1% (``DriftError``), which the statistical
-    gate does not resolve at 8 seeds (docs/validation/reciprocity-gate.md),
-    separates most paths by more than 1 cm."""
+    Teeth: a backward drift scaled by 0.1% (``DriftError``; the statistical gate
+    does not resolve 1% at 8 seeds, docs/validation/reciprocity-gate.md)
+    separates most paths by more than 1 cm. An error shared by both directions
+    keeps the construction exactly and passes this test; only the statistical
+    gate can see it."""
 
     h = REGIMES[regime][0]
     cfg = Config("half", split)
-    zb, xb, sb = _sheared_run(regime, cfg, forward=False, static=static)
-    zf, xf, sf = _sheared_run(regime, cfg, forward=True, static=static)
+    n = SIGN_N
+    zb, xb, sb = _sheared_run(regime, cfg, forward=False, static=static, n=n, n_steps=SIGN_STEPS)
+    zf, xf, sf = _sheared_run(regime, cfg, forward=True, static=static, n=n, n_steps=SIGN_STEPS)
     same = (zb - zf).abs().amax(0) < 0.01
     assert float(same.float().mean()) >= 0.99
     torch.testing.assert_close(sb["w_prime"][same], -sf["w_prime"][same], rtol=0.0, atol=1e-3)
-    _, xb0, _ = _sheared_run(regime, cfg, forward=False, static=static, wind=False)
-    _, xf0, _ = _sheared_run(regime, cfg, forward=True, static=static, wind=False)
+    _, xb0, _ = _sheared_run(
+        regime, cfg, forward=False, static=static, wind=False, n=n, n_steps=SIGN_STEPS
+    )
+    _, xf0, _ = _sheared_run(
+        regime, cfg, forward=True, static=static, wind=False, n=n, n_steps=SIGN_STEPS
+    )
     adv_b = -(xb - xb0)[same] * M_PER_DEG_LON
     adv_f = (xf - xf0)[same] * M_PER_DEG_LON
     assert float((adv_b - adv_f).abs().max()) < 0.5
@@ -577,8 +624,8 @@ def test_sign_construction_holds_with_sheared_wind_in_every_arrangement(
     side = zb > h
     assert int((side[1:] != side[:-1]).sum()) > 0
     assert float(zb.min()) < 0.05 * h
-    zm, _, _ = _sheared_run(regime, Config("half", split, "drift0.01"), forward=False,
-                            static=static)  # fmt: skip
+    zm, _, _ = _sheared_run(regime, Config("half", split, "drift0.001"), forward=False,
+                            static=static, n=n, n_steps=SIGN_STEPS)  # fmt: skip
     assert float(((zm - zf).abs().amax(0) > 0.01).float().mean()) > 0.5
 
 
@@ -792,9 +839,11 @@ def test_proposed_gate_detects_the_planted_faults(fault: str) -> None:
 QUICK_ABOVE_H = replace(CASES["convective_above_h"], n_back=10_000, n_fwd=2_500, n_steps=60)
 
 
+@slow
 def test_straddling_stencil_is_detected_quick() -> None:
-    """A fast companion with real power (default suite, about a minute on 4 CPU
-    threads): the receptor just above a convective h, 1 h, 10,000 backward and
+    """A cut-down companion (slow tier; about 100 s on 4 CPU threads; the stencil
+    itself has a direct default-suite test,
+    ``test_hanna.py::test_drift_stencil_stays_on_the_particles_side_of_h``): the receptor just above a convective h, 1 h, 10,000 backward and
     2,500 forward particles per source row, the half kick and the true mirror.
     The correct model passes the proposed gate; with the drift stencil allowed
     to straddle h in both directions (``StraddlingStencil``, the present gate's
