@@ -37,8 +37,8 @@ every table are under "Reproducing" at the end.
   well mixed from 8 to 64 sub-steps; transient errors are 20–50 times smaller;
   in the steady reciprocity cases (8 seeds, task A6TABLE,
   [VALIDATION.md §3](../VALIDATION.md#results-at-current-physics-with-and-without-the-half-kick-task-a6table))
-  the sum criterion fails in 1 of 40 runs against 16 of 40 without it, but cell
-  failures remain at the two surface receptors, mostly from the order of
+  the sum criterion fails in 1 of 40 runs against 16 of 40 without it, but
+  systematic cell failures remain at the two surface receptors, mostly from the order of
   advection and turbulence within a step (draft PR #114), not from the
   turbulence scheme; on real nights
   and days no pooled sub-step dependence is resolved between 8 and 64 sub-steps

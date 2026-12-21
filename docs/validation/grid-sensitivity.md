@@ -10,8 +10,9 @@ the working details are in the appendix below, and the chronological record in
 git history. Task CONVFIX (§6) corrected both convection defects behind an option
 and re-measured. Task CONVDAYS (§7) measured the 40-vs-240-level error on four more
 January days (six in all, with its 20 December addition), with and without the
-option, and located most of the option's remainder in the rule that assigns cloud
-base and top to grid levels.
+option, and found that the 40-level cloud diagnosis, with its assignment to
+levels, carries most of the option's remainder at three of six entries, the
+level-assignment rule being the larger share of that part.
 
 ## The question
 
@@ -38,9 +39,10 @@ so a few false flags are expected. Marginal entries (t of about 2.2–2.6, for
 example Tacolneston at night under variant (a), +0.31%, and its concentration
 rows) carry no conclusion here.
 
-*Qualified, 21 Dec 2026:* task SECHECK lists the within-case entries of this page
-stated at z 2.0–2.6 as best estimates, not 2σ results, since one seed cannot
-establish them
+*Qualified, 21 Dec 2026:* task SECHECK lists the within-case entries stated at
+z 2.0–2.6 as 2σ results as stated but not at the upper bound of the inflation
+factor (λ = 1.30): they remain best estimates, whose significance one seed does
+not establish
 ([standard-errors.md §4](standard-errors.md#4-what-changes-in-this-weeks-conclusions)).
 Nine are here: Tacolneston 06 UTC concentration 40 vs 240 (production,
 −0.24% ± 0.10%); variant (a) at TACn (+0.31% ± 0.12%); convection off at Mace Head
@@ -51,6 +53,12 @@ option on, 160 vs 240, at Tacolneston 06 UTC (−0.15% ± 0.07%) and 13 UTC
 (+0.13% ± 0.05%). Some are bold in the tables below.
 
 ## The answer, in short (this case)
+
+*Updated 21 Dec 2026:* the bullets below are the 17 January case except where they
+cite §6 (CONVFIX) or §7 (CONVDAYS, six days). Until then this summary said "No
+particle run with both corrected exists yet" and that the cloud-diagnosis
+attribution in the particle runs was "still argued"; §6 and §7 superseded both. The
+Scope paragraph above describes §1–§5.
 
 - **The free-troposphere closure does not explain it** (measured, particle
   runs). With the closure's fields taken from the 40-level grid on every grid,
@@ -82,9 +90,10 @@ option on, 160 vs 240, at Tacolneston 06 UTC (−0.15% ± 0.07%) and 13 UTC
   `convection.emanuel.mass_consistent_layers` (off by default; decision 0041,
   proposed): a well-mixed column then stays well mixed, and the 40-vs-240
   difference reverses sign, as with placement alone.
-- **The option's remainder comes mostly from how the cloud base and top are
-  assigned to grid levels** (measured in particle runs, task CONVDAYS, §7
-  addition; two days, one seed). Swapping in the 240-level cloud diagnosis
+- **The 40-level cloud diagnosis, with its assignment to levels, carries most of
+  the option's remainder at three of six entries** (measured in particle runs, task
+  CONVDAYS, §7 addition; two days, one seed). "Most of the remainder lies in the
+  assignment rule" holds on 17 January only. Swapping in the 240-level cloud diagnosis
   brings R to within noise of convection off at three of the six entries, about
   half-way at a fourth, and does nothing at 19 January Mace Head; of the swap's
   change at the four informative entries the level-assignment rule carries
@@ -532,9 +541,11 @@ and a test hook, and A5A-GRID reproduced A5's 40-level record exactly, so the
 pairing is argued valid, not re-shown at the CONVFIX base. Without convection the sensitivity
 is −0.02% at Mace Head, +0.24% at Tacolneston by day and +0.38% at night. A
 grid-independent cloud diagnosis (option 4 of §5) is the remaining step.
-*Qualified, 21 Dec 2026:* §7 measured the cause in particle runs: most of the
-remainder is the rule that assigns cloud base and top to grid levels (0.48–0.89
-of the diagnosis swap's change at four entries, two days, one seed), and on six
+*Qualified, 21 Dec 2026:* §7 measured the cause in particle runs: the 40-level
+cloud diagnosis, with its assignment to levels, carries most of the remainder at
+three of six entries and about half at a fourth, and the rule that assigns cloud
+base and top to levels is the larger share of that part (0.48–0.89 of the
+diagnosis swap's change at four entries, two days, one seed), and on six
 days the option's 40-vs-240 difference is larger than production's in 8 of 18
 entries.
 

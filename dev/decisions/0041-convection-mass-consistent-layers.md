@@ -158,5 +158,5 @@ evidence: [validation/grid-sensitivity.md §6](../../docs/validation/grid-sensit
 against production, more than the 40-vs-240-level error of either variant, and the
 grid comparison alone cannot say which 240-level run is right. *(Qualified, 21 Dec
 2026: that range is the four convective days; with the two days of the 20 December
-addition it is −0.22% (29 January, Tacolneston at night) to −6.09%, still larger than
-either variant's 40-vs-240 error on every entry.)*
+addition it is −0.22% (29 January, Tacolneston at night) to −6.09%; the comparison with
+either variant's 40-vs-240 error is stated in §7 for the four convective days only.)*

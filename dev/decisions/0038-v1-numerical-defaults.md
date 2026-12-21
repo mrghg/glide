@@ -244,7 +244,8 @@ above were studied. What was found, and what was not:
   (measured, paired; one seed, qualified in the note of 21 Dec 2026 below). A
   residual of 0.3% to 0.4% remained there and not at 10 m;
   its cause is open, and the boundary-layer-top interface is a candidate, shown
-  small in one synthetic case and not excluded. The stable-night sensitivity
+  small in one synthetic case and not excluded (later refuted as its source by
+  task HALFKICK; note of 21 Dec 2026 below). The stable-night sensitivity
   appeared on every stable Tacolneston night tested (+1.0% to +2.7% at 32
   against 128, five further nights).
 - *128 sub-steps is a finite reference, not the converged answer.* The modified

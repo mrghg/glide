@@ -119,3 +119,21 @@ hit is next to a note, on the owning page, or a different quantity (list in the 
   page says +0.4% at 8 and +0.34% at 32. Fixed. (4) A §11 note in VALIDATION.md was first
   inserted mid-bullet; moved to the bullet's end. (5) A new STATUS line had `moving-$h$`,
   which the math checker flags; reworded.
+- Fresh-context review of 51aa26c (an Opus agent, read-only, told to check every added
+  number and claim against the owning pages) found no unsourced number. It did find
+  ten claims that overstated their source, and three contradictions within a page;
+  all are fixed in the next commit:
+  - "most of the remainder is the assignment rule" (the page: that holds on 17 Jan only;
+    0.48–0.89 is a share of the swap's change);
+  - "remaining cell failures at the surface receptors" (3 of 7 are above h, chance);
+  - physics "near-surface sum 1/40 vs 16/40" (that is the all-receptor sum);
+  - "pooled seed-42 statements" (only the half-kick ones fall below 2.3σ);
+  - the 64-sub-step offset stated as certain ("best read as");
+  - STATUS "a first-order error" (the page says "most of it"); the closure test is one day;
+  - the SECHECK marginal entries are "2σ as stated, not at λ 1.30";
+  - an "every entry over six days" comparison derived by me, not stated by the page
+    (removed);
+  - "four small changes" (0043 §1 lists five; ALLON says four: now "(0043 §1)");
+  - grid-sensitivity "In short (this case)" heading/Scope vs six-day bullets, and the
+    superseded summary text not preserved (dated note added quoting it);
+  - 0038 body still called the interface "not excluded" (inline pointer added).

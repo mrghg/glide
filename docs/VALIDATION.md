@@ -2202,10 +2202,12 @@ bit) and through its sign-flip and interface companions (the straddling-stencil
 companion has no power as coded). At the default 32 sub-steps (task A6TABLE,
 19 Dec 2026, 8 seeds per steady case; §3) 23 of 40 steady-case runs fail the
 plan's criteria: the two surface receptors and the receptor just below a stable
-$h$ robustly, through sums 0.7–1.2% off (16 of 40 runs fail the sum) and too few
-agreeing cells. With the half kick (`turbulence.drift_displacement: half`, off
-by default, decision 0042 proposed) 7 of 40 fail and the sum fails once; the
-remaining cell failures are at the two surface receptors and come mostly from
+$h$ robustly, through sums 0.7–1.2% off with every seed on the same side (16 of 40
+runs fail the sum) and, at the surface receptors, too few agreeing cells. With the
+half kick (`turbulence.drift_displacement: half`, off by default, decision 0042
+proposed) 7 of 40 fail and the sum fails once; the systematic remaining cell
+failures are at the two surface receptors (4 of the 7; the 3 above $h$ are
+chance-sized) and come mostly from
 the order of advection and turbulence within a step (draft PR #114, an option
 off by default). A perfect reciprocal model would fail a single-seed run of the
 criterion 7.5–14% of the time at those receptors (the A6TABLE review's double
@@ -2835,9 +2837,11 @@ decision 0041 proposed; grid-sensitivity.md §6), and task CONVDAYS (§7 there)
 measured the 40-against-240-level difference on six January days. Production's
 runs from −0.52% to +4.39%; with the option the difference is larger in 8 of
 18 entries, and on 29 January at Mace Head the option creates −1.09% ± 0.08%
-where production has +0.02% ± 0.07%. The option's remainder comes mostly from
-the rule that assigns cloud base and top to grid levels (0.48–0.89 of the
-diagnosis swap's change, four entries on two days, one seed). Whether the
+where production has +0.02% ± 0.07%. The 40-level cloud diagnosis, with its
+assignment to levels, carries most of the option's remainder at three of six
+entries and about half at a fourth; of that part the rule that assigns cloud base
+and top to levels is the larger share at all four (0.48–0.89 of the diagnosis
+swap's change; two days, one seed). Whether the
 option's footprints are closer to the truth is not shown, and the 240-level
 production run is not a converged reference (argued; all-options-on.md, "Grid").
 
@@ -2969,6 +2973,7 @@ seed-42 entry there. Pooled over nights that were all run at one seed they are
 1.5–2.2 times too small, because those nights share their random numbers member
 by member; pooled seed-42 statements (the half kick's "185 m residual", the
 64-sub-step offset) fall below 2.3σ once the members are kept as the unit, and
-12 within-case entries stated at 2.0–2.6σ are best estimates. (This paragraph
+12 within-case entries stated at 2.0–2.6σ are 2σ results as stated but not at the
+upper inflation bound, so best estimates. (This paragraph
 said "1.5–2.1" and "Tacolneston 185 m undetermined" until 21 Dec 2026; the page
 it summarises gives the numbers above.)

@@ -80,8 +80,8 @@ model as an option and tested it
   1.0001 (reviewer's runs; counts recomputed from its records).
   *Qualified, 21 Dec 2026* (task A6TABLE, PR #109, 8 seeds per case;
   [docs/VALIDATION.md §3](../../docs/VALIDATION.md)): the sum fails in 16 of 40
-  runs off and 1 of 40 on, the verdict in 23 and 7. Cell failures remain at the two
-  surface receptors with the option on, mostly from the order of advection and
+  runs off and 1 of 40 on, the verdict in 23 and 7. Systematic cell failures remain at the
+  two surface receptors with the option on, mostly from the order of advection and
   turbulence within a step (draft PR #114), not from the sub-step; a perfect model
   fails a single-seed run 7.5–14% of the time there (that task's review).
 - The choices inside it follow from the derivation: the boundary rules see the
