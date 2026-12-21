@@ -34,3 +34,14 @@ missed.
   which cuts `drift0.01` to `drift0` (markers collided; tasks with a dot could be
   skipped). Outputs (npz) were named right. Fixed 17:15 (skip on the npz);
   the leftovers rerun in the second task list.
+- 17:35 phase-2 task list (`tasks_p2.txt` = phase 1 + straddling at the full
+  kick, seeds 8–15 for the graded faults and configurations, 4 h stable runs,
+  stable_above_h at 64 sub-steps and 30 s × 16); started by `launch_p2.sh`
+  (PID-chained after the phase-1 workers).
+- Interim (measured, seeds 0–3): the correct model passes the proposed gate in
+  all five cases at k = 1, 2, 4. stable_above_h has $T^2$ 28.9 on 13 blocks at
+  k = 4 (p = 0.007, not below 0.001) in every pairing: backward exceeds forward
+  by 22–27% in rows 3–6 at k ≥ 6 (z 2.6, 3.8). To be resolved at 24 seeds.
+- Candidate (d) (symmetric coverage) added to the analysis: it returns
+  "insufficient" for the straddling stencil at every seed (forward sensitivity
+  lost to the backward rule 13–14%), and passes the correct model.

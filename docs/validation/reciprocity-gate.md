@@ -219,6 +219,50 @@ Argued, to be checked by tests:
   seed's verdict can differ from `run_cases.py`'s at the same seed (seed 1 above:
   0.903 against 0.895), with the same distribution.
 
+### B2. Null calibration (measured)
+
+**Split-half exact nulls** of the proposed statistic: every run of the correct
+model split into its even and odd particles, forward against forward and
+backward against backward (each half 20,000 backward or 5,000 forward per
+source row), seeds 0–23, so 48 nulls per case at $k$ = 1 (24 forward, 24
+backward). Rejections at the 5% level and the gate's own verdict at its
+designed 0.2%, with 95% Clopper–Pearson intervals; KS is the Kolmogorov–Smirnov
+$p$ against a uniform distribution.
+
+| Case | $k$ | Nulls | Block $\chi^2$: $p$ < 0.05 | Total: $p$ < 0.05 | Structured: $p$ < 0.05 | Gate fails (0.2%) | KS $p$ (block, total) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| convective_surface | 1 | 48 | 4/48 (0.02–0.20) | 4/48 (0.02–0.20) | 1/48 (0.00–0.11) | 0/48 (0.00–0.07) | 0.79, 0.98 |
+| convective_above_h | 1 | 48 | 0/48 (0.00–0.07) | 1/48 (0.00–0.11) | 0/48 (0.00–0.07) | 0/48 (0.00–0.07) | 0.70, 0.08 |
+| stable_surface | 1 | 48 | 3/48 (0.01–0.17) | 3/48 (0.01–0.17) | 3/48 (0.01–0.17) | 0/48 (0.00–0.07) | 0.38, 0.40 |
+| stable_below_h | 1 | 48 | 3/48 (0.01–0.17) | 2/48 (0.01–0.14) | 2/48 (0.01–0.14) | 0/48 (0.00–0.07) | 0.66, 0.86 |
+| stable_above_h | 1 | 48 | 3/48 (0.01–0.17) | 2/48 (0.01–0.14) | 2/48 (0.01–0.14) | 0/48 (0.00–0.07) | 0.10, 0.76 |
+| **all five** | 1 | 240 | 13/240 (0.03–0.09) | 12/240 (0.03–0.09) | 8/240 (0.01–0.06) | 0/240 (0.00–0.02) | 0.18, 0.69 |
+| **all five** | 2 | 120 | 4/120 (0.01–0.08) | 3/120 (0.01–0.07) | 6/120 (0.02–0.11) | 0/120 (0.00–0.03) | 0.19, 0.34 |
+| **all five** | 4 | 60 | 3/60 (0.01–0.14) | 2/60 (0.00–0.12) | 2/60 (0.00–0.12) | 0/60 (0.00–0.06) | 0.96, 0.63 |
+| **all five** | 8 | 30 | 2/30 (0.01–0.22) | 1/30 (0.00–0.17) | 1/30 (0.00–0.17) | 0/30 (0.00–0.12) | 0.22, 0.004 |
+
+- The rejection rate at 5% is consistent with 5% for each statistic at every
+  $k$, and the $p$-values are consistent with uniform except the total at
+  $k$ = 8 (KS $p$ = 0.004; 30 values, which re-pool the same particles as the
+  rows above and are not independent across the cases that share forward
+  runs). Its values are bimodal: the forward halves average $z$ = −0.33 and the
+  backward halves +0.45 at $k$ = 8, the same per-seed offsets as at $k$ = 1
+  (−0.12 ± 0.09 and +0.16 ± 0.09, 1.3 and 1.8 standard errors) scaled by
+  $\sqrt 8$. Even and odd particles are exchangeable (independent uniform
+  heights and noise), so this is chance (argued), but it is the one place the
+  null shape is not confirmed.
+- The smallest of the 240 $k$ = 1 null $p$-values: 0.009 (block), 0.004
+  (total); the presence test never fires ($p$ = 1 in every null; on average
+  0.2 blocks per null are sampled by one half only).
+- **The designed 0.2% per case cannot be verified from 240 nulls** (0/240
+  bounds the gate's null failure rate at 1.2% per comparison, one-sided 95%);
+  it rests on the null shape above (argued, as specified in A4).
+- **The correct model's own comparisons** (backward against forward, true
+  mirror, 24 seeds × 5 cases at $k$ = 1) behave as nulls too: 5/120 block
+  $p$-values and 2/120 total $p$-values below 0.05, KS $p$ 0.34 and 0.07, the
+  smallest block $p$ 0.0013 and total $p$ 0.037; mean $T^2 - B$ between −0.8
+  and +1.2 per case.
+
 ### B5. Pathwise coverage (candidate c)
 
 Two new default-suite tests (`tests/test_reciprocity_gate_v2.py`), measured
@@ -317,3 +361,46 @@ mirror; the same pattern at today's full kick, seeds 0–7, in B4):
   not see it ($T^2$ 6.8 on the 5 blocks both arms sample, $p = 0.24$).
 - **Candidate (c), pathwise**, cannot see it: the fault is applied alike in both
   directions, so the sign construction holds exactly (argued from B5's table).
+
+### B6. The stable low-row far-upwind deficit (task item 5)
+
+The quantity: backward over forward − 1 in rows 0–2 (below $0.3h$), columns
+$k$ = 10–12, stable surface receptor, half kick, true mirror; over all cells of
+that region (no selection), per seed, then the mean over seeds with its
+seed-to-seed standard error. SPLITORDER measured −3.2 ± 1.5% there with 3 seeds
+(t = 2.1 on 2 degrees of freedom, not significant).
+
+| Variant | Seeds | All cells | Cells the present rule tests | Pooled over seeds (particle-noise s.e.) |
+| --- | --- | --- | --- | --- |
+| 60 s × 32 sub-steps (the test's) | 24 | −1.2 ± 1.1% | −1.9 ± 1.1% | −1.4 ± 1.1% |
+| the same, seeds 0–7 only | 8 | −1.5 ± 1.3% | −2.1 ± 1.2% | — |
+| 60 s × 64 sub-steps | 8 | +2.6 ± 1.8% | +4.2 ± 2.0% | +2.4 ± 2.0% |
+| 30 s × 16 sub-steps (the same sub-step, half the outer step; 240 steps) | 8 | −1.3 ± 1.4% | −2.0 ± 1.3% | −1.4 ± 2.0% |
+
+(Measured.) Row by row at 24 seeds: −0.4 ± 2.5% (row 0), −1.7 ± 1.7% (row 1),
+−0.4 ± 1.7% (row 2). The nearer column groups of rows 0–2 agree to 0.3% or
+better (−0.0 ± 0.1% at $k \le 2$, −0.2 ± 0.2% at 3–5, +0.3 ± 0.2% at 6–9).
+
+- **It is not resolved as real.** With the mirror and 24 seeds it is
+  −1.2 ± 1.1%, about 1 standard error; the 95% range is −3.4% to +1.0%. The
+  earlier −3% lies inside that range, as does zero (measured).
+- **No dependence on the sub-step or the outer step at this resolution**: 64
+  sub-steps +2.6 ± 1.8%, the outer step halved −1.3 ± 1.4% (8 seeds each). A
+  first-order sub-step non-reversibility in the stable surface layer (the
+  leading hypothesis stated in Part A) would shrink with more sub-steps; the
+  data neither show nor exclude that (measured; the difference 64 − 32 is
+  +3.8 ± 2.1%, 1.8 standard errors, with the 32-sub-step value at 8 seeds).
+- **Resolving 1% at 3 standard errors needs a standard error of 0.33%**,
+  about 11 times the seeds run here: about 260 seeds of this design, or the
+  same particles spent on that region alone (derived: the standard error falls
+  as one over the square root of the seeds; per seed it is 5.4%).
+- The seed mean of the per-seed ratio is biased upward by its own noise
+  (half the particles gives +0.32 ± 0.12% more, so the bias at the full count
+  is about +0.3%, derived from the halving): small against the standard error.
+  The cells the present rule tests sit about 0.7% lower than all cells (the
+  selection keeps the better-sampled cells), which is part of why the earlier
+  figure, on tested cells, was more negative (measured).
+- The proposed gate does not flag the stable surface receptor at 24 seeds
+  ($T^2$ = 16.4 on 15 blocks, total 1.0002, $z$ = +0.20; B3): the region is
+  rows 0–2 × $k$ ≥ 10 of one block, and the deficit, if any, is below the
+  gate's resolution.

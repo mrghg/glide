@@ -273,7 +273,7 @@ def main(argv: list[str] | None = None) -> int:
                     nxt = seeds[(i + 1) % len(seeds)]
                     pc[s] = present_criterion(case, *arms[s], *arms[nxt])  # same N and steps
             rec["present"] = pc
-            for k in (1, 2, 4, 8):
+            for k in sorted({1, 2, 4, 8, len(seeds)}):
                 gs = groups(seeds, k)
                 if not gs:
                     continue
