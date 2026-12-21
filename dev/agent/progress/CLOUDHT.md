@@ -131,3 +131,18 @@ only. Seeds: 17 Jan 1042, 19 Jan 42 (pairs with the existing seed-42 records), 2
 - 18:25 H2 (18:12:21–18:25:09; asked 17:35:20): 240 levels 17 Jan. 18:30 well-mixed gates
   with the option on: 28 passed; ≤ 0.009% per event, ≤ 0.077% after 5, long run ≤ 1.5e-4.
   Cost: column_state +2%; transition matrices within noise (`logs/cost_probe.txt`).
+
+## 4. Results so far (R = 0–40 m, 40 vs 240 levels, %; tables: `analysis.py cloudht-tables`)
+
+- 17 Jan s1042 (H2): MHD −0.59 ± 0.05 (mcl only −1.10), ΔR +0.51 ± 0.03, 47% of
+  R_off − R_mcl (R_off at s42); TACd −0.49 ± 0.07 (−0.86), +0.37 ± 0.03, 34%; TACn no
+  change. Shift at 240 levels +0.06 ± 0.02 (a tenth of 40's).
+- 19 Jan s42 (H3, 19:01:49–19:13:45): MHD +0.35 ± 0.21 (+0.70), ΔR −0.34 ± 0.12 (2.8 SE);
+  TACd −0.10 ± 0.12 (−0.53), +0.43 ± 0.04, 61%; TACn −0.17 ± 0.04 (−0.36), +0.19 ± 0.02,
+  54%. Shift at 240 levels ≤ 0.18 ± 0.08.
+- Against the expectations: E1 met in 3 of 4 (19 TACd removed more than the range); E2
+  17 TACn met, 19 MHD |ΔR| 0.34 > 0.2 but under 3 SE; E4 met; E5 met. Share removed: 2 of
+  4 informative entries below half, so neither the brief's criterion (< half in 3 of 4)
+  nor mine against the derivation was met.
+- Slow tier (19:09, 1 h 46 min): 13 pass, 4 fail (3 steady reciprocity cases as above,
+  straddling_stencil as in ALLON); option and mcl code ran in 0 of 17 tests.
