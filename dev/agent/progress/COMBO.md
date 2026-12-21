@@ -44,15 +44,16 @@ budget, written before any run). Runner `scripts/validation/combo/runner.py`.
 | jan17, jan25n | SPLITORDER's cases (interaction replicas) | 42 (as the reused records) |
 | sub17n, sub17d | TAC 185 m, TAC 10 m, MHD 10 m, 06 and 12 UTC 17 Jan, 12 h | 3601, 3701 |
 
-## Status (18:45 UTC)
+## Status (20:45 UTC)
 
 - [x] draft PR #115; part 2 tests (no fault; `tests/failure_classification.json`)
 - [x] compiled all4+SYM and all4+AV complete (compiles=2); default CUDA golden PASS bit for bit
-- [x] CPU/CUDA parity (3 seeds, within 1.8 SE); compiled vs eager (seed noise)
+- [x] CPU/CUDA parity (3 seeds, within 1.8 SE); compiled vs eager (one seed, not resolved)
 - [x] part 3 (six cases), interaction replicas, localized sources, sub-steps (two cases)
 - [x] reciprocity 4 seeds × 4 cases + planted fault (mechanism measured)
 - [x] H7 eager cost, H7b compiled cost (not resolved: +2.6 ± 5.1% eager, +1.6 ± 2.0% compiled)
-- [ ] H8 on3 pairs tacn17, mhd19 (queued 20:12)
+- [x] H8 on3 pairs tacn17, mhd19: conv × order within 1.6 SE (§4.8); other on3 dropped
+- GPU total: 149.2 min (2.5 h) over 9 holds (H1–H3 via flock before the wrapper)
 - [x] full CPU suite at defaults, 6 threads, `--deselect tests/test_shipped_configs_preflight.py`:
   1187 passed, 1 failed (convmem micro timing; passes alone), 32 skipped, 16 deselected (49.7 min)
 - [ ] final page and PR body
@@ -69,6 +70,7 @@ budget, written before any run). Runner `scripts/validation/combo/runner.py`.
 | H6 | sub17d on4 AV/SYM × 32/128; compiled SYM s1042, s2042; eager SYM s42 | 15.8 | all 0 |
 | H7 | eager cost, 6 bench runs interleaved (exclusive) | 17.0 | all 0 |
 | H7b | compiled cost, 6 smoke runs interleaved (warm cache) | 8.9 | all 0 |
+| H8 | on3 AV/SYM for tacn17, mhd19 | 15.2 | all 0 |
 
 From H4 (16:38) holds go through `outputs/agents/gpu_hold.sh` (coordinator's change at
 ~16:35: fair node-local queue; one waiter per agent). My chain of H4–H6, not yet queued,

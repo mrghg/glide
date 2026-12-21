@@ -554,6 +554,28 @@ load).
   per cent of the step at most is the expectation, consistent with the measurement.
 
 
+### 4.8 The three-option arm (convection option off), two cases
+
+on3 (all four but `emanuel.mass_consistent_layers`) under both orders, same seeds as the
+part-3 runs, for TAC 185 m on the 17 January night (3001) and Mace Head on 19 January
+(3201), hold H8 (measured; `analysis.py change --arm on3`, `tables_change_on3.txt`;
+`analysis.py convorder`, `tables_convorder.txt`; conv × order =
+(SYM/AV − 1)_on4 − (SYM/AV − 1)_on3, joint jackknife over the four runs):
+
+| case | on3 SYM − AV, 0–40 m | on4 SYM − AV, 0–40 m | conv × order, 0–40 m | 40–1,000 m | 1–5 km | first moment |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| TAC 185 m, 17 Jan night | +0.30 ± 0.13% | +0.33 ± 0.11% | +0.03 ± 0.05% | −0.01 ± 0.05% | +0.01 ± 0.10% | +0.04 ± 0.06 km |
+| MHD 10 m, 19 Jan day | +0.01 ± 0.16% | +0.15 ± 0.12% | +0.13 ± 0.17% | +0.21 ± 0.21% | −0.10 ± 0.10% | +0.09 ± 0.28 km |
+
+- conv × order within 1.6 SE in every total, age band and moment of both cases (expected
+  within 3 SE): no interaction of the convection option with the order is resolved. At
+  TAC 185 m at night on3 and on4 give the same order change in the first 12 h (the 0–3 h
+  change is +2.04 ± 0.35% in both; I in the 3–6 h and 6–12 h bands is 0.00), as expected
+  where the column does not fire near the receptor at night (argued).
+- Dropped, in the stated order (§3): the on3 pairs of the other four part-3 cases and the
+  on3 interaction replicas, so the "recurs in the on3 arm" clause of the interaction rule
+  (§2) could not be applied; no entry needed it (none beyond 3 SE).
+
 ## 5. Conclusions
 
 **(a) Interaction.** No interaction by the pre-stated rule: on the five reused
@@ -573,7 +595,8 @@ with and without the options); at Mace Head on 25 January that is inferred from 
 night replica, not measured (§4.4); 32 sub-steps remain within 0.3% of 128 as point
 estimates, with no order dependence resolved (§4.5); and the reciprocity harness, which
 exercises only `half` of the four, gives the same agreement as with `half` alone (§4.6).
-ON3_SENTENCE
+The three-option arm (convection option off) was run for two cases: conv × order within
+1.6 SE in both (§4.8); its other pairs and replicas were dropped.
 
 **(b) Size against a 1% tolerance.** With all four on, `symmetric` against
 `advect_first` changes every layer total by at most 0.33% and every first moment by at
@@ -631,7 +654,7 @@ From a checkout of this branch (`PYTHONPATH=src`, `CUDA_VISIBLE_DEVICES=""` for 
 # part 2: tests with all four on and symmetric as defaults (per-test counts in COUNTS)
 ALLON_OPTIONS=all ALLON_STEP_SPLITTING=symmetric ALLON_COUNTS=COUNTS \
 PYTHONPATH=src:scripts/validation/allon python -m pytest -p allon_plugin -p no:cacheprovider \
-    tests/test_step_splitting.py tests/test_hanna.py tests/test_meander_start.py ...
+    $(cat outputs/agents/COMBO/tests/test_files.txt)   # the 19 files listed there
 # a real-meteorology run (one case, arm and order; the GPU through the shared hold wrapper)
 python scripts/validation/combo/runner.py realmet OUT/real --case tacn17 --arm on4 \
     --split symmetric --seed 3001
@@ -646,8 +669,16 @@ ALLON_OPTIONS=all python scripts/validation/allon/allon_plugin.py run \
     convective_above_h=AV:TF,SYM:SYM,xAV:xTF,xSYM:xSYM,xAV:TF,xSYM:SYM
 # tables (one command per table)
 python scripts/validation/combo/analysis.py {pairing,change,sources,interaction,isources,
-    convorder,substeps} OUT/real
+    convorder,substeps} OUT/real            # change and sources also with --arm on3
 python scripts/validation/combo/analysis.py {recip,straddle} OUT/recip
 python scripts/validation/combo/analysis.py cost OUT/cost/*.json
 python scripts/validation/combo/analysis.py confighash OUT/real
+python scripts/validation/combo/analysis.py runs RUN_COMPILED RUN_EAGER   # compiled vs eager
+python scripts/validation/cpu_gpu_parity.py --receptor -9.9046 53.3267 \
+    --cpu CPU_RUN_1 CPU_RUN_2 CPU_RUN_3 --cuda CUDA_RUN_1 CUDA_RUN_2 CUDA_RUN_3 --json OUT.json
 ```
+
+The job files of every GPU hold (exact commands) are in `outputs/agents/COMBO/jobs/`
+(`H1.tsv`–`H8.tsv`, `H7b.tsv`), run by `runner.py hold`: H4 onwards through the shared
+queue `outputs/agents/gpu_hold.sh`, H1–H3 under the node lock taken directly, before the
+shared queue was introduced.
