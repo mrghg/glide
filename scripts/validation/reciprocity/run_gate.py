@@ -40,6 +40,9 @@ import test_reciprocity_gate_v2 as g2  # noqa: E402
 
 RECEPTOR_ROWS = {"convective": (0, 10), "stable": (0, 9, 10)}
 REGIME_CASE = {"convective": "convective_surface", "stable": "stable_surface"}
+# The study's records use the existing test's seeds; --seed-scheme independent
+# (test_reciprocity_gate_v2.seeds_for) gives every case and every direction its own.
+SEED_SCHEME = "inherited"
 
 
 def _case(name: str, seed: int) -> tr.Case:
@@ -92,9 +95,9 @@ def run_task(root: Path, task: str, lpdm_file: str) -> None:
     t0 = time.perf_counter()
     case = _case(name, int(seed_s))
     if kind == "bwd":
-        arms = {None: g2.backward_arm(case, cfg, seeds="inherited")}
+        arms = {None: g2.backward_arm(case, cfg, seeds=SEED_SCHEME)}
     elif kind == "fwd":
-        arms = g2.forward_arms(case, cfg, RECEPTOR_ROWS[case.regime], seeds="inherited")
+        arms = g2.forward_arms(case, cfg, RECEPTOR_ROWS[case.regime], seeds=SEED_SCHEME)
     else:
         raise SystemExit(f"task kind {kind!r}")
     for rr, arm in arms.items():
@@ -117,7 +120,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--of", type=int, default=1)
     ap.add_argument("--threads", type=int, default=6)
     ap.add_argument("--expect-src", type=Path, default=None)
+    ap.add_argument("--seed-scheme", choices=["inherited", "independent"], default="inherited")
     a = ap.parse_args(argv)
+    global SEED_SCHEME
+    SEED_SCHEME = a.seed_scheme
     import lpdm
 
     lpdm_file = str(Path(lpdm.__file__).resolve())

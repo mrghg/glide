@@ -70,7 +70,45 @@ missed.
 - 20:38 slow tests of the new file: 9 passed, 47.5 min at 4 threads (node
   loaded by the two suites). Rerun at 8 threads for the budget.
 
+## Review of PR #118 (22:14–00:44 UTC, 16 threads, CPU)
+Review: `outputs/agents/RECIPGATE/review/REVIEW.md` (sound with corrections).
+- 22:19 5801d67: the new tests default to an independent seed scheme
+  (`seeds_for`; every case its own backward bases 1,000 apart, forward bases
+  disjoint, no torch seed shared between directions); `run_gate.py` keeps the
+  inherited scheme by default (`--seed-scheme`), checked to reproduce a
+  stored record bit for bit (`logs/check_seeds.log`). Sign-construction test
+  at 300 particles (was 1,500), teeth a 0.1% backward drift (was 1%). The
+  quick straddling test is moved to the slow tier.
+- 22:22 slow tier (three processes, 4 threads each) and the full suite at
+  head (3 threads) started; PIDs in `tests/slow2_pids.txt`,
+  `tests/head2_suite_pid.txt`.
+- `review_response.py` (new): verdicts at seeds 0–3, power at four seeds,
+  nulls with one case per regime, bootstrap at k = 1 and 4 (generator
+  20261222, 15,000 replicates), distinct-particle counts under the
+  straddling fault, the deficit's variance split. Output
+  `review_response.json`. `pathwise_numbers.py` (new): the sign test's
+  numbers at its own counts.
+- Findings (measured): bootstrap gate failure 19/15,000 = 0.13% per case
+  (0.08–0.20%); the first run's 10/4,000 does not reproduce; "2.5 times" and
+  "2–2.5%" withdrawn. With one case per regime nulls are consistent with 5%.
+  Seeds 0–3: every non-correct configuration fails only the two surface
+  receptors. B4b counts recomputed as distinct particles (6–14 backward,
+  750–1,300 forward), matching the review. Deficit unresolved, about 264
+  seeds (76 at four times the particles) to resolve 1%; not run.
+- Disagreement with the review: meander would be inert in this column (its
+  σ is the horizontal standard deviation of the wind, zero here), not
+  displacing along the wind; it is off in every run anyway, so the claim is
+  removed either way.
+- Page: B0, B2, B3, B4b, B5, B6, B7, B8 revised, B9 (departures) added, notes
+  added under A2 and A6; 0046 revised (what the gate cannot see).
+
 ## Incidents
+- Mine (review revision): the first slimming of the sign test (15 steps as
+  well as 300 particles) failed the six stable cases; reverted to 30 steps
+  without touching any threshold.
+- Mine (review revision): the full suite was first started at 4 threads,
+  which with the three 4-thread slow processes made 16 plus the analysis;
+  stopped by PID within a minute and restarted at 3 threads.
 - Mine: the done-marker naming bug in `run_gate.py` (above). No result was
   lost; valve 0.05 tasks skipped in phase 1 ran in phase 2.
 - Mine: the first phase-3 launcher was set for six workers, which with the

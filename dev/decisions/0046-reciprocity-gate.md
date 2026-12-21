@@ -18,15 +18,20 @@ specification first and measured a proposed gate against the present one
 
 **The proposed gate** (in `tests/test_reciprocity_gate_v2.py`, new file):
 
-- the forward reference in the true mirror arrangement (backward
-  `advect_first` against forward `turbulence_first`, through
-  `simulation.step_splitting` of decision 0044, proposed);
+- the forward reference in the true mirror arrangement of the outer splitting
+  (backward `advect_first` against forward `turbulence_first`, through
+  `simulation.step_splitting` of decision 0044, proposed). The vertical chain
+  inside the step is shared code, its own reverse in law and to first order
+  only;
 - per-particle sums over 20 fixed blocks of the section, pooled over $k$ seeds;
   a block $\chi^2$ against its analytic null on the blocks both directions
   sample, the total over every cell as a $z$, and a one-sided presence test for
   blocks only one direction samples; no selection runs;
 - a designed false-positive rate of 0.2% per case, at most 1% for the five
   cases;
+- four seeds pooled per case in the slow tier, each case with its own seeds
+  and forward and backward never sharing a torch seed (the new tests' default
+  scheme);
 - pathwise identities with sheared wind in the default suite (exact): the sign
   construction of the whole step in every arrangement, and the time reversal
   of the advection along recorded turbulent paths.
@@ -70,36 +75,64 @@ Any option needs, from the human: which model configuration the gate is run at
 (today's full kick fails it; the half kick passes it); whether the forward
 reference is the true mirror (needs decision 0044's option, or the hand-written
 `--forward-order va`); the seed count of the slow tier (the false-positive
-rate does not depend on it; the power does); whether to take the gate's
-thresholds from a bootstrap of each comparison (its block test's tail is about
-2.5 times nominal in the bootstrap, below); and whether the structured fit
-(reported now) joins the verdict.
+rate does not depend on it; the power does, see "What the gate cannot see");
+and whether the structured fit (reported now) joins the verdict. An option, not
+recommended on the present evidence: thresholds from a bootstrap of each
+comparison (the bootstrap tail is at nominal, below).
 
-**Evidence** (the page's Part B; seeds 0–23 at the test's counts):
+**What the gate cannot see at its recommended setting** (four seeds; derived
+from the correct model's runs, the review's figures reproduced):
 
-- Null calibration (measured): 240 split-half exact nulls reject at 5% at the
-  designed rate (block 13/240, total 12/240) and never fail the gate (0/240).
-  A bootstrap of the mixed design (4,000 replicates) puts the block test's
-  0.1% tail at 0.25% (0.12–0.46%) and the total's 0.05% at 0.10%, so the
-  delivered rate is perhaps 0.35–0.5% per case and 2–2.5% for the suite
-  (derived).
-- The correct model (half kick, true mirror) passes in all five cases: 0/120
-  single comparisons, 0/30 at four seeds, all five with 24 seeds pooled. The
-  present criterion fails the same comparisons 12/120 times (10%).
-- Today's defaults (full kick, same order) fail the proposed gate at the
-  convective surface, stable surface and stable below-h receptors; the half
-  kick alone in the same order fails the same three; the full kick with the
-  mirror fails four; symmetric both ways passes all five.
+- a uniform error in the total below about 0.5–1.0% passes more often than
+  not (detected 50% of the time at 0.54% at the convective surface receptor,
+  0.73–0.96% elsewhere; 80% at 0.67–1.19%);
+- an error confined to one block below about 6 of that block's standard
+  errors (0.15–0.8% of its mass);
+- so the full kick's known first-order error at the stable below $h$
+  receptor (+0.5%) passes 4 of 4 groups of four seeds, as does the same-order
+  step there; a 2% backward drift error fails 1 of 8 groups of four seeds
+  (two cases), a 1% error none of 4;
+- an error both directions share is invisible to the default-tier tests and
+  is left to this gate at those sizes (a shared drift sign flip and a reversed
+  sub-step order fail it at four seeds; the review's mutations);
+- anything that needs wind varying in time or space, meander (off, and of
+  zero size in this column), and `ground_after_advection` (inert: no vertical
+  wind); the case with a moving $h$.
+
+**Evidence** (the page's Part B; revised after the independent review of
+PR #118):
+
+- Null calibration (measured): split-half exact nulls reject at 5% at the
+  designed rate and never fail the gate. They are not independent across the
+  cases of a regime, which share runs and (in the study's inherited seeds)
+  seeds; with one case per regime they are consistent with 5%. A4's KS check
+  failed once ($k$ = 8, $p$ = 0.004; judged chance, argued). A bootstrap of
+  the mixed design at $k$ = 1 and 4 fails the gate in 0.13% of replicates
+  per case (95% interval 0.08–0.20%; 15,000 replicates), against the designed
+  0.2%; at most about 0.6% for the suite (union bound). An earlier "2.5 times
+  nominal" (one run of 4,000 replicates) did not reproduce and is withdrawn.
+- At the gate's own setting (seeds 0–3): the correct model (half kick, true
+  mirror) passes all five cases, and 0 of 30 disjoint groups of four seeds
+  fail; symmetric both ways passes all five. Today's defaults (full kick,
+  same order), the half kick in the same order, and the full kick with the
+  mirror each fail two cases, the convective and stable surface receptors.
+  With all seeds pooled (8–24, not the proposed gate) they fail three or four.
+  The present criterion fails the correct model's single comparisons 12/120
+  times (10%).
 - Planted faults, proposed gate: sign flip, no interface, straddling stencil
   and valve 0.2 detected at every seed (8/8 each); the counting error 16/16;
   the full kick and the same-order step at 2–4 pooled seeds; the valve 0.05
-  at about 6–8; a 2% drift error at about 8–12; a 1% drift error not at 8
-  (caught exactly by the pathwise sign-construction test). The present
-  criterion misses the straddling stencil at every seed (0/8).
-- The far-upwind deficit in the stable low rows: −1.2 ± 1.1% (24 seeds, the
-  mirror, 2 h) and +0.1 ± 0.4% in 4 h runs (8 seeds): not real at 1%.
-- Run time: the new slow tests (five cases at four seeds, four faults) and
-  the fast tests are in the page's B7.
+  at about 6–8 (8 seeds plus 8 more for the pooled estimate); a 2% drift
+  error at about 8–12; a 1% drift error not at 8 (caught exactly by the
+  pathwise sign-construction test, which also catches 0.1%). The present
+  criterion misses the straddling stencil at every seed (0/8); candidate (d)
+  was defined after that result was seen.
+- The far-upwind deficit in the stable low rows is unresolved: −1.2 ± 1.1%
+  (24 seeds, the mirror, 2 h; 95% interval −3.5% to +1.1%). The 4 h runs do
+  not test the 2 h quantity. Resolving 1% at 3 standard errors needs about
+  264 seeds at the test's counts, or about 76 at four times the particles
+  (derived; command in B6; not run).
+- Run time and the departures from the specification: the page's B7 and B9.
 
 **Rejected alternatives** (argued): loosening the 90% criterion or the
 coverage cap of the present gate (not done: those are gates, and tuning them to
