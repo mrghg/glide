@@ -141,3 +141,12 @@ only. Seeds: 17 Jan 1042, 19 Jan 42 (pairs with the existing seed-42 records), 2
   layer on the coarse grid, a grid dependence of the default that the option removes.
   As the grid is refined, the default tends to the option's rule (the skipped layer
   vanishes). Left as designed; reported as a decision for the human.
+- 17:35 hold H1 done (17:16:49–17:35:16, 18.5 min, rc 0): 40-level arms of 17, 19, 29 Jan.
+  The option's 0–40 m shift on 40 levels (against mcl only, paired): 17 MHD +0.57 ± 0.03,
+  TACd +0.44 ± 0.03, TACn −0.03 ± 0.02; 19 MHD −0.16 ± 0.09, TACd +0.45 ± 0.03, TACn
+  +0.20 ± 0.02; 29 MHD +0.42 ± 0.03, TACd −0.05, TACn 0.00; 1–5 km down where 0–40 m is
+  up (17 MHD −1.67 ± 0.04). E5 met (MHD +0.57 and +0.42). My offline revision (|shift| <
+  0.2%) was wrong: V is the backward transfer *out of* 0–40 m, which is the reverse
+  subsidence and barely depends on the cloud; the footprint depends on where lofted air
+  goes, which V does not see. The offline exchange rows *into* 0–40 m do not predict the
+  sign either (17 MHD 1–5 km → 0–40 m: 0.42e-3 → 0.41e-3 on 40 levels, 0.46e-3 on 240).
