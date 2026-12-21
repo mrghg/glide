@@ -44,17 +44,17 @@ budget, written before any run). Runner `scripts/validation/combo/runner.py`.
 | jan17, jan25n | SPLITORDER's cases (interaction replicas) | 42 (as the reused records) |
 | sub17n, sub17d | TAC 185 m, TAC 10 m, MHD 10 m, 06 and 12 UTC 17 Jan, 12 h | 3601, 3701 |
 
-## Status (16:20 UTC)
+## Status (18:45 UTC)
 
-- [x] branch, merge, links (the two permitted stores, individually), runner, expectations
-- [x] draft PR #115 (15:46)
-- [x] part 2 tests, all four + SYM: 29 failed / 337 passed; 19 as in ALLON, 2 expects-default,
-  8 old-reference (hand-coded advect_first leg); scratch SYM references pass; no real fault
-  (`outputs/agents/COMBO/tests/failure_classification.json`)
-- [x] compiled CUDA all four + SYM completes, compiles=2, no graph break/recompile (H1)
-- [ ] GPU holds H2–H9 (log: `outputs/agents/COMBO/gpu/gpu_holds.log`; chain H4–H6 queued)
-- [ ] CPU parity (s42 running), reciprocity (convective s1, s4 running)
-- [ ] analysis, page §4, decisions 0043/0044 evidence, final suite
+- [x] draft PR #115; part 2 tests (no fault; `tests/failure_classification.json`)
+- [x] compiled all4+SYM and all4+AV complete (compiles=2); default CUDA golden PASS bit for bit
+- [x] CPU/CUDA parity (3 seeds, within 1.8 SE); compiled vs eager (seed noise)
+- [x] part 3 (six cases), interaction replicas, localized sources, sub-steps (two cases)
+- [x] reciprocity 4 seeds × 4 cases + planted fault (mechanism measured)
+- [ ] H7 eager cost, H7b compiled cost, H8 on3 (queued in that order via gpu_hold.sh)
+- [x] full CPU suite at defaults, 6 threads, `--deselect tests/test_shipped_configs_preflight.py`:
+  1187 passed, 1 failed (convmem micro timing; passes alone), 32 skipped, 16 deselected (49.7 min)
+- [ ] final page and PR body
 
 ## GPU holds (minutes of lock held)
 
@@ -65,6 +65,7 @@ budget, written before any run). Runner `scripts/validation/combo/runner.py`.
 | H3 | mhd25d, tac10d18 on4 AV/SYM | 15.6 | all 0 |
 | H4 | compiled default golden (PASS, bit-identical); jan17, jan25n on4 AV/SYM | 21.3 | all 0 |
 | H5 | sub17n on4 AV/SYM × 32/128; compile all4+AV (16.9 min cold) | 20.6 | all 0 |
+| H6 | sub17d on4 AV/SYM × 32/128; compiled SYM s1042, s2042; eager SYM s42 | 15.8 | all 0 |
 
 From H4 (16:38) holds go through `outputs/agents/gpu_hold.sh` (coordinator's change at
 ~16:35: fair node-local queue; one waiter per agent). My chain of H4–H6, not yet queued,
