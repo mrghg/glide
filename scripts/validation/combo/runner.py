@@ -515,6 +515,13 @@ COLUMN_CASES: dict[str, tuple[dict, float]] = {
     "above_grad_up": (dict(h0=170.0, grad_m_per_km=1.0), 185.0),
     "grad_up_10m": (dict(h0=217.0, grad_m_per_km=1.0), 10.0),
     "grad_up_w_down": (dict(h0=217.0, grad_m_per_km=1.0, w0=-0.01), 185.0),
+    # 17 January's regime: the inlet above h at the release (168 m at 06 UTC), h rising
+    # backward in time (277 m at 03 UTC, here 4 h earlier at the window start); with h
+    # rising downwind (1.3 m per km, about 17 January's U.grad h / U near the path), or
+    # with subsidence instead.
+    "jan17like": (dict(h0=277.0, h_end=168.0, grad_m_per_km=1.3), 185.0),
+    "jan17like_nograd": (dict(h0=277.0, h_end=168.0), 185.0),
+    "jan17like_w_down": (dict(h0=277.0, h_end=168.0, w0=-0.005), 185.0),
 }
 
 

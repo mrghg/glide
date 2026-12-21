@@ -1097,6 +1097,276 @@ def main_axis_near(f_mean: np.ndarray, east, north, dist) -> np.ndarray:
     return v / np.linalg.norm(v)
 
 
+# ----------------------------------------------------------------------------- NEARREC
+
+MET_CACHES = (
+    Path("/scratch/u6za/chxmr.u6za/NEARREC/metcache"),
+    Path("/scratch/u6za/chxmr.u6za/glide-A5-metcache"),
+    Path("/scratch/u6za/chxmr.u6za/CONVFIX/metcache"),
+    Path("/scratch/u6za/chxmr.u6za/HALFKICK/met"),
+    Path("/scratch/u6za/chxmr.u6za/glide-A5A-SUB-cache/met"),
+    Path("/scratch/u6za/chxmr.u6za/CONVDAYS/metcache"),
+    Path("/scratch/u6za/chxmr.u6za/COMBO/metcache"),
+)
+TAC_LONLAT = (1.1387, 52.5176)
+
+
+def _window(start):
+    """A cached 40-level hourly window starting at ``start`` (datetime), from any cache."""
+
+    import torch
+
+    for d in MET_CACHES:
+        hits = sorted(d.glob(f"L40_{start:%Y%m%dT%H%M}_*.pt"))
+        if hits:
+            return torch.load(hits[0], weights_only=False)
+    raise FileNotFoundError(f"no cached L40 window starting {start:%Y-%m-%d %H:%M}")
+
+
+def path_predictor(day: int, z_m: float = 185.0, dt: float = 60.0, hours: float = 3.0,
+                   radius_km: float = 50.0) -> dict:  # fmt: skip
+    """NEARREC predictor, from ERA5 alone: the backward mean-wind path at ``z_m`` from
+    Tacolneston at 06 UTC on ``day`` January 2024 for ``hours``, and along it the
+    leading leg's change of the gap g = h - z per full step, dg = -dt (U.grad h - w)
+    (backward), whose half is the gap difference between `advect_first` and `symmetric`
+    when the turbulence acts (H1 + H2, page section 2). Means over the path within
+    ``radius_km`` of the receptor and over the whole ``hours``; h and g at the receptor."""
+
+    from datetime import UTC, datetime, timedelta
+
+    t06 = datetime(2024, 1, day, 6, tzinfo=UTC)
+    wins = {}
+    for k in range(int(np.ceil(hours)) + 1):
+        st = t06 - timedelta(hours=k + 1)
+        wins[st] = _window(st)
+    w0 = next(iter(wins.values()))
+    md = w0.metadata
+    lon = np.asarray(md.lon, float)
+    lat = np.asarray(md.lat, float)
+    lev = np.asarray(md.level, float)
+    names = list(w0.channel_names)
+    k1 = int(np.searchsorted(lev, z_m))
+    fz = (z_m - lev[k1 - 1]) / (lev[k1] - lev[k1 - 1])
+    # a box around the receptor, to keep the arrays small
+    ix = np.flatnonzero((lon > TAC_LONLAT[0] - 6) & (lon < TAC_LONLAT[0] + 6))
+    iy = np.flatnonzero((lat > TAC_LONLAT[1] - 4) & (lat < TAC_LONLAT[1] + 4))
+    lo, la = lon[ix], lat[iy]
+
+    def fields(win, which):
+        arr = (win.hour_start if which == 0 else win.hour_end).numpy()
+        out = {}
+        for c in ("u", "v", "w"):
+            a = arr[names.index(c)][:, iy][:, :, ix]
+            out[c] = (1 - fz) * a[k1 - 1] + fz * a[k1]
+        out["blh"] = arr[names.index("blh")][0][iy][:, ix]
+        return out
+
+    cache = {}
+
+    def at(t, x, y):
+        st = t.replace(minute=0, second=0, microsecond=0)
+        if t == st:
+            st = st - timedelta(hours=1)
+        alpha = (t - st).total_seconds() / 3600.0
+        if st not in cache:
+            cache[st] = (fields(wins[st], 0), fields(wins[st], 1))
+        a, b = cache[st]
+        f = {k: (1 - alpha) * a[k] + alpha * b[k] for k in a}
+        km_x = np.radians(np.gradient(lo)) * EARTH_RADIUS_KM * np.cos(np.radians(la))[:, None]
+        km_y = np.radians(np.gradient(la)) * EARTH_RADIUS_KM
+        dhdx = np.gradient(f["blh"], axis=1) / km_x  # m per km
+        dhdy = np.gradient(f["blh"], axis=0) / km_y[:, None]
+        from scipy.interpolate import RegularGridInterpolator as RGI
+
+        ordr = np.argsort(la)
+        val = {}
+        for k, g in (("u", f["u"]), ("v", f["v"]), ("w", f["w"]), ("h", f["blh"]),
+                     ("dhdx", dhdx), ("dhdy", dhdy)):  # fmt: skip
+            val[k] = float(RGI((la[ordr], lo), g[ordr])((y, x)))
+        return val
+
+    x, y = TAC_LONLAT
+    t = t06
+    rows = []
+    capture: dict = {}
+    for _ in range(int(round(hours * 3600 / dt))):
+        v = at(t, x, y)
+        ugh = (v["u"] * v["dhdx"] + v["v"] * v["dhdy"]) / 1000.0  # m s-1
+        dist = float(geometry(np.array([x]), np.array([y]), "TACn")[2][0, 0])
+        rows.append((dist, ugh, v["w"], v["h"], -dt * (ugh - v["w"])))
+        x -= dt * v["u"] / (np.radians(1) * EARTH_RADIUS_KM * 1000 * np.cos(np.radians(y)))
+        y -= dt * v["v"] / (np.radians(1) * EARTH_RADIUS_KM * 1000)
+        t = t - timedelta(seconds=dt)
+    r = np.asarray(rows)
+    near = r[:, 0] <= radius_km
+    # Capture proxy (page section 5): the time the inlet height spends below the path's h,
+    # smoothed by a spread sigma of the particles' heights about it, within radius_km;
+    # `advect_first` sees h lower by dg_leg/2 at every step (H2 + H1), `symmetric` not:
+    # D_capture = R(0) / R(dg_leg / 2) - 1.
+    from scipy.stats import norm
+
+    for sig in (5.0, 10.0, 20.0):
+        r_sym = norm.cdf((r[near, 3] - z_m) / sig).sum()
+        r_av = norm.cdf((r[near, 3] + 0.5 * r[near, 4] - z_m) / sig).sum()
+        key = f"D_capture sigma{sig:.0f}"
+        rows_out = r_sym / r_av - 1.0 if r_av > 0 else float("nan")
+        capture[key] = float(rows_out)
+        capture[f"R_capture sigma{sig:.0f} (steps)"] = float(r_sym)
+    out = {**capture, "day": day, "h_receptor_06": float(r[0, 3]), "g_receptor_06": float(r[0, 3] - z_m),
+           "h_path_mean": float(r[:, 3].mean()), "end_distance_km": float(r[-1, 0]),
+           "near_steps": int(near.sum())}  # fmt: skip
+    for lab, m in (("near", near), ("3h", np.ones_like(near))):
+        out[f"U.grad h {lab} (m/s)"] = float(r[m, 1].mean())
+        out[f"w {lab} (m/s)"] = float(r[m, 2].mean())
+        out[f"dg_leg {lab} (m)"] = float(r[m, 4].mean())
+        out[f"h {lab} (m)"] = float(r[m, 3].mean())
+        out[f"frac g>0 {lab}"] = float((r[m, 3] > z_m).mean())
+    return out
+
+
+def cmd_predictor(days: list[int], js: Path | None, s_per_m: float | None) -> dict:
+    """NEARREC section 5: the predictor for each night (``path_predictor``); with
+    ``s_per_m`` (17 January's measured d ln R / d g, per metre) also
+    D_pred = -s * dg_leg / 2 (the `advect_first` gap is dg_leg/2 below `symmetric`'s)."""
+
+    out = {}
+    for d in days:
+        p = path_predictor(d)
+        if s_per_m is not None:
+            for lab in ("near", "3h"):
+                p[f"D_pred {lab}"] = -s_per_m * 0.5 * p[f"dg_leg {lab} (m)"]
+        out[str(d)] = p
+        keys = ("g_receptor_06", "h near (m)", "frac g>0 near", "U.grad h near (m/s)",
+                "w near (m/s)", "dg_leg near (m)", "dg_leg 3h (m)", "D_pred near", "D_pred 3h",
+                "R_capture sigma10 (steps)", "D_capture sigma5", "D_capture sigma10",
+                "D_capture sigma20")  # fmt: skip
+        print(f"{d:2d} Jan: " + ", ".join(f"{k} {p[k]:+.4g}" for k in keys if k in p), flush=True)
+    if js:
+        js.write_text(json.dumps(out, indent=1))
+    return out
+
+
+_REC_NR = re.compile(r"realmet_L40_dt(?P<dt>\d+)_n(?P<n>\d+)_p\d+x\d+_h(?P<h>\d+)_\w+?_s(?P<seed>\d+)"
+                     r"_combo_(?P<case>[a-z0-9]+)_(?P<arm>on4|on3|off)_(?P<split>AV|SYM|TF)"
+                     r"(?:_nr(?P<var>[A-Za-z0-9]+))?_nrw$")  # fmt: skip
+COMBO_REAL = Path("/home/u6za/chxmr.u6za/code/glide/outputs/agents/COMBO/real")
+
+
+def nr_runs(real: Path, case: str, seed: int, dt: int = 60) -> dict:
+    """NEARREC's wrapped runs of one case and seed: variant -> Run."""
+
+    runs = {}
+    for p in sorted(real.glob(f"realmet_*_s{seed}_combo_{case}_*_nrw.json")):
+        m = _REC_NR.match(p.stem)
+        if m and int(m["dt"]) == dt:
+            runs[m["var"] or m["split"]] = Run(p)
+    return runs
+
+
+def cmd_nrvariants(real: Path, case: str, seed: int, radius_km: float, js: Path | None,
+                   dt: int = 60) -> dict:  # fmt: skip
+    """NEARREC 2b/2c: every variant against AV and SYM (paired by member, same seed), on
+    the near-receptor 0-40 m footprint at 0-3 h and the whole-domain 0-40 m total at 0-3 h;
+    and the wrapped orders against COMBO's unwrapped 24-h runs of the same seed (the
+    0-3 h band; identical if the wrapper and the shorter run change nothing)."""
+
+    runs = nr_runs(real, case, seed, dt)
+    out: dict = {"case": case, "seed": seed, "variants": sorted(runs)}
+    site = "TACn"
+    q = {k: near_quantities(r, site, radius_km, 3.0) for k, r in runs.items()}
+    print(f"{case} {site} seed {seed}, {dt} s: variants {', '.join(sorted(runs))}")
+    for name in ("near 0-3 h", "total 0-3 h"):
+        ent: dict = {}
+        print(f"  {name}:")
+        for k in sorted(q):
+            x = q[k][name]
+            row = {"mean": float(x.mean())}
+            line = f"    {k:8s} {x.mean():9.4g}"
+            for ref in ("AV", "SYM", "TF"):
+                if ref in q and ref != k:
+                    r = jackknife(lambda b, a: b.mean() / a.mean() - 1.0, x, q[ref][name])
+                    row[f"/{ref} - 1"] = r
+                    line += f"   /{ref}-1 {fmt(r)}"
+            if "AV" in q and "SYM" in q and k not in ("AV", "SYM"):
+                # share of the SYM - AV gap this variant closes, paired
+                f = jackknife(lambda v, a, s_: (v.mean() - a.mean()) / (s_.mean() - a.mean()),
+                              x, q["AV"][name], q["SYM"][name])  # fmt: skip
+                row["share of SYM-AV"] = f
+                line += f"   share of SYM-AV {f[0]:+.2f} ± {f[1]:.2f}"
+            ent[k] = row
+            print(line)
+        out[name] = ent
+    # against COMBO's own (unwrapped) runs of the same case and seed, 0-3 h band
+    for k in ("AV", "SYM", "TF"):
+        if k not in runs:
+            continue
+        hits = sorted(
+            COMBO_REAL.glob(f"realmet_L40_dt{dt:03d}_n*_h24_*_s{seed}_combo_{case}_on4_{k}.json")
+        )
+        if hits:
+            c = near_quantities(Run(hits[0]), site, radius_km, 3.0)
+            for name in ("near 0-3 h", "total 0-3 h"):
+                a, b = c[name], q[k][name]
+                d = float(np.max(np.abs(b / a - 1.0)))
+                out.setdefault("vs COMBO", {})[f"{k} {name}"] = d
+                print(
+                    f"  wrapped 4 h vs COMBO 24 h, {k} {name}: largest member |ratio - 1| {d:.2e}"
+                )
+    if js:
+        js.write_text(json.dumps(out, indent=1, default=float))
+    return out
+
+
+def cmd_nrdiag(paths: list[Path], js: Path | None, dt: float = 60.0) -> dict:
+    """NEARREC 2b: the per-step diagnostics (``nearrec.DIAG_KEYS``) of wrapped runs, by
+    age band of the step (from the batch's start; releases span the first hour), summed
+    over members; per member for the paired errors of the 0-40 m counts."""
+
+    out = {}
+    base = None
+    for p in paths:
+        z = np.load(p)
+        rows, keys = z["rows"], [str(k) for k in z["keys"]]  # [steps, B, K]
+        K = {k: i for i, k in enumerate(keys)}
+        steps = rows.shape[0]
+        age_h = (np.arange(steps) + 0.5) * dt / 3600.0
+        ent = {}
+        for lab, m in (("0-1 h", age_h < 1), ("1-2 h", (age_h >= 1) & (age_h < 2)),
+                       ("2-3 h", (age_h >= 2) & (age_h < 3)), ("3-4 h", (age_h >= 3) & (age_h < 4)),
+                       ("0-4 h", age_h < 4)):  # fmt: skip
+            r = rows[m]
+            tot = r.sum(axis=(0, 1))
+            ne = max(tot[K["n_elev"]], 1.0)
+            ent[lab] = {
+                "node_le40 per member": (r[:, :, K["n_node_le40"]].sum(0)).tolist(),
+                "node_le40": float(tot[K["n_node_le40"]]),
+                "postT_le40": float(tot[K["n_postT_le40"]]),
+                "elev": float(tot[K["n_elev"]]),
+                "mean dh full leg (E)": float(tot[K["sum_E_dh_fullleg"]] / ne),
+                "mean dz full leg (E)": float(tot[K["sum_E_dz_fullleg"]] / ne),
+                "mean h_used - h_mid (E)": float(tot[K["sum_E_hused_minus_hmid"]] / ne),
+                "frac above h_used at T (E)": float(tot[K["n_E_above_hused_at_T"]] / ne),
+                "frac above h_mid at node (E)": float(tot[K["n_E_above_hmid_at_node"]] / ne),
+                "frac below h_used after T (E)": float(tot[K["n_E_below_hused_postT"]] / ne),
+                "mean h_used (E)": float(tot[K["sum_E_hused"]] / ne),
+                "leg ground crossings": float(tot[K["n_leg_ground"]]),
+                "down-crossings of 40 m": float(tot[K["n_cross_down_40"]]),
+            }
+        out[p.stem] = ent
+        print(p.stem)
+        for lab, e in ent.items():
+            print(f"  {lab}: node<=40 {e['node_le40']:.0f}, postT<=40 {e['postT_le40']:.0f}, "
+                  f"E {e['elev']:.0f}, dh_leg {e['mean dh full leg (E)']:+.3f} m, dz_leg "
+                  f"{e['mean dz full leg (E)']:+.3f} m, h_used-h_mid {e['mean h_used - h_mid (E)']:+.3f} m, "
+                  f"above h at T {e['frac above h_used at T (E)']:.4f}, h_used {e['mean h_used (E)']:.1f}, "
+                  f"leg-ground {e['leg ground crossings']:.0f}")  # fmt: skip
+        if base is None:
+            base = (p.stem, rows)
+    if js:
+        js.write_text(json.dumps(out, indent=1, default=float))
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd")
@@ -1109,6 +1379,8 @@ def main() -> int:
     ap.add_argument("--radius-km", type=float, default=50.0)
     ap.add_argument("--site", default="TACn")
     ap.add_argument("--delta-km", type=float, default=0.135)
+    ap.add_argument("--s-per-m", type=float, default=None)
+    ap.add_argument("--dt", type=int, default=60)
     a = ap.parse_args()
     p = a.paths[0]
     if a.cmd == "change":
@@ -1137,6 +1409,12 @@ def main() -> int:
         cmd_runs(a.paths)
     elif a.cmd == "cost":
         cmd_cost(a.paths)
+    elif a.cmd == "nrvariants":
+        cmd_nrvariants(p, a.case, a.seed, a.radius_km, a.json, a.dt)
+    elif a.cmd == "nrdiag":
+        cmd_nrdiag(a.paths, a.json, float(a.dt))
+    elif a.cmd == "predictor":
+        cmd_predictor([int(str(x)) for x in a.paths], a.json, a.s_per_m)
     elif a.cmd == "confighash":
         cmd_confighash(p)
     else:

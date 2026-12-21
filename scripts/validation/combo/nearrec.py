@@ -53,6 +53,8 @@ VARIANTS = {
     "SYMce": dict(order="SYM", col="end"),
     "AVhp10": dict(order="AV", hoff=10.0),
     "AVhn10": dict(order="AV", hoff=-10.0),
+    "AVhp2": dict(order="AV", hoff=2.0),
+    "AVhn2": dict(order="AV", hoff=-2.0),
 }
 BASE_SPLIT = {"AV": "advect_first", "SYM": "symmetric", "TF": "turbulence_first"}
 

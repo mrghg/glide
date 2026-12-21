@@ -10,7 +10,7 @@ Diagnosis only: nothing under `src/` is edited; hooks live in
 - Records: `outputs/agents/NEARREC/` (main checkout); large files
   `/scratch/u6za/chxmr.u6za/NEARREC/`.
 
-## Hypotheses and predictions (committed before any run, 21 Dec ~23:40 UTC)
+## Hypotheses and predictions (committed before any run, 21 Dec 23:07 UTC, ab55933)
 
 The full statement, with what was read from the code, is §1–2 of
 `docs/validation/near-receptor-step-order.md`. Notation: D = SYM/AV − 1 of the 0–40 m
@@ -50,9 +50,29 @@ page):** P = ½Δt (U·∇h − w) at 185 m averaged over the 3 h backward mean-
 the receptor, from ERA5 alone, with 17 January's measured ∂ln R/∂g for every night; plus
 the condition g = h − 185 m > 0 at the receptor (else no near-receptor footprint).
 
+## G1 outcome (23:21 UTC; detail in the page) and expectations for hold G2 (23:30 UTC)
+
+G1 (17 Jan, seed 3001, 4 h, 11 variants): the column read position, h alone, closes the
+gap (AVcm share 0.93 ± 0.07 near, AVhm 0.89 ± 0.06); AVc0 ≈ TF, TFce ≈ AV; AVz0 (H1)
+0.19 ± 0.06; h ± 10 m changes the near footprint by +185% / −62%. The inlet is ABOVE h
+at the receptor at 06 UTC on 17 Jan (167 m): my committed predictor condition
+"h − 185 m > 0 at the receptor" is false on the very night with the largest effect.
+
+Expected in G2, before it runs:
+- 17 Jan, own seed 4001 (4 h): SYM/AV − 1 near 0–3 h within 2 SE of +3.3%; AVcm and
+  AVhm each close ≥ 2/3 of it.
+- 17 Jan, 30 s / 16 sub-steps, seed 3001: SYM/AV − 1 ≈ +2% (COMBO +2.1 ± 0.3%);
+  AVcm/SYM − 1 within 2 SE of 0 at 30 s as at 60 s.
+- AV with h ± 2 m: about ±20% near (local d ln R/dh ≈ 0.1 per m).
+- 29 Jan (seed 3801): from ERA5 the near-path gap term is mostly w (−0.29 m of
+  −0.23 m per leg; U·∇h +0.06 m), so AVz0 should close more of SYM − AV than AVcm
+  (AVz0 share > 0.5, AVcm share < AVz0's, possibly negative).
+- The one-line change in a scratch copy of `src/` (column read half way along the AV
+  leg, `outputs/agents/NEARREC/srcfix.diff`): AV_fix as AVcm, SYM/AV_fix − 1 within 2 SE of 0.
+
 ## Status
 
-- [ ] hypotheses committed and pushed (this commit)
+- [x] hypotheses committed and pushed (ab55933)
 - [ ] idealised column (CPU)
 - [ ] real night, variants and per-step diagnostics (GPU)
 - [ ] predictor and other nights
