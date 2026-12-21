@@ -133,8 +133,9 @@ advection and turbulence"; numbers in the validation page).
 - `symmetric` with all four options of 0043 on: no interaction beyond 3 SE in any
   receptor-case (I on the 0–40 m total from −0.01% to +0.21%; mean +0.11 ± 0.03%, post
   hoc); totals within ±0.33% and first moments within 0.16% in six cases with their own
-  seeds; near-receptor sources change by up to +5.6% (Tacolneston 185 m at night) and
-  −1.5% (Mace Head, 25 January), as without the options (M).
+  seeds; near-receptor sources change by up to +5.6% (Tacolneston 185 m at night, as
+  without the options) and −1.5% (Mace Head, 25 January; no options-off arm for that
+  case) (M).
 - *Not checked* above is now checked: all four + `symmetric` on the compiled CUDA path
   ran to completion (smoke, seed 42: `compiles=2`, no graph break or recompile; cold
   compile 16.0 min), and so did all four + `advect_first` (M).
@@ -143,8 +144,9 @@ advection and turbulence"; numbers in the validation page).
   `turbulence_first` and `symmetric` against itself agree within 0.01 and within 2 SE of
   the exact null in each case (M).
 - Sub-steps with all four on, two cases with their own seeds (a stable night and a day at
-  three receptors): 32 within 0.3% of 128 under both orders; D = r_SYM − r_AV within
-  2 SE, |D| ≤ 0.14% (M).
+  three receptors): 32 within 0.3% of 128 under both orders as point estimates (at two
+  receptors the 2-SE intervals pass 0.3%); D = r_SYM − r_AV within 2 SE, |D| ≤ 0.14%,
+  not resolved (M).
 - Cost with all four on, step phase, 3 interleaved runs per arm: SYM/AV − 1 = +2.6 ± 5.1%
   eager and +1.6 ± 2.0% compiled, not resolved (M).
 

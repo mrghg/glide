@@ -51,7 +51,8 @@ budget, written before any run). Runner `scripts/validation/combo/runner.py`.
 - [x] CPU/CUDA parity (3 seeds, within 1.8 SE); compiled vs eager (seed noise)
 - [x] part 3 (six cases), interaction replicas, localized sources, sub-steps (two cases)
 - [x] reciprocity 4 seeds × 4 cases + planted fault (mechanism measured)
-- [ ] H7 eager cost, H7b compiled cost, H8 on3 (queued in that order via gpu_hold.sh)
+- [x] H7 eager cost, H7b compiled cost (not resolved: +2.6 ± 5.1% eager, +1.6 ± 2.0% compiled)
+- [ ] H8 on3 pairs tacn17, mhd19 (queued 20:12)
 - [x] full CPU suite at defaults, 6 threads, `--deselect tests/test_shipped_configs_preflight.py`:
   1187 passed, 1 failed (convmem micro timing; passes alone), 32 skipped, 16 deselected (49.7 min)
 - [ ] final page and PR body
@@ -67,6 +68,7 @@ budget, written before any run). Runner `scripts/validation/combo/runner.py`.
 | H5 | sub17n on4 AV/SYM × 32/128; compile all4+AV (16.9 min cold) | 20.6 | all 0 |
 | H6 | sub17d on4 AV/SYM × 32/128; compiled SYM s1042, s2042; eager SYM s42 | 15.8 | all 0 |
 | H7 | eager cost, 6 bench runs interleaved (exclusive) | 17.0 | all 0 |
+| H7b | compiled cost, 6 smoke runs interleaved (warm cache) | 8.9 | all 0 |
 
 From H4 (16:38) holds go through `outputs/agents/gpu_hold.sh` (coordinator's change at
 ~16:35: fair node-local queue; one waiter per agent). My chain of H4–H6, not yet queued,

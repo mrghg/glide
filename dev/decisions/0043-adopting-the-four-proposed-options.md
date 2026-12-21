@@ -289,11 +289,13 @@ From `docs/validation/options-and-step-order.md` (draft PR #115; M measured, A a
   not interact beyond 3 SE in any receptor-case on the two reused days; the mean
   interaction on the 0–40 m total is +0.11 ± 0.03% (post hoc, M). The near-receptor
   changes above 1% (a source at the receptor: +4.0% to +5.6% at Tacolneston 185 m at
-  night, −1.3% to −1.5% at Mace Head on 25 January) are the order's own, present without
-  the options (M).
+  night, −1.3% to −1.5% at Mace Head on 25 January; one single cell 75 km upwind of
+  Tacolneston 185 m at night, +5.9%) are the order's: at Tacolneston present without the
+  options (M), at Mace Head inferred from a night replica without them (A).
 - *The default graph's cold compile* (§3, "All four together", open point): 17.5 min on
   the GPU node, against 16.0 min (all four + `symmetric`) and 16.9 min (all four +
-  `advect_first`), each beside four eager runs (M). The options do not lengthen it.
+  `advect_first`), each beside four eager runs, one run each (M). The options did not
+  lengthen it in these runs.
 - *The compiled CUDA smoke golden at defaults* passes bit for bit at the COMBO head (M).
 - *Unit tests with all four and `symmetric` as defaults*: ALLON's 19 failures with
   ALLON's causes, plus 2 default-pinned and 8 whose references encode `advect_first`

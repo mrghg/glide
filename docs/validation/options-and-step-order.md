@@ -231,8 +231,10 @@ recompile logged.
 **Cold compile times on the GPU node** (measured; each beside four eager real-meteorology
 runs in its hold, so not exclusive; from the compile message to step 100): all four +
 `symmetric` 16.0 min (H1), defaults 17.5 min (H4), all four + `advect_first` 16.9 min
-(H5). So neither the options nor the order lengthens the compile; this answers 0043's
-open point on the default graph's cold compile. The all four + `advect_first` compiled
+(H5). (The 15.9 min above ends at the end of compilation; these end at step 100.) One
+contended run each: the options and the order did not lengthen the compile in these
+runs; this answers 0043's open point on the default graph's cold compile at that
+precision. The all four + `advect_first` compiled
 run also completed with `compiles=2` and no graph break or recompile.
 
 **CPU/CUDA parity, all four + `symmetric`** (measured; CPU eager at 2 threads against
@@ -260,20 +262,24 @@ cell-wise L1 is 0.044, the same as between two compiled seeds (0.039 and 0.043).
 paths decorrelate completely (as expected: the known last-bit differences grow
 chaotically). The layer differences are 1.9–2.4 times the seed s.d. of a
 difference of two runs on CUDA (derived from the three compiled seeds), with one eager
-seed; the three-seed CPU-eager against CUDA-compiled comparison above, with the opposite
-sign in the two upper layers, bounds a systematic eager/compiled layer difference to
-about 0.4–0.6% (2 SE). Compiled and eager agree within seed noise at this power.
+seed, so a compiled/eager layer difference is not resolved rather than excluded. The
+three-seed CPU-eager against CUDA-compiled comparison above gives |difference| + 2 SE of
+0.83%, 0.50% and 0.57% in the three layers; it mixes device and compile effects, which
+could cancel, so it is not a clean bound on the compile effect alone (derived).
 
 ### 4.2 Interaction of the step order with the four options (the pre-registered test)
 
 **Configuration matched field by field** (measured; `analysis.py confighash`): each
 replica's and each reused record's resolved configuration was rebuilt with
-`run_realmet.build_config` and reproduces its record's `config_hash`; they differ only in
+`run_realmet.build_config` and reproduces its record's `config_hash`
+(`outputs/agents/COMBO/confighash.txt`, regenerated at 20:21 UTC after the first copy was
+found truncated); they differ only in
 the four option keys and the two paths (`io.output_uri`, `io.zarr_store`, the same store
 through this worktree's link). The options-off arms reproduce the step-order study's
 numbers exactly (−0.05 ± 0.06%, +0.08 ± 0.04%, +0.53 ± 0.10%, +0.14 ± 0.02%,
 −0.21 ± 0.08%). Pairing: member correlation of the 0–40 m totals 0.71–0.97, no
-convection draw count differs between the orders (`analysis.py pairing`).
+convection draw count differs between the orders, here or in any part-3 or sub-step
+pair (`analysis.py pairing`, `tables_pairing.txt`).
 
 I = [SYM/AV − 1]_on4 − [SYM/AV − 1]_off (measured; `analysis.py interaction`,
 `outputs/agents/COMBO/tables_interaction_on4.txt`; joint jackknife over the four runs):
@@ -294,14 +300,20 @@ I = [SYM/AV − 1]_on4 − [SYM/AV − 1]_off (measured; `analysis.py interactio
   receptor-cases is **+0.11 ± 0.03%** (3.7 SE; one joint jackknife over the member index,
   as the receptor-cases share seed 42 and two days). Four of the five are positive. Read
   as: with all four on, `symmetric` raises the 0–40 m total by about 0.1% more than
-  without them; an order of magnitude below 1% and within the pre-stated ±0.15%.
+  without them; an order of magnitude below 1%, with its point estimate inside the
+  pre-stated ±0.15% (its 2-SE upper end is 0.17%).
+- Against the pre-stated per-entry bounds (|I| ≤ 0.15% on totals, ≤ 0.3 km on the first
+  moment): some single entries exceed them as point estimates, all unresolved: 1–5 km
+  +0.28 ± 0.19% and −0.39 ± 0.40%, first moment −0.41 ± 0.23 km and +0.31 ± 0.19 km,
+  and the jan17 MHD 3–6 h band (+0.99 ± 0.46%). The interaction is not shown to be
+  below those bounds in every entry; it is not resolved in any.
 - Per-cell: the rms of I beyond member noise is 0.54% at jan17 MHD (the pre-stated
   threshold is 0.5%), zero elsewhere. Its bootstrap SD is 0.19%; the replicates are biased
   upwards (resampled members repeat, which shrinks the noise term), so 0.54% is not
   distinguishable from the threshold. The mean of (I/SE)² over its 59 cells is 1.59
   against about 1.15 expected from a 16-member jackknife: at most a marginal excess, in
   one receptor-case of five.
-- Localized sources (`analysis.py isources`, `tables_isources_on4.txt`): I within 2.0 SE
+- Localized sources (`analysis.py isources`, `tables_isources_on4.txt`): I within 2.1 SE
   for every source position, kind and receptor-case; the near-receptor change at
   Tacolneston 185 m on the 17 January night is large with and without the options
   (patch +4.11 ± 0.41% on4, +3.56 ± 0.44% off; I +0.55 ± 0.71%), as is Mace Head's on
@@ -324,7 +336,9 @@ night the errors are member SEs, which SECHECK found may be 1.5–2 times too sm
 
 Other age bands (0–40 m): beyond 3 SE only at TAC 185 m on 17 January (3–6 h
 +0.43 ± 0.12%, 6–12 h +0.54 ± 0.14%), MHD 15 January (6–12 h +0.21 ± 0.06%) and TAC 10 m
-(6–12 h −0.11 ± 0.03%); none above 0.6%. The 25 January TAC 185 m night never reaches
+(6–12 h −0.11 ± 0.03%); none above 0.6% except the 25 January TAC 185 m 3–6 h band
+(+10.1 ± 7.6%, unresolved, holding 0.03% of the total; omitted from the table, as
+bands under 2% are in §4.2). The 25 January TAC 185 m night never reaches
 0–40 m in its first 3 h. "per-cell systematic" is the rms relative change of the member
 means over the cells holding 90% of the AV footprint, less the rms expected from member
 noise, ± its bootstrap SD (biased upward as in §4.2).
@@ -333,9 +347,10 @@ noise, ± its bootstrap SD (biased upward as in §4.2).
   Against the expectation: TAC 185 m night +0.33% (expected ≤ 0.6%, positive; the
   25 January night −0.10 ± 0.08% is not positive); elsewhere ≤ 0.15% (expected ≤ 0.25%).
 - First moment: ≤ 0.16% of its AV value everywhere (expected ≤ 0.3%). The one shift beyond
-  3 SE, +1.22 ± 0.24 km at Mace Head on 25 January, has the sign and size of the
-  step-order study's 25 January Mace Head shift (+0.69 km under `symmetric`, options off,
-  at night), attributed there to the order term in strong wind.
+  3 SE, +1.22 ± 0.24 km at Mace Head on 25 January (released by day, seed 3501), has the
+  same sign as the step-order study's 25 January Mace Head shift (+0.69 km under
+  `symmetric`, options off, released at night) and about 1.8 times its size; this
+  study's own replica of that night gives +0.60 ± 0.19 km with all four on.
 - Pairing: r = 0.54–0.93, below the expected ≥ 0.9 in five of six cases although no
   convection draw count differed (§4.2): the orders move particles differently, so the
   same draws act on different particles and positions after the first day (by age, r is
@@ -377,12 +392,16 @@ entry). Two more exceed 1% at just over 2 SE (TAC 10 m −1.8 ± 0.8% and MHD 25
 
 - Against the expectations: at the elevated inlet at night the receptor source changes by
   +4.0% (patch) and +5.6% (cell), above the 1–3% expected; Mace Head on 25 January changes
-  by −1.3% to −1.5%, above the < 1% expected for surface receptors (this is the same
-  receptor and day as the step-order study's 25 January shift). Upwind patches stay
-  below 1% as expected; one upwind single cell (75 km, TAC 185 m at night) does not.
-- The step order alone produces these near-receptor changes: on the replica case the
-  options-off change at TAC 185 m is +3.56 ± 0.44% (patch) and at Mace Head on the
-  25 January night −0.71 ± 0.04% (§4.2).
+  by −1.3% to −1.5%, above the < 1% expected for surface receptors (the same receptor and
+  date as the step-order study's 25 January shift, which was released at night).
+  Upwind patches are below 1% wherever resolved (two are unresolved: −7.0 ± 9.8% and
+  −10.8 ± 12.7%); one upwind single cell (75 km, TAC 185 m at night) is above 1%.
+- At TAC 185 m on the 17 January night the near-receptor change is the step order's own:
+  the options-off replica (same night, seed 42) gives +3.56 ± 0.44% (patch) against
+  +4.11 ± 0.41% with all four on (§4.2; measured). For Mace Head on 25 January this is an
+  inference, not a measurement: the part-3 case (by day, seed 3501) has no options-off
+  arm, and the off replica of the 25 January *night* gives −0.71 ± 0.04%, about half the
+  size (with all four on, −0.70 ± 0.04%).
 
 ### 4.5 Sub-steps with all four on (part 4)
 
@@ -401,13 +420,16 @@ paired, r −0.36 to +0.79):
 | day, TAC 10 m | −0.08 ± 0.08% | −0.13 ± 0.09% | −0.04 ± 0.02% | +0.18 ± 0.02% |
 | day, MHD 10 m | −0.04 ± 0.19% | −0.08 ± 0.21% | −0.04 ± 0.13% | −0.15 ± 0.11% |
 
-- 32 sub-steps are within 0.3% of 128 under both orders at every receptor, as point
-  estimates (largest 0.20%); the errors reach 0.3% at Tacolneston 185 m at night, so
-  there the statement is "not distinguishable from 0.3%" rather than "within" (member
-  SEs, possibly 1.5–2 times too small).
-- D is within 2.0 SE at every receptor and |D| ≤ 0.14% (expected within 3 SE and ≤ 0.2%):
-  the order does not change the sub-step dependence. The step-order change itself does
-  not depend on the sub-step count: SYM − AV at 32 and at 128 differ by D, within 2 SE.
+- 32 sub-steps are within 0.3% of 128 under both orders at every receptor as point
+  estimates (largest 0.20%). The 2-SE intervals extend beyond 0.3% at TAC 185 m at
+  night (errors 0.29–0.30%, member SEs possibly 1.5–2 times too small) and at MHD 10 m
+  (errors 0.17–0.21%), so there it is "no difference resolved at 0.3%" rather than
+  "within 0.3%".
+- D is within 2.0 SE at every receptor and |D| ≤ 0.14% as point estimates (expected
+  within 3 SE and ≤ 0.2%); with SEs of 0.13–0.17% at three receptors the comparison with
+  0.2% is underpowered there: no change of the sub-step dependence by the order is
+  resolved. SYM − AV at 32 and at 128 differ by D, so the same applies to the step-order
+  change's dependence on the sub-step count.
 - These two cases have their own seeds (ALLON's sub-step result shared seed 42).
 
 
@@ -517,8 +539,9 @@ load).
 
 - No cost difference is resolved: on the step phase, SYM against AV is +2.6 ± 5.1% eager
   and +1.6 ± 2.0% compiled; a difference above about 13% eager or 6% compiled (mean + 2 SE)
-  is unlikely at this power. Each mode has one high SYM run at seed 42; with three runs per
-  arm that is within the run-to-run spread (eager AV alone spans 8.6%).
+  is unlikely at this power. Each mode has one high SYM run at seed 42 (eager +12.7%,
+  larger than the 8.7% span of the three eager AV runs); with three runs per arm one such
+  run cannot be told from a real difference, hence the wide SE.
 - Wall per step between steps 100 and 400 (from the log timestamps) gives −4.0 ± 0.6%
   compiled and +2.2 ± 4.6% eager. In compiled runs this wall is dominated by the met
   fetch and the gridder (31 s and 12 s against 17 s for the step phase over the run), which
@@ -539,17 +562,23 @@ layer total, age band, first moment or localized source (measured, §4.2). Post 
 mean on the 0–40 m total is +0.11 ± 0.03% (3.7 SE, joint jackknife): with all four on,
 `symmetric` raises the near-surface total by about 0.1% more than without them. One
 receptor-case (Mace Head, 17 January) has a per-cell rms of I beyond noise of 0.54%, at
-the pre-stated 0.5% threshold and not distinguishable from it. The earlier studies'
-conclusions hold in combination: the options-off step-order changes are reproduced
-within about 0.2% with all four on, the near-receptor changes at the elevated inlet at
-night and at Mace Head on 25 January are the step order's own (with and without the
-options), and the sub-step and reciprocity results are unchanged (§4.5, §4.6). The
-three-option arm (no conv) is reported in §4.5b if it ran; it was the first item dropped.
+the pre-stated 0.5% threshold and not distinguishable from it. Single entries on the
+1–5 km total, the first moment, one age band and some localized sources exceed the
+pre-stated per-entry bounds as point estimates, all unresolved (§4.2), so the absence of
+interaction is established at 3 SE, not at those bounds everywhere. In combination, the
+earlier studies' conclusions are not contradicted: on the 0–40 m total the options-off
+step-order changes are reproduced within 0.21% with all four on (measured); the
+near-receptor change at the elevated inlet at night is the step order's own (measured,
+with and without the options); at Mace Head on 25 January that is inferred from the
+night replica, not measured (§4.4); 32 sub-steps remain within 0.3% of 128 as point
+estimates, with no order dependence resolved (§4.5); and the reciprocity harness, which
+exercises only `half` of the four, gives the same agreement as with `half` alone (§4.6).
+ON3_SENTENCE
 
 **(b) Size against a 1% tolerance.** With all four on, `symmetric` against
 `advect_first` changes every layer total by at most 0.33% and every first moment by at
 most 0.16% of its value, in six cases with their own seeds (measured, §4.3). Above 1%
-are only near-receptor quantities: the 0–3 h near-surface residence at Tacolneston 185 m
+are near-receptor quantities and one upwind single cell: the 0–3 h near-surface residence at Tacolneston 185 m
 on a stable night (+2.0 ± 0.4%, member SEs, possibly 1.5–2 times too small), and the
 enhancement from a compact source at the receptor, +4.0% (patch) to +5.6% (single cell)
 there and −1.3% to −1.5% at Mace Head on the least convective day (§4.4). Patch
@@ -561,9 +590,10 @@ over 2 SE.
 
 **(c) For and against adopting `symmetric` in the same regeneration as the four options.**
 - *For:* it is second order in the outer step where `advect_first` is first order
-  (decision 0044); with all four on it behaves as without them (no interaction beyond
-  0.1% in totals); it compiles as one graph with all four (`compiles=2`, no graph break
-  or recompile, run to completion), with no longer cold compile; the unit tests that fail
+  (decision 0044); with all four on its effect is as without them within 3 SE in every
+  entry (mean interaction on the 0–40 m total +0.11 ± 0.03%, post hoc); it compiles as one graph with all four (`compiles=2`, no graph break
+  or recompile, run to completion), and its cold compile was not longer than the
+  default's (one run each, on a shared node); the unit tests that fail
   with it as default are default-pinned or hand-code the `advect_first` leg (no fault);
   the default golden still passes bit for bit; adopting both in one regeneration costs
   one fixture regeneration instead of two.
