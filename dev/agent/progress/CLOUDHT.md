@@ -142,6 +142,11 @@ only. Seeds: 17 Jan 1042, 19 Jan 42 (pairs with the existing seed-42 records), 2
   54%. Shift at 240 levels ≤ 0.18 ± 0.08.
 - 29 Jan s3042 (H4, 19:51:31–20:03:34): MHD −0.74 ± 0.07 (mcl only −1.09; production
   +0.02), ΔR +0.35 ± 0.03: reduced, not removed (E3 met); TACd, TACn ΔR ≤ 0.05 (E3 met).
+- 25 Jan s2042 (H5 20:51:25–21:04:15, 40 levels; H6 21:33:51–21:46:47, 240): MHD −0.21 →
+  +0.03 ± 0.03; TACn −0.29 → +0.02 ± 0.05 (ΔR +0.31 ± 0.04, shift +0.33: E6 narrowly
+  missed); TACd +0.17 → +0.26 ± 0.06 (ΔR +0.09 ± 0.02: |R| grows). Over 12 entries the
+  option raises the 40-level 0–40 m footprint by 0.09–0.57% in 8, whatever R's sign, so
+  |R| falls in all 7 entries where mcl left it negative and resolved, and grows at 25 TACd.
 - 19:35 driver1's third sweep and driver2 stopped by PID; driver3 queues the CUDA golden
   before 25 Jan. Full CPU suite at f912d0a (src/tests as now): 1169 passed, 32 skipped,
   16 deselected, 1 failed (test_micro_cpu_cases…, load-dependent; passed alone).
