@@ -110,27 +110,28 @@ only. Seeds: 17 Jan 1042, 19 Jan 42 (pairs with the existing seed-42 records), 2
   **Revised expectation then (before any particle result):** |shift| < 0.2%, E1 unlikely.
   That was wrong (17:35): V is the backward transfer *out of* 0–40 m (reverse subsidence)
   and does not see where lofted air goes.
-- 17:20 option forced on as the default (`allon_plugin`, new name `cloudht`, with `conv`)
-  over tests/test_convection*.py + test_near_surface_well_mixed.py: 18 fail against 10
-  with `conv` alone. Extra 8: 2 pin the default; 4 force i_lcl/i_lnb, which the option
-  does not read; 2 synthetic 12-level columns with B = −0.01 K at the first level above
-  the LCL, where Emanuel's skip (search from ICB+1) lifts to 11 km and the option gives a
-  one-cell cloud.
-- `logs/depth_probe.py` (receptor box, 17/19 Jan 12 UTC): B(i_lcl) ≤ 0 in 32% / 51–58%
-  of firing columns (one-cell clouds under the option; default median depth there 89 m on
-  40 levels, 17 m on 240, 17 Jan); default top > 200 m above the option's in 14–17% of
-  firing columns on 40 levels, 0.7–6.6% on 240. The skip is a grid dependence the option
-  removes; left as designed, a decision for the human.
+- 17:20 option forced on (`allon_plugin` name `cloudht`, with `conv`) over the convection
+  and near-surface tests: 18 fail against 10 with `conv` alone. Extra 8: 2 pin the
+  default; 4 force i_lcl/i_lnb, which the option does not read; 2 synthetic columns where
+  Emanuel's skip lifts to 11 km and the option gives a one-cell cloud.
+- `logs/depth_probe.py` (17/19 Jan 12 UTC): B(i_lcl) ≤ 0 in 32–58% of firing columns
+  (one-cell clouds under the option); default top > 200 m above the option's in 14–17%
+  of firing columns on 40 levels, 0.7–6.6% on 240: the skip is a grid dependence the
+  option removes; left as designed, a decision for the human.
 - 17:35 H1 (17:16:49–17:35:16): 40-level arms 17, 19, 29 Jan. 17:50 option off:
   CPU smoke golden PASS bit-identical (1af825e); 234/234 seeded digests (`logs/offbytes.py`,
   mcl off/on, 3 applications, 40/80 levels) identical to main 369e676.
-- 17:55 slow tier (conv,cloudht; `tests/slow_tier.sh`): reciprocity [convective_surface],
-  [convective_above_h] (0.8938 < 0.90), [stable_surface] fail. Convection is off in
-  those tests (no code path for either option); substep-error.md records the same 0.894
-  and sum failures on main with `drift_displacement: full`; ALLON passed with `half`.
-- 18:25 H2 (18:12:21–18:25:09; asked 17:35:20): 240 levels 17 Jan. 18:30 well-mixed gates
-  with the option on: 28 passed; ≤ 0.009% per event, ≤ 0.077% after 5, long run ≤ 1.5e-4.
-  Cost: column_state +2%; transition matrices within noise (`logs/cost_probe.txt`).
+- 18:25 H2 (18:12:21–18:25:09; asked 17:35:20). 18:30 well-mixed gates with the option on:
+  28 passed; ≤ 0.009% per event, ≤ 0.077% after 5. Cost: column_state +2%, else noise.
+- 19:09 slow tier (conv,cloudht; 1 h 46 min): 13 pass, 4 fail (reciprocity
+  convective_surface, convective_above_h 0.894, stable_surface: as substep-error.md
+  records on main with `drift_displacement: full`; straddling_stencil as in ALLON); the
+  option's and mcl's code ran in 0 of 17 tests (convection off there).
+- 19:35 driver1's third sweep and driver2 stopped by PID (driver3: golden before 25 Jan).
+  Full CPU suite at f912d0a: 1169 passed, 32 skipped, 16 deselected, 1 failed
+  (test_micro_cpu_cases…, load-dependent; passed alone).
+- 20:16:57 CUDA golden hold ended in 0 s (my error: the worktree's gpu_env.sh looks for
+  .venv in the worktree). Re-queued after 25 Jan (`logs/driver4.sh`, main's gpu_env.sh).
 
 ## 4. Results so far (R = 0–40 m, 40 vs 240 levels, %; tables: `analysis.py cloudht-tables`)
 
@@ -147,15 +148,7 @@ only. Seeds: 17 Jan 1042, 19 Jan 42 (pairs with the existing seed-42 records), 2
   missed); TACd +0.17 → +0.26 ± 0.06 (ΔR +0.09 ± 0.02: |R| grows). Over 12 entries the
   option raises the 40-level 0–40 m footprint by 0.09–0.57% in 8, whatever R's sign, so
   |R| falls in all 7 entries where mcl left it negative and resolved, and grows at 25 TACd.
-- 19:35 driver1's third sweep and driver2 stopped by PID; driver3 queues the CUDA golden
-  before 25 Jan. Full CPU suite at f912d0a (src/tests as now): 1169 passed, 32 skipped,
-  16 deselected, 1 failed (test_micro_cpu_cases…, load-dependent; passed alone).
 - Against the expectations: E1 met in 3 of 4 (19 TACd removed more than the range); E2
   17 TACn met, 19 MHD |ΔR| 0.34 > 0.2 but under 3 SE; E4 met; E5 met. Share removed: 2 of
   4 informative entries below half, so neither the brief's criterion (< half in 3 of 4)
   nor mine against the derivation was met.
-- Slow tier (19:09, 1 h 46 min): 13 pass, 4 fail (3 steady reciprocity cases as above,
-  straddling_stencil as in ALLON); option and mcl code ran in 0 of 17 tests.
-- 20:16:57 CUDA golden hold ended in 0 s (my error: the worktree's scripts/gpu_env.sh looks
-  for .venv in the worktree). Re-queued after 25 Jan (`logs/driver4.sh`, main checkout's
-  gpu_env.sh, PYTHONPATH the worktree's src; checked on CPU).
