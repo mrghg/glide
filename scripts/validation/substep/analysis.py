@@ -1888,8 +1888,8 @@ def cmd_subcount(argv: list[str]) -> int:
             for n in (16, 32, a.ref):
                 rs = [np.corrcoef(data[(c, "half")]["runs"][n]["members"][s]["sfc"],
                                   data[(c, "full")]["runs"][n]["members"][s]["sfc"])[0, 1]
-                      for c in both if n in data[(c, "half")]["runs"]
-                      and n in data[(c, "full")]["runs"]]  # fmt: skip
+                      for c in cases if (c, "half") in data and (c, "full") in data
+                      and n in data[(c, "half")]["runs"] and n in data[(c, "full")]["runs"]]  # fmt: skip
                 cells.append(f"{np.mean(rs):+.2f} ({len(rs)})" if rs and drift == "half" else "—")
             print(f"| {drift} | {s} | " + " | ".join(cells) + " |")
     print()

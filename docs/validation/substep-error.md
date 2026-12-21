@@ -898,6 +898,47 @@ per-particle and per-cell arrays in `/scratch/u6za/chxmr.u6za/SUBCOUNT/`.
   with a member SE above 0.4% are left out of it. The inverse-variance mean with the member
   SEs, and its heterogeneity $\chi^2$, are given beside it.
 
+### Closed columns with the half kick (CPU; measured)
+
+These are HALFKICK's coupled closed columns, with the option on:
+- the stable TAC column at 00 UTC ($h$ 376.6 m), a neutral one ($h$ 800 m) and a convective
+  one ($h$ 1000 m);
+- extended from 4 to 12 chunks, so 300,000 particles per count, paired by particle with the
+  128 run;
+- 6 h, $e(n) - e(128)$ in the weighted residence per metre over the column mean, as a
+  percentage of the well-mixed value.
+
+| column, layer | 4 | 8 | 16 | 32 | 64 |
+|---|---|---|---|---|---|
+| stable, 0–10 m | −0.07 ± 0.07 | −0.07 ± 0.07 | −0.06 ± 0.06 | −0.01 ± 0.06 | +0.07 ± 0.06 |
+| stable, 0–40 m | +0.09 ± 0.03 | +0.00 ± 0.03 | −0.01 ± 0.03 | +0.02 ± 0.03 | +0.01 ± 0.03 |
+| stable, 300–377 m (top) | −0.54 ± 0.02 | −0.20 ± 0.01 | −0.07 ± 0.01 | −0.03 ± 0.01 | +0.00 ± 0.01 |
+| neutral, 0–10 m | −0.10 ± 0.10 | −0.07 ± 0.09 | −0.12 ± 0.09 | +0.03 ± 0.09 | −0.05 ± 0.09 |
+| neutral, 0–40 m | −0.05 ± 0.05 | −0.08 ± 0.05 | −0.04 ± 0.05 | −0.00 ± 0.05 | −0.04 ± 0.04 |
+| convective, 0–10 m | −0.41 ± 0.09 | +1.10 ± 0.08 | +0.57 ± 0.08 | +0.29 ± 0.07 | +0.09 ± 0.07 |
+| convective, 0–40 m | −0.98 ± 0.04 | +0.24 ± 0.04 | +0.23 ± 0.03 | +0.12 ± 0.03 | +0.04 ± 0.03 |
+| convective, 600–1000 m (top) | +0.18 ± 0.01 | +0.06 ± 0.01 | +0.02 ± 0.01 | +0.02 ± 0.01 | +0.01 ± 0.01 |
+
+- The stable and neutral columns show no error near the ground at any count from 4 up. The
+  only resolved error in them is in the top layer of the stable column, below $h$: it falls
+  by 2.7, 2.9 and 2.3 times per doubling from 4 to 32.
+- The convective column's 0–10 m error at 8 to 64 halves with each doubling, which is first
+  order (derived: $e(n) - e(128) \propto 1/n - 1/128$ predicts ratios of 2.1, 2.3 and 3.0,
+  against measured ratios of 1.9, 2.0 and 3.2). Extrapolated to the limit with $p = 1$, 128
+  itself is high by about 0.07% at 0–10 m and 0.04% at 0–40 m (derived). At 4 sub-steps the
+  sign reverses, so 4 is outside the asymptotic range.
+- **Steep columns.** The T_L floors are switched off (`no_tl_floor`), the only way to reach
+  $\Delta/T_{Lw} > 1$ in the boundary layer. Derived from the profiles before the runs,
+  $\Delta/T_{Lw}$ reaches 8.8 at 8 sub-steps in the stable TAC column and 2.6 in a 30 m
+  shallow column. Each has 2 chunks, paired, and the target is the lowest 10% of $h$.
+  - With the half kick, the error at 4 to 64 is within 0.25% everywhere. The largest values
+    are at 4 (shallow 0–10 m −0.25%, TAC top −0.56%); at 8 they are −0.12% and −0.24%.
+  - With the full kick, the same columns are off by +23.9% (TAC 0–10 m) and +12.2% (shallow
+    0–10 m) at 8. That error halves with each doubling.
+  - So the +0.12 that the reviewer's own column (A5A-SUB) left with the half kick at 8 is not
+    seen with production profiles, even with the floors off. Under the default floors,
+    $\Delta/T_{Lw} \le 0.25$ in the boundary layer at 8 (measured, exceedance counter below).
+
 ## Reproducing
 
 All from a worktree with `PYTHONPATH=src`, CPU work with
