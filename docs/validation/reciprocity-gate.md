@@ -278,3 +278,42 @@ differences the jump), the three fail and so does
 `tests/test_sigma_floor_gradient.py::test_stencil_defects_at_a_stable_top[0.0001]`.
 So the stencil itself is covered by a direct test in the default suite, whatever
 the end-to-end gate does.
+
+### B4b. Why the present gate cannot see `straddling_stencil`, and which candidates can
+
+Measured at seeds 0–3 (receptor just above the convective $h$, half kick, true
+mirror; the same pattern at today's full kick, seeds 0–7, in B4):
+
+- With the stencil straddling $h$ the backward particles released above $h$
+  almost never enter the boundary layer: 20–57 of the 40,000 particles in each
+  of the row groups 0–2, 3–6 and 7–9, carrying 1.3 of 6,779 units of
+  sensitivity, against 9,000–17,000 particles and 742 units in the correct model.
+  The forward particles from the boundary-layer sources still reach the
+  receptor: 1,750–3,460 contributors per row group, 1,130 units (14% of the
+  forward total). The fault is applied alike in both directions, but its effect
+  is one-way: a barrier to the backward particles, not to the forward ones.
+- **Candidate (a), the present criterion, passes it at every seed (4/4, agreement
+  0.91–1.00), for three reasons that hold at any seed count.** (1) The joint
+  selection needs at least 50 backward particles in a cell; no cell of rows 0–9
+  has them, so only the 32 cells of rows 10–11 are scored, where the fault does
+  not act. (2) The sum criterion is over the scored cells only, so it never sees
+  the missing 14%. (3) The coverage verdict counts only the backward sensitivity
+  that the forward rule drops (0 here); the forward sensitivity that the
+  backward rule drops (13–14%) is not counted. More seeds do not help: each
+  seed is scored alone, and more particles would only add rows 0–9 to the
+  scored cells if the backward run carried 50 particles there, which the fault
+  prevents.
+- **Candidate (d), the same scoring with the coverage made symmetric** (the
+  forward sensitivity the backward rule drops, and either direction's mass in
+  cells neither rule selects, also capped at 10%), returns "insufficient" at
+  every seed (forward lost 13.1–14.2%), and passes the correct model (forward
+  lost 0.0%, either direction's mass in unselected cells at most 0.1%). Its
+  margin is small (13% against a 10% cap), and it reports "insufficient", not
+  "fail": a reader has to treat insufficient as not passing.
+- **Candidate (b), the proposed gate**, fails it at every seed: the total over
+  every cell is 0.864 of the forward total ($z \approx -75$ at four seeds), and
+  the presence test finds 13 blocks that the forward arm samples and the
+  backward arm cannot ($p_\text{presence} = 0$). The block $\chi^2$ alone does
+  not see it ($T^2$ 6.8 on the 5 blocks both arms sample, $p = 0.24$).
+- **Candidate (c), pathwise**, cannot see it: the fault is applied alike in both
+  directions, so the sign construction holds exactly (argued from B5's table).

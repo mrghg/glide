@@ -94,9 +94,26 @@ def present_criterion(case: str, b: g2.Arm, f: g2.Arm, bsel: g2.Arm, fsel: g2.Ar
     s_lo, s_hi = np.percentile(dev[:, tested].sum(axis=1), [2.5, 97.5])
     res = tr.Result(tr.CASES[case], b.mean, f.mean, tested, lo, hi, float(s_lo), float(s_hi),
                     dev.shape[0], tb, tf)  # fmt: skip
+    # Candidate (d): the same scoring, with the coverage verdict made symmetric.
+    # The forward sensitivity on the forward-selected cells that the backward rule
+    # leaves untested, and the mass of either direction on cells neither rule
+    # selects, count against coverage as the backward sensitivity lost to the
+    # forward rule does: any of them above MAX_EXCLUDED_SENSITIVITY makes a
+    # passing comparison "insufficient" (it cannot turn a fail into a pass).
+    fwd_lost = (
+        float(f.mean[tf & ~tb].sum() / f.mean[tf].sum()) if f.mean[tf].sum() > 0 else float("nan")
+    )
+    neither = ~(tb | tf)
+    b_neither = float(b.mean[neither].sum() / b.mean.sum())
+    f_neither = float(f.mean[neither].sum() / f.mean.sum())
+    worst = max(x for x in (res.excluded_fraction, fwd_lost, b_neither, f_neither) if x == x)
+    d_verdict = res.verdict
+    if d_verdict == "pass" and worst > tr.MAX_EXCLUDED_SENSITIVITY:
+        d_verdict = "insufficient"
     return dict(verdict=res.verdict, frac_agree=res.frac_agree, sum_ratio=res.sum_ratio,
                 sum_ok=bool(res.sum_ok), n_tested=res.n_tested,
-                excluded=res.excluded_fraction)  # fmt: skip
+                excluded=res.excluded_fraction, fwd_lost=fwd_lost, b_neither=b_neither,
+                f_neither=f_neither, d_verdict=d_verdict)  # fmt: skip
 
 
 def null_reference(null_dir: Path | None) -> dict[str, tuple[float, float, int]]:
@@ -175,6 +192,36 @@ def deficit(root: Path, seeds: list[int], mod: str = "") -> dict:
     out: dict = {"seeds": [p[0] for p in per], "mod": mod}
     if not per:
         return out
+    # Rows 0-2 at k = 10-12 two more ways: on the cells the present rule would test
+    # (>= 50 particles in the next seed's runs, both directions), as the earlier
+    # tables; and on half the particles (a ratio or selection artefact would
+    # depend on N).
+    k0 = -tr.CASES["stable_surface"].k_min
+    cols = [k + k0 for k in (10, 11, 12)]
+    tested_r, half_r, full_r = [], [], []
+    seeds_ok = out["seeds"]
+    for i, s in enumerate(seeds_ok):
+        b, f = arms_for(root, "stable_surface", "half_AV", "half_TF", s, mod)
+        b2, f2 = arms_for(root, "stable_surface", "half_AV", "half_TF",
+                          seeds_ok[(i + 1) % len(seeds_ok)], mod)  # fmt: skip
+        t = (b2.count >= 50) & (f2.count >= 50)
+        t3 = t[0:3][:, cols]
+        if t3.any():
+            tested_r.append(b.mean[0:3][:, cols][t3].sum() / f.mean[0:3][:, cols][t3].sum() - 1)
+        fb = b.fine.astype(np.float64)[:, 0:3, 4].sum(1)
+        ff = f.fine.astype(np.float64)[0:3, :, 4].sum(0)
+        full_r.append(fb.mean() / ff.mean() - 1)
+        half_r.append(
+            0.5 * (fb[0::2].mean() / ff[0::2].mean() + fb[1::2].mean() / ff[1::2].mean()) - 1
+        )
+    for key, v in (("rows0-2 k10-12 tested cells", tested_r), ("rows0-2 k10-12 full N", full_r),
+                   ("rows0-2 k10-12 half N", half_r)):  # fmt: skip
+        v = np.array(v)
+        out[key] = dict(per_seed=[round(x, 4) for x in v], mean=float(v.mean()),
+                        se=float(v.std(ddof=1) / math.sqrt(v.size)) if v.size > 1 else float("nan"))  # fmt: skip
+    d = np.array(half_r) - np.array(full_r)
+    out["half minus full N"] = dict(mean=float(d.mean()), se=float(d.std(ddof=1) / math.sqrt(d.size))
+                                    if d.size > 1 else float("nan"))  # fmt: skip
     labels = ["k-2..0", "k1-2", "k3-5", "k6-9", "k10-12", "k13-20"]
     for rows, rl in (([0], "row0"), ([1], "row1"), ([2], "row2"), ([0, 1, 2], "rows0-2"),
                      ([3, 4, 5, 6], "rows3-6"), ([7, 8, 9], "rows7-9")):  # fmt: skip
@@ -348,15 +395,16 @@ def tables(path: Path) -> None:
         print(f"| {case} | {n} | {_cp(int((pb < 0.05).sum()), n)} | {_cp(int((pb < 0.001).sum()), n)} | "
               f"{_cp(int((pt < 0.05).sum()), n)} | {_cp(int((pt < 0.0005).sum()), n)} |")  # fmt: skip
     print("\n## Verdicts by pairing, case and candidate\n")
-    print("| Pairing | Case | Seeds | (a) present criterion, k = 1: fail / insufficient | (b1) mean agreement, k = 1, 2, 4, 8 | "
+    print("| Pairing | Case | Seeds | (a) present criterion, k = 1: fail / insufficient | (d) symmetric coverage, k = 1: not pass | (b1) mean agreement, k = 1, 2, 4, 8 | "
           "(b2) proposed gate, k = 1 | k = 2 | k = 4 | k = 8 | derived power k = 2, 4, 8 | (b3) structured p < 0.002, k = 1 |")  # fmt: skip
-    print("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
+    print("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
     for label, cases in P.items():
         for case, rec in cases.items():
             pc = rec["present"]
             n1 = len(pc)
             a_fail = sum(p["verdict"] == "fail" for p in pc.values())
             a_ins = sum(p["verdict"] == "insufficient" for p in pc.values())
+            d_np = sum(p.get("d_verdict", p["verdict"]) != "pass" for p in pc.values())
             b1 = []
             cells = []
             for k in ("1", "2", "4", "8"):
@@ -370,7 +418,7 @@ def tables(path: Path) -> None:
             r1 = rec["k"].get("1", [])
             st = sum(r["p_structured"] < ALPHA for r in r1)
             dp = ", ".join(f"{derived_power(r1, k):.2f}" for k in (2, 4, 8))
-            print(f"| {label} | {case} | {len(rec['seeds'])} | {a_fail} / {a_ins} of {n1} | {' · '.join(b1)} | "
+            print(f"| {label} | {case} | {len(rec['seeds'])} | {a_fail} / {a_ins} of {n1} | {d_np}/{n1} | {' · '.join(b1)} | "
                   f"{' | '.join(cells)} | {dp} | {st}/{len(r1)} |")  # fmt: skip
     print("\n## Values pooled over all seeds (the proposed gate's statistics)\n")
     print("| Pairing | Case | Seeds pooled | T² / blocks (null 95% range) | p blocks | total b/f (± 1.96 s.e. null range) | z total | p presence | verdict | mean agreement (a) |")  # fmt: skip
