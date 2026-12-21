@@ -142,4 +142,7 @@ decision.
 Matt's decision and new golden fixtures. Code: `src/lpdm/convection/emanuel.py`
 (`surface_consistent_pressure`, `_cell_masses_per_area`,
 `_place_in_cell_by_mass`); docs: [convection.md §6](../../docs/convection.md);
-evidence: [validation/grid-sensitivity.md §6](../../docs/validation/grid-sensitivity.md).
+evidence: [validation/grid-sensitivity.md §6](../../docs/validation/grid-sensitivity.md). More days
+(task CONVDAYS, §7): on 40 levels the option shifts the 0–40 m footprint by −0.7% to −6%
+against production, more than the 40-vs-240-level error of either variant, and the
+grid comparison alone cannot say which 240-level run is right.

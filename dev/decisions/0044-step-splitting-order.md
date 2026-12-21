@@ -128,6 +128,42 @@ advection and turbulence"; numbers in the validation page).
   It makes the test compare true mirrors, but leaves production's own first-order
   error untouched; the option covers both.
 
+**Proposed addition to the evidence (task COMBO, 21 Dec 2026; status unchanged).** From
+`docs/validation/options-and-step-order.md` (draft PR #115; M measured):
+- `symmetric` with all four options of 0043 on: no interaction beyond 3 SE in any
+  receptor-case (I on the 0–40 m total from −0.01% to +0.21%; mean +0.11 ± 0.03%, post
+  hoc); totals within ±0.33% and first moments within 0.16% in six cases with their own
+  seeds; near-receptor sources change by up to +5.6% (Tacolneston 185 m at night, as
+  without the options) and −1.5% (Mace Head, 25 January; no options-off arm for that
+  case) (M).
+- *Not checked* above is now checked: all four + `symmetric` on the compiled CUDA path
+  ran to completion (smoke, seed 42: `compiles=2`, no graph break or recompile; cold
+  compile 16.0 min), and so did all four + `advect_first` (M).
+- Reciprocity with all four on is `half` alone in the harness (records identical to the
+  step-order study's `half` ones); at four seeds, `advect_first` against
+  `turbulence_first` and `symmetric` against itself agree within 0.01 and within 2 SE of
+  the exact null in each case (M).
+- Sub-steps with all four on, two cases with their own seeds (a stable night and a day at
+  three receptors): 32 within 0.3% of 128 under both orders as point estimates (at two
+  receptors the 2-SE intervals pass 0.3%); D = r_SYM − r_AV within 2 SE, |D| ≤ 0.14%,
+  not resolved (M).
+- Near-receptor change at Tacolneston 185 m (follow-up, 21 Dec 22:15 UTC; all four on;
+  0–40 m within 50 km): on the 17 January night `turbulence_first` mirrors
+  `advect_first` about `symmetric` (SYM/AV − 1 = +3.3 ± 0.5%, SYM/TF − 1 = −2.8 ± 0.3% at
+  0–3 h, 60 s), and halving the outer step to 30 s (16 sub-steps, the same sub-step
+  length) shrinks SYM/AV − 1 to +2.1 ± 0.3% (ratio 0.64 ± 0.11; first order 0.5);
+  `symmetric` at 30 s agrees with the Δt → 0 extrapolation of `advect_first`
+  (−0.3 ± 1.2%). `advect_first` at 60 s is 3.2 ± 0.4% below `symmetric` at 60 s and
+  4.5 ± 1.3% below it at 30 s near the receptor on that night (M; one night). With a second seed at
+  30 s (3051), D30/D60 = 0.55 ± 0.08 over two seeds at each step (M). On two more stable nights chosen by a meteorology-only rule the change has the
+  same sign but is +0.9% and +0.2% (M). The §2 formula's horizontal term predicts the sign
+  and +0.2–0.3% at 0–3 h; most of the 17 January change is a first-order change of the
+  0–40 m residence in the first hours, which the formula does not cover (M/derived). The
+  prose under the §2 formula ("toward the receptor for `advect_first`") has the opposite
+  sign to the formula; the measured along-wind moment agrees with the formula (A).
+- Cost with all four on, step phase, 3 interleaved runs per arm: SYM/AV − 1 = +2.6 ± 5.1%
+  eager and +1.6 ± 2.0% compiled, not resolved (M).
+
 **Status.** Proposed; option added, default `advect_first` unchanged (CPU
 smoke golden bit-identical; compiled CUDA smoke golden bit-identical at a commit
 with the head's `src/`, measured by the coordinating session; seeded digests of the default path equal to

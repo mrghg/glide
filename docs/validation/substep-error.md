@@ -1,4 +1,4 @@
-# The sub-step error of the turbulence step (tasks A5A-SUB and HALFKICK)
+# The sub-step error of the turbulence step (tasks A5A-SUB, HALFKICK and HKLOOSE)
 
 Where the vertical turbulence sub-step's error comes from, the evidence for it,
 and the option that removes its leading term
@@ -10,7 +10,8 @@ labelled **measured**, **derived** or **argued**; ± is one standard error;
 "paired" means differences taken particle by particle (columns, through the
 coupled noise below) or member by member (real meteorology, same seed and batch
 layout), with the SE of the paired differences. Records are under
-`outputs/agents/A5A-SUB/` and `outputs/agents/HALFKICK/` of the main checkout;
+`outputs/agents/A5A-SUB/`, `outputs/agents/HALFKICK/` and `outputs/agents/HKLOOSE/`
+of the main checkout;
 per-particle arrays under `/scratch/u6za/chxmr.u6za/`. Commands to regenerate
 every table are under "Reproducing" at the end.
 
@@ -32,9 +33,14 @@ every table are under "Reproducing" at the end.
   well mixed from 8 to 64 sub-steps; transient errors are 20–50 times smaller;
   in the reviewer's reciprocity runs over six seeds the near-surface sum
   criterion fails in 0 of 27 runs against 11 of 27 without it; on real nights
-  and days no sub-step dependence is resolved between 8 and 64 sub-steps
-  (differences of about 0.2% or less between counts at one seed are not
-  resolved, see "A count-specific offset"); its cost is not measurable. The
+  and days no pooled sub-step dependence is resolved between 8 and 64 sub-steps
+  (pooled differences of about 0.15% or less, and single-case differences of
+  0.2–0.3%, are not resolved when every case uses one seed; single cases and
+  the convective column leave open whether fewer than 32 sub-steps suffice:
+  see "The 64-sub-step offset", which accounts for that offset as one
+  realisation of seed 42's noise, shared by every case run with that seed, and
+  not seen at independent seeds); its cost is not
+  resolved, eager (−1.2% ± 1.9%) or compiled (−0.7% ± 1.3%, warm cache). The
   pre-stated interface test failed in 2 of 24 entries; the reviewer's analysis
   attributes the change beside $h$ to the bulk correction, not to the
   interface. The correction is not the right one where the sub-step approaches
@@ -367,7 +373,9 @@ option-off runs' endpoints are identical; the option-on endpoints differ from
 them. The compiled path (`GLIDE_COMPILE=1`) was not benchmarked: its cold
 compile had not finished after 13 minutes and was stopped. The option adds one
 multiply-subtract per particle and sub-step inside the compiled body (argued:
-negligible there too).
+negligible there too). Task HKLOOSE has since benchmarked the compiled path:
+−0.7% ± 1.3% with a warm cache ("The option's cost on the compiled CUDA path"
+below).
 
 **Real meteorology** (A5's real-met harness: Tacolneston 185 m and 10 m, Mace
 Head 10 m; one-hour release, 12 h back, 16 members × 20,000, seed 42, the
@@ -436,11 +444,14 @@ option-on cases (the eight above and the seed-43 replicate), and
 $F(64)/F(128) - 1$ is negative in 8 of 9 (the reviewer counted 7 by its own
 measure), by about −0.1% to −0.15%. The reviewer derives the same in 4 of 5
 production nights (a first-order error plus a 64-run offset fits). Its cause
-is not known (argued candidates: something count-specific in how one seed's
+was not known here (argued candidates: something count-specific in how one seed's
 noise stream is consumed, or a numerical path specific to the 0.9375 s
 sub-step). So differences of about 0.2% or less between counts at one seed are
-not resolved by these runs, and the pooled TAC 10 m −0.13% at 64 is not a
-sub-step error.
+not resolved by these runs (0.2–0.3% for a single case), and the pooled TAC 10 m −0.13% at 64 is not a
+sub-step error. Task HKLOOSE accounts for it by the first of those candidates
+("The 64-sub-step offset" below; its direct cross-over test was not run): every
+case here used seed 42, so all the cases share much of one realisation of the
+noise at each count.
 
 **The 185 m residual (item 3)**, hypotheses stated before the GPU runs
 (`dev/agent/progress/HALFKICK.md`):
@@ -477,12 +488,14 @@ of the size the 64-sub-step offset shows is unresolved. On the standard
 errors, the reviewer pooled 24 seed-to-seed comparisons (the 15 entries of
 19 Jan, seeds 42 and 43, and 9 from the A5 review, seeds 42, 1042, 2042):
 $\chi^2$/dof = 28.0/24, so the member jackknife is a valid estimate of
-seed-to-seed spread (95% upper bound on an inflation about 1.5), and the 3.5 SE
+seed-to-seed spread (95% upper bound on an inflation about 1.5; SECHECK, with
+more comparisons, does not exclude up to about 2.2), and the 3.5 SE
 above is mainly one 2.9σ entry picked out for its size. The seed-43 replicate
 was not fully independent in its releases: release seeds are `seed + index`
 over the 48 release samples, so seed 43 reused 47 of seed 42's 48 release-time
-streams shifted by one (the induced correlation is positive and small: member
-correlation 0.13 across counts). Future replicates need widely separated seeds
+streams shifted by one (SECHECK's review measured the correlation that release
+times alone induce at r ≈ 0; the 0.13 across counts in "The 64-sub-step offset"
+has another source). Future replicates need widely separated seeds
 (as A5 used, 1042 and 2042) or `simulation.rng_streams: independent`
 (decision 0039, now on `main`).
 
@@ -529,6 +542,332 @@ correlation 0.13 across counts). Future replicates need widely separated seeds
 - Commands as A5A-SUB ran them: `switches $O/item2d $P/item2d`;
   `steady-recip $O/item2f steadyhk`; wm prefixes `wm_<regime>_<opt>`.
 
+## The 64-sub-step offset (task HKLOOSE, 19–20 Dec 2026)
+
+**Conclusion.** The offset is best read as a property of one realisation of the
+turbulence noise at seed 42 and 64 sub-steps, shared by every case run with that
+seed, not of 64 sub-steps. Every case of the real-meteorology studies used seed 42.
+At one seed and one count, cases share much of the draw sequence particle for
+particle, so their member values are correlated across cases. "9 of 9 cases" is
+then about two independent pieces of evidence, not nine. At independent seeds the
+offset is not seen (−0.03% ± 0.035% at TAC 10 m, measured), which excludes −0.15%
+but not about −0.08%. The direct test of the mechanism (a cross-over of seeds
+between nights) was not run. Records are under `outputs/agents/HKLOOSE/` (the
+tables below with the joint jackknife: `fix/`). The hypotheses and refutation
+tests in `dev/agent/progress/HKLOOSE.md` were committed at 21:01 UTC (64aea42),
+after the first GPU hold had started its runs (20:55) and before any of them
+wrote a result (21:06). Percentages in this section are 100 × ln-ratios unless
+stated (at these sizes they differ from F-ratios − 1 by at most 0.02%).
+
+**The offset, recomputed from the records** (measured; HALFKICK `item4`, A5A-SUB
+`item4`). Per case and site, δ is the 64-run's offset from the line in $1/n$
+through the 32 and 128 runs, $\delta = \ln F_{64} - [\ln F_{128} + (\ln F_{32} - \ln F_{128})/3]$.
+It is zero for any error linear in the sub-step, so it applies with or without the
+option. The member-jackknife SE is per case. The corrected SE is the joint
+jackknife over the member index (member *k* deleted from every case at once,
+weights fixed), the estimator task SECHECK uses; a model with one mean correlation
+between cases gives SEs 0–17% smaller (in brackets).
+
+| runs (all seed 42) | site | cases | δ < 0 | pooled δ, cases taken as independent | joint-jackknife SE (correlation model) |
+|---|---|---|---|---|---|
+| option on (HALFKICK) | TAC 10 m | 8 | 8 | −0.14% ± 0.03% (z −4.5) | ± 0.061%, z −2.2 (± 0.054%, z −2.5) |
+| | TAC 185 m | 8 | 7 | −0.06% ± 0.05% | ± 0.102%, z −0.6 |
+| | MHD 10 m | 8 | 1 | +0.06% ± 0.04% | ± 0.081%, z +0.7 |
+| production (A5A-SUB) | TAC 10 m | 5 | 4 | −0.10% ± 0.04% (z −2.6) | ± 0.060%, z −1.6 (± 0.053%, z −1.8) |
+| | TAC 185 m | 5 | 5 | −0.06% ± 0.06% | ± 0.113%, z −0.5 |
+| | MHD 10 m | 5 | 1 | +0.09% ± 0.05% | ± 0.092%, z +1.0 |
+
+Treated as independent, 8 negative signs out of 8 have a two-sided chance of 0.008,
+and z = −4.5 has a chance of about 10⁻⁵. The cases are not independent, and the
+production nights do not add a separate confirmation (below). Measured as 64
+against 128 (`count-offset --lo 128 --mid 64 --hi 0`), the TAC 10 m entry is
+−0.13% ± 0.071%, z −1.8, the value on SECHECK's page.
+
+**Why cases sharing a seed are not independent** (derived from the code, measured in
+the records). `release.seed` seeds torch's default generators once per run
+(`_seed_global_generators`, decision 0021). The draws from them, in a fixed order,
+are:
+
+- once per batch, `torch.randn(3, N)` for the start velocities, before the count
+  matters;
+- per sub-step, three full-buffer `randn_like` (u′, v′, w′) and one full-buffer
+  `rand_like`, the transmission coin of the boundary-layer-top rule
+  (`_cross_interface`; drawn whenever $h$ and the interface sigmas are passed, as
+  in production);
+- per hourly convection call, one `rand(n)`, and a second only if some particle
+  moved (Emanuel also returns early when no column fires).
+
+The study's 48 releases (3 sites × 16 members) are one batch with the same buffer
+layout on every night. So particle *j* of member *k* receives the same normals on
+two nights at a given seed and count only until the first hour in which their
+convective draws differ; after that the two streams are offset. Changing the count
+changes how fast the stream is consumed, so each (seed, count) pair is largely its
+own realisation. Member correlation of the footprint (option on, seed 42, eight
+cases; pairs of cases, mean over counts):
+
+| site | same count, different cases | different counts, different cases | same case, different counts |
+|---|---|---|---|
+| TAC 10 m | +0.45 | +0.13 | +0.14 |
+| TAC 185 m | +0.38 | +0.06 | +0.09 |
+| MHD 10 m | +0.51 | +0.11 | +0.15 |
+
+(Production: +0.59, +0.60 and +0.54 at the same count, and +0.39, +0.16 and +0.09 at
+different counts; why production's TAC 10 m value is three times the option's is
+not established.) The extra 0.3 at the same count comes from the shared turbulence
+draws (argued). The 0.13 at different counts is not from the release draws: SECHECK's
+review measured release times alone at r ≈ 0. Counts at one seed share the start
+velocities and the first sub-step's draws, and count 2n consumes count n's stream at
+twice the pace, so shared values coincide in time only at the start (argued).
+Production and the option, run on the same night at the same seed and count,
+correlate member by member at 0.94. A production night and its option-on run are
+therefore nearly the same realisation, and the "4 of 5 production nights" are not a
+second sample. The member correlation of δ itself between cases sharing the seed is
+0.37 (TAC 10 m, option on). With it, eight cases count as about 2.2 independent
+ones (derived); the review's bootstrap over the member index gives 1.9–3.4 (90%,
+`review/review_checks.md`). The pooled SE grows by 1.5–2.2 (this page and SECHECK).
+
+What is left at seed 42, a −2.2 SE shared offset of TAC 10 m at 64, is the most
+extreme of fifteen such numbers. With the option on (no first-order trend to
+remove), take each count's shared offset at seed 42 as the pooled deviation of
+$\ln F(n)$ from the case's mean over its five counts (measured; joint jackknife):
+
+| site | 8 | 16 | 32 | 64 | 128 | Σz² |
+|---|---|---|---|---|---|---|
+| TAC 10 m | +0.05% (+0.6) | −0.02% (−0.3) | +0.06% (+1.1) | −0.10% (−2.2) | +0.02% (+0.5) | 6.6 |
+| TAC 185 m | +0.06% (+0.7) | −0.00% (−0.1) | +0.10% (+1.6) | −0.08% (−1.0) | −0.08% (−1.4) | 6.1 |
+| MHD 10 m | −0.02% (−0.3) | −0.05% (−0.7) | −0.00% (−0.0) | +0.06% (+0.9) | +0.01% (+0.3) | 1.5 |
+
+(z in brackets; SEs 0.05–0.09%.) Σz² is not χ² on 4 degrees of freedom per site:
+each z is standardised by its own SE, which already carries the constraint that the
+five deviations sum to zero, so with no offset its mean is 5 per site, and with equal
+SEs it is χ²₄ × 5/4 (derived). Over the three sites Σz² = 14.2 against an expected
+15, chance about 0.5 (derived). With the correlation-model SEs it was 17.4, which an
+earlier version of this page referred to χ² on 12 dof (chance 0.14); the review's
+Monte Carlo of the right reference gives 0.31. The largest |z| of the fifteen, 2.4 with the
+correlation model, has a chance of about 0.21 (the review's Monte Carlo); 2.2 with
+the joint jackknife is commoner still.
+
+Three different statistics have been called "the 185 m residual" (TAC 185 m at 32
+sub-steps, option on, seed 42; measured):
+
+- 32 against 128: +0.18% ± 0.081%, z +2.2 (joint jackknife; SECHECK's value; the
+  correlation model gives ± 0.070%, z 2.6);
+- 32 against the line through 8 and 128: +0.15% ± 0.078%, z +1.9 (joint
+  jackknife; ± 0.04% and z 3.6 if the cases are taken as independent; HALFKICK's
+  decision text quotes z +2.2, the correlation model);
+- 32 against 128 on 19 Jan alone (HALFKICK, H0b above): +0.30% ± 0.10%, which did
+  not reproduce at seed 43.
+
+The same shared-realisation reading accounts for the first two.
+
+**Hypotheses and tests** (pre-stated as above; outcome):
+
+- *H1, a shared realisation of the seed's noise*: not refuted. The member correlations
+  above and the independent seeds below support it. Its direct test, the cross-over,
+  was not run.
+- *H2, a count-specific code path* (a loop, chunking, loop bound, draw order or
+  dtype path that differs at 64): refuted.
+  - In the code, the count enters only as the trip count of one Python loop
+    (`_integrate_vertical_substeps`, `for i in range(n)`), as the sub-step
+    length, and in diagnostic counters that are never fed back. There is no branch,
+    chunking or dtype choice on it, on the static or the dynamic path, and the
+    real-meteorology runs are eager. The number and pace of the draws do depend on
+    it (above).
+  - At independent seeds the offset is not seen (below).
+  - The coupled CPU column, the informative design, shows nothing at 64 (below).
+    The column with each count's own noise has SEs of 0.0015–0.003 and cannot see
+    an offset of 0.0013.
+- *H3, the batch layout*: refuted (measured). At every count the runs have the
+  same 780 steps, the same 691,200,000 active particle-steps and the same device
+  memory to 10⁻³; the config forces one batch of 48 releases.
+- *H4, the deposition cadence*: refuted by the code and by the seeds. Residence is
+  deposited per 60 s outer step, at its ends (trapezoid), and never sees the
+  sub-steps.
+- *H5, the meteorology interpolation times*: refuted by the code and by the seeds.
+  The meteorology is interpolated to the outer step, and the sub-steps re-evaluate
+  only the coefficients at the particle's height within it.
+- *H6, something numerical about the 0.9375 s sub-step*: refuted by the seeds and by
+  the column. 60/32, 60/64 and 60/128 are all exact in binary.
+
+**Independent seeds** (measured; option on, 12 h, 16 × 20,000, as HALFKICK;
+widely separated seeds, distinct per night, at least 48 apart; δ = ln F64 − ln F32,
+because the option leaves 32 against 128 flat, pooled +0.02% ± 0.06% at TAC 10 m):
+
+| seed | night | TAC 10 m | TAC 185 m | MHD 10 m |
+|---|---|---|---|---|
+| 42, eight cases pooled (joint jackknife) | all | −0.15% ± 0.060% | −0.18% ± 0.12% | +0.05% ± 0.11% |
+| 43 (HALFKICK) | 19 Jan | −0.07% ± 0.05% | +0.24% ± 0.12% | +0.12% ± 0.12% |
+| 100042 | 19 Jan | +0.05% ± 0.10% | −0.22% ± 0.12% | −0.07% ± 0.14% |
+| 200042 | 19 Jan | −0.00% ± 0.08% | +0.04% ± 0.13% | +0.17% ± 0.13% |
+| 300042 | 29 Jan | −0.02% ± 0.11% | −0.16% ± 0.13% | −0.09% ± 0.15% |
+| 400042 | 29 Jan | +0.15% ± 0.15% | −0.04% ± 0.18% | +0.15% ± 0.14% |
+| seeds other than 42, pooled (taken as independent) | | −0.03% ± 0.035% | −0.02% ± 0.06% | +0.06% ± 0.06% |
+
+The pre-stated test (`dev/agent/progress/HKLOOSE.md`) was this: H1 is refuted if
+the pooled TAC 10 m δ at the new seeds is −0.08% or below at |z| > 2. It is not
+refuted. What the independent seeds show (derived): their 95% interval at TAC 10 m,
+−0.10% to +0.04%, excludes a persistent −0.15% (3.4 SE; SECHECK's 3.6 takes seed
+42's unrounded −0.153%) but not about −0.08%, the pre-stated threshold itself. Both
+figures treat seed 42's value as exact. Compared as two samples, seed 42 and the
+other seeds differ by −0.12% ± 0.064–0.069%, 1.8–1.9σ: the seeds do not show that
+seed 42 is an outlier, only that its offset is not general. Seed 43 shares 47 of its
+48 release streams with seed 42, shifted by one, but not the turbulence draws (a
+different generator seed).
+
+A planned cross-over of the new seeds between the two nights (a direct test of
+the shared realisation at seeds other than 42) was not run. The GPU lock was not
+free for 2.5 hours, and the coordinator advised closing A. Task SECHECK reached
+the same reading independently (PR #110, `docs/validation/standard-errors.md` on
+its branch, under review). It finds member correlations across seed-42 nights of
+0.3–0.6, production against the option at 0.8–0.97, and pooled errors over nights
+too small by 1.5–2.2. The two pages' shared numbers agree with the joint jackknife.
+
+*Production at independent seeds* comes from task SECHECK's replicates (PR #110,
+`outputs/agents/SECHECK/records`; not duplicated here). By this report's time
+only 29 Jan had all three counts there. With δ against the line through 32 and
+128, TAC 10 m gives +0.05% ± 0.07% (seed 129100) and +0.17% ± 0.07% (seed
+129200), pooled +0.11% ± 0.05% (z +2.1; joint jackknife ± 0.045%, z +2.4); seed 42
+on that night gave −0.06% ± 0.07%. TAC 185 m gives −0.04% and +0.01%
+(± 0.12–0.15%), and MHD 10 m pools to −0.13% ± 0.07% (z −1.9). The pre-stated
+rule for this test was "no offset beyond 2 SE once the first-order trend is
+fitted". By that rule the result is **inconclusive**: a 2.1σ offset of the
+opposite sign to seed 42's, from two seeds on one night (measured). It is
+consistent with H1 in substance, since single-seed offsets of ±0.1–0.15% appear at
+independent seeds too, but it is not "no offset". The production error itself
+reproduces at those seeds: 32 against 128 at TAC 10 m is +1.75% to +1.92% (as
+F32/F128 − 1: +1.77% to +1.94%) at seeds 119100–129200 (19 and 29 Jan), against
++1.93% and +1.97% (+1.95% and +1.99%) at seed 42.
+
+**CPU closed column** (the dynamic path; known answer 1; measured). Two designs
+were used.
+
+- *Coupled noise*: HALFKICK's `wm` records, option on, 4 × 25,000, the counts
+  sharing one Brownian path. 64 against 128 in the 0–40 m residence, paired:
+  - stable: +0.0005 ± 0.0005;
+  - neutral: −0.0005 ± 0.0008;
+  - convective: +0.0005 ± 0.0005.
+
+  The real-meteorology offset, −0.0013 relative, would sit 3.6 SE below the
+  stable value. This design uses the coupled engine's shared path, not the
+  production draw order, so it cannot test a count-specific use of the generator;
+  the seeds cover that. At 8 and 16 the convective column is not flat (below).
+- *Each count with its own noise*: set `wm_counts`, the stable 00 UTC column,
+  option on, 2 × 25,000 per count, 6 h. These runs are coarser: their SE is
+  0.0015–0.003 against 128 and about 0.003 against 1, too large to see 0.0013.
+
+| | 32 | 48 | 56 | 64 | 72 | 80 | 96 | 128 |
+|---|---|---|---|---|---|---|---|---|
+| 0–40 m over the column mean | 1.0031 | 1.0058 | 1.0055 | 1.0041 | 1.0045 | 1.0035 | 1.0027 | 1.0036 |
+| against 128 | −0.0005 | +0.0022 | +0.0018 | +0.0004 | +0.0009 | −0.0001 | −0.0010 | — |
+
+Nothing departs at 64 or at the counts beside it, at that resolution. The column
+cannot see a CUDA-only path; the independent seeds above can, and they do not show
+the offset either.
+
+**What it means for choosing a sub-step count** (derived from the above, except
+where marked):
+
+- *A difference between counts at one seed has two parts.* One is member noise,
+  which each case's jackknife SE measures (SECHECK: an inflation up to about 2.2 is
+  not excluded, and at TAC 185 m it may be optimistic by 1.5–2). The other is the
+  offset of that (seed, count) realisation, which the cases run with the seed
+  largely share. Pooling cases at one seed averages the first part and not the
+  second.
+- *Corrected pooled SEs.* With the joint jackknife, the pooled per-count SEs of
+  HALFKICK's real-meteorology table, ±0.04–0.06%, become ±0.06–0.13% (measured with
+  `count-offset --lo 128 --mid n --hi 0`). The largest entries become TAC 185 m at
+  32, +0.18% ± 0.081% (z 2.2), and TAC 10 m at 64, −0.13% ± 0.071% (z −1.8), as on
+  SECHECK's page. No pooled seed-42 entry is resolved from 128.
+- *What that does and does not show.* Pooled over eight seed-42 cases, no count
+  from 8 to 64 differs from 128 by more than chance allows once the shared seed is
+  allowed for; the 95% upper bounds at TAC 185 m are about +0.4% at 8 and +0.34% at
+  32. It does not show that fewer than 32 sub-steps suffice (measured):
+  - single cases: 17 Jan night, TAC 185 m, +0.96% ± 0.24% at 8 and +0.73% ± 0.27%
+    at 16 (+0.42% ± 0.18% at 32); TAC 10 m +0.35% ± 0.10% at 8. These are
+    within-case, member-paired, one seed, against one shared 128 run;
+  - the coupled convective column, against 128 with the option: +0.0032 ± 0.0006 at
+    8 and +0.0023 ± 0.0006 at 16 in 0–40 m (+0.0013 ± 0.0005 at 32), and +0.012 at
+    8 in 0–10 m. The stable and neutral columns are flat at 8–32.
+- *What resolving 0.2% would cost* (derived, from the review). Per-case SEs of
+  ln F(n)/F(128) at an independent seed are about 0.10% (TAC 10 m) and 0.13–0.15%
+  (TAC 185 m, MHD 10 m). A two-sided 5% test with 80% power against 0.2% needs a
+  pooled SE of 0.071% or less: about 5 cases per count, each with its own seed and
+  its own 128 run, or 10–18 if the within-case SE at TAC 185 m is optimistic by
+  SECHECK's factor of 1.5–2. One case at 8, 16, 32 and 128 takes about 1,500
+  GPU-seconds, so five cases are 1–2 GPU-hours (four runs per hold, or serial).
+  If the error depends on the regime (17 Jan suggests a stable night may differ),
+  a pooled mean is the wrong target.
+- *Not a reason to avoid 64, nor to prefer any other count from 32 up.* The offset
+  belongs to the noise. With the option the pooled sub-step dependence on real
+  meteorology is below what one seed can resolve: about 0.15% for a pooled mean
+  (2–3 times the shared component's SD of about 0.05% per count) however many cases
+  share the seed, and 0.2–0.3% for a single case.
+- *Production is unaffected.* Its sub-step error at 32 (+1% to +2.7% against 128
+  at TAC) is ten times that floor and reproduces across independent seeds (A5
+  review; SECHECK).
+- *A5A-SUB's pooled order.* Its order fit over ten TAC rows of seed-42 nights
+  treats the rows as independent. SECHECK recomputed it with the members as the
+  unit: p = 1.16 ± 0.18 (was ± 0.12).
+- *How to compare counts in future.* Use a different seed for every case, at least
+  48 apart, and pool across the seeds; or, at one seed, use the joint jackknife over
+  the member index (SECHECK). Replicate a 2–4σ entry at a second seed before relying
+  on it. Using the same seed at different counts within one case buys little pairing
+  (member r 0.14). Comparisons that need pairing belong in the column harness, whose
+  coupled noise pairs the counts particle by particle. The model has no such
+  coupling.
+
+**The option's cost on the compiled CUDA path** (task HKLOOSE, 20 Dec 2026;
+measured): **no cost is resolved. With a warm cache, the step phase with the
+option differs from the step phase without it by −0.7% ± 1.3% (three interleaved
+runs per arm); a cost above about 2% is excluded at roughly 2 SE, or above about
+3% with a t interval on three runs.** Both options compile without a graph break
+or recompile. Two holds were used. Hold B1 (HKLOOSE) did the cold compile. Hold B2
+(05:03:23–05:10:43 UTC), which did the timed runs, was run by the coordinating
+session with the script HKLOOSE left, unchanged.
+
+- *Timed runs (hold B2; measured).* Configurations `bench/bench_full.yaml` and
+  `bench/bench_half.yaml`: HALFKICK's benchmark, 12 h (960 steps), 12 releases ×
+  20,000 particles in one batch, 32 sub-steps. The two files differ only in
+  `turbulence.drift_displacement` and the output path. The runs used one GPU,
+  `GLIDE_COMPILE=1`, `GLIDE_PHASE_TIMERS=1` with GPU synchronisation, and the warm
+  inductor and triton caches from B1. They ran one at a time, interleaved full,
+  half, full, half, full, half, and all exited with rc 0. Records:
+  `outputs/agents/HKLOOSE/bench/b2_t{1..6}_{full,half}.{json,md}` and
+  `gpu_holds.log`.
+
+  | run | 1 full | 2 half | 3 full | 4 half | 5 full | 6 half |
+  |---|---|---|---|---|---|---|
+  | `step` phase (s, 960 calls) | 19.60 | 19.02 | 19.05 | 19.47 | 19.68 | 19.44 |
+  | process wall (s) | 62.6 | 64.4 | 64.1 | 64.0 | 64.1 | 65.1 |
+
+  Mean step phase: full 19.44 s (20.3 ms per step), half 19.31 s. The difference,
+  half − full, is −0.13 s ± 0.25 s (Welch; derived from the table), or −0.7% ±
+  1.3%. Adjacent pairs give the same, −0.13 s ± 0.29 s. The process wall
+  (setup, gridder and meteorology included) differs by +0.9 s ± 0.6 s
+  (+1.4% ± 0.9%), also unresolved. Every run's log shows `compiles=2` and no
+  graph-break or recompile line (`TORCH_LOGS=graph_breaks,recompiles`).
+- *Against eager.* HALFKICK's eager benchmark used the same configuration and
+  the same synchronised `step` timer: 303–316 s over 960 steps (316–330 ms per
+  step; `outputs/agents/HALFKICK/bench/eager_*`). The compiled step phase is about
+  16 times faster (measured, on a different day and in a different hold).
+- *Warm start (hold B2's first phase; measured).* The 2-h runs, started
+  concurrently with the warm cache, took 51.5 s (full) and 51.7 s (half) of
+  process wall, against 1020–1104 s cold.
+- *The cold compile (hold B1, 00:19:20–00:37:45 UTC; HKLOOSE's hold).* Records:
+  `gpu_holds.log`, `bench/b1_monitor.log`, `bench/b1_cold_{full,half}.md`. Two
+  processes ran at once, `GLIDE_COMPILE=1`, on the benchmark cut to 2 h. The
+  toolchain came from `scripts/gpu_env.sh` (GCC 14, cudatoolkit 12.6), with the
+  caches under `/scratch/u6za/chxmr.u6za/HKLOOSE/`.
+  - Both reached `torch.compile ... enabled for the whole per-step core` at
+    00:20:03.
+  - For about 15 min the cache did not grow. The main threads were in pure Python
+    frames at 94–98% of a core, and the GPU was at 0%.
+  - Inductor and triton output came at 00:35–00:37.
+  - Both completed in about 16–17.5 min: one concurrent run each, so the two times
+    show no difference between the options. Both logged `compiles=2`, and neither
+    logged a graph break or recompile.
+  - The 19 Dec attempt stopped at 13 min, before that point.
+
 ## Reproducing
 
 All from a worktree with `PYTHONPATH=src`, CPU work with
@@ -548,6 +887,16 @@ and the old commands they replace (`scripts/validation/substep/runner.py`,
   `night<YYYYMMDD>hk`, `day<YYYYMMDD>h12hk`) and
   `python scripts/validation/substep/analysis.py realmet-switch $O TAG TAG_SWITCH`.
 - Steady reciprocity, coupled: `python scripts/validation/substep/analysis.py recip-coupled $O/recip_coupled $P/recip_coupled`.
+- The 64-sub-step offset (HKLOOSE): offsets, signs, pooled values with and without the
+  same-seed correlation, member correlations and every count's shared offset:
+  `python scripts/validation/substep/analysis.py count-offset DIR [DIR ...] [--lo 32 --mid 64 --hi 128 | --hi 0]`
+  over `HALFKICK/item4`, `A5A-SUB/item4`, `SECHECK/records`, `HKLOOSE/a1`
+  (`HKLOOSE/a2` holds no records: A2 was not run). The outputs quoted are in
+  `HKLOOSE/fix/` (`co_default`, `co_newseeds_hi0` with `--hi 0`, `co_e{8,16,32,64}`
+  with `--lo 128 --mid n --hi 0`, `co_32_line8_128` with `--lo 8 --mid 32 --hi 128`).
+  New-seed runs: `python scripts/validation/substep/runner.py gpu-runs $O DAY:HOUR:COUNT:SEED ... --slots 4 --drift-displacement half`.
+  CPU column at 32–128 with each count's own noise: set `wm_counts`, read with
+  `analysis.py wm $O/wm_counts $P/wm_counts wmn_stable_on`.
 - Gate values: `python scripts/validation/substep/runner.py gate-values OUT.jsonl GATE REGIME N off|on SEED`;
   the existing gates with the option forced on, counted per test:
   `python scripts/validation/substep/runner.py pytest <tests>`.

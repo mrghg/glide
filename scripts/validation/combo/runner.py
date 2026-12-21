@@ -1,0 +1,495 @@
+"""Runs of task COMBO: the four proposed options (decision 0043) with the current and the
+symmetric step order (``simulation.step_splitting``, decision 0044), through the earlier
+studies' runners (imported, not copied). A study: nothing under ``src/`` changes.
+
+    PYTHONPATH=src python scripts/validation/combo/runner.py realmet OUT --case CASE \
+        --arm on4|on3|off --split advect_first|symmetric|turbulence_first --seed S \
+        [--hours H] [--dt 60] [--n-substeps N] [--members 16] [--n-particles 20000] [--device cuda] \
+        [--prefetch] [--conv-stream production|decoupled]
+    PYTHONPATH=src python scripts/validation/combo/runner.py hold OUT NAME JOBFILE [--timeout 1440]
+    PYTHONPATH=src python scripts/validation/combo/runner.py smoke-config OUT.yaml --arm A \
+        --split S --seed N --output DIR [--bench]
+    ALLON_OPTIONS=all PYTHONPATH=src python scripts/validation/allon/allon_plugin.py run \
+        scripts/validation/combo/runner.py recip OUT --seed S --cases C[=PAIRS] [...] \
+        --pairs AV:TF,SYM:SYM[,xAV:xTF,xAV:TF,...] [--threads 2]
+
+``realmet``: A5's real-meteorology runner (``scripts/validation/convergence/run_realmet.py``:
+40 levels, 60 s, 32 sub-steps, 16 releases of 20,000 particles, Hanna with the meander,
+Emanuel convection, dry-air weighting, trapezoid counting) on the January 2024 store,
+with one case of ``CASES`` (one or more receptor-times released together), the arm's
+options set explicitly (``on4``: the four; ``on3``: all but the convection option;
+``off``: none; ``run_allon.apply_arm``, which also checks the resolved configuration) and
+``simulation.step_splitting``. Besides ``run_realmet``'s record it saves each release's
+0-40 m footprint per 3-h age bin, ``[release, age, lat, lon]``, to ``--maps`` (scratch),
+and records every call of the convection's particle redistribution: how many particles
+were eligible, how many moved and how many uniforms it drew from torch's default
+generator (0, N or 2N: the only draw on the static path whose count depends on where the
+particles are, so a difference between two arms is where their member pairing can be
+lost). ``--conv-stream decoupled`` (a study device, off by default; not used unless the
+progress file says so) gives the convection its own generator, reseeded at every call from
+the run seed and the call's index, so its draws neither depend on nor shift the turbulence
+stream; the uniforms are still independent U(0, 1), so no expected value changes.
+
+``hold``: one GPU hold through ``outputs/agents/gpu_hold.sh`` (queue, lock, ``timeout -k 30``); JOBFILE has one
+job per line, ``NAME<TAB>COMMAND`` (a shell command, run from the worktree with its
+``src`` on ``PYTHONPATH`` and the GPU visible), all started together. Each job's own exit
+status is written to ``OUT/gpu_holds.log`` as it ends (captured from ``wait`` on its PID,
+before anything else runs); the log also has the hold's start, end and the lock's wait.
+
+``smoke-config``: the CUDA smoke configuration (``configs/smoke_mhd_single_release.yaml``)
+with the arm's options and the step order set explicitly, for the compiled runs, the
+CPU/CUDA parity and the cost (``--bench``: the benchmark configuration of tasks HALFKICK
+and ALLON, ``ab_multisite_perf`` cut to 12 h).
+
+``recip``: the steady reciprocity cases of ``tests/test_reciprocity.py`` through the
+test's own procedure (``tr.reciprocity``), backward:forward pairs of arrangements (AV
+advect first, TF turbulence first, SYM symmetric; an ``x`` prefix is the planted
+``StraddlingStencil`` fault with that arrangement). Run through ``allon_plugin.py run``
+with ``ALLON_OPTIONS=all``: the harness builds ``HannaScheme`` directly, so the plugin's
+defaults apply (``drift_displacement`` half; the harness has no meander, release streams or
+convection, and the plugin's counts show it). One process per seed shares the forward runs
+of a regime between its cases. Records as ``step_splitting/runner.py recip``.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import time
+from datetime import UTC, datetime
+from functools import partial
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[2]
+sys.path.insert(0, str(HERE.parent / "allon"))
+sys.path.insert(0, str(HERE.parent / "convergence"))
+
+PY = "/home/u6za/chxmr.u6za/code/glide/.venv/bin/python"
+GPU_HOLD = "/home/u6za/chxmr.u6za/code/glide/outputs/agents/gpu_hold.sh"
+LOCK = "/home/u6za/chxmr.u6za/code/glide/outputs/agents/gpu.lock"
+# The January 2024 store, linked individually into this worktree (task rules).
+JAN_STORE = str(REPO / "data/era5-arco/EUROPE_20240101-20240131_ERA5-ARCO.zarr")
+SMOKE_STORE = str(REPO / "data/era5-arco/EUROPE_*_ERA5-ARCO.zarr")
+SCRATCH = Path("/scratch/u6za/chxmr.u6za/COMBO")
+OWN_CACHE = SCRATCH / "metcache"
+MAPS = SCRATCH / "maps"
+READ_CACHES = (
+    Path("/scratch/u6za/chxmr.u6za/glide-A5-metcache"),
+    Path("/scratch/u6za/chxmr.u6za/CONVFIX/metcache"),
+    Path("/scratch/u6za/chxmr.u6za/HALFKICK/met"),
+    Path("/scratch/u6za/chxmr.u6za/glide-A5A-SUB-cache/met"),
+    Path("/scratch/u6za/chxmr.u6za/CONVDAYS/metcache"),
+    Path("/scratch/u6za/chxmr.u6za/SPLITORDER/metcache"),
+    Path("/scratch/u6za/chxmr.u6za/ALLON/metcache"),
+)
+
+MHD = {"lon": -9.9046, "lat": 53.3267}
+TAC = {"lon": 1.1387, "lat": 52.5176}
+
+
+def _site(where: dict, z: float, start: str) -> dict:
+    return {**where, "z": z, "start": start}
+
+
+# Each case: receptor-times released together in one run (run_realmet.CASE), and its hours.
+CASES: dict[str, tuple[dict, int]] = {
+    # Part 3: one receptor-time per case, 48 h, each case its own seed.
+    "tacn17": ({"TACn": _site(TAC, 185.0, "2024-01-17T06:00:00Z")}, 48),
+    "tacn25": ({"TACn": _site(TAC, 185.0, "2024-01-25T06:00:00Z")}, 48),
+    "mhd19": ({"MHD": _site(MHD, 10.0, "2024-01-19T13:00:00Z")}, 48),
+    "mhd15": ({"MHD": _site(MHD, 10.0, "2024-01-15T13:00:00Z")}, 48),
+    "tac10d18": ({"TAC10": _site(TAC, 10.0, "2024-01-18T13:00:00Z")}, 48),
+    "mhd25d": ({"MHD": _site(MHD, 10.0, "2024-01-25T13:00:00Z")}, 48),
+    # Follow-up (b): stable nights at Tacolneston chosen by a meteorology-only rule (ERA5 at
+    # the receptor, 03-06 UTC: sensible heat flux downward at every hour, mean boundary-layer
+    # height between the inlet's 185 m and 400 m; of the qualifying nights other than 17 and
+    # 25 January, the two with the mean nearest 17 January's 217 m), both inlets, 24 h.
+    "tacn29": (
+        {
+            "TACn": _site(TAC, 185.0, "2024-01-29T06:00:00Z"),
+            "TAC10": _site(TAC, 10.0, "2024-01-29T06:00:00Z"),
+        },
+        24,
+    ),  # fmt: skip
+    "tacn31": (
+        {
+            "TACn": _site(TAC, 185.0, "2024-01-31T06:00:00Z"),
+            "TAC10": _site(TAC, 10.0, "2024-01-31T06:00:00Z"),
+        },
+        24,
+    ),  # fmt: skip
+    # The step-order study's cases, field by field (scripts/validation/step_splitting/
+    # runner.py realmet: run_realmet.CASE and CASE_JAN25N, 24 h), for the interaction test
+    # against its records.
+    "jan17": (
+        {
+            "MHD": _site(MHD, 10.0, "2024-01-17T13:00:00Z"),
+            "TACd": _site(TAC, 185.0, "2024-01-17T13:00:00Z"),
+            "TACn": _site(TAC, 185.0, "2024-01-17T06:00:00Z"),
+        },
+        24,
+    ),
+    "jan25n": (
+        {
+            "MHD": _site(MHD, 10.0, "2024-01-25T06:00:00Z"),
+            "TACn": _site(TAC, 185.0, "2024-01-25T06:00:00Z"),
+        },
+        24,
+    ),
+    # Part 4: the sub-step studies' three receptors (substep/runner.py night), 12 h.
+    "sub17n": (
+        {
+            "TAC185": _site(TAC, 185.0, "2024-01-17T06:00:00Z"),
+            "TAC10": _site(TAC, 10.0, "2024-01-17T06:00:00Z"),
+            "MHD10": _site(MHD, 10.0, "2024-01-17T06:00:00Z"),
+        },
+        12,
+    ),
+    "sub17d": (
+        {
+            "TAC185": _site(TAC, 185.0, "2024-01-17T12:00:00Z"),
+            "TAC10": _site(TAC, 10.0, "2024-01-17T12:00:00Z"),
+            "MHD10": _site(MHD, 10.0, "2024-01-17T12:00:00Z"),
+        },
+        12,
+    ),
+}
+ARMS = {"on4": "on", "on3": "rng+meander+half", "off": "off"}
+ABBREV = {"advect_first": "AV", "turbulence_first": "TF", "symmetric": "SYM"}
+
+
+def _assert_worktree_lpdm() -> str:
+    import lpdm
+
+    path = str(Path(lpdm.__file__).resolve())
+    if not path.startswith(str(REPO / "src") + "/"):
+        raise SystemExit(f"lpdm imported from {path}, not from {REPO / 'src'}")
+    return path
+
+
+def _git_rev() -> str:
+    try:
+        return subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=REPO, capture_output=True, text=True, check=True
+        ).stdout.strip()
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        return "unknown"
+
+
+def install_cache(stats: dict) -> None:
+    """``run_realmet.install_met_cache`` with the other tasks' caches read only (the same
+    key: start time, box, channels, vertical grid, end), then ours; misses go to ours."""
+
+    import torch
+
+    from lpdm.met_reader import ArcoEra5ZarrReader
+
+    OWN_CACHE.mkdir(parents=True, exist_ok=True)
+    original = ArcoEra5ZarrReader.fetch_hourly_window
+    stats.update({"hits_read_only": 0, "hits_own": 0, "misses": 0, "read_from": {}})
+
+    def cached(self, request):
+        levels = np.asarray(self.agl_levels_m, dtype="float64")
+        ident = repr((request.spatial, tuple(self.channel_names), levels.tobytes().hex(),
+                      str(request.time.end)))  # fmt: skip
+        key = hashlib.sha256(ident.encode()).hexdigest()[:12]
+        name = f"L{levels.size}_{request.time.start:%Y%m%dT%H%M}_{key}.pt"
+        for d in READ_CACHES:
+            if (d / name).exists():
+                stats["hits_read_only"] += 1
+                stats["read_from"][d.name] = stats["read_from"].get(d.name, 0) + 1
+                return torch.load(d / name, weights_only=False)
+        if (OWN_CACHE / name).exists():
+            stats["hits_own"] += 1
+            return torch.load(OWN_CACHE / name, weights_only=False)
+        stats["misses"] += 1
+        window = original(self, request)
+        tmp = (OWN_CACHE / name).with_suffix(f".tmp{os.getpid()}")
+        torch.save(window, tmp)
+        tmp.replace(OWN_CACHE / name)
+        return window
+
+    ArcoEra5ZarrReader.fetch_hourly_window = cached
+
+
+def install_conv_probe(calls: list, seed: int, decoupled: bool) -> None:
+    """Record each call of ``EmanuelReducedConvection._redistribute_particles`` (eligible,
+    moved, uniforms drawn from the default generator) and, with ``decoupled``, give it its
+    own generator reseeded per call (module docstring)."""
+
+    import torch
+
+    from lpdm.convection import emanuel as E
+
+    orig = E.EmanuelReducedConvection._redistribute_particles
+
+    def probe(*, particles, eligible, generator=None, device=None, **kw):
+        n = int(particles.shape[0])
+        n_elig = int(eligible.sum().item())
+        if decoupled:
+            generator = torch.Generator(device=device)
+            generator.manual_seed(int(seed) * 100_003 + 7919 * (len(calls) + 1))
+        out, n_moved = orig(
+            particles=particles, eligible=eligible, generator=generator, device=device, **kw
+        )
+        drawn = 0 if n_elig == 0 else (n if n_moved == 0 else 2 * n)
+        calls.append({"eligible": n_elig, "moved": int(n_moved),
+                      "default_draws": 0 if decoupled else drawn})  # fmt: skip
+        return out, n_moved
+
+    E.EmanuelReducedConvection._redistribute_particles = staticmethod(probe)
+
+
+def realmet(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(prog="runner.py realmet")
+    ap.add_argument("out", type=Path)
+    ap.add_argument("--case", choices=list(CASES), required=True)
+    ap.add_argument("--arm", choices=list(ARMS), required=True)
+    ap.add_argument("--split", choices=list(ABBREV), required=True)
+    ap.add_argument("--seed", type=int, required=True)
+    ap.add_argument("--hours", type=int, default=None)
+    ap.add_argument("--n-substeps", type=int, default=32)
+    ap.add_argument("--dt", type=int, default=60, help="outer step, seconds")
+    ap.add_argument("--members", type=int, default=16)
+    ap.add_argument("--n-particles", type=int, default=20_000)
+    ap.add_argument("--device", default="cuda")
+    ap.add_argument("--maps", type=Path, default=MAPS)
+    ap.add_argument("--prefetch", action="store_true")
+    ap.add_argument("--conv-stream", choices=["production", "decoupled"], default="production")
+    a = ap.parse_args(argv)
+
+    lpdm_path = _assert_worktree_lpdm()
+    import run_allon
+    import run_realmet as rm
+
+    sites, hours = CASES[a.case]
+    hours = a.hours or hours
+    rm.STORE = JAN_STORE
+    rm.CASE = sites
+    arm = ARMS[a.arm]
+    stats: dict = {}
+    install_cache(stats)
+    rm.install_met_cache = lambda _d: stats
+    calls: list = []
+    install_conv_probe(calls, a.seed, a.conv_stream == "decoupled")
+    seen: dict = {}
+    run_allon.wrap_build(rm, arm, seen)
+    inner_build = rm.build_config
+
+    def build(args, out):
+        cfg = inner_build(args, out)
+        cfg["simulation"]["step_splitting"] = a.split
+        from lpdm.config import RunConfig
+
+        resolved = RunConfig.model_validate(cfg).model_dump(mode="json")
+        assert resolved["simulation"]["step_splitting"] == a.split
+        seen["resolved"] = resolved
+        return cfg
+
+    rm.build_config = build
+    base_obs = rm.observables
+    tag = f"combo_{a.case}_{a.arm}_{ABBREV[a.split]}" + (
+        "" if a.conv_stream == "production" else "_dec"
+    )
+
+    def observables(store: Path) -> dict:
+        import xarray as xr
+
+        out = base_obs(store)
+        ds = xr.open_zarr(store)
+        fp = ds["footprint"].transpose("release", "time_ago", "z_bin", "latitude", "longitude")
+        k0 = int(np.flatnonzero(ds["z_bottom_m"].values == 0.0)[0])
+        bins = fp.isel(z_bin=k0).values.astype(np.float32)  # [release, age, lat, lon]
+        names = [str(n) for n in ds["site"].values]
+        a.maps.mkdir(parents=True, exist_ok=True)
+        stem = Path(store).parent.name.removeprefix("run_")
+        np.savez_compressed(
+            a.maps / f"{stem}.npz", sfc=bins.astype(np.float64).sum(axis=1).astype(np.float32),
+            sfc_bins=bins, time_ago_start_h=ds["time_ago_start_hours"].values,
+            names=np.asarray(names), lon=ds["longitude"].values, lat=ds["latitude"].values,
+        )  # fmt: skip
+        res = seen.get("resolved", {})
+        out["combo"] = {
+            "case": a.case, "arm": a.arm, "split": a.split, "conv_stream": a.conv_stream,
+            "options": run_allon._options_of(res),
+            "step_splitting": res.get("simulation", {}).get("step_splitting"),
+            "sites": sites, "lpdm": lpdm_path, "git_rev": _git_rev(),
+            "map_npz": str(a.maps / f"{stem}.npz"), "conv_calls": calls,
+            "met_cache": stats,
+        }  # fmt: skip
+        return out
+
+    rm.observables = observables
+    rest = [str(a.out), "--levels", "40", "--seed", str(a.seed), "--hours", str(hours),
+            "--dt", str(a.dt), "--n-substeps", str(a.n_substeps), "--members", str(a.members),
+            "--n-particles", str(a.n_particles), "--device", a.device, "--tag", tag,
+            "--met-cache", str(OWN_CACHE)]  # fmt: skip
+    if a.prefetch:
+        rest.append("--prefetch")
+    t0 = time.time()
+    rc = rm.main(rest)
+    if a.prefetch:
+        print(f"prefetch {a.case}: {stats} in {time.time() - t0:.0f} s", flush=True)
+    return rc
+
+
+def hold(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(prog="runner.py hold")
+    ap.add_argument("out", type=Path)
+    ap.add_argument("name")
+    ap.add_argument("jobfile", type=Path)
+    ap.add_argument("--timeout", type=int, default=1440)
+    a = ap.parse_args(argv)
+    if os.environ.get("CUDA_VISIBLE_DEVICES", None) == "":
+        raise SystemExit("hold: the GPU is hidden (CUDA_VISIBLE_DEVICES is empty)")
+    if a.timeout > 1470:  # the wrapper allows 1500 s; 30 s left for the kill
+        raise SystemExit("hold: a hold must stay under 25 minutes")
+    jobs = []
+    for line in a.jobfile.read_text().splitlines():
+        if line.strip() and not line.startswith("#"):
+            name, cmd = line.split("\t", 1)
+            jobs.append((name.strip(), cmd.strip()))
+    a.out.mkdir(parents=True, exist_ok=True)
+    (a.out / "logs").mkdir(exist_ok=True)
+    log = a.out / "gpu_holds.log"
+    names = " ".join(n for n, _ in jobs)
+    lines = [f'echo "$(date -u +%FT%TZ) hold {a.name} start: {names}" >> {log}', "pids=()"]
+    for name, cmd in jobs:
+        jl = a.out / "logs" / f"{a.name}_{name}.log"
+        lines.append(f"( {cmd} ) > {jl} 2>&1 & pids+=($!)")
+    lines += [
+        f"names_=({names})",
+        # Each job's own status, from `wait` on its PID, captured before anything else runs.
+        'for i in "${!pids[@]}"; do wait "${pids[$i]}"; rc=$?',
+        f'  echo "$(date -u +%FT%TZ) hold {a.name} job ${{names_[$i]}} rc=$rc" >> {log}; done',
+        f'echo "$(date -u +%FT%TZ) hold {a.name} end" >> {log}',
+    ]
+    env = dict(os.environ, PYTHONPATH=str(REPO / "src"))
+    env.pop("CUDA_VISIBLE_DEVICES", None)
+    with log.open("a") as fh:
+        fh.write(f"{datetime.now(UTC):%FT%TZ} hold {a.name} waiting for lock: {names}\n")
+    # Since 21 Dec 16:40 UTC through the shared wrapper (fair node-local queue, then the NFS
+    # lock, timeout -k 30, its own log); H1-H3 used flock on the NFS lock directly.
+    rc = subprocess.run([GPU_HOLD, str(a.timeout), f"COMBO-{a.name}", "bash", "-c",
+                         "\n".join(lines)], env=env, cwd=REPO).returncode  # fmt: skip
+    with log.open("a") as fh:
+        fh.write(f"{datetime.now(UTC):%FT%TZ} hold {a.name} released (wrapper rc {rc})\n")
+    return rc
+
+
+def smoke_config(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(prog="runner.py smoke-config")
+    ap.add_argument("out", type=Path)
+    ap.add_argument("--arm", choices=list(ARMS), required=True)
+    ap.add_argument("--split", choices=list(ABBREV), required=True)
+    ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--output", type=Path, required=True)
+    ap.add_argument("--bench", action="store_true")
+    a = ap.parse_args(argv)
+    import run_allon
+    import yaml
+
+    if a.bench:
+        src = Path("/home/u6za/chxmr.u6za/code/glide/outputs/agents/ALLON/bench/bench_off.yaml")
+    else:
+        src = REPO / "configs/smoke_mhd_single_release.yaml"
+    cfg = yaml.safe_load(src.read_text())
+    cfg["io"]["zarr_store"] = SMOKE_STORE
+    cfg["io"]["output_uri"] = str(a.output)
+    cfg["release"]["seed"] = a.seed
+    run_allon.apply_arm(cfg, ARMS[a.arm])
+    if a.split != "advect_first":
+        cfg["simulation"]["step_splitting"] = a.split
+    from lpdm.config import RunConfig
+
+    resolved = RunConfig.model_validate(cfg).model_dump(mode="json")
+    opts = run_allon._options_of(resolved)
+    want = run_allon.arm_options(ARMS[a.arm])
+    for opt, (_p, _k, value) in run_allon.OPTIONS.items():
+        assert (opts[opt] == value) == (opt in want), (opt, opts)
+    assert resolved["simulation"]["step_splitting"] == a.split
+    a.out.parent.mkdir(parents=True, exist_ok=True)
+    a.out.write_text(f"# task COMBO: {src.name}, arm {a.arm}, {a.split}, seed {a.seed}\n"
+                     + yaml.safe_dump(cfg, sort_keys=False))  # fmt: skip
+    print(a.out, opts, a.split)
+    return 0
+
+
+def recip(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(prog="runner.py recip")
+    ap.add_argument("out", type=Path)
+    ap.add_argument("--seed", type=int, required=True)
+    ap.add_argument("--cases", nargs="+", required=True)
+    ap.add_argument("--pairs", default="AV:TF,SYM:SYM")
+    ap.add_argument("--threads", type=int, default=2)
+    a = ap.parse_args(argv)
+
+    import dataclasses
+
+    import torch
+
+    torch.set_num_threads(a.threads)
+    lpdm_path = _assert_worktree_lpdm()
+    sys.path.insert(0, str(REPO / "tests"))
+    import test_reciprocity as tr
+
+    from lpdm.turbulence import HannaScheme
+
+    for split, ab in ABBREV.items():
+        # No drift_displacement here: the plugin's default (half, all four on) applies.
+        tr.VARIANTS[f"split_{ab}"] = partial(HannaScheme, step_splitting=split)
+        tr.VARIANTS[f"split_x{ab}"] = partial(tr.StraddlingStencil, step_splitting=split)
+    a.out.mkdir(parents=True, exist_ok=True)
+    for item in a.cases:
+        # CASE or CASE=PAIRS (pairs for that case only; else --pairs)
+        name, _, own = item.partition("=")
+        case = dataclasses.replace(tr.CASES[name], seed=a.seed)
+        for pair in (own or a.pairs).split(","):
+            b, f = pair.split(":")
+            stem = f"{name}_s{a.seed}_b{b}_f{f}"
+            if (a.out / f"{stem}.json").exists():
+                print(f"{stem}: exists, skipped", flush=True)
+                continue
+            t0 = time.time()
+            res = tr.reciprocity(case, backward_variant=f"split_{b}", forward_variant=f"split_{f}")
+            probe = tr.VARIANTS[f"split_{b}"](n_substeps=4)
+            extra = {
+                "pair": pair, "backward": b, "forward": f,
+                "drift_displacement_built": probe.drift_displacement,
+                "seconds": round(time.time() - t0, 1), "lpdm": lpdm_path,
+                "git_rev": _git_rev(), "created": datetime.now(UTC).isoformat(timespec="seconds"),
+                "allon_options": os.environ.get("ALLON_OPTIONS", ""),
+                "detects_fault": bool(res.detects_fault),
+                "excluded_fraction": float(res.excluded_fraction),
+            }  # fmt: skip
+            summary = {**res.summary(), "passes": tr._passes(res), **extra}
+            summary["case"] = dataclasses.asdict(res.case)
+            (a.out / f"{stem}.json").write_text(json.dumps(summary, indent=2, default=float) + "\n")
+            np.savez_compressed(
+                a.out / f"{stem}.npz", backward=res.backward, forward=res.forward,
+                tested=res.tested, tested_backward=res.tested_backward,
+                tested_forward=res.tested_forward, lo=res.lo, hi=res.hi, sum_lo=res.sum_lo,
+                sum_hi=res.sum_hi, z_edges=np.asarray(res.case.grid.z_edges),
+            )  # fmt: skip
+            keys = ("verdict", "frac_agree", "sum_ratio", "n_tested", "seconds")
+            print(stem, json.dumps({k: summary.get(k) for k in keys}), flush=True)
+    return 0
+
+
+def main() -> int:
+    cmds = {"realmet": realmet, "hold": hold, "smoke-config": smoke_config, "recip": recip}
+    if len(sys.argv) < 2 or sys.argv[1] not in cmds:
+        print(__doc__)
+        return 2
+    return cmds[sys.argv[1]](sys.argv[2:])
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

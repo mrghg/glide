@@ -327,9 +327,48 @@ relevant docs page with its consequence.
   surface sums were measured at 16, the default until 30 Nov 2026): the
   near-surface well-mixed error (surface sums +0.7% ± 0.4% high at 32 pooled
   over moving and steady, 1–3% at 16), a first-order sub-step
-  asymmetry of 1.3 for boundary-layer rows 40–160 m below a stable h, the
-  tight 90% criterion (null calibration 92–97%), and a rerun of the five
-  steady cases at current main (last run on a scratch merge with #75). A
+  asymmetry of 1.3 for boundary-layer rows 40–160 m below a stable h, and
+  the tight 90% criterion. **The five steady cases at current main** (task
+  A6TABLE, 19 Dec 2026; 8 seeds each at 32 sub-steps, seeds 0–5 the review of
+  #105's; measured, docs/VALIDATION.md §3): this replaces a one-seed table at
+  16 sub-steps (26 Nov), whose verdicts no longer stand, because the default
+  became 32 and one seed cannot separate a case from chance. Agreement varies
+  by 0.014–0.080 (sd) from seed to seed, so 0.01 of agreement is within noise.
+  Off, 23 of 40 runs fail: the two surface receptors (convective 7 of 8,
+  stable 8 of 8) and the receptor just below a stable h (5 of 8) robustly,
+  through sums 0.7–1.2% off and too few cells agreeing; the two receptors
+  above h fail 1 and 2 of 8, as chance would. For the 0.938 → 0.894 change of
+  the convective receptor above h no change is resolved, to about ±0.03 in mean
+  agreement (the 26 Nov commit at 16 sub-steps, 6 seeds, 0.958 ± 0.024; main
+  at 16, 0.951 ± 0.030; paired −0.006 ± 0.013); the step at seed 0 is within
+  one seed's scatter. With the half kick (decision 0042, merged off by
+  default) 7 of 40 fail: no sum fails beyond one marginal run, and the below-h
+  receptor passes all 8. The two surface receptors still agree less than an
+  exact null run through the same procedure (null 0.93–0.96, 2 of 40 runs
+  fail; perfect-model level 0.943–0.944 by the review's double bootstrap):
+  convective 0.046 below it (t = 3.9; nominal p 0.007, about 0.06 after Holm
+  over 10 comparisons), stable 0.029 below (t = 2.0, not resolved by the
+  agreement alone). Their remaining cell failures are partly systematic: an
+  along-wind gradient of the backward/forward ratio, above 1 near the receptor
+  and below 1 far upwind. Its main measured cause is the outer step's operator
+  splitting, which is not the time reverse of itself between the directions
+  (each step advects at the height before the turbulence step, in both
+  directions, so the two displacements differ by Δt·[u(z_source) −
+  u(z_receptor)]): the review of this PR reran the forward maps with the step
+  order reversed (forward maps only, scored against this task's noise ranges;
+  option on 5 seeds, off 2), which flattens the pattern and raises surface
+  agreement by +0.049 ± 0.006 (convective) and +0.032 ± 0.008 (stable), to
+  within one standard error of the perfect-model level, sums unchanged; this
+  task's full-procedure rerun with the order reversed agrees (its own selection and bootstrap, option on, 5 seeds each: +0.049 ± 0.005 and +0.028 ± 0.009).
+  At half the outer step the agreement rises +0.02 at both surface receptors
+  and the elevated rows' excess falls about 40% (it looked unchanged in
+  column totals, which the low rows dominate). Unexplained: a far deficit of
+  about −3% in the stable surface receptor's low rows. Not tested: the
+  reversed order going backward, and at 30 s. Which order the model should
+  use, or whether a symmetric split is wanted, is an open physics question
+  for the human; nothing here changes the model. The
+  straddling-stencil planted fault detects nothing as coded (the joint cell
+  selection removes every cell where its fault shows). A
   comparison with too few tested cells (fewer than 20, or more than 10% of the
   backward sensitivity excluded by the forward-50 rule; provisional, to be
   agreed before release validation) is reported as insufficient coverage and
