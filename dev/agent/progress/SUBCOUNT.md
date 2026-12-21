@@ -131,3 +131,4 @@ floors.
 - H7 (full 128 N29+N04; full 16/32 N02, N25, N04, D27) 21:04:15–21:24:00 (1,185 s), rc 0.
 - 21:27 `outputs/agents/SUBCOUNT/queue_h9.sh`: H9 = full 128 D27 + half replicates of N19
   (693000) and N29 (694000) at 128/16/8, queued when H8 starts (before the 22:40 cutoff).
+- H8 (full 128 N02, N25, D17) 21:46:47–22:02:38 (951 s), rc 0. H9 waiting since 21:47.
