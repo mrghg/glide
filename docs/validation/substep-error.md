@@ -968,6 +968,32 @@ cases, with cases as the unit:
     deficit) are in the boundary layer, where the counter is zero (measured; argued that
     this rules it out as a predictor).
 
+### The full kick on the same cases and seeds (measured)
+
+Full kick (today's default) at 16 and 32, on the same cases, seeds and members as the half
+kick. Each is compared with that case's half-kick 128, which stands in for the limit: its
+own error is bounded below.
+
+| case | TAC 185 m, 16 | TAC 185 m, 32 | TAC 10 m, 16 | TAC 10 m, 32 | MHD 10 m, 32 |
+|---|---|---|---|---|---|
+| 17 Jan night | +8.34% ± 0.25% | +3.89% ± 0.27% | +6.68% ± 0.14% | +3.51% ± 0.12% | −0.34% ± 0.17% |
+| 19 Jan night | +5.41% ± 0.17% | +2.65% ± 0.14% | +4.82% ± 0.10% | +2.49% ± 0.12% | −0.96% ± 0.15% |
+| 29 Jan night | +5.71% ± 0.18% | +2.81% ± 0.13% | +5.21% ± 0.13% | +2.50% ± 0.14% | +0.60% ± 0.12% |
+| 17 Jan day | −1.71% ± 0.08% | −0.83% ± 0.13% | −1.45% ± 0.14% | −0.93% ± 0.10% | −0.35% ± 0.17% |
+
+- **First order** (derived from the table): $e(16)/e(32)$ is 2.14, 2.04 and 2.03 at TAC
+  185 m on the three nights, and 1.90, 1.94 and 2.08 at TAC 10 m. That is $p \approx 1.05$,
+  against 2 for $p = 1$.
+- **TAC nights, case mean at 32** ($K = 3$): +3.12% ± 0.39% at 185 m and +2.84% ± 0.34% at
+  10 m.
+- **The error of the full kick's 128.** If the error is first order, the full kick's 128 is
+  high by $e(32)/4$ against the limit: 0.97%, 0.66% and 0.70% on the three nights (derived).
+  Its 32 against its own 128 would then be $3/4$ of the table: +2.92%, +1.99% and +2.11%.
+  SECHECK's independent-seed production values are +2.18% ± 0.06% (19 Jan) and
+  +2.04% ± 0.06% (29 Jan), and A5 on 17 Jan gave +3.41% ± 0.35% (seed 42) and
+  +2.94% ± 0.31% (seed 1042). All agree within about 0.2% (derived).
+- With the half kick, the same cases at 32 are −0.37%, −0.17% and +0.03% at TAC 185 m.
+
 ### Closed columns with the half kick (CPU; measured)
 
 These are HALFKICK's coupled closed columns, with the option on:
@@ -1041,3 +1067,20 @@ and the old commands they replace (`scripts/validation/substep/runner.py`,
 - Gate values: `python scripts/validation/substep/runner.py gate-values OUT.jsonl GATE REGIME N off|on SEED`;
   the existing gates with the option forced on, counted per test:
   `python scripts/validation/substep/runner.py pytest <tests>`.
+- SUBCOUNT (`O=outputs/agents/SUBCOUNT`, `P=/scratch/u6za/chxmr.u6za/SUBCOUNT`):
+  - Closed columns: sets `wm_more` (HALFKICK's `wm` records c0–c3 linked into `$O/wm`
+    and `$P/wm`), `steep` and `wm_indep`, run with `runner.py specs SET` and
+    `runner.py launch ... --jobs 5`. Tables:
+    - `analysis.py wm $O/wm $P/wm wm_{stable,neutral,convective}_on`;
+    - `analysis.py wm $O/steep $P/steep stp_{tac,shallow}_{on,off}`;
+    - `analysis.py wm-indep $O/wm_indep $P/wm_indep wmi_{stable,neutral,convective}_on`.
+  - Real meteorology, half kick, one hold per two cases, for example:
+    `runner.py gpu-runs $O/gpu 2024-01-17:6:128:617000 2024-01-17:6:32:617000 ... --slots 3 --drift-displacement half --timeout 1500 --label L --met-cache $P/met --cells-dir $P/cells`.
+    - Case seeds come from `runner.subcount_seed(day, hour)`.
+    - Appending `:full` to a run gives it the full kick.
+    - The exact hold lists are in `$O/queue.sh` (v4) and `$O/queue_v{1,2,3}.sh`, and each
+      hold's start and end are in `$O/gpu/gpu_holds.log`.
+  - Eager cost: the same command at `--slots 1 --in-order --hours 3`, with
+    `GLIDE_PHASE_TIMERS=1 GLIDE_PHASE_TIMERS_SYNC=1`.
+  - Tables: `analysis.py subcount $O/gpu --timing $O/gpu --json $O/subcount.json`.
+    Output is in `$O/subcount.md`, and in `$O/subcount_H{1,2,3,4}.md` after each hold.
