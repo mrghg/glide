@@ -407,14 +407,14 @@ $[k - \tfrac12, k + \tfrac12]$ in $\xi$, clipped to $[0, Z-1]$.
   searched upward from $\xi_b$. Unlike the default, the search includes $B$ at $\xi_b$
   and at $i_b$. If $B(\xi_b) \le 0$, then $\xi_t = \xi_b$. If $B$ never falls to zero,
   $\xi_t$ is the column top.
-- **Entrainment.** $e_k = M_b\, m_k f_k / \sum_j m_j f_j$, where $f_k$ is the fraction of
+- **Entrainment.** $e_k = M_b\ m_k f_k / \sum_j m_j f_j$, where $f_k$ is the fraction of
   cell $k$ inside $[0, \xi_b]$.
 - **Detrainment.** With $\xi_t' = \max(\xi_t,\ \xi_b + 1)$, the linear profile
   $w(\xi) = (\xi_t' - \xi)/(\xi_t' - \xi_b)$ is integrated over each cell's part of
   $[\xi_b, \xi_t']$, and the integrals are normalised to $M_b$:
 
 $$
-d_k = M_b \frac{\int_{\mathrm{cell}\ k\ \cap\ [\xi_b,\ \xi_t']} w\,\mathrm{d}\xi}{\int_{\xi_b}^{\xi_t'} w\,\mathrm{d}\xi}
+d_k = M_b \frac{\int_{\mathrm{cell}\ k\ \cap\ [\xi_b,\ \xi_t']} w\ \mathrm{d}\xi}{\int_{\xi_b}^{\xi_t'} w\ \mathrm{d}\xi}
 $$
 
   For a cell wholly inside the cloud this integral is the default's point weight,
