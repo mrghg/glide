@@ -105,3 +105,9 @@ floors.
 - 16:46 draft PR #117. Columns launched (wm_more → steep → wm_indep, 5 jobs). Queue driver
   `outputs/agents/SUBCOUNT/queue.sh` (one waiter at a time, cutoff 22:40 UTC).
 - H1 (half, N17+N19) 17:00:04–17:16:49 (1,005 s), rc 0.
+- H2 (half, N29+D17) 17:55:50–18:12:21 (991 s), rc 0. GPU turns come about every 55 min
+  (three other agents), so at most H3–H7 fit before the 22:40 cutoff. Queue v2/v3 (17:38,
+  17:59): the full-kick 16/32 runs ride in the half holds (`gpu-runs` runs may carry their own
+  kick, `DAY:HOUR:COUNT:SEED:full`) and are compared with the shared-seed half 128 (and with
+  full 128 where H6–H9 supply it). H5 = eager cost (3 h, solo).
+- 17:40 incident (mine): my 17:19 docs edit had dropped the `## Reproducing` heading; restored.
