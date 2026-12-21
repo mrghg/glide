@@ -642,6 +642,10 @@ jackknife over the member index is used whatever the pairing (r is reported).
 | AV 60 s / (2 AV30 − AV60) − 1 | −4.76 ± 2.41% | −5.24 ± 2.62% | −2.35 ± 1.91% | −0.08 ± 0.52% |
 | SYM 30 s / (2 AV30 − AV60) − 1 | −0.30 ± 1.18% | −0.53 ± 1.31% | +0.23 ± 0.95% | +0.22 ± 0.29% |
 
+- *Against the predictions (§2, follow-up):* D30/D60 near ½, `turbulence_first`
+  mirroring, `advect_first` moving toward `symmetric` by about ½ D60 and `symmetric`
+  moving by less than its error were all predicted, and all are what was measured, at the
+  precision stated below.
 - *Mirror:* at 60 s `turbulence_first` lies on the other side of `symmetric` from
   `advect_first`, by a similar amount (near-receptor 0–3 h: AV −3.2%, TF +2.9% from SYM;
   the whole-domain 0–3 h total likewise, −2.0% and +1.6%), with `symmetric` near the
@@ -703,7 +707,9 @@ rows are 24 h runs, the seed-42 row the replica's TACn release, §4.2.)
 - *Size:* not the same. On 29 and 31 January the near-receptor change is +0.9% and +0.2%
   at 0–3 h (+1.0% and +0.3% at all ages), a quarter to a sixteenth of 17 January's
   +3.3–3.5%; only 29 January reaches 1%, at all ages. 17 January is the largest of three
-  nights, not typical of them (measured; three nights, so no distribution).
+  nights, not typical of them (measured; three nights, so no distribution). Against the
+  prediction (same sign, 1–4%): the sign holds, the size is below the predicted range on
+  both nights.
 - The split into the two parts of (c) follows the nights: on 31 January the whole-domain
   0–3 h residence does not change (−0.03 ± 0.03%) and the near-receptor change (+0.2–0.3%)
   is about the horizontal term's size (+0.25% at 0–3 h); on 29 January the residence part
