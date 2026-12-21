@@ -31,6 +31,14 @@ number of times each option's own code ran: Hanna sub-step loops with ``half``, 
 start draws (particles), convection placements by mass (calls), independent release
 streams drawn (calls). Written to ``ALLON_COUNTS`` (JSON lines, one per test, with its
 outcome) and summarised at the end of the run.
+
+``ALLON_STEP_SPLITTING`` (task COMBO; unset: nothing changes) is one of
+``advect_first``, ``turbulence_first``, ``symmetric``: the default of
+``simulation.step_splitting`` and of ``HannaScheme(step_splitting=...)`` (decision 0044),
+kept where a test sets it. Its counts: schemes built per arrangement, the runtime's
+``advection_legs`` per arrangement (dynamic path and the forward harness), the static
+path's half-leg weights (``_half_leg_alphas``, symmetric only) and the trailing-leg ground
+treatment (``ground_after_advection``).
 """
 
 from __future__ import annotations
@@ -58,13 +66,80 @@ def _options() -> tuple[str, ...]:
     return opts
 
 
+SPLITS = ("advect_first", "turbulence_first", "symmetric")
+
+
+def _split() -> str:
+    raw = os.environ.get("ALLON_STEP_SPLITTING", "").strip()
+    if raw and raw not in SPLITS:
+        raise SystemExit(f"ALLON_STEP_SPLITTING: {raw!r} is not one of {SPLITS}")
+    return raw
+
+
+def _patch_split(split: str) -> None:
+    """``ALLON_STEP_SPLITTING`` (task COMBO): the step order's defaults and counters."""
+
+    import copy
+
+    from lpdm import config as C
+    from lpdm.turbulence import base as B
+    from lpdm.turbulence import hanna as H
+
+    field = copy.copy(C.SimulationConfig.model_fields["step_splitting"])
+    field.default, field.default_factory = split, None
+    C.SimulationConfig.model_fields["step_splitting"] = field
+    C.SimulationConfig.model_rebuild(force=True)
+    C.RunConfig.model_rebuild(force=True)
+
+    orig_h = H.HannaScheme.__init__
+
+    def h_init(self, *a, **kw):
+        given = _explicit(orig_h, (self, *a), kw)
+        if "step_splitting" not in given:
+            kw["step_splitting"] = split
+        orig_h(self, *a, **kw)
+        _bump(f"hanna_built_split_{self.step_splitting}")
+
+    h_init.__wrapped__ = orig_h
+    H.HannaScheme.__init__ = h_init
+
+    orig_legs = B.advection_legs
+
+    def legs(step_splitting, *a, **kw):
+        _bump(f"advection_legs_{step_splitting}")
+        return orig_legs(step_splitting, *a, **kw)
+
+    B.advection_legs = legs
+    for mod in list(sys.modules.values()):
+        d = getattr(mod, "__dict__", None)
+        if d and d.get("advection_legs") is orig_legs:
+            d["advection_legs"] = legs
+
+    orig_alphas = H.HannaScheme._half_leg_alphas
+
+    def alphas(*a, **kw):
+        _bump("half_leg_alphas_calls")
+        return orig_alphas(*a, **kw)
+
+    H.HannaScheme._half_leg_alphas = staticmethod(alphas)
+
+    orig_ground = B.TurbulenceScheme.ground_after_advection
+
+    def ground(self, *a, **kw):
+        _bump("ground_after_advection_calls")
+        return orig_ground(self, *a, **kw)
+
+    B.TurbulenceScheme.ground_after_advection = ground
+
+
 def _bump(key: str, n: int = 1) -> None:
     _STATE["counts"][key] += int(n)
 
 
 def _explicit(fn, args, kwargs) -> set[str]:
     try:
-        return set(inspect.signature(fn).bind_partial(*args, **kwargs).arguments)
+        # The real signature, through any wrapper of another patch (``__wrapped__``).
+        return set(inspect.signature(inspect.unwrap(fn)).bind_partial(*args, **kwargs).arguments)
     except TypeError:
         return set(kwargs)
 
@@ -131,6 +206,7 @@ def _patch_constructors(opts: tuple[str, ...]) -> None:
         if self.meander_enabled:
             _bump(f"meander_built_start_{'on' if self.meander_stationary_start else 'off'}")
 
+    h_init.__wrapped__ = orig_h
     H.HannaScheme.__init__ = h_init
 
     orig_loop = H.HannaScheme._integrate_vertical_substeps
@@ -173,6 +249,7 @@ def _patch_constructors(opts: tuple[str, ...]) -> None:
         orig_e(self, *a, **kw)
         _bump(f"emanuel_built_mcl_{'on' if self.mass_consistent_layers else 'off'}")
 
+    e_init.__wrapped__ = orig_e
     E.EmanuelReducedConvection.__init__ = e_init
 
     orig_place = E.EmanuelReducedConvection._place_in_cell_by_mass
@@ -221,8 +298,23 @@ def activate() -> tuple[str, ...]:
     """Apply ``ALLON_OPTIONS`` in this process (pytest, or ``run`` below)."""
 
     opts = _options()
+    split = _split()
     _STATE["options"] = opts
+    _STATE["split"] = split
     _STATE["out"] = os.environ.get("ALLON_COUNTS", "")
+    if split:
+        _patch_split(split)
+        from lpdm import config as C
+        from lpdm.turbulence import HannaScheme
+
+        s = C.SimulationConfig(start_time="2024-01-01T00:00:00Z", length_seconds=60, dt_seconds=60)
+        kept = HannaScheme(step_splitting="advect_first").step_splitting
+        if (
+            s.step_splitting != split
+            or HannaScheme().step_splitting != split
+            or (kept != "advect_first")
+        ):
+            raise SystemExit(f"allon_plugin: step_splitting default not applied ({split})")
     if not opts:
         return opts
     _patch_config(opts)
@@ -251,7 +343,11 @@ def activate() -> tuple[str, ...]:
 
 def pytest_report_header(config):  # noqa: ARG001
     opts = _STATE["options"]
-    return f"allon_plugin: options forced on as defaults: {', '.join(opts) or 'NONE'}"
+    split = _STATE.get("split") or "unchanged"
+    return (
+        f"allon_plugin: options forced on as defaults: {', '.join(opts) or 'NONE'}; "
+        f"step_splitting default: {split}"
+    )
 
 
 def pytest_runtest_setup(item):  # noqa: ARG001
@@ -272,10 +368,27 @@ def pytest_runtest_logreport(report):
 
 def pytest_terminal_summary(terminalreporter):
     opts = _STATE["options"]
-    if not opts:
+    split = _STATE.get("split")
+    if not opts and not split:
         terminalreporter.write_line("allon_plugin: ALLON_OPTIONS unset: nothing forced")
         return
     rows = list(_STATE["rows"].values())
+    if split:
+        keys = (
+            f"hanna_built_split_{split}",
+            f"advection_legs_{split}",
+            "half_leg_alphas_calls",
+            "ground_after_advection_calls",
+        )
+        terminalreporter.write_line(
+            "allon_plugin: step_splitting "
+            + split
+            + ": "
+            + "; ".join(
+                f"{k} in {sum(1 for r in rows if r.get('counts', {}).get(k, 0) > 0)} tests"
+                for k in keys
+            )
+        )
     if _STATE["out"]:
         with open(_STATE["out"], "w") as fh:
             for r in rows:

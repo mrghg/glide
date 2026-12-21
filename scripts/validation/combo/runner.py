@@ -10,7 +10,7 @@ studies' runners (imported, not copied). A study: nothing under ``src/`` changes
     PYTHONPATH=src python scripts/validation/combo/runner.py smoke-config OUT.yaml --arm A \
         --split S --seed N --output DIR [--bench]
     ALLON_OPTIONS=all PYTHONPATH=src python scripts/validation/allon/allon_plugin.py run \
-        scripts/validation/combo/runner.py recip OUT --seed S --cases C [C ...] \
+        scripts/validation/combo/runner.py recip OUT --seed S --cases C[=PAIRS] [...] \
         --pairs AV:TF,SYM:SYM[,xAV:xTF,xAV:TF,...] [--threads 2]
 
 ``realmet``: A5's real-meteorology runner (``scripts/validation/convergence/run_realmet.py``:
@@ -425,9 +425,11 @@ def recip(argv: list[str]) -> int:
         tr.VARIANTS[f"split_{ab}"] = partial(HannaScheme, step_splitting=split)
         tr.VARIANTS[f"split_x{ab}"] = partial(tr.StraddlingStencil, step_splitting=split)
     a.out.mkdir(parents=True, exist_ok=True)
-    for name in a.cases:
+    for item in a.cases:
+        # CASE or CASE=PAIRS (pairs for that case only; else --pairs)
+        name, _, own = item.partition("=")
         case = dataclasses.replace(tr.CASES[name], seed=a.seed)
-        for pair in a.pairs.split(","):
+        for pair in (own or a.pairs).split(","):
             b, f = pair.split(":")
             stem = f"{name}_s{a.seed}_b{b}_f{f}"
             if (a.out / f"{stem}.json").exists():
