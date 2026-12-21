@@ -2712,15 +2712,30 @@ def cmd_cloudht_tables(args) -> int:
             ]:
                 for v in CLOUDHT_TAGS:
                     if (v, "40") in obs and (v, "240") in obs:
-                        r = grading.paired_ratio(obs[(v, "40")][s][n], obs[(v, "240")][s][n])
-                        r["seed"] = seed_of[(v, "40")]
-                        r["unpaired_seed"] = seed_of[(v, "40")] != day_seed
+                        a, b = obs[(v, "40")][s][n], obs[(v, "240")][s][n]
+                        if seed_of[(v, "40")] == seed_of[(v, "240")]:
+                            r = grading.paired_ratio(a, b)
+                        else:  # arms at different seeds: not paired by member
+                            r = grading.unpaired_ratio(a.mean(), a.std(ddof=1) / np.sqrt(a.size),
+                                                       b.mean(), b.std(ddof=1) / np.sqrt(b.size))  # fmt: skip
+                        r["seed"] = [seed_of[(v, "40")], seed_of[(v, "240")]]
+                        r["unpaired_seed"] = {seed_of[(v, "40")], seed_of[(v, "240")]} != {day_seed}
                         e[f"R {v} / {n}"] = r
                 for g in ("40", "240"):
                     if ("interpolated", g) in obs and ("mcl only", g) in obs:
                         e[f"shift {g} / {n}"] = grading.paired_ratio(
                             obs[("interpolated", g)][s][n], obs[("mcl only", g)][s][n]
                         )
+                    for v in ("interpolated", "mcl only"):
+                        # What adopting the variant changes in the footprint (same seed only).
+                        if (
+                            (v, g) in obs
+                            and ("production", g) in obs
+                            and seed_of[(v, g)] == seed_of[("production", g)]
+                        ):
+                            e[f"{v} vs production {g} / {n}"] = grading.paired_ratio(
+                                obs[(v, g)][s][n], obs[("production", g)][s][n]
+                            )
                 keys = [("interpolated", "40"), ("interpolated", "240"),
                         ("mcl only", "40"), ("mcl only", "240")]  # fmt: skip
                 if all(k in obs for k in keys) and len({seed_of[k] for k in keys}) == 1:
@@ -2742,7 +2757,8 @@ def cmd_cloudht_tables(args) -> int:
 
     md = [
         "Each ± is a member-based standard error (16 paired releases); bold where |value| > 3 SE;",
-        "† an arm read at seed 42, not at the day's seed (unpaired with the other arms).",
+        "† an arm read at seed 42, not at the day's seed (unpaired with the other arms; where",
+        "a variant's two arms are at different seeds, R is unpaired, with an unpaired SE).",
         "R = 40 levels against 240, same variant, %. Interpolated = `cloud_level_assignment:",
         "interpolated` with `mass_consistent_layers`; mcl only = `mass_consistent_layers` alone.\n",
     ]
@@ -2768,6 +2784,23 @@ def cmd_cloudht_tables(args) -> int:
                 ks = (f"shift 40 / {n}", f"shift 240 / {n}", f"R interpolated / {n}",
                       f"R mcl only / {n}", f"dR / {n}")  # fmt: skip
                 md.append(f"| {day} Jan | {s} | " + " | ".join(cell(e.get(k)) for k in ks) + " |")
+    md.append("\n### Against production (what adopting the variant changes), same seed, %\n")
+    md.append(
+        "| day | receptor | quantity | interp + mcl, 40 | mcl only, 40 | interp + mcl, 240 | mcl only, 240 |"
+    )
+    md.append("|---|---|---|---|---|---|---|")
+    for day in days:
+        for s in SITES:
+            e = res["days"][str(day)][s]
+            for n in ("0–40 m", "1–5 km"):
+                ks = [
+                    f"{v} vs production {g} / {n}"
+                    for g in ("40", "240")
+                    for v in ("interpolated", "mcl only")
+                ]
+                md.append(
+                    f"| {day} Jan | {s} | {n} | " + " | ".join(cell(e.get(k)) for k in ks) + " |"
+                )
     ages = sorted({k.split(" / ")[1] for e in res["days"].values() for x in e.values()
                    for k in x if " / age " in k}, key=lambda a: float(a.split()[1].split("–")[0]))  # fmt: skip
     md.append("\n### R by particle age (0–40 m footprint in each age band), %\n")
