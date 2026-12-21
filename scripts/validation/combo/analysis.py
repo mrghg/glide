@@ -713,51 +713,49 @@ def cmd_recip(d: Path, js: Path | None) -> dict:
 
 
 def cmd_straddle(d: Path, js: Path | None) -> dict:
-    """Where the planted fault shows: per seed, the faulty backward map minus the correct one
-    (same seeds, so the particle noise is shared), relative to the correct map, in the cells
-    the comparison tests and in those it drops; and whether each scored comparison passed."""
+    """Where the planted fault shows (convective_above_h). Per seed and ordering, with the
+    correct pair (bX:fY), the fault in both directions (bxX:fxY, the test's setting) and the
+    fault backward only (bxX:fY): the fault's change of the backward and forward maps
+    (faulty/correct - 1) in the cells the faulty comparison scores and in the cells only the
+    correct comparison scores; the shares of each map's sensitivity there; the coverage
+    check's excluded fraction (backward-selected cells only) and the same fraction computed
+    on the forward side (forward-selected cells the comparison leaves untested)."""
 
     table = {}
-    for p in sorted(d.glob("convective_above_h_s*_bxAV_f*.npz")):
+    for p in sorted(d.glob("convective_above_h_s*_bx*_fx*.npz")):
         m = _RECIP.match(p.stem)
-        seed = int(m["seed"])
-        for bsplit, fsplit_ok in (("AV", "TF"), ("SYM", "SYM")):
-            fx = d / f"convective_above_h_s{seed}_bx{bsplit}_fx{fsplit_ok}.npz"
-            ok = d / f"convective_above_h_s{seed}_b{bsplit}_f{fsplit_ok}.npz"
-            bo = d / f"convective_above_h_s{seed}_bx{bsplit}_f{fsplit_ok}.npz"
-            if not (fx.exists() and ok.exists()):
-                continue
-            xf, xo = np.load(fx), np.load(ok)
-            bwd_fault, bwd_ok = xf["backward"], xo["backward"]
-            fwd_fault, fwd_ok = xf["forward"], xo["forward"]
-            t = xo["tested"]
-            sel_b = xo["tested_backward"]
-            diff_b = bwd_fault - bwd_ok
-            diff_f = fwd_fault - fwd_ok
-            e = {"tested_correct": int(t.sum()), "tested_fault_both": int(xf["tested"].sum())}
-            for name, mask in (("tested", t), ("backward-selected, untested", sel_b & ~t),
-                               ("not selected", ~sel_b)):  # fmt: skip
-                tot = bwd_ok[mask].sum()
-                e[f"bwd change {name}"] = float(diff_b[mask].sum() / tot) if tot > 0 else None
-                e[f"bwd |change| {name}"] = (
-                    float(np.abs(diff_b[mask]).sum() / tot) if tot > 0 else None
-                )
-                ftot = fwd_ok[mask].sum()
-                e[f"fwd change {name}"] = float(diff_f[mask].sum() / ftot) if ftot > 0 else None
-            # By row: the backward map's change (all columns) and the share of it tested.
-            e["bwd change by row"] = [float(diff_b[r].sum() / max(bwd_ok[r].sum(), 1e-300))
-                                      for r in range(bwd_ok.shape[0])]  # fmt: skip
-            e["tested cells by row"] = [int(t[r].sum()) for r in range(t.shape[0])]
-            for tag, path in (("fault both", fx), ("fault backward only", bo), ("correct", ok)):
-                if path.exists():
-                    rr = json.loads(path.with_suffix(".json").read_text())
-                    e[f"verdict {tag}"] = (rr["verdict"], rr["frac_agree"], rr["sum_ratio"],
-                                           rr["n_tested"])  # fmt: skip
-            table[f"s{seed}|{bsplit}:{fsplit_ok}"] = e
-            print(
-                f"s{seed} {bsplit}:{fsplit_ok}: "
-                + json.dumps({k: v for k, v in e.items() if "by row" not in k}, default=str)
-            )
+        seed, bx, fx = int(m["seed"]), m["b"][1:], m["f"][1:]
+        ok = d / f"convective_above_h_s{seed}_b{bx}_f{fx}.npz"
+        bo = d / f"convective_above_h_s{seed}_bx{bx}_f{fx}.json"
+        if not ok.exists():
+            continue
+        xf, xo = np.load(p), np.load(ok)
+        t_f, t_o = xf["tested"], xo["tested"]
+        e = {"tested_correct": int(t_o.sum()), "tested_fault": int(t_f.sum()),
+             "tested_fault_rows": sorted({int(r) for r in np.nonzero(t_f)[0]})}  # fmt: skip
+        for name, mask in (("scored with the fault", t_f), ("scored only without", t_o & ~t_f)):
+            for k in ("backward", "forward"):
+                c, f = xo[k][mask].sum(), xf[k][mask].sum()
+                e[f"{k} change, {name}"] = float(f / c - 1.0) if c > 0 else None
+                e[f"{k} share of correct map, {name}"] = float(c / xo[k].sum())
+                e[f"{k} share of faulty map, {name}"] = float(f / xf[k].sum())
+        sel_f = xf["tested_forward"]
+        tot = xf["forward"][sel_f].sum()
+        e["excluded fraction, backward side (the test's)"] = float(
+            xf["backward"][xf["tested_backward"] & ~t_f].sum()
+            / max(xf["backward"][xf["tested_backward"]].sum(), 1e-300)
+        )
+        e["excluded fraction, forward side (not in the test)"] = float(
+            xf["forward"][sel_f & ~t_f].sum() / tot
+        )
+        for tag, path in (("fault both", p.with_suffix(".json")), ("fault backward only", bo),
+                          ("correct", ok.with_suffix(".json"))):  # fmt: skip
+            if path.exists():
+                rr = json.loads(path.read_text())
+                e[f"verdict {tag}"] = [rr["verdict"], rr["frac_agree"], rr["sum_ratio"],
+                                       rr["n_tested"]]  # fmt: skip
+        table[f"s{seed}|{bx}:{fx}"] = e
+        print(f"s{seed} {bx}:{fx}: " + json.dumps(e, default=str))
     if js:
         js.write_text(json.dumps(table, indent=1, default=str) + "\n")
     return table

@@ -337,3 +337,83 @@ are resolved in only some cases and have errors of 0.1–6%; two exceed 1% at ju
 - The step order alone produces these near-receptor changes: on the replica case the
   options-off change at TAC 185 m is +3.56 ± 0.44% (patch) and at Mace Head on the
   25 January night −0.71 ± 0.04% (§4.2).
+
+### 4.6 Reciprocity with all four on, and the planted straddling stencil (part 5, CPU)
+
+`ALLON_OPTIONS=all python scripts/validation/allon/allon_plugin.py run
+scripts/validation/combo/runner.py recip …`, seeds 1, 4, 7 and 10, one process per regime
+and seed (forward runs cached within it), 2 threads each; records `outputs/agents/COMBO/recip/`.
+
+**In this harness all four on is half alone** (measured): the harness builds the scheme
+directly with the meander off and no convection or release streams, so only
+`drift_displacement` acts. Every record this task shares with the step-order study (same
+case, seed and pair; ten of them, `recip/reproduction_vs_splitorder.txt`) is identical
+to its `half` record in agreement, sum ratio and cells tested. The reciprocity part
+therefore adds no information about rng, meander or conv in combination with the order.
+
+| case | pair | agreement (mean ± SE, 4 seeds) | exact null | sum ratio | cells | verdicts |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| convective surface | AV:TF | 0.927 ± 0.013 | 0.949 ± 0.011 | 1.0015 ± 0.0018 | 144 | 3 pass, 1 fail |
+| | SYM:SYM | 0.922 ± 0.009 | | 1.0015 ± 0.0018 | 144 | 4 pass |
+| stable surface | AV:TF | 0.930 ± 0.023 | 0.943 ± 0.007 | 1.0006 ± 0.0014 | 107 | 3 pass, 1 fail |
+| | SYM:SYM | 0.935 ± 0.022 | | 1.0006 ± 0.0014 | 108 | 3 pass, 1 fail |
+| stable below h | AV:TF | 0.951 ± 0.012 | 0.926 ± 0.012 | 0.9992 ± 0.0019 | 142 | 4 pass |
+| | SYM:SYM | 0.951 ± 0.009 | | 0.9992 ± 0.0019 | 142 | 4 pass |
+| convective above h | AV:TF | 0.911 ± 0.028 | 0.945 ± 0.011 | 1.0011 ± 0.0027 | 160 | 3 pass, 1 fail |
+| | SYM:SYM | 0.916 ± 0.028 | | 1.0011 ± 0.0027 | 160 | 3 pass, 1 fail |
+
+The exact null is A6TABLE's (`outputs/agents/A6TABLE/null`, `tables_null.md`: the
+backward and forward runs of one model against a perfect reference, 8 per case; 0.942 ±
+0.005 over all 40). Agreement is within 2 SE of the null in every row (largest: convective surface
+SYM:SYM, 0.027 below, 1.9 SE; the SE is over 4 seeds and the null's over 8; derived), sums agree to 0.2%, and `symmetric` against
+itself is within 0.01 of the mirror everywhere. Along-wind pattern (`analysis.py recip`:
+backward/forward − 1 over the near columns 0–1 and the far columns 10–12, all rows and by
+row group): near and far within ±0.9% and 2 SE in every case; the largest row-group
+entry is rows 0–2, far columns, stable surface: −5.8 ± 2.8% (AV:TF) and −5.9 ± 2.8%
+(SYM:SYM), 2.1 SE, the same under both orderings. No ordering is distinguishable from
+the other, or from the null, at four seeds.
+
+**The planted straddling stencil** (`StraddlingStencil`: the drift's ±1 m stencil allowed
+to straddle h; the `[straddling_stencil]` case is `convective_above_h`). Each seed ran the
+fault in both directions (the test's setting: `forward_variant` defaults to the backward
+variant), and backward only against the correct forward (measured; `analysis.py straddle`,
+`recip/tables_straddle.json`):
+
+| seed | ordering | correct (agreement, sum, cells, verdict) | fault both ways | fault backward only |
+| --- | --- | --- | --- | --- |
+STRADDLE_ROWS
+
+**Can the comparison distinguish faulty from correct? Not in the test's setting.** With
+the fault in both directions every seed and both orderings *pass*, with agreement 1.000
+on 32 cells, while the correct model passes or fails on seed noise (agreement 0.83–0.95
+on about 160 cells). Why, exactly (measured at every seed):
+
+1. *The fault confines the backward particles above h.* Released in row 10 (just above
+   h), they never reach rows 0–9: the faulty backward map there is 0.2% of the correct
+   one (it held 10.8% of the correct backward map). The forward run with the same fault
+   sends 45% more sensitivity from rows 0–9 to the receptor than the correct forward run.
+   This is a gross violation of reciprocity, in rows 0–9.
+2. *The joint cell selection removes those cells.* A cell is scored only if at least 50
+   backward and 50 forward particles reach it; rows 0–9 have no backward particles, so
+   only rows 10–11 (32 cells) are scored.
+3. *The coverage check cannot see them.* Its excluded fraction is computed on the
+   backward-selected cells with the backward sensitivity, and is 0.0 here. The same
+   fraction computed on the forward side (forward-selected cells left unscored) is 13.5%
+   of the faulty forward map, above the 10% limit; the test does not compute it.
+4. *In the scored cells the fault changes both directions alike.* Rows 10–11: backward
+   +12.9%, forward +13.4%, so backward and forward agree (sum ratio 1.004).
+
+With the fault backward only, the same 32 cells are scored and every seed *fails*
+(agreement 0.50, sum ratio 1.12–1.14). So the earlier review's explanation, "the joint
+cell selection and the coverage verdict remove the cells where it shows", is
+**confirmed** for where the violation is (points 1–3), and it is not the whole cause:
+in the cells that remain, the fault's being applied in both directions is what makes
+them agree (point 4). Either change alone would stop the pass: a coverage check on the
+forward side would make the result "insufficient"; the fault backward only makes it
+"fail". (Argued from the measured numbers; neither change was made to the test.)
+
+**The direct unit test of the fault** is
+`tests/test_hanna.py::test_drift_stencil_stays_on_the_particles_side_of_h` (it checks
+that the drift gradient within 1 m of h is one-sided, and that a straddling stencil there
+would be dominated by the jump, by more than ten times). It passed in this task's runs
+with all four and `symmetric` (§4.1). Not changed.
