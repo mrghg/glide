@@ -1408,6 +1408,90 @@ def cmd_column(paths: list[Path], js: Path | None) -> dict:
     return out
 
 
+NIGHT_SEEDS = {
+    # night: (seed, records directory kind) -- COMBO's three nights, then NEARREC's eight
+    17: (3001, "combo"), 29: (3801, "combo"), 31: (3901, "combo"),
+    5: (6001, "nr"), 11: (6101, "nr"), 14: (6201, "nr"), 16: (6301, "nr"),
+    18: (6401, "nr"), 19: (6501, "nr"), 27: (6601, "nr"), 28: (6701, "nr"),
+}  # fmt: skip
+
+
+def cmd_nrnights(real: Path, predictor: Path | None, js: Path | None) -> dict:
+    """NEARREC section 5: SYM/AV - 1 at 60 s on every qualifying night (24 h, own seed per
+    night, paired by member), near-receptor and whole-domain 0-40 m, 0-3 h and all ages,
+    at both inlets; against the committed predictions; and the distribution over nights."""
+
+    pred = json.loads(predictor.read_text()) if predictor else {}
+    out: dict = {}
+    for night, (seed, kind) in sorted(NIGHT_SEEDS.items()):
+        case = f"tacn{night:02d}"
+        if kind == "combo":
+            pa = sorted(
+                COMBO_REAL.glob(f"realmet_L40_dt060_n032_*_h24_*_s{seed}_combo_{case}_on4_AV.json")
+            )
+            pb = sorted(
+                COMBO_REAL.glob(f"realmet_L40_dt060_n032_*_h24_*_s{seed}_combo_{case}_on4_SYM.json")
+            )
+        else:
+            pa = sorted(
+                real.glob(f"realmet_L40_dt060_n032_*_h24_*_s{seed}_combo_{case}_on4_AV_nrw.json")
+            )
+            pb = sorted(
+                real.glob(f"realmet_L40_dt060_n032_*_h24_*_s{seed}_combo_{case}_on4_SYM_nrw.json")
+            )
+        if not (pa and pb):
+            continue
+        ra, rb = Run(pa[0]), Run(pb[0])
+        ent: dict = {"seed": seed}
+        for site in ra.sites():
+            qa = near_quantities(ra, site, 50.0, 24.0)
+            qb = near_quantities(rb, site, 50.0, 24.0)
+            e = {}
+            for name in ("near 0-3 h", "near all ages", "total 0-3 h", "total all ages"):
+                a, b = qa[name], qb[name]
+                if a.sum() <= 0:
+                    e[name] = None
+                    continue
+                e[name] = (*jackknife(lambda x, y: x.mean() / y.mean() - 1.0, b, a),
+                           float(a.mean()))  # fmt: skip
+            ent[site] = e
+        p = pred.get(str(night), {})
+        ent["predicted D_mix"] = p.get("D_mix")
+        ent["dg_leg near (m)"] = p.get("dg_leg near (m)")
+        ent["g_receptor_06"] = p.get("g_receptor_06")
+        out[str(night)] = ent
+        t = ent.get("TACn", {})
+
+        def f(v):
+            return "—" if v is None else f"{100 * v[0]:+.2f} ± {100 * v[1]:.2f}%"
+
+        dm = ent["predicted D_mix"]
+        print(f"{night:2d} Jan (s{seed}): TACn near 0-3 h {f(t.get('near 0-3 h'))}, all ages "
+              f"{f(t.get('near all ages'))}, total 0-3 h {f(t.get('total 0-3 h'))}, total "
+              f"{f(t.get('total all ages'))}; TAC10 near 0-3 h "
+              f"{f(ent.get('TAC10', {}).get('near 0-3 h'))}; predicted "
+              f"{'—' if dm is None or dm != dm else f'{100 * dm:+.2f}%'} "
+              f"(dg_leg {ent['dg_leg near (m)']})")  # fmt: skip
+    # distribution over nights (cases are the unit: one seed each)
+    vals = [
+        (n, e["TACn"]["near 0-3 h"]) for n, e in out.items() if e.get("TACn", {}).get("near 0-3 h")
+    ]
+    if vals:
+        d = np.array([v[1][0] for v in vals])
+        se = np.array([v[1][1] for v in vals])
+        out["distribution"] = {
+            "nights": len(d),
+            "median": float(np.median(d)),
+            "above 1% (beyond 2 SE)": int(np.sum((np.abs(d) > 0.01) & (np.abs(d) > 2 * se))),
+            "negative beyond 3 SE": int(np.sum((d < 0) & (np.abs(d) > 3 * se))),
+            "positive beyond 3 SE": int(np.sum((d > 0) & (np.abs(d) > 3 * se))),
+        }
+        print("distribution over nights (near 0-3 h):", out["distribution"])
+    if js:
+        js.write_text(json.dumps(out, indent=1, default=float))
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd")
@@ -1422,6 +1506,7 @@ def main() -> int:
     ap.add_argument("--delta-km", type=float, default=0.135)
     ap.add_argument("--s-per-m", type=float, default=None)
     ap.add_argument("--dt", type=int, default=60)
+    ap.add_argument("--predictor", type=Path, default=None)
     a = ap.parse_args()
     p = a.paths[0]
     if a.cmd == "change":
@@ -1452,6 +1537,8 @@ def main() -> int:
         cmd_cost(a.paths)
     elif a.cmd == "nrvariants":
         cmd_nrvariants(p, a.case, a.seed, a.radius_km, a.json, a.dt)
+    elif a.cmd == "nrnights":
+        cmd_nrnights(p, a.predictor, a.json)
     elif a.cmd == "column":
         cmd_column(a.paths, a.json)
     elif a.cmd == "nrdiag":

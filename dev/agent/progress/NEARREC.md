@@ -50,7 +50,7 @@ page):** P = ½Δt (U·∇h − w) at 185 m averaged over the 3 h backward mean-
 the receptor, from ERA5 alone, with 17 January's measured ∂ln R/∂g for every night; plus
 the condition g = h − 185 m > 0 at the receptor (else no near-receptor footprint).
 
-## G1 outcome (23:21 UTC; detail in the page) and expectations for hold G2 (23:30 UTC)
+## G1 outcome (23:21 UTC; detail in the page) and expectations for hold G2 (committed 23:26 UTC)
 
 G1 (17 Jan, seed 3001, 4 h, 11 variants): the column read position, h alone, closes the
 gap (AVcm share 0.93 ± 0.07 near, AVhm 0.89 ± 0.06); AVc0 ≈ TF, TFce ≈ AV; AVz0 (H1)
@@ -77,7 +77,7 @@ AVcm share 0.81 ± 0.07. h ± 2 m: +23% / −18% near (d ln R/dh = 0.10 per m). 
 AVz0 share 0.98 ± 0.05, AVcm 0.15 ± 0.04 (as predicted: there it is w). Scratch-src
 one-line change: SYM/AV_fix − 1 = +0.23 ± 0.25% near (from +3.33%).
 
-## Predictions for the eight other nights (committed 23:40 UTC, before their runs)
+## Predictions for the eight other nights (committed 23:34 UTC, f392de0, before their runs)
 
 From ERA5 alone (`analysis.py predictor`, `outputs/agents/NEARREC/predictor.json`), the
 form revised after G1/G2 and after seeing 17/29/31 (so those three are not a test):
@@ -110,12 +110,27 @@ resolved |D| > 1% on any of them, or the sign wrong on 3 or more resolved nights
 - [x] idealised column (CPU) launched; stratified cases running
 - [x] real night, variants and per-step diagnostics (GPU): G1, G2
 - [ ] predictor and other nights
-- [ ] Q4 scratch-src test, Q5 prose sign, page, 0044 addition, PR
+- [x] Q4 scratch-src test, Q5 prose sign, page, 0044 addition, draft PR #120 (23:37 UTC)
+- [ ] predictor against the nights (G3, G4)
 
-## GPU holds (own log: `outputs/agents/NEARREC/gpu_holds.log`)
+## GPU holds (own log: `outputs/agents/NEARREC/gpu/gpu_holds.log`; jobs `jobs/G*.tsv`)
 
-(none yet)
+- G1 23:16:11–23:21:22 (5.2 min): 11 variants, 17 Jan, seed 3001, 4 h.
+- G2 23:26:24–23:33:31 (7.1 min): 17 Jan seed 4001 (4), 30 s (3), h ± 2 m (2),
+  29 Jan (4), scratch-src AV_fix and SYM (2).
+- G3, G4: the eight other nights, AV and SYM, 24 h (queued).
 
-## Incidents
+## Incidents (including my own mistakes)
 
-(none yet)
+- Two of my pre-stated expectations were wrong in detail: the uniform idealised column
+  is not *bitwise* identical across orders (interpolation rounding; agreement 0.01%),
+  and leg ground crossings are 0.1–0.5% of 0–40 m particle-steps, not < 0.1%.
+- My committed predictor condition "h − 185 m > 0 at the receptor" is false on
+  17 January itself (h 168 m at 06 UTC): the largest effect is in the capture regime
+  (inlet above h), which the condition excluded. Stated in the page.
+- A first background launch failed (`$O` unset in a backgrounded `&&` chain); relaunched.
+- Stopped my own column runs by PID to stay within 12 threads or as superseded: colB
+  (143643), colA (143568), colD (153913), colE (157646, 153914). The progress file
+  timestamps "23:40"/"23:30" written ahead of the clock were corrected to the commit times.
+- During GPU holds four GPU jobs (1 thread each) ran beside 8–12 column threads: up to
+  about 16 threads briefly, above the 12 of the brief.
