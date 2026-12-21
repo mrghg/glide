@@ -125,6 +125,18 @@ CASES: dict[str, tuple[dict, int]] = {
         },
         24,
     ),  # fmt: skip
+    # Task NEARREC: the other qualifying nights of COMBO's rule (options-and-step-order.md
+    # 4.9b), both inlets released together at 06 UTC, 24 h.
+    **{
+        f"tacn{d:02d}": (
+            {
+                "TACn": _site(TAC, 185.0, f"2024-01-{d:02d}T06:00:00Z"),
+                "TAC10": _site(TAC, 10.0, f"2024-01-{d:02d}T06:00:00Z"),
+            },
+            24,
+        )
+        for d in (5, 11, 14, 16, 18, 19, 27, 28)
+    },
     # The step-order study's cases, field by field (scripts/validation/step_splitting/
     # runner.py realmet: run_realmet.CASE and CASE_JAN25N, 24 h), for the interaction test
     # against its records.
@@ -263,6 +275,7 @@ def realmet(argv: list[str]) -> int:
     ap.add_argument("--maps", type=Path, default=MAPS)
     ap.add_argument("--prefetch", action="store_true")
     ap.add_argument("--conv-stream", choices=["production", "decoupled"], default="production")
+    ap.add_argument("--tag-suffix", default="", help="appended to the run name (NEARREC)")
     a = ap.parse_args(argv)
 
     lpdm_path = _assert_worktree_lpdm()
@@ -295,8 +308,10 @@ def realmet(argv: list[str]) -> int:
 
     rm.build_config = build
     base_obs = rm.observables
-    tag = f"combo_{a.case}_{a.arm}_{ABBREV[a.split]}" + (
-        "" if a.conv_stream == "production" else "_dec"
+    tag = (
+        f"combo_{a.case}_{a.arm}_{ABBREV[a.split]}"
+        + ("" if a.conv_stream == "production" else "_dec")
+        + a.tag_suffix
     )
 
     def observables(store: Path) -> dict:
@@ -346,6 +361,7 @@ def hold(argv: list[str]) -> int:
     ap.add_argument("name")
     ap.add_argument("jobfile", type=Path)
     ap.add_argument("--timeout", type=int, default=1440)
+    ap.add_argument("--task", default="COMBO", help="label prefix in the shared hold log")
     a = ap.parse_args(argv)
     if os.environ.get("CUDA_VISIBLE_DEVICES", None) == "":
         raise SystemExit("hold: the GPU is hidden (CUDA_VISIBLE_DEVICES is empty)")
@@ -377,7 +393,7 @@ def hold(argv: list[str]) -> int:
         fh.write(f"{datetime.now(UTC):%FT%TZ} hold {a.name} waiting for lock: {names}\n")
     # Since 21 Dec 16:40 UTC through the shared wrapper (fair node-local queue, then the NFS
     # lock, timeout -k 30, its own log); H1-H3 used flock on the NFS lock directly.
-    rc = subprocess.run([GPU_HOLD, str(a.timeout), f"COMBO-{a.name}", "bash", "-c",
+    rc = subprocess.run([GPU_HOLD, str(a.timeout), f"{a.task}-{a.name}", "bash", "-c",
                          "\n".join(lines)], env=env, cwd=REPO).returncode  # fmt: skip
     with log.open("a") as fh:
         fh.write(f"{datetime.now(UTC):%FT%TZ} hold {a.name} released (wrapper rc {rc})\n")
@@ -483,8 +499,151 @@ def recip(argv: list[str]) -> int:
     return 0
 
 
+NEARREC_OUT = Path("/home/u6za/chxmr.u6za/code/glide/outputs/agents/NEARREC")
+NEARREC_SCRATCH = Path("/scratch/u6za/chxmr.u6za/NEARREC")
+
+# Task NEARREC, idealised column cases (``nearrec.column_met`` keywords; release height).
+COLUMN_CASES: dict[str, tuple[dict, float]] = {
+    "uniform": (dict(h0=217.0), 185.0),
+    "uniform_noshear": (dict(h0=217.0, shear=False), 185.0),
+    "w_down": (dict(h0=217.0, w0=-0.01), 185.0),
+    "w_up": (dict(h0=217.0, w0=0.01), 185.0),
+    "grad_up": (dict(h0=217.0, grad_m_per_km=1.0), 185.0),  # h rises downwind
+    "grad_down": (dict(h0=217.0, grad_m_per_km=-1.0), 185.0),
+    "grad_up_noshear": (dict(h0=217.0, grad_m_per_km=1.0, shear=False), 185.0),
+    "h_time": (dict(h0=277.0, h_end=168.0), 185.0),  # 17 Jan's 03 -> 06 UTC at the receptor
+    "above_grad_up": (dict(h0=170.0, grad_m_per_km=1.0), 185.0),
+    "grad_up_10m": (dict(h0=217.0, grad_m_per_km=1.0), 10.0),
+    "grad_up_w_down": (dict(h0=217.0, grad_m_per_km=1.0, w0=-0.01), 185.0),
+}
+
+
+def column(argv: list[str]) -> int:
+    """Task NEARREC (2a): the idealised column on the CPU static path, every order (and
+    wrapper variants) at 60 s / 32 and 30 s / 16 sub-steps (the same sub-step length),
+    paired by seed; ``--check`` compares the wrapper with the unwrapped core bit for bit."""
+
+    ap = argparse.ArgumentParser(prog="runner.py column")
+    ap.add_argument("out", type=Path)
+    ap.add_argument("--cases", nargs="+", default=list(COLUMN_CASES))
+    ap.add_argument("--variants", default="AV,SYM,TF")
+    ap.add_argument("--steps", default="60:32,30:16")
+    ap.add_argument("--hours", type=float, default=3.0)
+    ap.add_argument("--members", type=int, default=16)
+    ap.add_argument("--n-per", type=int, default=10_000)
+    ap.add_argument("--seed", type=int, default=5001)
+    ap.add_argument("--threads", type=int, default=12)
+    ap.add_argument("--check", action="store_true")
+    a = ap.parse_args(argv)
+    import torch
+
+    torch.set_num_threads(a.threads)
+    lpdm_path = _assert_worktree_lpdm()
+    import nearrec as nr
+
+    a.out.mkdir(parents=True, exist_ok=True)
+    if a.check:
+        met = nr.column_met(217.0, grad_m_per_km=1.0, w0=-0.01)
+        worst = {}
+        for var in ("AV", "SYM", "TF"):
+            split = nr.BASE_SPLIT[var]
+            kw = dict(split=split, dt=60.0, n_substeps=32, hours=0.5, z0=185.0, members=2,
+                      n_per=1000, seed=a.seed, trace=1)  # fmt: skip
+            x = nr.column_run(met, **kw)["final"]
+            y = nr.column_run(met, variant=var, **kw)["final"]
+            worst[var] = float(np.abs(x - y).max())
+        print("wrapper vs core, largest |difference| after 30 steps:", worst, flush=True)
+        (a.out / "check.json").write_text(json.dumps({"worst": worst, "lpdm": lpdm_path,
+                                                      "git_rev": _git_rev()}, indent=1))  # fmt: skip
+        return 0 if all(v == 0.0 for v in worst.values()) else 1
+    for case in a.cases:
+        kw_met, z0 = COLUMN_CASES[case]
+        met = nr.column_met(**kw_met)
+        for spec in a.steps.split(","):
+            dt, nsub = (int(s) for s in spec.split(":"))
+            stem = f"column_{case}_dt{dt:03d}_n{nsub:03d}_s{a.seed}"
+            if (a.out / f"{stem}.json").exists():
+                print(stem, "exists, skipped", flush=True)
+                continue
+            rec = {"case": case, "met": kw_met, "z0": z0, "dt": dt, "n_substeps": nsub,
+                   "hours": a.hours, "members": a.members, "n_per": a.n_per, "seed": a.seed,
+                   "lpdm": lpdm_path, "git_rev": _git_rev(), "runs": {}}  # fmt: skip
+            for var in a.variants.split(","):
+                t0 = time.time()
+                order = nr.VARIANTS[var]["order"]
+                r = nr.column_run(met, split=nr.BASE_SPLIT[order], dt=dt, n_substeps=nsub,
+                                  hours=a.hours, z0=z0, members=a.members, n_per=a.n_per,
+                                  seed=a.seed, variant=None if var in nr.ORDERS else var)  # fmt: skip
+                r.pop("final")
+                rec["runs"][var] = r
+                tot = np.asarray(r["res_by_hour"]).sum(1).mean()
+                print(f"{stem} {var}: 0-40 m residence {tot:.2f} s/particle, mean z end "
+                      f"{r['mean_z_end']:.1f} m ({time.time() - t0:.0f} s)", flush=True)  # fmt: skip
+            rec["created"] = datetime.now(UTC).isoformat(timespec="seconds")
+            (a.out / f"{stem}.json").write_text(json.dumps(rec, indent=1) + "\n")
+    return 0
+
+
+def nearrec_run(argv: list[str]) -> int:
+    """Task NEARREC (2b, 2c): a real-meteorology run (``realmet``) with the step core
+    wrapped by ``nearrec.install`` (variant, per-step diagnostics). Records under
+    ``NEARREC_OUT/real``, maps and diagnostics under ``NEARREC_SCRATCH``."""
+
+    ap = argparse.ArgumentParser(prog="runner.py nearrec")
+    ap.add_argument("out", type=Path)
+    ap.add_argument("--case", choices=list(CASES), required=True)
+    ap.add_argument("--variant", required=True)
+    ap.add_argument("--seed", type=int, required=True)
+    ap.add_argument("--hours", type=int, default=4)
+    ap.add_argument("--dt", type=int, default=60)
+    ap.add_argument("--n-substeps", type=int, default=32)
+    ap.add_argument("--members", type=int, default=16)
+    ap.add_argument("--n-particles", type=int, default=20_000)
+    ap.add_argument("--device", default="cuda")
+    ap.add_argument("--arm", choices=list(ARMS), default="on4")
+    ap.add_argument("--diag", action="store_true")
+    ap.add_argument("--subset", type=int, default=0)
+    ap.add_argument("--prefetch", action="store_true", help="only fill the met cache (CPU)")
+    a = ap.parse_args(argv)
+    _assert_worktree_lpdm()
+    import nearrec as nr
+
+    # Misses go to this task's cache; COMBO's is read only.
+    global OWN_CACHE, READ_CACHES
+    READ_CACHES = (*READ_CACHES, OWN_CACHE)
+    OWN_CACHE = NEARREC_SCRATCH / "metcache"
+    if a.prefetch:
+        return realmet([str(a.out), "--case", a.case, "--arm", a.arm, "--split", "advect_first",
+                        "--seed", str(a.seed), "--hours", str(a.hours), "--maps",
+                        str(NEARREC_SCRATCH / "maps_prefetch"), "--prefetch"])  # fmt: skip
+    nr.install(a.variant, diag=a.diag, block=a.n_particles, subset=a.subset)
+    split = nr.BASE_SPLIT[nr.VARIANTS[a.variant]["order"]]
+    suffix = "" if a.variant in nr.ORDERS else f"_nr{a.variant}"
+    maps = NEARREC_SCRATCH / "maps"
+    rc = realmet([str(a.out), "--case", a.case, "--arm", a.arm, "--split", split,
+                  "--seed", str(a.seed), "--hours", str(a.hours), "--dt", str(a.dt),
+                  "--n-substeps", str(a.n_substeps), "--members", str(a.members),
+                  "--n-particles", str(a.n_particles), "--device", a.device,
+                  "--maps", str(maps), "--tag-suffix", suffix + "_nrw"])  # fmt: skip
+    name = (f"realmet_L40_dt{a.dt:03d}_n{a.n_substeps:03d}_p{a.n_particles}x{a.members}"
+            f"_h{a.hours}_{a.device}_s{a.seed}_combo_{a.case}_{a.arm}_{ABBREV[split]}"
+            f"{suffix}_nrw")  # fmt: skip
+    if a.diag:
+        (NEARREC_SCRATCH / "diag").mkdir(parents=True, exist_ok=True)
+        summary = nr.save(NEARREC_SCRATCH / "diag" / f"{name}.npz")
+        print("diagnostics:", summary, flush=True)
+    rec_path = a.out / f"{name}.json"
+    if rec_path.exists():
+        rec = json.loads(rec_path.read_text())
+        rec["nearrec"] = {"variant": a.variant, "spec": nr.VARIANTS[a.variant],
+                          "diag": a.diag, "wrapper_calls": nr.STATE["calls"]}  # fmt: skip
+        rec_path.write_text(json.dumps(rec, indent=1, default=float) + "\n")
+    return rc
+
+
 def main() -> int:
-    cmds = {"realmet": realmet, "hold": hold, "smoke-config": smoke_config, "recip": recip}
+    cmds = {"realmet": realmet, "hold": hold, "smoke-config": smoke_config, "recip": recip,
+            "column": column, "nearrec": nearrec_run}  # fmt: skip
     if len(sys.argv) < 2 or sys.argv[1] not in cmds:
         print(__doc__)
         return 2
