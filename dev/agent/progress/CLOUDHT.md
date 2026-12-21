@@ -1,0 +1,94 @@
+# CLOUDHT — cloud base and top by interpolated height (option, off by default)
+
+- status: started; derivation and expectations committed before any particle run
+- model: claude-opus-5-5   branch: agent/CLOUDHT (from origin/main 369e676)
+- started: 2026-12-21 16:36 UTC   **final report due 2026-12-22 01:36 UTC** (9 h); draft PR due by 18:36 UTC
+- limits: 12 CPU threads, 36 GiB host memory (one 240-level run at a time), 3 GPU-hours
+  (only through `outputs/agents/gpu_hold.sh`, holds < 25 min)
+- rules: `outputs/agents/RULES-2026-12-21.md` (main checkout); records
+  `outputs/agents/CLOUDHT/`, large files `/scratch/u6za/chxmr.u6za/CLOUDHT/`
+- the human has not decided to adopt this option, nor `mass_consistent_layers`
+
+## 1. Derivation (before any code; detail in docs/convection.md §5)
+
+How the scheme uses the indices (`compute_mass_flux_matrices`), with i_b = i_lcl (first
+level above the LCL) and i_t = i_lnb (first level above i_b with B ≤ 0), cells between
+height midpoints (with `mass_consistent_layers`; centred half-brackets without it):
+- entraining layers: cells 0 … i_b − 1, shares by mass, Σe = M_b. Top of the entraining
+  region = lower bound of cell i_b, z_{i_b−½}.
+- detraining layers: weights 1 − (k − i_b)/(i_t − i_b) for k = i_b … i_t, so cell i_t gets
+  0: the updraft deposits in cells i_b … i_t − 1. A one-layer cloud (i_t = i_b + 1) puts all
+  of M_b into cell i_b.
+- subsidence: Φ_k = Σ_{≤k} e − Σ_{≤k} d on the interface above cell k: rises to M_b at
+  z_{i_b−½}, falls to 0 at z_{i_t−½}. The updraft flux profile therefore spans
+  [0, z_{i_t−½}] with its maximum at z_{i_b−½}.
+- B at i_b itself is ignored by the top search, so a negatively buoyant first level is
+  skipped (the cloud can go on above it); one level higher on the grid, the same column
+  can give a one-layer cloud. This is a jump as well.
+
+What this means for "snapping" (derived): the LCL lies in (z_{i_b−1}, z_{i_b}], so the
+scheme's effective base z_{i_b−½} lies within ±½ cell of z_LCL and is **unbiased** on
+average; likewise the effective top z_{i_t−½} against the buoyancy crossing. The mean
+detrainment index is i_b + (D−1)/3 (D = i_t − i_b) against i_b − ½ + D/3 for a linear
+profile between the true base and top: **+⅙ cell too high**, whatever D. The swap's
+nearest-level rule puts the cell containing z_LCL at the base, so its effective base and top
+lie up to one cell below the true ones: on average **½ cell low**. So the swap is not an
+estimate of an unbiased height assignment; it lowered the cloud by about three times the
+present rule's bias. *Argued consequence:* an unbiased interpolated rule should move R by
+only a part of what the swap moved it (if the response is roughly linear in the cloud's
+mean height, about a third), not the larger part.
+
+Candidates (each judged on conservation, row sums and well-mixedness, continuity as the
+LCL/LNB cross a level, convergence to the present scheme):
+- *nearest level* (the swap): conserving and well-mixed (any i_b < i_t gives a
+  non-divergent matrix); jumps as z_LCL crosses a cell midpoint; biased ½ cell low;
+  converges. Rejected: discontinuous and biased.
+- *fractional cells* (chosen): ξ = the fractional level index (height interpolated
+  linearly between levels; cell k = [k−½, k+½] in ξ). ξ_b from p_LCL (ln p linear between
+  the bracketing levels); ξ_t the first downward zero of B interpolated linearly in ξ,
+  searched from ξ_b (B at ξ_b interpolated; ξ_t = ξ_b if B(ξ_b) ≤ 0; the column top if no
+  crossing). e_k = M_b · m_k · f_k(0, ξ_b) / Σ, with f the fraction of cell k inside the
+  interval; d_k = M_b · ∫_{cell k ∩ [ξ_b, ξ_t]} w dξ / ∫ w, w linear 1 → 0 in ξ (the present
+  shape; for a cell wholly inside the cloud the integral equals the present point weight).
+  Conserving and row-stochastic by construction (any e, d ≥ 0 with Σe = Σd = M_b and
+  Φ ≥ 0, which holds since cumulative e reaches M_b in the cell where d starts);
+  continuous in ξ_b, ξ_t, hence in the profiles, except where the first-LNB definition
+  itself jumps (a B minimum touching zero), which is the physics' own and remains; converges
+  to the same continuum limit as the present scheme (base z_LCL, top the crossing,
+  index-linear detrainment). Cell placement and host rule are unchanged.
+- *sub-grid base and top with partial-layer exchange* (split the cells containing z_b and
+  z_t, a [Z+2]² matrix, host and placement by sub-cell): conserving, well-mixed and
+  continuous, and the only one that places updraft particles strictly inside
+  [z_b, z_t]. Rejected for now: it changes the matrix size per column, the host rule and the
+  placement, for a gain inside one cell that turbulence erases within minutes (argued).
+- Not changed: trigger, m_b, and index-linear detrainment (on 40 and 240 levels the index is
+  a different function of height, a separate grid dependence; examined offline only).
+
+## 2. Expectations (committed before any particle run; what would count against)
+
+R = 0–40 m footprint, 40 against 240 levels, member-paired (jackknife), option
+`interpolated` on both grids with `mass_consistent_layers` on; R_on = `mass_consistent_layers`
+only. Seeds: 17 Jan 1042, 19 Jan 42 (pairs with the existing seed-42 records), 29 Jan 3042,
+25 Jan 2042, so every arm pairs by member with an existing R_on arm.
+
+- E1 (informative entries 17 MHD, 17 TACd, 19 TACd, 19 TACn): R moves from R_on toward 0, by
+  20–50% of R_on − R_off (not the swap's 54–107%; R_off from seed 42): 17 MHD R ≈ −0.8
+  (−0.9 to −0.55) at seed 1042, where R_on = −1.10; 17 TACd ≈ −0.5 (−0.65 to −0.3; R_on
+  −0.86); 19 TACd ≈ −0.3 (−0.4 to −0.15; R_on −0.53); 19 TACn ≈ −0.25 (−0.3 to −0.15;
+  R_on −0.36).
+- E2 (19 MHD, 17 TACn, both TACn noisy): no resolved change (|R − R_on| < 0.2).
+- E3 (29 Jan MHD, the option-created error R_on = −1.09): reduced but not removed,
+  R between −0.9 and −0.4; 29 TACd/TACn within 0.2 of R_on.
+- E4 (240 levels, option against R_on's 240-level arm): |shift| at most a third of the
+  40-level shift in every entry, and under 0.3% at 0–40 m.
+- E5 (40 levels, option against R_on's 40-level arm): 0–40 m up (the clouds' mean height
+  falls), +0.2% to +0.6% at Mace Head on 17 and 29 Jan, smaller elsewhere; 1–5 km down.
+- E6 (25 Jan, weak convection, if run): every shift and |R − R_on| under 0.3.
+- **Against the brief's hypothesis** ("removes the larger part of the remainder"): R
+  removing less than half of R_on − R_off in 3 of the 4 informative entries. My derivation
+  predicts this outcome. **Against my derivation**: R within 2 paired SE of R_swap in the
+  17 Jan entries (then the swap's effect is not mostly its bias), or no resolved change
+  anywhere (then neither the bias nor the scatter matters).
+- Offline (step 4): the grid difference of the per-event 0–40 m ventilation and of the
+  exchange between layers shrinks under `interpolated` against `first_above` in most
+  windows; the nearest rule shifts the 40-level operator further than `interpolated`.
