@@ -455,6 +455,9 @@ def test_scheme_kwargs_forwards_meander_only_for_hanna() -> None:
         # no ceiling (A03, decision 0024).
         "blh_min_m": 50.0,
         "blh_max_m": None,
+        # Advection then turbulence within a step unless configured (task
+        # SPLITORDER; the other arrangements are off by default).
+        "step_splitting": "advect_first",
     }
 
     # Non-Hanna schemes take no kwargs (would reject meander), so forward nothing.

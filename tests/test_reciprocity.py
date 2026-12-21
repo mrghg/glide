@@ -63,9 +63,10 @@ import torch
 from lpdm.air_density import ParticleDryAirDensity
 from lpdm.gpu_engine import GPUEngine
 from lpdm.local_frame import DEGREES, HorizontalFrame
-from lpdm.main import _advect_active_particles
+from lpdm.main import _advect_active_particles, _advection_alpha_wind_mean
 from lpdm.met_reader import HourlyMetTensors, MetFieldMetadata
 from lpdm.turbulence import HannaScheme
+from lpdm.turbulence.base import STEP_SPLITTING_DEFAULT, advection_legs
 from lpdm.turbulence.hanna import (
     N_SUBSTEPS_DEFAULT,
     USTAR_MIN_M_S,
@@ -250,7 +251,8 @@ def run_particles(
     """Integrate particles released uniformly over the column x in [0, dx] at
     heights ``z0``, forward or backward in time, through the production step
     (``main._advect_active_particles`` then ``HannaScheme.step``, the dynamic
-    path's order), and count each one's residence ``dt / ρ_d`` (ρ_d from
+    path's order; with the scheme's ``step_splitting`` the runtime's other orders,
+    ``lpdm.turbulence.base.advection_legs``), and count each one's residence ``dt / ρ_d`` (ρ_d from
     ``ParticleDryAirDensity``, as the gridder) in every cell after every step.
 
     Returns ``(contrib [N, n_rows, n_k] float64, visited [N, n_rows, n_k] bool)``.
@@ -283,12 +285,25 @@ def run_particles(
     visited = torch.zeros(n * grid.n_rows * grid.n_k, dtype=torch.bool)
     pid = torch.arange(n)
     t_cursor = T0 + timedelta(minutes=30)
+    # The order of the advection and the turbulence step (task SPLITORDER), as the
+    # runtime's dynamic path applies it; "advect_first" is the code as before.
+    split = getattr(scheme, "step_splitting", STEP_SPLITTING_DEFAULT)
+    legs_before, legs_after = advection_legs(split, t_cursor, dt)
+    t_alpha = _advection_alpha_wind_mean(
+        advect_met, t_cursor, dt, engine.device, torch.float32
+    )[0]  # fmt: skip
     for _ in range(n_steps):
         assert not scheme.step_includes_advection(engine)
-        adv, t_alpha, _ = _advect_active_particles(
-            engine, engine.device, particles, advect_met, t_cursor, dt, torch.float32
-        )
-        particles = adv
+        if split == "advect_first":
+            adv, t_alpha, _ = _advect_active_particles(
+                engine, engine.device, particles, advect_met, t_cursor, dt, torch.float32
+            )
+            particles = adv
+        else:
+            for upper, seconds in legs_before:
+                particles = _advect_active_particles(
+                    engine, engine.device, particles, advect_met, upper, seconds, torch.float32
+                )[0]  # fmt: skip
         particles, state = scheme.step(
             particles=particles,
             state=state,
@@ -298,6 +313,12 @@ def run_particles(
             active_mask=active,
             engine=engine,
         )
+        for upper, seconds in legs_after:
+            particles = _advect_active_particles(
+                engine, engine.device, particles, advect_met, upper, seconds, torch.float32
+            )[0]  # fmt: skip
+        if legs_after:
+            particles, state = scheme.ground_after_advection(particles, state, active, engine)
         inv_rho = density.inverse_density(particles[:, :3], met, t_alpha, engine)
         z = particles[:, 2].contiguous()
         row = torch.bucketize(z, z_edges, right=True) - 1

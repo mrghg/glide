@@ -38,7 +38,13 @@ from lpdm.gpu_engine import (
 )
 from lpdm.local_frame import HorizontalFrame
 from lpdm.met_reader import HourlyMetTensors, MetWindowRef
-from lpdm.turbulence.base import TurbulenceScheme, TurbulenceState, register_scheme
+from lpdm.turbulence.base import (
+    STEP_SPLITTING_DEFAULT,
+    STEP_SPLITTINGS,
+    TurbulenceScheme,
+    TurbulenceState,
+    register_scheme,
+)
 
 # Escape hatch for the perf-#1 static-address marking (GH200 diagnosis
 # 2026-07-17: marking collapsed the DtoD staging copies as intended, but the
@@ -662,8 +668,20 @@ class HannaScheme(TurbulenceScheme):
         surface_layer_override: bool = False,
         horizontal_frame: str = HORIZONTAL_FRAME_DEFAULT,
         drift_displacement: str = DRIFT_DISPLACEMENT_DEFAULT,
+        step_splitting: str = STEP_SPLITTING_DEFAULT,
     ) -> None:
         """Construct the scheme.
+
+        ``step_splitting`` (task SPLITORDER; off by default, ``simulation.step_splitting``):
+        the order of the mean-wind advection and the turbulence step within an outer
+        step where this scheme folds the advection into its step (the static path,
+        ``_step_core``); the runtime applies the same order on the dynamic path.
+        ``"advect_first"`` (default) advects with the wind at the height the particle
+        starts the step at, then runs the turbulence step at the advected column;
+        ``"turbulence_first"`` runs the turbulence step at the starting column, then
+        advects with the wind at the height it ends at; ``"symmetric"`` advects half a
+        step, runs the turbulence step, then advects the other half (each half an RK2
+        with the wind at its own midpoint time). See docs/physics.md §6.
 
         ``drift_displacement`` (task HALFKICK; off by default): ``"full"`` moves
         each particle, in every sub-step, with its updated w' (the drift kick Δ·a
@@ -751,11 +769,16 @@ class HannaScheme(TurbulenceScheme):
             raise ValueError(f"horizontal_frame must be one of {HORIZONTAL_FRAMES}")
         if drift_displacement not in DRIFT_DISPLACEMENTS:
             raise ValueError(f"drift_displacement must be one of {DRIFT_DISPLACEMENTS}")
+        if step_splitting not in STEP_SPLITTINGS:
+            raise ValueError(f"step_splitting must be one of {STEP_SPLITTINGS}")
         # A construction-time constant: the compiled step specialises on it once.
         self.horizontal_frame = str(horizontal_frame)
         # Construction-time constant (a Python bool in the compiled loop, no branch
         # on data): the share of a sub-step's own drift kick its displacement takes.
         self.drift_displacement = str(drift_displacement)
+        # Construction-time constant: the compiled step specialises on it once (the
+        # advection legs around the turbulence step in `_step_core`).
+        self.step_splitting = str(step_splitting)
         self.z_ubl_m = float(z_ubl_m)
         self.meander_enabled = bool(meander_enabled)
         self.meander_coefficient = float(meander_coefficient)
@@ -1046,6 +1069,16 @@ class HannaScheme(TurbulenceScheme):
             meander_unstarted = state.get("meander_unstarted")
             if meander_unstarted is not None:
                 inputs["meander_unstarted"] = meander_unstarted
+            if self.step_splitting == "symmetric":
+                # Option `step_splitting` only: the two half legs' time weights, absent
+                # by default, so the core's inputs and graph are unchanged then.
+                alpha_first, alpha_second = self._half_leg_alphas(met_window, t_alpha, dt_seconds)
+                inputs["alpha_first"] = self._scalar_input_buffer(
+                    "alpha_first", alpha_first, device, dtype
+                )
+                inputs["alpha_second"] = self._scalar_input_buffer(
+                    "alpha_second", alpha_second, device, dtype
+                )
             graph_core = self._maybe_graph_compile(engine)
             core_fn = graph_core if graph_core is not None else self._step_core
             if graph_core is not None:
@@ -1454,17 +1487,7 @@ class HannaScheme(TurbulenceScheme):
         # recompile limit, and fall back to eager (GH200 profile 2026-06-26 — the run
         # went 4× slower than before, GPU-busy 0.7%). A tensor is a dynamic input —
         # held in a stable 0-d buffer and refilled per step (perf #1).
-        alpha_buf = self._static_input_buffers.get("alpha")
-        if (
-            alpha_buf is None
-            or not self._device_matches(alpha_buf.device, device)
-            or alpha_buf.dtype != dtype
-        ):
-            alpha_buf = torch.zeros((), device=device, dtype=dtype)
-            if device.type == "cuda" and _MARK_STATIC_INPUTS:
-                torch._dynamo.mark_static_address(alpha_buf)
-            self._static_input_buffers["alpha"] = alpha_buf
-        alpha_buf.fill_(float(t_alpha))
+        alpha_buf = self._scalar_input_buffer("alpha", t_alpha, device, dtype)
 
         return dict(
             blh_field=_interp("blh", raw["blh"]),
@@ -1481,6 +1504,37 @@ class HannaScheme(TurbulenceScheme):
             alpha=alpha_buf,
             level_arr=raw["level_arr"],
             ascending=raw["ascending"],
+        )
+
+    def _scalar_input_buffer(self, name: str, value: float, device, dtype) -> torch.Tensor:
+        """A 0-d compiled-core input holding ``value``: a stable buffer (allocated once,
+        marked static on CUDA) refilled in place, outside the captured region (perf #1)."""
+
+        buf = self._static_input_buffers.get(name)
+        if buf is None or not self._device_matches(buf.device, device) or buf.dtype != dtype:
+            buf = torch.zeros((), device=device, dtype=dtype)
+            if device.type == "cuda" and _MARK_STATIC_INPUTS:
+                torch._dynamo.mark_static_address(buf)
+            self._static_input_buffers[name] = buf
+        buf.fill_(float(value))
+        return buf
+
+    @staticmethod
+    def _half_leg_alphas(met_window, t_alpha: float, dt_seconds: float) -> tuple[float, float]:
+        """Time weights of the two half legs of ``step_splitting="symmetric"``: the
+        window's weight at the midpoints of the step's later and earlier halves
+        (``t_alpha`` is the weight at the step's midpoint; backward, the first half leg
+        is the later one), clamped to [0, 1] as ``main._advection_alpha_wind_mean``."""
+
+        md = met_window.metadata
+        span = max(1.0, float(md.time_end.timestamp() - md.time_start.timestamp()))
+        shift = 0.25 * float(dt_seconds) / span
+        # The window is chosen from the step's midpoint, so the midpoint weight is in
+        # [0, 1]; a weight of exactly 0 or 1 is a midpoint on a met timestamp, and the
+        # half legs still shift (then clamp), as the runtime's legs do.
+        return (
+            max(0.0, min(1.0, float(t_alpha) + shift)),
+            max(0.0, min(1.0, float(t_alpha) - shift)),
         )
 
     def _advect_rk2(
@@ -1570,6 +1624,8 @@ class HannaScheme(TurbulenceScheme):
         dt_seconds,
         engine,
         meander_unstarted=None,
+        alpha_first=None,
+        alpha_second=None,
     ):
         """Pure-tensor WHOLE per-step pipeline for the static path -- the torch.compile /
         CUDA-graph target (docs/architecture.md S5): RK2 advection + interp + column turbulence +
@@ -1583,18 +1639,34 @@ class HannaScheme(TurbulenceScheme):
         `self.n_substeps`, so the same code runs eager and captured."""
         # RK2 advection first (full set). Keep the pre-advection particles for the gate so
         # inactive particles are reverted to their original position, not the advected one.
+        # `step_splitting` (a Python constant, so no branch on data) moves the advection
+        # after the turbulence step, or splits it in two half legs around it.
         orig_particles = particles
-        particles = self._advect_rk2(
-            particles,
-            m_start_uvw,
-            m_end_uvw,
-            alpha,
-            grid_bounds,
-            dt_seconds,
-            engine,
-            level_arr=level_arr,
-            ascending=ascending,
-        )
+        split = self.step_splitting
+        if split == "advect_first":
+            particles = self._advect_rk2(
+                particles,
+                m_start_uvw,
+                m_end_uvw,
+                alpha,
+                grid_bounds,
+                dt_seconds,
+                engine,
+                level_arr=level_arr,
+                ascending=ascending,
+            )
+        elif split == "symmetric":
+            particles = self._advect_rk2(
+                particles,
+                m_start_uvw,
+                m_end_uvw,
+                alpha_first,
+                grid_bounds,
+                0.5 * dt_seconds,
+                engine,
+                level_arr=level_arr,
+                ascending=ascending,
+            )
 
         # Horizontal position in the engine's frame; `grid_bounds` are in it too.
         # Latitude in degrees only for the Coriolis parameter.
@@ -1739,6 +1811,25 @@ class HannaScheme(TurbulenceScheme):
                 dt_seconds=dt_seconds,
                 backward=not self._forward_in_time,
             )
+
+        if split != "advect_first":
+            # The advection leg after the turbulence step: the whole step's, or the
+            # earlier half of a symmetric step, with the wind at the height it ends at.
+            moved = self._advect_rk2(
+                moved,
+                m_start_uvw,
+                m_end_uvw,
+                alpha if split == "turbulence_first" else alpha_second,
+                grid_bounds,
+                dt_seconds if split == "turbulence_first" else 0.5 * dt_seconds,
+                engine,
+                level_arr=level_arr,
+                ascending=ascending,
+            )
+            # No turbulence step follows this leg, so its resolved-w crossings of the
+            # ground get here the joint smooth-wall reflection that the turbulence
+            # step gives the leading leg's (`ground_after_advection`, task SPLITORDER).
+            moved, w_prime_new = engine.reflect_surface(moved, w_prime_new, z_surface=0.0)
 
         # Mask-gated write-back (authoritative gate: covers advection + substep + meander).
         # Inactive particles revert to `orig_particles` — their ORIGINAL pre-advection
