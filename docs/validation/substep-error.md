@@ -956,6 +956,12 @@ cases, with cases as the unit:
     +0.18% ± 0.09% at 32 (derived). That is a small positive error on this one night which
     does not fall with the count from 8 to 32. It is inside 0.5%, and no other case shows
     it.
+- **Two more replicates** (19 Jan at 693000, 29 Jan at 694000; 128, 16 and 8; not
+  pre-stated, run in the last hold): every entry is within 0.26% of 128. 29 Jan TAC 10 m
+  at 16 is −0.26% ± 0.12%; all others are under 2 SE. Over the three replicated cases, the
+  21 between-seed differences of $e(n)$ have $\sum z^2 = 25.8$, which gives
+  $\lambda \approx 1.1$ (derived). Entries of one seed share a 128, so they are not
+  independent. Even so, the member SEs are not shown to be low at these counts.
 - **Other observables** (case means, all eight cases):
   - The 40–1000 m layer is within 0.02% at every count and receptor.
   - The concentration proxy ($K$ = 6–7 at TAC, 8 at MHD) is close to the 0–40 m total,
@@ -1020,9 +1026,9 @@ own 128 where that run exists.
 | 17 Jan day | TAC 185 m | −1.71% ± 0.08% | −0.83% ± 0.13% | −0.23% ± 0.03% | −0.60% ± 0.12% |
 | 17 Jan day | TAC 10 m | −1.45% ± 0.14% | −0.93% ± 0.10% | −0.20% ± 0.03% | −0.73% ± 0.10% |
 | 17 Jan day | MHD 10 m | −0.89% ± 0.19% | −0.35% ± 0.17% | −0.11% ± 0.09% | −0.25% ± 0.17% |
-| 27 Jan day | TAC 185 m | +5.94% ± 0.58% | +3.32% ± 0.39% | | |
-| 27 Jan day | TAC 10 m | +6.37% ± 0.44% | +3.80% ± 0.40% | | |
-| 27 Jan day | MHD 10 m | +1.17% ± 0.16% | +0.47% ± 0.17% | | |
+| 27 Jan day | TAC 185 m | +5.94% ± 0.58% | +3.32% ± 0.39% | +0.65% ± 0.44% | +2.67% ± 0.37% |
+| 27 Jan day | TAC 10 m | +6.37% ± 0.44% | +3.80% ± 0.40% | +1.12% ± 0.36% | +2.67% ± 0.41% |
+| 27 Jan day | MHD 10 m | +1.17% ± 0.16% | +0.47% ± 0.17% | +0.12% ± 0.04% | +0.35% ± 0.17% |
 
 - **Case means, TAC nights** (cases as the unit; 25 Jan at 185 m left out by its member SE):
   - against the half-kick 128: +2.57% ± 0.40% at 32 and +5.27% ± 0.91% at 16 at 185 m
@@ -1030,7 +1036,8 @@ own 128 where that run exists.
   - against its own 128: +1.90% ± 0.28% at 32 at 185 m ($K = 5$, 1.20% to 2.78%) and
     +1.86% ± 0.26% at 10 m ($K = 6$); at 16, +4.60% ± 0.79% and +4.30% ± 0.55%.
 - **The two days differ in sign.** 17 Jan (day) is low at 32 (−0.83%, −0.93%). 27 Jan
-  (day) is high (+3.32% ± 0.39% at 185 m, +3.80% ± 0.40% at 10 m), as on the nights.
+  (day) is high (+3.32% ± 0.39% at 185 m, +3.80% ± 0.40% at 10 m), as on the nights; against
+  its own 128 it is +2.67% at both heights.
 - **First order.**
   - Against its own 128, $e(16)/e(32)$ is 2.26, 2.31, 2.60, 2.37 and 2.38 at TAC 185 m on 2,
     4, 17, 19 and 29 Jan. First order predicts $(1/16 - 1/128)/(1/32 - 1/128) = 2.33$
@@ -1253,8 +1260,6 @@ The criteria are for the half kick, the 0–40 m footprint and each receptor:
   after a warm-up run at each count.
 - **Half 64** on real meteorology. Command: `runner.py gpu-runs $O/gpu` with
   `<DAY>:<HOUR>:64:<case seed>` for the eight cases, `--slots 3 --drift-displacement half`.
-- **Full-kick 128 on 27 Jan (day)**, if H9 did not run (see `dev/agent/progress/SUBCOUNT.md`).
-  Command: `runner.py gpu-runs $O/gpu 2024-01-27:12:128:627500:full --slots 1 --drift-displacement half --timeout 1500 --label L --met-cache $P/met --cells-dir $P/cells`.
 - **48 h runs**: impossible within a 1,500 s hold at 128.
 
 ## Reproducing
@@ -1300,9 +1305,9 @@ and the old commands they replace (`scripts/validation/substep/runner.py`,
     `runner.py gpu-runs $O/gpu 2024-01-17:6:128:617000 2024-01-17:6:32:617000 ... --slots 3 --drift-displacement half --timeout 1500 --label L --met-cache $P/met --cells-dir $P/cells`.
     - Case seeds come from `runner.subcount_seed(day, hour)`.
     - Appending `:full` to a run gives it the full kick.
-    - The exact hold lists are in `$O/queue.sh` (v4) and `$O/queue_v{1,2,3}.sh`, and each
+    - The exact hold lists are in `$O/queue.sh` (v4), `$O/queue_h9.sh` and `$O/queue_v{1,2,3}.sh`, and each
       hold's start and end are in `$O/gpu/gpu_holds.log`.
   - Eager cost: the same command at `--slots 1 --in-order --hours 3`, with
     `GLIDE_PHASE_TIMERS=1 GLIDE_PHASE_TIMERS_SYNC=1`.
   - Tables: `analysis.py subcount $O/gpu --timing $O/gpu --json $O/subcount.json`.
-    Output is in `$O/subcount.md`, and in `$O/subcount_H{1,2,3,4}.md` after each hold.
+    Output is in `$O/subcount.md`, and in `$O/subcount_H{1,2,3,4,6,7,8}.md` after each hold; the eager table is `$O/timing_H5.md`.
