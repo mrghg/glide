@@ -154,6 +154,37 @@ remove the cells where it shows) is to be checked against a second candidate: th
 applies the fault in both directions (`forward_variant` defaults to the backward variant),
 so the run with the fault backward only against the correct forward is also scored.
 
+**Follow-up on the near-receptor change at Tacolneston 185 m (stated 21 Dec, 20:45 UTC,
+before its runs).** The one result above 1% (§4.3–4.4) rests on one night (17 January)
+at two seeds (3001 and 42). Quantities: SYM/AV − 1 (and SYM/TF − 1) of the 0–40 m
+footprint within 50 km of the receptor at 0–3 h and at all ages ("near-receptor"), and of
+the 0–40 m total, each order paired by member within one outer step.
+- *(a) Outer step, 17 January night, all four on, 24 h, seed 3001 (and a second seed,
+  3051, if the budget allows):* 30 s with 16 sub-steps (sub-step length 1.875 s, as 32 at
+  60 s) against 60 s with 32. If the difference is the one-sided orders' first-order
+  splitting error and `symmetric` is second order, D(30 s) ≈ ½ D(60 s) (near-receptor
+  D(60 s) +3.75%, so about +1.9%; 0–3 h total +2.0%, so about +1.0%), `turbulence_first`
+  mirrors `advect_first` at 60 s (SYM/TF − 1 ≈ −D), `advect_first` moves toward
+  `symmetric` by about ½ D from 60 to 30 s, and `symmetric` moves by less than its
+  errors. If instead D(30 s) ≈ D(60 s), the difference is not an outer-step error and
+  convergence in Δt does not say which order is nearer. Members at 30 and 60 s are
+  expected to pair weakly (r < 0.5, as 32 against 128 sub-steps), so cross-step
+  comparisons will have nearly unpaired errors (about 1% on the near-receptor value);
+  the within-step differences D stay paired.
+- *(b) Two more stable nights at Tacolneston 185 m*, chosen by a meteorology-only rule
+  fixed before looking at any footprint (stated with the runs in §4.9): same sign as
+  17 January (SYM above AV near the receptor), 1–4% within 50 km; TAC 10 m released in
+  the same runs: below 1%.
+- *(c) Theory* (`docs/validation/step-splitting.md` §2): `advect_first` advects each step
+  with the height at its start, so a particle that has come down from the inlet into
+  slower near-surface wind has used the faster inlet wind half a step too long and sits
+  ½Δt [U(z_inlet) − U(z_sfc)] further upwind than the trapezoid path (`turbulence_first`
+  the same distance downwind; a horizontal shift of order 100–300 m at 60 s). That moves
+  near-receptor sensitivity outward under `advect_first`: SYM/AV − 1 positive within
+  50 km, of size about δ·S′(R)/S(R) for a disc of radius R; but a horizontal shift leaves
+  the whole-domain 0–3 h total unchanged, so the +2.0% there is not this term (expected:
+  the theory matches the sign within 50 km and explains only part of the size).
+
 ## 3. Budget and what is dropped first (stated before running)
 
 Four GPU-hours (holds under 25 minutes, the lock shared with other agents), 16 CPU
@@ -322,8 +353,9 @@ I = [SYM/AV − 1]_on4 − [SYM/AV − 1]_off (measured; `analysis.py interactio
 ### 4.3 Size of the step-order change with all four on (part 3)
 
 SYM − AV, all four on, 48 h, 16 × 20,000, own seed per case (measured;
-`analysis.py change`, `tables_change_on4.txt`; `**` beyond 3 SE; at Tacolneston 185 m at
-night the errors are member SEs, which SECHECK found may be 1.5–2 times too small):
+`analysis.py change`, `tables_change_on4.txt`; `**` beyond 3 SE; errors are member SEs,
+which `docs/validation/standard-errors.md` §2 found to predict the seed scatter, also at
+Tacolneston 185 m with new seeds: λ̂ 0.99, 95% 0.63–1.67):
 
 | case (seed) | r | 0–40 m | 40–1,000 m | 1–5 km | 0–3 h (share of 0–40 m) | along-axis moment, km (% of AV) | per-cell systematic (cells) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -383,8 +415,8 @@ five resolved cases above 1% (TAC 185 m at night, +5.6%; Mace Head on the least
 convective day, −1.5%); the 75 km patch has median −0.24% and none above 1% beyond 2 SE;
 the 400 km patch median +0.25%, none above 1% beyond 2 SE. Single cells 75–400 km away
 are resolved in only some cases and have errors of 0.1–6%. One is above 1% beyond 3 SE:
-the cell 75 km upwind of TAC 185 m on the 17 January night, +5.87 ± 0.87% (6.7 member SE;
-3.4–4.5 SE with the possible factor 1.5–2), almost all of it at 3–6 h (+5.83 ± 0.87%),
+the cell 75 km upwind of TAC 185 m on the 17 January night, +5.87 ± 0.87% (6.7 member
+SE), almost all of it at 3–6 h (+5.83 ± 0.87%),
 while the 3 × 3 patch around it changes by +0.60 ± 0.19%: the change moves the
 enhancement between neighbouring cells, not into the area (derived from the patch
 entry). Two more exceed 1% at just over 2 SE (TAC 10 m −1.8 ± 0.8% and MHD 25 January
@@ -422,7 +454,7 @@ paired, r −0.36 to +0.79):
 
 - 32 sub-steps are within 0.3% of 128 under both orders at every receptor as point
   estimates (largest 0.20%). The 2-SE intervals extend beyond 0.3% at TAC 185 m at
-  night (errors 0.29–0.30%, member SEs possibly 1.5–2 times too small) and at MHD 10 m
+  night (errors 0.29–0.30%) and at MHD 10 m
   (errors 0.17–0.21%), so there it is "no difference resolved at 0.3%" rather than
   "within 0.3%".
 - D is within 2.0 SE at every receptor and |D| ≤ 0.14% as point estimates (expected
@@ -602,7 +634,7 @@ The three-option arm (convection option off) was run for two cases: conv × orde
 `advect_first` changes every layer total by at most 0.33% and every first moment by at
 most 0.16% of its value, in six cases with their own seeds (measured, §4.3). Above 1%
 are near-receptor quantities and one upwind single cell: the 0–3 h near-surface residence at Tacolneston 185 m
-on a stable night (+2.0 ± 0.4%, member SEs, possibly 1.5–2 times too small), and the
+on a stable night (+2.0 ± 0.4%), and the
 enhancement from a compact source at the receptor, +4.0% (patch) to +5.6% (single cell)
 there and −1.3% to −1.5% at Mace Head on the least convective day (§4.4). Patch
 sources 75 km and 400 km upwind change by less than 1% wherever resolved. A single cell

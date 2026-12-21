@@ -4,7 +4,7 @@ studies' runners (imported, not copied). A study: nothing under ``src/`` changes
 
     PYTHONPATH=src python scripts/validation/combo/runner.py realmet OUT --case CASE \
         --arm on4|on3|off --split advect_first|symmetric|turbulence_first --seed S \
-        [--hours H] [--n-substeps N] [--members 16] [--n-particles 20000] [--device cuda] \
+        [--hours H] [--dt 60] [--n-substeps N] [--members 16] [--n-particles 20000] [--device cuda] \
         [--prefetch] [--conv-stream production|decoupled]
     PYTHONPATH=src python scripts/validation/combo/runner.py hold OUT NAME JOBFILE [--timeout 1440]
     PYTHONPATH=src python scripts/validation/combo/runner.py smoke-config OUT.yaml --arm A \
@@ -238,6 +238,7 @@ def realmet(argv: list[str]) -> int:
     ap.add_argument("--seed", type=int, required=True)
     ap.add_argument("--hours", type=int, default=None)
     ap.add_argument("--n-substeps", type=int, default=32)
+    ap.add_argument("--dt", type=int, default=60, help="outer step, seconds")
     ap.add_argument("--members", type=int, default=16)
     ap.add_argument("--n-particles", type=int, default=20_000)
     ap.add_argument("--device", default="cuda")
@@ -309,7 +310,7 @@ def realmet(argv: list[str]) -> int:
 
     rm.observables = observables
     rest = [str(a.out), "--levels", "40", "--seed", str(a.seed), "--hours", str(hours),
-            "--n-substeps", str(a.n_substeps), "--members", str(a.members),
+            "--dt", str(a.dt), "--n-substeps", str(a.n_substeps), "--members", str(a.members),
             "--n-particles", str(a.n_particles), "--device", a.device, "--tag", tag,
             "--met-cache", str(OWN_CACHE)]  # fmt: skip
     if a.prefetch:
