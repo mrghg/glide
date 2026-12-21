@@ -30,7 +30,7 @@ progress file says so) gives the convection its own generator, reseeded at every
 the run seed and the call's index, so its draws neither depend on nor shift the turbulence
 stream; the uniforms are still independent U(0, 1), so no expected value changes.
 
-``hold``: one hold of the shared GPU lock (``flock`` + ``timeout -k 30``); JOBFILE has one
+``hold``: one GPU hold through ``outputs/agents/gpu_hold.sh`` (queue, lock, ``timeout -k 30``); JOBFILE has one
 job per line, ``NAME<TAB>COMMAND`` (a shell command, run from the worktree with its
 ``src`` on ``PYTHONPATH`` and the GPU visible), all started together. Each job's own exit
 status is written to ``OUT/gpu_holds.log`` as it ends (captured from ``wait`` on its PID,
@@ -72,6 +72,7 @@ sys.path.insert(0, str(HERE.parent / "allon"))
 sys.path.insert(0, str(HERE.parent / "convergence"))
 
 PY = "/home/u6za/chxmr.u6za/code/glide/.venv/bin/python"
+GPU_HOLD = "/home/u6za/chxmr.u6za/code/glide/outputs/agents/gpu_hold.sh"
 LOCK = "/home/u6za/chxmr.u6za/code/glide/outputs/agents/gpu.lock"
 # The January 2024 store, linked individually into this worktree (task rules).
 JAN_STORE = str(REPO / "data/era5-arco/EUROPE_20240101-20240131_ERA5-ARCO.zarr")
@@ -329,7 +330,7 @@ def hold(argv: list[str]) -> int:
     a = ap.parse_args(argv)
     if os.environ.get("CUDA_VISIBLE_DEVICES", None) == "":
         raise SystemExit("hold: the GPU is hidden (CUDA_VISIBLE_DEVICES is empty)")
-    if a.timeout > 1470:
+    if a.timeout > 1470:  # the wrapper allows 1500 s; 30 s left for the kill
         raise SystemExit("hold: a hold must stay under 25 minutes")
     jobs = []
     for line in a.jobfile.read_text().splitlines():
@@ -355,10 +356,12 @@ def hold(argv: list[str]) -> int:
     env.pop("CUDA_VISIBLE_DEVICES", None)
     with log.open("a") as fh:
         fh.write(f"{datetime.now(UTC):%FT%TZ} hold {a.name} waiting for lock: {names}\n")
-    rc = subprocess.run(["flock", LOCK, "timeout", "-k", "30", str(a.timeout), "bash", "-c",
+    # Since 21 Dec 16:40 UTC through the shared wrapper (fair node-local queue, then the NFS
+    # lock, timeout -k 30, its own log); H1-H3 used flock on the NFS lock directly.
+    rc = subprocess.run([GPU_HOLD, str(a.timeout), f"COMBO-{a.name}", "bash", "-c",
                          "\n".join(lines)], env=env, cwd=REPO).returncode  # fmt: skip
     with log.open("a") as fh:
-        fh.write(f"{datetime.now(UTC):%FT%TZ} hold {a.name} released (timeout rc {rc})\n")
+        fh.write(f"{datetime.now(UTC):%FT%TZ} hold {a.name} released (wrapper rc {rc})\n")
     return rc
 
 
@@ -420,7 +423,7 @@ def recip(argv: list[str]) -> int:
 
     from lpdm.turbulence import HannaScheme
 
-    for ab, split in ABBREV.items():
+    for split, ab in ABBREV.items():
         # No drift_displacement here: the plugin's default (half, all four on) applies.
         tr.VARIANTS[f"split_{ab}"] = partial(HannaScheme, step_splitting=split)
         tr.VARIANTS[f"split_x{ab}"] = partial(tr.StraddlingStencil, step_splitting=split)

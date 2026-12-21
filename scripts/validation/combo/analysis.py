@@ -213,7 +213,10 @@ def compare_site(ra: Run, rb: Run, site: str, cells: bool = True) -> dict:
     for k, name in enumerate(("0-40 m", "40-1000 m", "1-5 km")):
         out[f"total {name}"] = jackknife(rel, lb[:, k], la[:, k])
     for band, m in band_masks(ra.age0()).items():
-        out[f"0-40 m {band}"] = jackknife(rel, B[:, m].sum((1, 2, 3)), A[:, m].sum((1, 2, 3)))
+        xa, xb = A[:, m].sum((1, 2, 3)), B[:, m].sum((1, 2, 3))
+        out[f"0-40 m {band} share"] = float(xa.sum() / ta.sum())
+        if (xa > 0).all():  # else too few members reach 0-40 m in the band
+            out[f"0-40 m {band}"] = jackknife(rel, xb, xa)
 
     def moment(w):
         def fn(fa, fb):
@@ -303,10 +306,14 @@ def site_sources(ra: Run, rb: Run, site: str) -> dict:
             ea = (A * q).sum((2, 3))  # [M, age]
             eb = (B * q).sum((2, 3))
             for band, m in band_masks(ra.age0()).items():
-                if ea[:, m].sum() <= 0:
+                # Every member must reach the source in the band, and an age band must hold
+                # at least 10% of the source's enhancement (else it is a few particles).
+                if not (ea[:, m].sum(1) > 0).all():
+                    continue
+                share = float(ea[:, m].sum() / ea.sum())
+                if band != "all ages" and share < 0.1:
                     continue
                 v = jackknife(rel, eb[:, m].sum(1), ea[:, m].sum(1))
-                share = float(ea[:, m].sum() / ea.sum())
                 out[f"{pos}|{kind}|{band}"] = {"rel": v, "share_of_enhancement": share,
                                                "cell": [iy, ix]}  # fmt: skip
     return out
@@ -494,7 +501,8 @@ def cmd_pairing(real: Path) -> None:
                 if band == "all ages":
                     continue
                 x, y = bins[0][:, m].sum((1, 2, 3)), bins[1][:, m].sum((1, 2, 3))
-                by_band.append(f"{band} {np.corrcoef(x, y)[0, 1]:.2f}")
+                if x.std() > 0 and y.std() > 0:
+                    by_band.append(f"{band} {np.corrcoef(x, y)[0, 1]:.2f}")
             print(
                 f"{case:8s} {arm} n{n}{' dec' if dec else ''} {site:6s} r(0-40 m) = {r:.3f}; "
                 f"conv calls {len(ca)}/{len(cb)}, first differing draw count: "
@@ -666,21 +674,51 @@ def cmd_straddle(d: Path, js: Path | None) -> dict:
 # ----------------------------------------------------------------------------- cost
 
 
-def cmd_cost(dirs: list[Path]) -> None:
-    for d in dirs:
-        meta = json.loads((d / "run_metadata.json").read_text())
-        pt = meta.get("runtime", {}).get("phase_timers") or {}
-        step = pt.get("step", {})
-        print(
-            d.name,
-            json.dumps(
-                {
-                    "step_s": step.get("seconds", step),
-                    "wall": meta.get("runtime", {}).get("wall_seconds"),
-                },
-                default=str,
-            ),
-        )
+_PHASE = re.compile(r"^\s+(?P<name>[a-z_.]+)\s+(?P<total>[\d.]+)\s+[\d.]+%\s+(?P<calls>\d+)\s+")
+_LOGNAME = re.compile(r"(?P<arm>on4|off)_(?P<split>AV|SYM)_s(?P<seed>\d+)")
+
+
+def phase_steps(log: Path) -> dict:
+    """The ``step`` phase (exclusive seconds and calls) and the wall from a run's phase-timer
+    table (GLIDE_PHASE_TIMERS), and the convection and loop phases when present."""
+
+    out = {}
+    for line in log.read_text(errors="replace").splitlines():
+        if "GLIDE phase timers" in line:
+            out = {"wall": float(line.split("total wall")[1].split("s")[0])}
+            continue
+        m = _PHASE.match(line)
+        if m and out:
+            out[m["name"]] = float(m["total"])
+    return out
+
+
+def cmd_cost(logs: list[Path]) -> None:
+    """Step-phase cost, SYM against AV: per log, then the paired ratio per seed (the runs of a
+    seed interleaved in one hold) and its mean over seeds with the SE over seeds."""
+
+    rows = {}
+    for log in logs:
+        m = _LOGNAME.search(log.name)
+        ph = phase_steps(log)
+        if not m or "step" not in ph:
+            print(f"{log.name}: no phase table")
+            continue
+        mode = "compiled" if "compiled" in log.name else "eager"
+        rows[(mode, m["arm"], int(m["seed"]), m["split"])] = ph
+        print(f"{log.name}: step {ph['step']:.2f} s, wall {ph['wall']:.1f} s")
+    for mode in ("eager", "compiled"):
+        for arm in ("on4", "off"):
+            ratios = []
+            for (mo, ar, seed, split), ph in sorted(rows.items()):
+                if (mo, ar, split) == (mode, arm, "SYM") and (mo, ar, seed, "AV") in rows:
+                    ratios.append(ph["step"] / rows[(mo, ar, seed, "AV")]["step"] - 1.0)
+            if ratios:
+                r = np.asarray(ratios)
+                se = r.std(ddof=1) / np.sqrt(r.size) if r.size > 1 else float("nan")
+                print(f"{mode} {arm}: step SYM/AV - 1 per seed "
+                      f"{', '.join(f'{100 * x:+.1f}%' for x in r)}; mean {100 * r.mean():+.2f} "
+                      f"± {100 * se:.2f}% (SE over {r.size} seeds)")  # fmt: skip
 
 
 def _rebuild(
