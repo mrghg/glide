@@ -1380,6 +1380,34 @@ def cmd_nrdiag(paths: list[Path], js: Path | None, dt: float = 60.0) -> dict:
     return out
 
 
+def cmd_column(paths: list[Path], js: Path | None) -> dict:
+    """NEARREC 2a: the idealised column records (``runner.py column``): 0-40 m residence at
+    0-3 h per member, each variant against AV and SYM (paired by member, same seed)."""
+
+    out = {}
+    for p in paths:
+        rec = json.loads(p.read_text())
+        q = {k: np.asarray(v["res_by_hour"]).sum(1) for k, v in rec["runs"].items()}
+        ent = {}
+        line = [f"{p.stem}:"]
+        for k, x in q.items():
+            row = {"mean s/particle": float(x.mean())}
+            for ref in ("AV", "SYM"):
+                if ref in q and ref != k:
+                    r = jackknife(lambda b, a: b.mean() / a.mean() - 1.0, x, q[ref])
+                    row[f"/{ref} - 1"] = r
+            ent[k] = row
+            txt = f"{k} {x.mean():.3g}"
+            if "/AV - 1" in row:
+                txt += f" (/AV-1 {fmt(row['/AV - 1'])})"
+            line.append(txt)
+        out[p.stem] = ent
+        print("  ".join(line))
+    if js:
+        js.write_text(json.dumps(out, indent=1, default=float))
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd")
@@ -1424,6 +1452,8 @@ def main() -> int:
         cmd_cost(a.paths)
     elif a.cmd == "nrvariants":
         cmd_nrvariants(p, a.case, a.seed, a.radius_km, a.json, a.dt)
+    elif a.cmd == "column":
+        cmd_column(a.paths, a.json)
     elif a.cmd == "nrdiag":
         cmd_nrdiag(a.paths, a.json, float(a.dt))
     elif a.cmd == "predictor":

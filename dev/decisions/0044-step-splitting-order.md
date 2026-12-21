@@ -164,6 +164,26 @@ advection and turbulence"; numbers in the validation page).
 - Cost with all four on, step phase, 3 interleaved runs per arm: SYM/AV − 1 = +2.6 ± 5.1%
   eager and +1.6 ± 2.0% compiled, not resolved (M).
 
+**Proposed addition to the evidence (task NEARREC, 22 Dec 2026; status unchanged).** From
+`docs/validation/near-receptor-step-order.md` (draft PR against `agent/COMBO`; M measured,
+D derived, A argued):
+- The near-receptor step-order change at Tacolneston 185 m is the one-sided orders'
+  first-order error in *where the turbulence column is read and from what height*: the
+  leading leg changes the particle's distance below h by −Δt(U·∇h − w) before the
+  turbulence acts (AV the whole leg, SYM half, TF none). On 17 January reading the column
+  (h alone suffices) half way along the `advect_first` leg closes 0.93 ± 0.07 of
+  SYM − AV near the receptor (second seed 0.87 ± 0.06; at 30 s 0.81 ± 0.07), reading it
+  at the start reproduces TF (M); on 29 January the leg's vertical displacement (the
+  resolved w) closes 0.98 ± 0.05 and the column read 0.15 ± 0.04 (M, predicted before
+  the run from ERA5). The release is above h on 17 January (168 m at 06 UTC) and the
+  0–40 m residence changes by 10% per metre of h (M), so a 0.24 m offset of the h that AV
+  uses explains the +3.3% (D).
+- No defect: H3 (counting), H4 (leg ground crossings) and H5 (met time) eliminated (M,
+  A). A one-line change that reads the column half way along the leg inside
+  `advect_first` (scratch copy, never committed) brings 17 January to
+  SYM/AV − 1 = +0.23 ± 0.25% (M); it does not remove the w part (29 January).
+- The prose under step-splitting.md §2's formula had the sign wrong; corrected there (A).
+
 **Status.** Proposed; option added, default `advect_first` unchanged (CPU
 smoke golden bit-identical; compiled CUDA smoke golden bit-identical at a commit
 with the head's `src/`, measured by the coordinating session; seeded digests of the default path equal to
