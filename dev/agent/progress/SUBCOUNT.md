@@ -98,37 +98,43 @@ and off. Expected: (a) as above; (c) the half kick leaves O(0.1) near the ground
 Δ/T_Lw > 1 (the reviewer's +0.12), falling fast once Δ/T_Lw < 1; irrelevant under the default
 floors.
 
-## Status
+## Status (UTC, 21 Dec)
 
-- 16:41 setup: data link (January 2024 store only, ignored), met cache of symlinks to
-  HALFKICK's read-only cache, runner holds through `gpu_hold.sh` (`gpu-runs --label`).
-- 16:46 draft PR #117. Columns launched (wm_more → steep → wm_indep, 5 jobs). Queue driver
-  `outputs/agents/SUBCOUNT/queue.sh` (one waiter at a time, cutoff 22:40 UTC).
-- H1 (half, N17+N19) 17:00:04–17:16:49 (1,005 s), rc 0.
-- H2 (half, N29+D17) 17:55:50–18:12:21 (991 s), rc 0. GPU turns come about every 55 min
-  (three other agents), so at most H3–H7 fit before the 22:40 cutoff. Queue v2/v3 (17:38,
-  17:59): the full-kick 16/32 runs ride in the half holds (`gpu-runs` runs may carry their own
-  kick, `DAY:HOUR:COUNT:SEED:full`) and are compared with the shared-seed half 128 (and with
-  full 128 where H6–H9 supply it). H5 = eager cost (3 h, solo).
-- 17:40 incident (mine): my 17:19 docs edit had dropped the `## Reproducing` heading; restored.
-- H3 (half N04+D27, full 16/32 N17+N19) 18:40:56–19:01:49 (1,253 s); H4 (half N02+N25, full
-  16/32 N29+D17) 19:30:44–19:51:31 (1,247 s); H5 (eager cost, 3 h, solo) 20:12:28–20:16:57
-  (269 s). All rc 0.
-- 19:55 queue v4: the 17 Jan TAC 185 m entry at 8 (+0.70% ± 0.22%, z 3.2) is the only one
-  meeting a pre-stated criterion, so H6 replicates 17 Jan (half, seed 690000, labelled
-  `_rep690000`, never pooled) beside full 128 on N17+N19; H7 full 128 N29+N04 and full 16/32
-  on N02, N25, N04, D27; H8 full 128 N02, N25, D17. **Deviation from the drop order:** half 64
-  dropped (HKLOOSE measured 64 at independent seeds) to make room for the replicate.
-- 19:5x minor (mine): the queue.sh v4 comment says 19:58; it was written at 19:55.
-- H6 (full 128 N17+N19, half N17 replicate at 690000) 20:32:07–20:51:25 (1,158 s), rc 0.
-  CPU columns all done by 20:54 (wm_more 144, steep 48, wm_indep 96 specs, all rc 0).
-- 20:55 fresh-context review (Opus subagent) of the docs section against the outputs: 22
-  items, mostly ranges and labels; substantive: the 0.5% single-entry criterion has two
-  readings (now both given), "did not replicate" overstated (replicate compatible, combined
-  +0.46% ± 0.17%), two small resolved case means had been called unresolved, missed
-  full-kick expectations unreported, and a BEL byte from an unescaped `\a` in my edit
-  script. All corrected (21:01).
-- H7 (full 128 N29+N04; full 16/32 N02, N25, N04, D27) 21:04:15–21:24:00 (1,185 s), rc 0.
-- 21:27 `outputs/agents/SUBCOUNT/queue_h9.sh`: H9 = full 128 D27 + half replicates of N19
-  (693000) and N29 (694000) at 128/16/8, queued when H8 starts (before the 22:40 cutoff).
-- H8 (full 128 N02, N25, D17) 21:46:47–22:02:38 (951 s), rc 0. H9 waiting since 21:47.
+- 16:41 setup (January 2024 store only, linked; met cache = symlinks to HALFKICK's); 16:46 draft
+  PR #117; CPU columns launched (wm_more, steep, wm_indep; all rc 0 by 20:54).
+- GPU holds through `gpu_hold.sh`, one waiter at a time (`outputs/agents/SUBCOUNT/queue*.sh`,
+  cutoff 22:40); start–end from `gpu_holds_all.log`, all rc 0:
+  H1 half N17+N19 17:00:04–17:16:49 (1,005 s); H2 half N29+D17 17:55:50–18:12:21 (991 s);
+  H3 half N04+D27 + full 16/32 N17,N19 18:40:56–19:01:49 (1,253 s); H4 half N02+N25 + full
+  16/32 N29,D17 19:30:44–19:51:31 (1,247 s); H5 eager cost 20:12:28–20:16:57 (269 s); H6 full
+  128 N17,N19 + half N17 replicate (690000) 20:32:07–20:51:25 (1,158 s); H7 full 128 N29,N04 +
+  full 16/32 N02,N25,N04,D27 21:04:15–21:24:00 (1,185 s); H8 full 128 N02,N25,D17
+  21:46:47–22:02:38 (951 s); H9 full 128 D27 + half replicates N19 (693000), N29 (694000) from
+  22:11:42.
+- Plan changes: 17:38 GPU turns came about every 55 min, so the full-kick 16/32 runs rode in
+  the half holds (`DAY:HOUR:COUNT:SEED:full`) and are compared with the shared-seed half 128
+  as well as their own 128. 19:55 **deviation from the drop order**: half 64 dropped (HKLOOSE
+  measured 64 at independent seeds) for a replicate of 17 Jan, whose TAC 185 m entry at 8
+  (+0.70% ± 0.22%) was the only one to meet a pre-stated criterion. 21:26 H9 added.
+
+## Results (details and labels in `docs/validation/substep-error.md`, SUBCOUNT section)
+
+- Half kick, 8 cases × 3 receptors: case means of e(8), e(16), e(32) against 128 all within
+  0.15%; worst resolved entry 17 Jan TAC 185 m at 8, +0.70% ± 0.22% (second seed +0.10% ±
+  0.27%, combined +0.46% ± 0.17%); ≈ −0.2% near-receptor / young-air deficit at 8 only.
+  1%: supported at 8, 16, 32. 0.5%: supported at 16, 32; at 8 depends on the criterion's
+  reading (both given). Half-kick 128 within about 0.1% of the limit (derived).
+- Full kick: 32 vs own 128 at TAC 185 m nights +1.90% ± 0.28% (5 nights, 1.2–2.8%); vs half
+  128 +2.57% ± 0.40%; full 128 itself +0.4 to +1.1% high; first order.
+- Columns: stable/neutral flat from 8; convective 0–10 m +1.1% at 8, first order; steep
+  columns (floors off) ≤ 0.25% at 8–64 with the half kick, +12 to +24% at 8 without.
+- Eager step phase: 8 = 29%, 16 = 52% of 32.
+
+## Not done; incidents
+
+- Not done: compiled timing; half 64 on real met; 48 h runs (commands in the docs section).
+- Mine: 17:19 a docs edit dropped the `## Reproducing` heading (restored 17:40); 17:59 a
+  first queue v3 put 12-h runs into the 3-h cost hold (stopped within a minute, nothing
+  queued); an edit script wrote a BEL byte for `\a` (fixed); the review (20:55, Opus,
+  fresh context) found 22 wording and range issues in the docs section, all corrected; the
+  queue.sh v4 and queue_h9.sh comments carry times one to three minutes late.
