@@ -787,3 +787,24 @@ def test_proposed_gate_detects_the_planted_faults(fault: str) -> None:
     res = proposed_gate(name, Config.parse(b), Config.parse(f), [0])
     print(fault, res.summary())
     assert res.verdict == "fail", res.summary()
+
+
+QUICK_ABOVE_H = replace(CASES["convective_above_h"], n_back=10_000, n_fwd=2_500, n_steps=60)
+
+
+def test_straddling_stencil_is_detected_quick() -> None:
+    """A fast companion with real power (default suite, about a minute on 4 CPU
+    threads): the receptor just above a convective h, 1 h, 10,000 backward and
+    2,500 forward particles per source row, the half kick and the true mirror.
+    The correct model passes the proposed gate; with the drift stencil allowed
+    to straddle h in both directions (``StraddlingStencil``, the present gate's
+    companion, which that gate does not detect: its joint selection drops every
+    boundary-layer cell) it fails, through the presence test and the total."""
+
+    ok = gate(block_arm([backward_arm(QUICK_ABOVE_H, BACKWARD_CFG)]),
+              block_arm([forward_arms(QUICK_ABOVE_H, FORWARD_CFG, (10,))[10]]))  # fmt: skip
+    assert ok.verdict == "pass", ok.summary()
+    bad_b, bad_f = Config("half", "AV", "straddling"), Config("half", "TF", "straddling")
+    bad = gate(block_arm([backward_arm(QUICK_ABOVE_H, bad_b)]),
+               block_arm([forward_arms(QUICK_ABOVE_H, bad_f, (10,))[10]]))  # fmt: skip
+    assert bad.verdict == "fail" and bad.p_presence < ALPHA_PRESENCE, bad.summary()
