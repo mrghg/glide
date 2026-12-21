@@ -120,3 +120,11 @@ floors.
   on N02, N25, N04, D27; H8 full 128 N02, N25, D17. **Deviation from the drop order:** half 64
   dropped (HKLOOSE measured 64 at independent seeds) to make room for the replicate.
 - 19:5x minor (mine): the queue.sh v4 comment says 19:58; it was written at 19:55.
+- H6 (full 128 N17+N19, half N17 replicate at 690000) 20:32:07–20:51:25 (1,158 s), rc 0.
+  CPU columns all done by 20:54 (wm_more 144, steep 48, wm_indep 96 specs, all rc 0).
+- 20:55 fresh-context review (Opus subagent) of the docs section against the outputs: 22
+  items, mostly ranges and labels; substantive: the 0.5% single-entry criterion has two
+  readings (now both given), "did not replicate" overstated (replicate compatible, combined
+  +0.46% ± 0.17%), two small resolved case means had been called unresolved, missed
+  full-kick expectations unreported, and a BEL byte from an unescaped `\a` in my edit
+  script. All corrected (21:01).
