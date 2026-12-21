@@ -898,7 +898,7 @@ per-particle and per-cell arrays in `/scratch/u6za/chxmr.u6za/SUBCOUNT/`.
   with a member SE above 0.4% are left out of it. The inverse-variance mean with the member
   SEs, and its heterogeneity $\chi^2$, are given beside it.
 
-
+## Reproducing
 
 All from a worktree with `PYTHONPATH=src`, CPU work with
 `CUDA_VISIBLE_DEVICES=""`. `O` is the records directory, `P` the per-particle
