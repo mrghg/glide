@@ -155,3 +155,11 @@ only. Seeds: 17 Jan 1042, 19 Jan 42 (pairs with the existing seed-42 records), 2
   on; 17 Jan 13 UTC window, 40 and 80 levels, 3 applications × mcl off/on: column state,
   P both directions, fmass, a seeded 200k-particle redistribution, diagnostics) 234 of 234
   identical to main 369e676.
+- 17:55 slow tier (conv,cloudht as defaults; `tests/slow_tier.sh`, 4 threads, running):
+  `test_backward_footprint_equals_forward_concentration` [convective_surface] (sum ratio
+  1.00894, frac 0.896) and [convective_above_h] (frac_agree 0.8938 < 0.90) FAIL. These
+  tests run with convection off (no `convection` in tests/test_reciprocity.py), so neither
+  option has a code path there; substep-error.md records the same 0.894 failure on code
+  bit-identical to main with `drift_displacement: full` (the default), at 4 and 8 threads,
+  and convective_surface sums of 1.003–1.011 off. ALLON passed them with `half` on. Not
+  attributed to the option; to be confirmed by a rerun without the plugin (exact match).
