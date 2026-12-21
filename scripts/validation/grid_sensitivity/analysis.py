@@ -2629,6 +2629,167 @@ LEGACY = {
 }
 
 
+# ---------------------------------------------------------------------------
+# cloudht-tables (task CLOUDHT)
+# ---------------------------------------------------------------------------
+
+CLOUDHT_RECORDS = str(_REPO / "outputs/agents/CLOUDHT/records")
+CLOUDHT_TAGS = {
+    "interpolated": "_convfix_cloudht",  # option on, with mass_consistent_layers
+    "mcl only": "_convfix",
+    "production": "",
+    "convection off": "_noconv",
+    "diagnosis swap": "_convfix_diag240",
+}
+CLOUDHT_SEEDS = "17:1042,19:42,29:3042,25:2042"
+CLOUDHT_OBS = ("0–40 m", "40–1,000 m", "1–5 km", "concentration")
+
+
+def cmd_cloudht_tables(args) -> int:
+    """Task CLOUDHT's tables. Per receptor-day, at the day's seed (``--seeds``; an arm
+    missing there is read at seed 42, unpaired, and says so): R (40 against 240 levels,
+    member-paired) with ``cloud_level_assignment: interpolated`` (and
+    ``mass_consistent_layers``), with ``mass_consistent_layers`` only, in production,
+    with convection off and with the CONVDAYS diagnosis swap; the option's own shift
+    (interpolated against mcl only, paired) on 40 and on 240 levels; ΔR = R_interpolated
+    − R_mcl (jackknife over the 16 members, four arms paired); the share of the
+    convective remainder removed, ΔR / (R_off − R_mcl) (SE from ΔR alone); the layers
+    40-1,000 m and 1-5 km; and R by particle age."""
+
+    dirs = [Path(args.records), *(Path(d) for d in args.extra_records.split(",") if d)]
+    dirs += [Path(d) for d in (CONVDAYS_RECORDS, CONVFIX_RECORDS, A5_RECORDS, A5A_RECORDS)]
+    if args.skip_missing_dirs:
+        dirs = [d for d in dirs if d.is_dir()]
+    missing = [str(d) for d in dirs if not d.is_dir()]
+    if missing:  # a table of dashes would look like a result
+        raise SystemExit(f"cloudht-tables: record directories not found: {missing}")
+    seeds = {int(a): int(b) for a, b in (x.split(":") for x in args.seeds.split(",") if x)}
+    days = [int(d) for d in args.days.split(",")]
+
+    def load(day: int, variant: str, g: str, only_seed: int | None = None):
+        tag = CLOUDHT_TAGS[variant] + ("" if day == 17 else f"_jan{day:02d}")
+        order = (seeds.get(day, 42), 42) if only_seed is None else (only_seed,)
+        for seed in dict.fromkeys(order):
+            f = BASE.format(g=g, tag=tag).replace("_s42", f"_s{seed}")
+            for d in dirs:
+                if (d / f).exists():
+                    rec = json.loads((d / f).read_text())
+                    return analyse.realmet_observables(rec), str(d / f), seed
+        return None, None, None
+
+    res: dict = {"method": cmd_cloudht_tables.__doc__, "seeds": seeds, "days": {}, "files": {}}
+
+    def cell(r, scale=100.0, digits=2):
+        if r is None:
+            return "—"
+        s = f"{scale * r['rel']:+.{digits}f} ± {scale * r['se']:.{digits}f}"
+        s = f"**{s}**" if abs(r["rel"]) > 3 * r["se"] else s
+        return s + ("†" if r.get("unpaired_seed") else "")
+
+    for day in days:
+        obs, seed_of = {}, {}
+        for v in CLOUDHT_TAGS:
+            for g in ("40", "240"):
+                o, f, seed = load(day, v, g)
+                if o is not None:
+                    obs[(v, g)], seed_of[(v, g)] = o, seed
+                    res["files"][f"{day}/{v}/{g}"] = f
+        if ("diagnosis swap", "40") in obs:
+            # The swap is a 40-level arm: its R is against mcl only on 240 levels, same seed.
+            o, f, seed = load(day, "mcl only", "240", seed_of[("diagnosis swap", "40")])
+            if o is not None:
+                obs[("diagnosis swap", "240")], seed_of[("diagnosis swap", "240")] = o, seed
+                res["files"][f"{day}/diagnosis swap/240"] = f
+        day_seed = seeds.get(day, 42)
+        ent: dict = {}
+        if not obs:
+            raise SystemExit(f"cloudht-tables: no records for {day} January in {dirs}")
+        for s in SITES:
+            e: dict = {}
+            for n in [
+                *CLOUDHT_OBS,
+                *(k for k in next(iter(obs.values()))[s] if k.startswith("age ")),
+            ]:
+                for v in CLOUDHT_TAGS:
+                    if (v, "40") in obs and (v, "240") in obs:
+                        r = grading.paired_ratio(obs[(v, "40")][s][n], obs[(v, "240")][s][n])
+                        r["seed"] = seed_of[(v, "40")]
+                        r["unpaired_seed"] = seed_of[(v, "40")] != day_seed
+                        e[f"R {v} / {n}"] = r
+                for g in ("40", "240"):
+                    if ("interpolated", g) in obs and ("mcl only", g) in obs:
+                        e[f"shift {g} / {n}"] = grading.paired_ratio(
+                            obs[("interpolated", g)][s][n], obs[("mcl only", g)][s][n]
+                        )
+                keys = [("interpolated", "40"), ("interpolated", "240"),
+                        ("mcl only", "40"), ("mcl only", "240")]  # fmt: skip
+                if all(k in obs for k in keys) and len({seed_of[k] for k in keys}) == 1:
+                    x = [obs[k][s][n] for k in keys]
+                    rel, se = _jackknife(lambda a, b, c, d: _ratio(a, b) - _ratio(c, d), *x)
+                    e[f"dR / {n}"] = {"rel": rel, "se": se}
+                    rel, se = _jackknife(
+                        lambda a, b, c, d: abs(_ratio(a, b)) - abs(_ratio(c, d)), *x
+                    )
+                    e[f"d|R| / {n}"] = {"rel": rel, "se": se}
+                    off, mcl = e.get(f"R convection off / {n}"), e.get(f"R mcl only / {n}")
+                    if off is not None and mcl is not None and off["rel"] != mcl["rel"]:
+                        den = off["rel"] - mcl["rel"]
+                        e[f"share removed / {n}"] = {"rel": e[f"dR / {n}"]["rel"] / den,
+                                                     "se": e[f"dR / {n}"]["se"] / abs(den),
+                                                     "unpaired_seed": off["unpaired_seed"]}  # fmt: skip
+            ent[s] = e
+        res["days"][str(day)] = ent
+
+    md = [
+        "Each ± is a member-based standard error (16 paired releases); bold where |value| > 3 SE;",
+        "† an arm read at seed 42, not at the day's seed (unpaired with the other arms).",
+        "R = 40 levels against 240, same variant, %. Interpolated = `cloud_level_assignment:",
+        "interpolated` with `mass_consistent_layers`; mcl only = `mass_consistent_layers` alone.\n",
+    ]
+    md.append("\n### R, 0–40 m footprint, %\n")
+    md.append("| day (seed) | receptor | interpolated | mcl only | production | convection off | "
+              "diagnosis swap | ΔR = interp − mcl (jackknife) | share of R_off − R_mcl removed |")  # fmt: skip
+    md.append("|---|---|---|---|---|---|---|---|---|")
+    for day in days:
+        for s in SITES:
+            e = res["days"][str(day)][s]
+            n = "0–40 m"
+            share = e.get(f"share removed / {n}")
+            cells = [cell(e.get(f"R {v} / {n}")) for v in CLOUDHT_TAGS]
+            cells += [cell(e.get(f"dR / {n}")), cell(share, 100.0, 0)]
+            md.append(f"| {day} Jan ({seeds.get(day, 42)}) | {s} | " + " | ".join(cells) + " |")
+    for n in CLOUDHT_OBS:
+        md.append(f"\n### The option's own shift (interpolated against mcl only), {n}, %\n")
+        md.append("| day | receptor | 40 levels | 240 levels | R interpolated | R mcl only | ΔR |")
+        md.append("|---|---|---|---|---|---|---|")
+        for day in days:
+            for s in SITES:
+                e = res["days"][str(day)][s]
+                ks = (f"shift 40 / {n}", f"shift 240 / {n}", f"R interpolated / {n}",
+                      f"R mcl only / {n}", f"dR / {n}")  # fmt: skip
+                md.append(f"| {day} Jan | {s} | " + " | ".join(cell(e.get(k)) for k in ks) + " |")
+    ages = sorted({k.split(" / ")[1] for e in res["days"].values() for x in e.values()
+                   for k in x if " / age " in k}, key=lambda a: float(a.split()[1].split("–")[0]))  # fmt: skip
+    md.append("\n### R by particle age (0–40 m footprint in each age band), %\n")
+    md.append("| day | receptor | variant | " + " | ".join(ages) + " |")
+    md.append("|---|---|---|" + "---|" * len(ages))
+    for day in days:
+        for s in SITES:
+            e = res["days"][str(day)][s]
+            for v in ("interpolated", "mcl only"):
+                md.append(f"| {day} Jan | {s} | {v} | "
+                          + " | ".join(cell(e.get(f"R {v} / {a}")) for a in ages) + " |")  # fmt: skip
+            md.append(f"| {day} Jan | {s} | ΔR | "
+                      + " | ".join(cell(e.get(f"dR / {a}")) for a in ages) + " |")  # fmt: skip
+    text = "\n".join(md) + "\n"
+    if args.out_json:
+        args.out_json.write_text(json.dumps(res, indent=1))
+    if args.out_md:
+        args.out_md.write_text(text)
+    print(text)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else list(argv)
     common.assert_worktree_lpdm()
@@ -2692,6 +2853,16 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--out-json", type=Path, default=None)
     p.add_argument("--out-md", type=Path, default=None)
     p.set_defaults(func=cmd_convdays_tables)
+    p = sub.add_parser("cloudht-tables", help=cmd_cloudht_tables.__doc__.split("\n")[0])
+    p.add_argument("--records", type=Path, default=Path(CLOUDHT_RECORDS))
+    p.add_argument("--extra-records", default="", help="comma-separated record dirs searched next")
+    p.add_argument("--skip-missing-dirs", action="store_true",
+                   help="ignore default record directories that do not exist (a worktree)")  # fmt: skip
+    p.add_argument("--seeds", default=CLOUDHT_SEEDS, help="a day's seed, e.g. 17:1042,19:42")
+    p.add_argument("--days", default="17,19,29,25")
+    p.add_argument("--out-json", type=Path, default=None)
+    p.add_argument("--out-md", type=Path, default=None)
+    p.set_defaults(func=cmd_cloudht_tables)
     args = ap.parse_args(argv)
     return args.func(args)
 
