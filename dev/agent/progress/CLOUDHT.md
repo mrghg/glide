@@ -93,6 +93,25 @@ only. Seeds: 17 Jan 1042, 19 Jan 42 (pairs with the existing seed-42 records), 2
   exchange between layers shrinks under `interpolated` against `first_above` in most
   windows; the nearest rule shifts the 40-level operator further than `interpolated`.
 
+### 2b. Expectations for the variant (committed 21 Dec ~23:40 UTC, before its code and runs)
+
+Variant = interpolated geometry with the default's top search (from the first level above
+the LCL level, FLEXPART's ICB + 1; no zero depth from B at the base). Basis: the review's
+17 Jan 40-level run (variant shift +0.54/+0.40/−0.02 against `interpolated` +0.57/+0.44/
+−0.03) and its offline one-cell fractions (40 levels: variant 30/45/44% against
+`interpolated` 33/59/65% and first_above 30/48/46% on 17/19/29 Jan): the variant's clouds
+are first_above's, so expect most of the shift to survive, less of it where `interpolated`
+adds the most one-cell clouds (29 > 19 > 17 Jan).
+- X1 (17 Jan): R within 0.1 of `interpolated` − 0.04: MHD ≈ −0.63, TACd ≈ −0.53, TACn
+  ≈ −0.1 (noise).
+- X2 (19, 29 Jan): R between R_mcl and R_interp, closer to R_interp (≥ 50% of the
+  `interpolated` 40-level shift kept): 29 MHD −0.95 to −0.70; 19 TACd −0.35 to −0.05;
+  19 TACn −0.30 to −0.15; 19 MHD between +0.35 and +0.70 (noisy); 29 TACd/TACn within
+  0.15 of both.
+- X3: the variant's 240-level arm within 0.1 of `interpolated`'s at 0–40 m everywhere.
+- Against: the variant keeping < 50% of the shift at 29 MHD (then the skip removal
+  carries most of it there) or more than `interpolated` anywhere by > 3 SE.
+
 ## 3. Log (times UTC, 21 Dec; detail in docs/validation/grid-sensitivity.md §8)
 
 - 16:43 derivation and expectations committed (bca34c9); 16:52 option (3fe516f).
