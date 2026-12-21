@@ -9,8 +9,9 @@
     python scripts/validation/combo/analysis.py substeps REAL [--json OUT]
     python scripts/validation/combo/analysis.py recip RECIP [--json OUT]
     python scripts/validation/combo/analysis.py straddle RECIP [--json OUT]
-    python scripts/validation/combo/analysis.py cost RUN_DIR [RUN_DIR ...]
+    python scripts/validation/combo/analysis.py cost COST_DIR/*.json
     python scripts/validation/combo/analysis.py confighash REAL
+    python scripts/validation/combo/analysis.py runs RUN_A RUN_B [RUN_C RUN_D ...]
 
 REAL holds the records of ``runner.py realmet`` (``realmet_*_combo_<case>_<arm>_<AV|SYM>.json``);
 their maps (``[release, age, lat, lon]`` 0-40 m footprints) are read from each record's
@@ -914,6 +915,28 @@ def cmd_confighash(real: Path) -> None:
             print(line)
 
 
+def cmd_runs(dirs: list[Path]) -> None:
+    """Pairs of smoke run directories (A B [C D ...]): per layer, B/A - 1 of the release-0
+    footprint total, and the cell-wise L1 difference of the lowest layer over its total
+    (the measure of scripts/validation/cpu_gpu_parity.py). Used for compiled against eager
+    (same seed) beside two seeds on one path (seed noise)."""
+
+    import xarray as xr
+
+    def load(d):
+        fp = xr.open_zarr(d / "footprints.zarr")["footprint"]
+        return fp.isel(release=0).sum("time_ago").load().values.astype(np.float64)
+
+    for a, b in zip(dirs[::2], dirs[1::2], strict=True):
+        fa, fb = load(a), load(b)
+        lay = [float(fb[k].sum() / fa[k].sum() - 1.0) for k in range(fa.shape[0])]
+        l1 = float(np.abs(fb[0] - fa[0]).sum() / fa[0].sum())
+        print(
+            f"{a.name} -> {b.name}: layers {', '.join(f'{100 * x:+.3f}%' for x in lay)}; "
+            f"total {100 * (fb.sum() / fa.sum() - 1):+.3f}%; lowest-layer L1 {l1:.4f}"
+        )
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd")
@@ -940,6 +963,8 @@ def main() -> int:
         cmd_recip(p, a.json)
     elif a.cmd == "straddle":
         cmd_straddle(p, a.json)
+    elif a.cmd == "runs":
+        cmd_runs(a.paths)
     elif a.cmd == "cost":
         cmd_cost(a.paths)
     elif a.cmd == "confighash":

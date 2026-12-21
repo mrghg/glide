@@ -280,6 +280,31 @@ both defensible. This record recommends neither: the choice is the human's.
    alone, 3.8 SE paired, about 2 SE after SECHECK's caveat) needs half alone at 240 levels
    before the flip (one GPU hold).
 
+## Proposed addition to the evidence (task COMBO, 21 Dec 2026; status unchanged)
+
+From `docs/validation/options-and-step-order.md` (draft PR #115; M measured, A argued):
+- *All four with the step order of 0044.* With all four on, `symmetric` against
+  `advect_first` changes every layer total by at most 0.33% and every first moment by at
+  most 0.16%, in six January cases with their own seeds (M). The order and the options do
+  not interact beyond 3 SE in any receptor-case on the two reused days; the mean
+  interaction on the 0–40 m total is +0.11 ± 0.03% (post hoc, M). The near-receptor
+  changes above 1% (a source at the receptor: +4.0% to +5.6% at Tacolneston 185 m at
+  night, −1.3% to −1.5% at Mace Head on 25 January) are the order's own, present without
+  the options (M).
+- *The default graph's cold compile* (§3, "All four together", open point): 17.5 min on
+  the GPU node, against 16.0 min (all four + `symmetric`) and 16.9 min (all four +
+  `advect_first`), each beside four eager runs (M). The options do not lengthen it.
+- *The compiled CUDA smoke golden at defaults* passes bit for bit at the COMBO head (M).
+- *Unit tests with all four and `symmetric` as defaults*: ALLON's 19 failures with
+  ALLON's causes, plus 2 default-pinned and 8 whose references encode `advect_first`
+  (scratch copies with `symmetric` references pass); no fault (M). No unit test steps
+  particles with conv on (M), here or in ALLON's whole-suite run.
+- *[straddling_stencil]* (decision item 6): its lack of power is explained (M, four
+  seeds, both orderings): the fault confines backward particles above h, the joint cell
+  selection drops the cells below h, the coverage check looks only at backward-selected
+  cells, and in the 32 cells left the fault, applied in both directions, changes both
+  directions by the same 13%. Applied backward only, it fails at every seed.
+
 **Status.** Proposed, 20 Dec 2026 (task ALLON; revised after the review of PR #113).
 Number 0043 was the next free one on `main` and on the open pull requests when written
 (0044 is SPLITORDER's, draft PR #114); renumber if another record takes it first.

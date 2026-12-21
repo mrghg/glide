@@ -128,6 +128,23 @@ advection and turbulence"; numbers in the validation page).
   It makes the test compare true mirrors, but leaves production's own first-order
   error untouched; the option covers both.
 
+**Proposed addition to the evidence (task COMBO, 21 Dec 2026; status unchanged).** From
+`docs/validation/options-and-step-order.md` (draft PR #115; M measured):
+- `symmetric` with all four options of 0043 on: no interaction beyond 3 SE in any
+  receptor-case (I on the 0–40 m total from −0.01% to +0.21%; mean +0.11 ± 0.03%, post
+  hoc); totals within ±0.33% and first moments within 0.16% in six cases with their own
+  seeds; near-receptor sources change by up to +5.6% (Tacolneston 185 m at night) and
+  −1.5% (Mace Head, 25 January), as without the options (M).
+- *Not checked* above is now checked: all four + `symmetric` on the compiled CUDA path
+  ran to completion (smoke, seed 42: `compiles=2`, no graph break or recompile; cold
+  compile 16.0 min), and so did all four + `advect_first` (M).
+- Reciprocity with all four on is `half` alone in the harness (records identical to the
+  step-order study's `half` ones); at four seeds, `advect_first` against
+  `turbulence_first` and `symmetric` against itself agree within 0.01 and within 2 SE of
+  the exact null in each case (M).
+- SUBSTEP_0044
+- COST_0044
+
 **Status.** Proposed; option added, default `advect_first` unchanged (CPU
 smoke golden bit-identical; compiled CUDA smoke golden bit-identical at a commit
 with the head's `src/`, measured by the coordinating session; seeded digests of the default path equal to
