@@ -2907,3 +2907,11 @@ PYTHONPATH=src .venv/bin/python scripts/validation/convergence/plots.py
 The sweeps themselves need the GPU node and the ERA5 store, and are not run by
 `pytest`; the grading and the analysis are tested on fabricated records
 (`test_convergence_grading.py`, `test_convergence_analysis.py`).
+
+Task SECHECK asked whether the member-based standard errors of the
+real-meteorology studies predict the scatter between seeds:
+**[validation/standard-errors.md](validation/standard-errors.md)**. Within one
+case they do for run means and are not shown to be too small for the
+sub-step ratios (one receptor, Tacolneston 185 m, is undetermined); pooled
+over nights that were all run at one seed they are 1.5–2.1 times too small,
+because those nights share their random numbers member by member.
