@@ -4,6 +4,7 @@
     python scripts/validation/combo/analysis.py change REAL [--arm on4|on3] [--json OUT]
     python scripts/validation/combo/analysis.py sources REAL [--arm on4|on3] [--json OUT]
     python scripts/validation/combo/analysis.py interaction REAL [--arm on4|on3] [--json OUT]
+    python scripts/validation/combo/analysis.py isources REAL [--arm on4|on3] [--json OUT]
     python scripts/validation/combo/analysis.py convorder REAL [--json OUT]
     python scripts/validation/combo/analysis.py substeps REAL [--json OUT]
     python scripts/validation/combo/analysis.py recip RECIP [--json OUT]
@@ -501,6 +502,47 @@ def cmd_interaction(real: Path, arm: str, js: Path | None) -> dict:
     return table
 
 
+def cmd_isources(real: Path, arm: str, js: Path | None) -> dict:
+    """The localized-source change SYM/AV - 1 on the interaction replicas (jan17, jan25n), with
+    the options (``arm``) and without (the step-order study's records), and their difference
+    I with one joint jackknife over the four runs. Source cells from the options-off AV map's
+    main axis, the same for all four runs; all ages."""
+
+    runs = load_records(real)
+    table = {}
+    for case in SPLITORDER_CASES:
+        a, b = runs.get((case, arm, "AV", 32, False)), runs.get((case, arm, "SYM", 32, False))
+        if a is None or b is None:
+            continue
+        r = [Run(a["path"]), Run(b["path"]), *off_runs(case)]
+        for site in r[0].sites():
+            bins = [x.bins(site).sum(1) for x in r]  # [M, lat, lon]
+            lon, lat = r[0].x["lon"], r[0].x["lat"]
+            east, north, dist = geometry(lon, lat, site)
+            axis = main_axis(bins[2].mean(0), east, north, dist)
+            for pos, d in SOURCE_KM.items():
+                iy, ix = source_cells(lon, lat, site, axis, d)
+                for kind in ("patch", "point"):
+                    q = emission(bins[0].shape[1:], iy, ix, kind)
+                    e = [(x * q).sum((1, 2)) for x in bins]
+                    if not all((x > 0).all() for x in e):
+                        continue
+
+                    def inter(xa, xb, ya, yb):
+                        return rel(xb, xa) - rel(yb, ya)
+
+                    ent = {"on": jackknife(rel, e[1], e[0]), "off": jackknife(rel, e[3], e[2]),
+                           "I": jackknife(inter, *e)}  # fmt: skip
+                    table[f"{case}|{site}|{pos}|{kind}"] = ent
+                    print(
+                        f"{case:7s} {site:5s} {pos:8s} {kind:5s} {arm} {fmt(ent['on'])}; "
+                        f"off {fmt(ent['off'])}; I {fmt(ent['I'])}"
+                    )
+    if js:
+        js.write_text(json.dumps(table, indent=1) + "\n")
+    return table
+
+
 def cmd_convorder(real: Path, js: Path | None) -> dict:
     """(SYM/AV - 1)_on4 - (SYM/AV - 1)_on3, joint jackknife (the four runs share the seed)."""
 
@@ -875,6 +917,8 @@ def main() -> int:
         cmd_sources(p, a.arm, a.json)
     elif a.cmd == "interaction":
         cmd_interaction(p, a.arm, a.json)
+    elif a.cmd == "isources":
+        cmd_isources(p, a.arm, a.json)
     elif a.cmd == "convorder":
         cmd_convorder(p, a.json)
     elif a.cmd == "pairing":

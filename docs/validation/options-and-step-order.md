@@ -222,3 +222,118 @@ recompile line logged. `run_metadata.json` confirms `symmetric`, `independent`, 
 `stationary_start: true`, `mass_consistent_layers: true`.
 
 (Compiled against eager, CPU/CUDA parity and the default golden: §4.1b, below.)
+
+### 4.2 Interaction of the step order with the four options (the pre-registered test)
+
+**Configuration matched field by field** (measured; `analysis.py confighash`): each
+replica's and each reused record's resolved configuration was rebuilt with
+`run_realmet.build_config` and reproduces its record's `config_hash`; they differ only in
+the four option keys and the two paths (`io.output_uri`, `io.zarr_store`, the same store
+through this worktree's link). The options-off arms reproduce the step-order study's
+numbers exactly (−0.05 ± 0.06%, +0.08 ± 0.04%, +0.53 ± 0.10%, +0.14 ± 0.02%,
+−0.21 ± 0.08%). Pairing: member correlation of the 0–40 m totals 0.71–0.97, no
+convection draw count differs between the orders (`analysis.py pairing`).
+
+I = [SYM/AV − 1]_on4 − [SYM/AV − 1]_off (measured; `analysis.py interaction`,
+`outputs/agents/COMBO/tables_interaction_on4.txt`; joint jackknife over the four runs):
+
+| receptor-case | (SYM/AV − 1) on4 | off | I, 0–40 m | I, 40–1,000 m | I, 1–5 km | I, first moment | per-cell I beyond noise (z² mean, cells) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| jan17 MHD | +0.16 ± 0.05% | −0.05 ± 0.06% | +0.21 ± 0.10% | −0.06 ± 0.04% | +0.28 ± 0.19% | −0.41 ± 0.23 km | 0.54% (1.59, 59) |
+| jan17 TACd | +0.20 ± 0.03% | +0.08 ± 0.04% | +0.12 ± 0.06% | +0.02 ± 0.03% | −0.15 ± 0.22% | +0.31 ± 0.19 km | 0.24% (0.97, 47) |
+| jan17 TACn | +0.69 ± 0.10% | +0.53 ± 0.10% | +0.16 ± 0.14% | −0.02 ± 0.03% | +0.13 ± 0.30% | −0.10 ± 0.05 km | 0.00% (1.19, 25) |
+| jan25n MHD | +0.12 ± 0.03% | +0.14 ± 0.02% | −0.01 ± 0.03% | −0.00 ± 0.01% | +0.03 ± 0.17% | −0.05 ± 0.21 km | 0.00% (1.13, 367) |
+| jan25n TACn | −0.14 ± 0.05% | −0.21 ± 0.08% | +0.07 ± 0.10% | +0.00 ± 0.01% | −0.39 ± 0.40% | −0.11 ± 0.14 km | 0.00% (1.09, 71) |
+
+- No entry is beyond 3 SE (largest |z| 2.2: jan17 MHD 0–40 m and its 3–6 h and 6–12 h
+  bands); every age band within 2.2 SE (bands holding under 2% of the 0–40 m total
+  omitted). By the pre-stated rule (> 3 SE and recurring), **no interaction** in any single
+  receptor-case.
+- *Post hoc, not pre-registered:* the mean of I on the 0–40 m total over the five
+  receptor-cases is **+0.11 ± 0.03%** (3.7 SE; one joint jackknife over the member index,
+  as the receptor-cases share seed 42 and two days). Four of the five are positive. Read
+  as: with all four on, `symmetric` raises the 0–40 m total by about 0.1% more than
+  without them; an order of magnitude below 1% and within the pre-stated ±0.15%.
+- Per-cell: the rms of I beyond member noise is 0.54% at jan17 MHD (the pre-stated
+  threshold is 0.5%), zero elsewhere. Its bootstrap SD is 0.19%; the replicates are biased
+  upwards (resampled members repeat, which shrinks the noise term), so 0.54% is not
+  distinguishable from the threshold. The mean of (I/SE)² over its 59 cells is 1.59
+  against about 1.15 expected from a 16-member jackknife: at most a marginal excess, in
+  one receptor-case of five.
+- Localized sources (`analysis.py isources`, `tables_isources_on4.txt`): I within 2.0 SE
+  for every source position, kind and receptor-case; the near-receptor change at
+  Tacolneston 185 m on the 17 January night is large with and without the options
+  (patch +4.11 ± 0.41% on4, +3.56 ± 0.44% off; I +0.55 ± 0.71%), as is Mace Head's on
+  the 25 January night (−0.70 ± 0.04%, −0.71 ± 0.04%).
+
+### 4.3 Size of the step-order change with all four on (part 3)
+
+SYM − AV, all four on, 48 h, 16 × 20,000, own seed per case (measured;
+`analysis.py change`, `tables_change_on4.txt`; `**` beyond 3 SE; at Tacolneston 185 m at
+night the errors are member SEs, which SECHECK found may be 1.5–2 times too small):
+
+| case (seed) | r | 0–40 m | 40–1,000 m | 1–5 km | 0–3 h (share of 0–40 m) | along-axis moment, km (% of AV) | per-cell systematic (cells) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| TAC 185 m, 17 Jan night (3001) | 0.82 | +0.33 ± 0.11% ** | −0.04 ± 0.05% | +0.02 ± 0.11% | +2.04 ± 0.35% ** (0.02) | −0.22 ± 0.09 (−0.10%) | 0.93 ± 0.34% (38) |
+| TAC 185 m, 25 Jan night (3101) | 0.76 | −0.10 ± 0.08% | +0.04 ± 0.02% | −0.11 ± 0.07% | — (0.00) | +0.39 ± 0.37 (+0.05%) | 0.24 ± 0.26% (324) |
+| MHD 10 m, 19 Jan day (3201) | 0.60 | +0.15 ± 0.12% | +0.14 ± 0.15% | −0.08 ± 0.07% | +0.17 ± 0.05% ** (0.30) | −0.16 ± 0.21 (−0.06%) | 0.00 ± 0.45% (66) |
+| MHD 10 m, 15 Jan day (3301) | 0.89 | −0.05 ± 0.04% | −0.08 ± 0.07% | +0.07 ± 0.10% | −0.12 ± 0.04% ** (0.24) | −0.38 ± 0.57 (−0.07%) | 0.50 ± 0.14% (128) |
+| TAC 10 m, 18 Jan day (3401) | 0.54 | +0.05 ± 0.11% | +0.08 ± 0.07% | −0.11 ± 0.10% | −0.01 ± 0.05% (0.16) | +0.85 ± 0.65 (+0.16%) | 0.25 ± 0.40% (211) |
+| MHD 10 m, 25 Jan, least convective (3501) | 0.93 | −0.08 ± 0.03% | −0.04 ± 0.01% ** | +0.24 ± 0.06% ** | −0.68 ± 0.03% ** (0.15) | +1.22 ± 0.24 ** (+0.11%) | 0.55 ± 0.33% (803) |
+
+Other age bands (0–40 m): beyond 3 SE only at TAC 185 m on 17 January (3–6 h
++0.43 ± 0.12%, 6–12 h +0.54 ± 0.14%), MHD 15 January (6–12 h +0.21 ± 0.06%) and TAC 10 m
+(6–12 h −0.11 ± 0.03%); none above 0.6%. The 25 January TAC 185 m night never reaches
+0–40 m in its first 3 h. "per-cell systematic" is the rms relative change of the member
+means over the cells holding 90% of the AV footprint, less the rms expected from member
+noise, ± its bootstrap SD (biased upward as in §4.2).
+
+- Totals: every 0–40 m change within ±0.33%, and every layer within ±0.24% (measured).
+  Against the expectation: TAC 185 m night +0.33% (expected ≤ 0.6%, positive; the
+  25 January night −0.10 ± 0.08% is not positive); elsewhere ≤ 0.15% (expected ≤ 0.25%).
+- First moment: ≤ 0.16% of its AV value everywhere (expected ≤ 0.3%). The one shift beyond
+  3 SE, +1.22 ± 0.24 km at Mace Head on 25 January, has the sign and size of the
+  step-order study's 25 January Mace Head shift (+0.69 km under `symmetric`, options off,
+  at night), attributed there to the order term in strong wind.
+- Pairing: r = 0.54–0.93, below the expected ≥ 0.9 in five of six cases although no
+  convection draw count differed (§4.2): the orders move particles differently, so the
+  same draws act on different particles and positions after the first day (by age, r is
+  0.90–0.98 at 0–3 h and 0.26–0.93 at 24–48 h). The paired SEs remain valid.
+
+### 4.4 Localized synthetic sources (part 3)
+
+A 3 × 3-cell Gaussian patch of unit emission (weights exp(−r²/2) in cells; cells of
+0.35° × 0.23°, about 23 × 26 km, so the patch spans about 70 km) and the single centre
+cell, placed at the receptor's cell and at the cells nearest the points 75 km and 400 km
+upwind along the footprint's main axis (the AV footprint-weighted mean direction over
+50–500 km). The enhancement is Σ footprint × emission over the 0–40 m layer per member;
+the change is SYM/AV − 1 of member sums with its paired jackknife error (measured;
+`analysis.py sources`, `tables_sources_on4.txt`). Entries are omitted where a member has
+no residence at the source, and age bands holding under 10% of a source's enhancement.
+
+| source (all ages) | TAC185 17 Jan | TAC185 25 Jan | MHD 19 Jan | MHD 15 Jan | TAC10 18 Jan | MHD 25 Jan |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| receptor, patch | **+3.97 ± 0.47%** | — | −0.02 ± 0.04% | −0.08 ± 0.03% | −0.06 ± 0.01% | **−1.34 ± 0.03%** |
+| receptor, cell | **+5.62 ± 0.76%** | — | −0.02 ± 0.03% | −0.10 ± 0.01% | −0.10 ± 0.01% | **−1.54 ± 0.03%** |
+| 75 km, patch | +0.60 ± 0.19% | −6.95 ± 9.80% | +0.58 ± 0.12% | −0.22 ± 0.20% | −0.30 ± 0.11% | −0.27 ± 0.06% |
+| 75 km, cell | **+5.87 ± 0.87%** | — | — | −0.23 ± 0.36% | — | +0.01 ± 0.09% |
+| 400 km, patch | +0.46 ± 0.56% | +0.19 ± 0.28% | −10.8 ± 12.7% | +0.51 ± 0.33% | −0.53 ± 0.22% | +0.31 ± 0.15% |
+| 400 km, cell | +6.3 ± 5.7% | +0.79 ± 0.79% | — | — | **−1.80 ± 0.82%** | **+3.13 ± 1.52%** |
+
+(Bold: above 1% and beyond 2 SE.) By age, the near-receptor changes are 0–3 h changes
+(TAC185 17 January: patch +3.74 ± 0.48% at 0–3 h; MHD 25 January −1.34 ± 0.03%).
+Distribution over the six cases: the receptor-cell change has median −0.10%, and two of
+five resolved cases above 1% (TAC 185 m at night, +5.6%; Mace Head on the least
+convective day, −1.5%); the 75 km patch has median −0.24% and none above 1% beyond 2 SE;
+the 400 km patch median +0.25%, none above 1% beyond 2 SE. Single cells 75–400 km away
+are resolved in only some cases and have errors of 0.1–6%; two exceed 1% at just over
+2 SE (TAC 10 m −1.8 ± 0.8%, MHD 25 January +3.1 ± 1.5%), single entries under 3 SE.
+
+- Against the expectations: at the elevated inlet at night the receptor source changes by
+  +4.0% (patch) and +5.6% (cell), above the 1–3% expected; Mace Head on 25 January changes
+  by −1.3% to −1.5%, above the < 1% expected for surface receptors (this is the same
+  receptor and day as the step-order study's 25 January shift). Upwind patches stay
+  below 1% as expected.
+- The step order alone produces these near-receptor changes: on the replica case the
+  options-off change at TAC 185 m is +3.56 ± 0.44% (patch) and at Mace Head on the
+  25 January night −0.71 ± 0.04% (§4.2).
