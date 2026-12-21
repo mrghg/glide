@@ -58,6 +58,15 @@ budget, written before any run). Runner `scripts/validation/combo/runner.py`.
   1187 passed, 1 failed (convmem micro timing; passes alone), 32 skipped, 16 deselected (49.7 min)
 - [ ] final page and PR body
 
+## Follow-up (coordinator, 20:39 UTC): near-receptor change at TAC 185 m
+
+- Budget: 100 GPU-min, until 23:40 UTC. Predictions committed 856e303 (doc §2, follow-up).
+- P1 (queued 20:43): tacn17 s3001 24 h, AV/SYM at 30 s × 16 sub-steps, AV/SYM/TF at 60 s.
+- P2 (chained): tacn29 s3801, tacn31 s3901 (rule in runner CASES), TAC185 + TAC10, AV/SYM, 24 h.
+- P3 (chained): tacn17 s3051 24 h, AV/SYM at 30 s and 60 s. STOP file: jobs/STOP.
+- (c) derived: horizontal boundary term, δ = ½·60 s·4.5 m/s = 135 m → +0.3% (0–3 h) and
+  +0.8–0.9% (all ages) within 50 km (`analysis.py shiftpred`), against +3.3% and +3.75%.
+
 ## GPU holds (minutes of lock held)
 
 | hold | jobs | minutes | job rc |

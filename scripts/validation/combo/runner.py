@@ -107,6 +107,24 @@ CASES: dict[str, tuple[dict, int]] = {
     "mhd15": ({"MHD": _site(MHD, 10.0, "2024-01-15T13:00:00Z")}, 48),
     "tac10d18": ({"TAC10": _site(TAC, 10.0, "2024-01-18T13:00:00Z")}, 48),
     "mhd25d": ({"MHD": _site(MHD, 10.0, "2024-01-25T13:00:00Z")}, 48),
+    # Follow-up (b): stable nights at Tacolneston chosen by a meteorology-only rule (ERA5 at
+    # the receptor, 03-06 UTC: sensible heat flux downward at every hour, mean boundary-layer
+    # height between the inlet's 185 m and 400 m; of the qualifying nights other than 17 and
+    # 25 January, the two with the mean nearest 17 January's 217 m), both inlets, 24 h.
+    "tacn29": (
+        {
+            "TACn": _site(TAC, 185.0, "2024-01-29T06:00:00Z"),
+            "TAC10": _site(TAC, 10.0, "2024-01-29T06:00:00Z"),
+        },
+        24,
+    ),  # fmt: skip
+    "tacn31": (
+        {
+            "TACn": _site(TAC, 185.0, "2024-01-31T06:00:00Z"),
+            "TAC10": _site(TAC, 10.0, "2024-01-31T06:00:00Z"),
+        },
+        24,
+    ),  # fmt: skip
     # The step-order study's cases, field by field (scripts/validation/step_splitting/
     # runner.py realmet: run_realmet.CASE and CASE_JAN25N, 24 h), for the interaction test
     # against its records.

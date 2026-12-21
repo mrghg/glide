@@ -12,6 +12,8 @@
     python scripts/validation/combo/analysis.py cost COST_DIR/*.json
     python scripts/validation/combo/analysis.py confighash REAL
     python scripts/validation/combo/analysis.py runs RUN_A RUN_B [RUN_C RUN_D ...]
+    python scripts/validation/combo/analysis.py shiftpred RECORD.json --site S --delta-km D
+    python scripts/validation/combo/analysis.py nearrec REAL --case C --seed S --hours H [--radius-km 50]
 
 REAL holds the records of ``runner.py realmet`` (``realmet_*_combo_<case>_<arm>_<AV|SYM>.json``);
 their maps (``[release, age, lat, lon]`` 0-40 m footprints) are read from each record's
@@ -100,6 +102,10 @@ def load_records(real: Path) -> dict[tuple, dict]:
         if not m:
             continue
         key = (m["case"], m["arm"], m["split"], int(m["n"]), bool(m["dec"]))
+        # The follow-up's 24-h runs of a 48-h case (other seeds, outer steps) are read by
+        # ``nearrec`` only; the part-3 tables keep the longer run.
+        if key in runs and runs[key]["hours"] >= int(m["h"]):
+            continue
         runs[key] = {"path": p, "seed": int(m["seed"]), "hours": int(m["h"])}
     return runs
 
@@ -937,12 +943,172 @@ def cmd_runs(dirs: list[Path]) -> None:
         )
 
 
+_REC_ANY = re.compile(r"realmet_L40_dt(?P<dt>\d+)_n(?P<n>\d+)_p\d+x\d+_h(?P<h>\d+)_\w+?_s(?P<seed>\d+)"
+                      r"_combo_(?P<case>[a-z0-9]+)_(?P<arm>on4|on3|off)_(?P<split>AV|SYM|TF)$")  # fmt: skip
+
+
+def near_quantities(run: Run, site: str, radius_km: float, max_h: float) -> dict:
+    """Per member: 0-40 m footprint within ``radius_km`` of the receptor (cell centres) at
+    0-3 h and at all ages below ``max_h``, and the whole-domain 0-40 m totals likewise."""
+
+    b = run.bins(site)  # [M, A, lat, lon]
+    age = run.age0()
+    _, _, dist = geometry(run.x["lon"], run.x["lat"], site)
+    near = dist <= radius_km
+    a03 = age < 3.0
+    aall = age < max_h
+    return {
+        "near 0-3 h": b[:, a03][:, :, near].sum(axis=(1, 2)),
+        "near all ages": b[:, aall][:, :, near].sum(axis=(1, 2)),
+        "total 0-3 h": b[:, a03].sum(axis=(1, 2, 3)),
+        "total all ages": b[:, aall].sum(axis=(1, 2, 3)),
+    }
+
+
+def cmd_nearrec(real: Path, case: str, seed: int, hours: int, radius_km: float,
+                js: Path | None) -> dict:  # fmt: skip
+    """Follow-up (a): near-receptor sensitivity under each order at each outer step, one
+    case and seed. Within one outer step, orders are paired by member (same seed); across
+    outer steps the member index is still used jointly (jackknife deleting member k from
+    every run), which is valid whether or not members pair. D = SYM/AV - 1. Also the
+    Richardson value of a first-order order, 2 X(30) - X(60), and X(60) against it."""
+
+    runs = {}
+    for p in sorted(real.glob(f"realmet_*_h{hours:02d}_*_s{seed}_combo_{case}_on4_*.json")):
+        m = _REC_ANY.match(p.stem)
+        if m and int(m["h"]) == hours:
+            runs[(m["split"], int(m["dt"]))] = Run(p)
+    out: dict = {"case": case, "seed": seed, "hours": hours, "radius_km": radius_km,
+                 "runs": sorted(f"{k[0]}{k[1]}" for k in runs)}  # fmt: skip
+    if not runs:
+        print("no runs")
+        return out
+    first = next(iter(runs.values()))
+    for site in first.sites():
+        q = {k: near_quantities(r, site, radius_km, hours) for k, r in runs.items()}
+        print(f"\n{case} {site} seed {seed}, {hours} h, within {radius_km:.0f} km "
+              f"(runs: {', '.join(out['runs'])})")  # fmt: skip
+        res: dict = {}
+        for name in ("near 0-3 h", "near all ages", "total 0-3 h", "total all ages"):
+            v = {k: x[name] for k, x in q.items()}
+            print(
+                f"  {name}: values "
+                + ", ".join(f"{k[0]}{k[1]} {x.mean():.4g}" for k, x in sorted(v.items()))
+            )
+            ent: dict = {}
+
+            def ratio(b, a, v=v, ent=ent):
+                if b in v and a in v:
+                    r = jackknife(lambda bb, aa: bb.mean() / aa.mean() - 1.0, v[b], v[a])
+                    rr = float(np.corrcoef(v[b], v[a])[0, 1])
+                    lab = f"{b[0]}{b[1]}/{a[0]}{a[1]} - 1"
+                    ent[lab] = (*r, rr)
+                    print(f"    {lab:22s} {fmt(r)}  r {rr:+.2f}")
+
+            for dt in (60, 30):
+                ratio(("SYM", dt), ("AV", dt))
+                ratio(("SYM", dt), ("TF", dt))
+                ratio(("TF", dt), ("AV", dt))
+            for sp in ("AV", "SYM", "TF"):
+                ratio((sp, 30), (sp, 60))
+            ratio(("SYM", 30), ("AV", 60))
+            if all(k in v for k in (("AV", 30), ("SYM", 30), ("AV", 60), ("SYM", 60))):
+                arr = [v[("AV", 30)], v[("SYM", 30)], v[("AV", 60)], v[("SYM", 60)]]
+
+                def d30(a3, s3, a6, s6):
+                    return s3.mean() / a3.mean() - 1.0
+
+                def d60(a3, s3, a6, s6):
+                    return s6.mean() / a6.mean() - 1.0
+
+                dd = jackknife(lambda *x: d30(*x) - 0.5 * d60(*x), *arr)
+                diff = jackknife(lambda *x: d60(*x) - d30(*x), *arr)
+                rat = jackknife(lambda *x: d30(*x) / d60(*x), *arr)
+                # First-order Richardson value from AV alone, and production (AV, 60 s)
+                # against it; and SYM at 30 s against it.
+                prod = jackknife(
+                    lambda a3, s3, a6, s6: a6.mean() / (2 * a3.mean() - a6.mean()) - 1.0, *arr
+                )
+                symr = jackknife(
+                    lambda a3, s3, a6, s6: s3.mean() / (2 * a3.mean() - a6.mean()) - 1.0, *arr
+                )
+                ent.update({"D30 - D60/2": dd, "D60 - D30": diff, "D30/D60": rat,
+                            "AV60 / (2 AV30 - AV60) - 1": prod,
+                            "SYM30 / (2 AV30 - AV60) - 1": symr})  # fmt: skip
+                print(f"    {'D30 - D60/2':22s} {fmt(dd)}")
+                print(f"    {'D60 - D30':22s} {fmt(diff)}")
+                print(f"    {'D30/D60':22s} {rat[0]:+.2f} ± {rat[1]:.2f}")
+                print(f"    {'AV60/Richardson(AV)-1':22s} {fmt(prod)}")
+                print(f"    {'SYM30/Richardson(AV)-1':22s} {fmt(symr)}")
+            res[name] = ent
+        out[site] = res
+    if js:
+        js.write_text(json.dumps(out, indent=1, default=float))
+    return out
+
+
+def cmd_shiftpred(record: Path, site: str, delta_km: float, radius_km: float) -> None:
+    """Follow-up (c), derived: the change of the near-receptor sum (cells with centres within
+    ``radius_km``) if the member-mean map of ``record`` is moved by ``delta_km`` toward the
+    receptor along the footprint's upwind axis (the horizontal boundary term of the
+    one-sided orders, step-splitting.md section 2: `advect_first` nodes that came down from
+    an elevated inlet sit 1/2 dt [U(z_inlet) - U(z_node)] further upwind). Mass crossing the
+    region's edge = density at the edge x displacement . outward normal x edge length; the
+    whole-domain total does not change."""
+
+    run = Run(record)
+    b = run.bins(site).mean(axis=0)  # [A, lat, lon]
+    age = run.age0()
+    lon, lat = run.x["lon"], run.x["lat"]
+    east, north, dist = geometry(lon, lat, site)
+    full = np.ones((lat.size, lon.size))
+    dx = np.radians(np.diff(lon).mean()) * EARTH_RADIUS_KM * np.cos(np.radians(lat))[:, None] * full
+    dy = np.radians(np.diff(lat).mean()) * EARTH_RADIUS_KM * full
+    area = dx * dy
+    inside = dist <= radius_km
+    for label, m in (("0-3 h", age < 3.0), ("all ages", age < 1e9)):
+        f = b[m].sum(axis=0)
+        for axname, axis in (("axis 50-500 km", main_axis(b.sum(axis=0), east, north, dist)),
+                             ("axis 0-3 h, 10-100 km", main_axis_near(b[age < 3.0].sum(axis=0),
+                                                                      east, north, dist))):  # fmt: skip
+            shift = -delta_km * axis  # toward the receptor (downwind)
+            rho = f / area
+            d_s = 0.0
+            # east-west edges: between (i, j) and (i, j+1); outward normal +east if (i, j) inside
+            e_in, e_out = inside[:, :-1], inside[:, 1:]
+            rho_e = 0.5 * (rho[:, :-1] + rho[:, 1:])
+            len_e = 0.5 * (dy[:, :-1] + dy[:, 1:])
+            d_s -= np.sum(rho_e * len_e * shift[0] * (e_in & ~e_out))
+            d_s -= np.sum(rho_e * len_e * (-shift[0]) * (~e_in & e_out))
+            n_in, n_out = inside[:-1, :], inside[1:, :]
+            rho_n = 0.5 * (rho[:-1, :] + rho[1:, :])
+            len_n = 0.5 * (dx[:-1, :] + dx[1:, :])
+            d_s -= np.sum(rho_n * len_n * shift[1] * (n_in & ~n_out))
+            d_s -= np.sum(rho_n * len_n * (-shift[1]) * (~n_in & n_out))
+            s0 = f[inside].sum()
+            print(f"{record.stem} {site} {label}, {axname} ({np.degrees(np.arctan2(axis[0], axis[1])) % 360:.0f} deg "
+                  f"from north): shift {delta_km * 1000:.0f} m toward the receptor changes the "
+                  f"sum within {radius_km:.0f} km by {100 * d_s / s0:+.3f}% (whole domain 0)")  # fmt: skip
+
+
+def main_axis_near(f_mean: np.ndarray, east, north, dist) -> np.ndarray:
+    w = f_mean * ((dist > 10) & (dist < 100))
+    v = np.array([(w * east).sum(), (w * north).sum()])
+    return v / np.linalg.norm(v)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd")
     ap.add_argument("paths", nargs="+", type=Path)
     ap.add_argument("--arm", default="on4")
     ap.add_argument("--json", type=Path, default=None)
+    ap.add_argument("--case", default="tacn17")
+    ap.add_argument("--seed", type=int, default=3001)
+    ap.add_argument("--hours", type=int, default=24)
+    ap.add_argument("--radius-km", type=float, default=50.0)
+    ap.add_argument("--site", default="TACn")
+    ap.add_argument("--delta-km", type=float, default=0.135)
     a = ap.parse_args()
     p = a.paths[0]
     if a.cmd == "change":
@@ -963,6 +1129,10 @@ def main() -> int:
         cmd_recip(p, a.json)
     elif a.cmd == "straddle":
         cmd_straddle(p, a.json)
+    elif a.cmd == "shiftpred":
+        cmd_shiftpred(p, a.site, a.delta_km, a.radius_km)
+    elif a.cmd == "nearrec":
+        cmd_nearrec(p, a.case, a.seed, a.hours, a.radius_km, a.json)
     elif a.cmd == "runs":
         cmd_runs(a.paths)
     elif a.cmd == "cost":
