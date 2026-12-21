@@ -430,8 +430,8 @@ proposed gate: it pools every seed run (8, 16 or 24), which has more power.
   $z$ = +1.9) and fails in the other group of four.
 - **The half kick in the same order fails the same two**, through the block
   $\chi^2$ only: the same-order reference shifts each row along the wind.
-- **The full kick with the mirror fails the same two** through the totals
-  (+0.73%, −1.04%). It passes at stable below $h$ (+0.53%) and stable above
+- **The full kick with the mirror fails the same two**, through both the
+  totals (+0.73%, −1.04%) and the block $\chi^2$. It passes at stable below $h$ (+0.53%) and stable above
   $h$ in every group of four, though both fail with 16 seeds pooled.
 - **What "passes" means at four seeds** (derived from the correct model's
   runs; the review's figures, reproduced by

@@ -102,6 +102,13 @@ Review: `outputs/agents/RECIPGATE/review/REVIEW.md` (sound with corrections).
 - Page: B0, B2, B3, B4b, B5, B6, B7, B8 revised, B9 (departures) added, notes
   added under A2 and A6; 0046 revised (what the gate cannot see).
 
+- 22:43 slow tier under independent seeds: 10 passed (16.7, 20.7 and 14.9 min
+  in three processes; 52.3 min of test time). Default tests of the new file:
+  16 passed in 127 s at 4 threads (`tests/fast2.log`).
+- 23:14 full suite at 5801d67: 1204 passed, 42 skipped, 0 failed (52 min);
+  against the base junit: 26 new (all in the new file), 0 removed, 0
+  pre-existing with a different outcome (`tests/suite_comparison2.txt`).
+
 ## Incidents
 - Mine (review revision): the first slimming of the sign test (15 steps as
   well as 300 particles) failed the six stable cases; reverted to 30 steps
