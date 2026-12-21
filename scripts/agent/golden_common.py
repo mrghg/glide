@@ -141,6 +141,62 @@ def config_hashes(config_path: Path, resolved_config: dict | None) -> dict[str, 
     return out
 
 
+def _comparable_config(resolved_config: dict) -> dict:
+    """The resolved config minus the run-specific keys ``config_hashes`` ignores."""
+
+    cfg = json.loads(json.dumps(resolved_config))
+    cfg.pop("io", None)
+    cfg.get("simulation", {}).pop("device", None)
+    return cfg
+
+
+def _flatten(cfg: object, prefix: str = "") -> dict[str, object]:
+    if isinstance(cfg, dict):
+        out: dict[str, object] = {}
+        for key, value in cfg.items():
+            out.update(_flatten(value, f"{prefix}{key}."))
+        return out or {prefix.rstrip("."): {}}
+    return {prefix.rstrip("."): cfg}
+
+
+def config_diff(fixture_config: dict, run_config: dict) -> dict[str, dict[str, object]]:
+    """Key-by-key difference of two resolved configs (dotted keys; lists are leaves).
+
+    ``added`` are keys only the run has, ``removed`` keys only the fixture has,
+    ``changed`` keys both have with different values (as ``[fixture, run]``). A new
+    option that the fixture predates shows up under ``added`` only; a default that
+    was changed shows up under ``changed``, which a rule that skipped default-valued
+    keys would hide.
+    """
+
+    old = _flatten(_comparable_config(fixture_config))
+    new = _flatten(_comparable_config(run_config))
+    return {
+        "added": {k: new[k] for k in sorted(new.keys() - old.keys())},
+        "removed": {k: old[k] for k in sorted(old.keys() - new.keys())},
+        "changed": {
+            k: [old[k], new[k]] for k in sorted(old.keys() & new.keys()) if old[k] != new[k]
+        },
+    }
+
+
+def config_diff_notes(diff: dict[str, dict[str, object]]) -> list[str]:
+    """The comparison's NOTE lines for a ``config_diff``; empty when nothing differs."""
+
+    notes = []
+    if diff["changed"] or diff["removed"]:
+        parts = [f"{k}: {a!r} -> {b!r}" for k, (a, b) in diff["changed"].items()]
+        parts += [f"{k} removed (was {v!r})" for k, v in diff["removed"].items()]
+        notes.append("resolved config DIFFERS from the fixture's: " + "; ".join(parts))
+    if diff["added"]:
+        keys = ", ".join(f"{k}={v!r}" for k, v in diff["added"].items())
+        notes.append(
+            f"resolved config has {len(diff['added'])} key(s) the fixture predates "
+            f"(no fixture key is affected by these): {keys}"
+        )
+    return notes
+
+
 # --------------------------------------------------------------------------- provenance
 
 

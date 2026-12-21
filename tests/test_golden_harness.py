@@ -155,6 +155,52 @@ def test_parse_phase_table_absent():
     assert benchmark.parse_phase_table("no timers here\n") is None
 
 
+def _resolved(**turbulence):
+    return {
+        "io": {"output_dir": "/somewhere"},
+        "simulation": {"device": "cpu", "dt_seconds": 60},
+        "turbulence": {"n_substeps": 32, "meander": {"enabled": True}, **turbulence},
+        "output_grid": {"z_edges": [0.0, 40.0]},
+    }
+
+
+def test_config_diff_separates_a_new_key_from_a_changed_one():
+    """A key the fixture predates is a note; a changed default is a difference."""
+
+    fixture = _resolved()
+    same = _resolved()
+    same["io"]["output_dir"] = "/elsewhere"  # run-specific, ignored
+    same["simulation"]["device"] = "cuda"
+    assert gc.config_diff_notes(gc.config_diff(fixture, same)) == []
+
+    with_new_key = _resolved(drift_displacement="full")
+    diff = gc.config_diff(fixture, with_new_key)
+    assert diff == {
+        "added": {"turbulence.drift_displacement": "full"},
+        "removed": {},
+        "changed": {},
+    }
+    (note,) = gc.config_diff_notes(diff)
+    assert "the fixture predates" in note and "DIFFERS" not in note
+
+    changed_default = _resolved(n_substeps=16)
+    diff = gc.config_diff(fixture, changed_default)
+    assert diff["changed"] == {"turbulence.n_substeps": [32, 16]}
+    (note,) = gc.config_diff_notes(diff)
+    assert "DIFFERS" in note and "turbulence.n_substeps: 32 -> 16" in note
+
+    both = _resolved(drift_displacement="half", n_substeps=16)
+    del both["output_grid"]["z_edges"]
+    notes = gc.config_diff_notes(gc.config_diff(fixture, both))
+    assert len(notes) == 2 and "DIFFERS" in notes[0] and "removed" in notes[0]
+    # A list is compared whole, and a nested new section is reported by its leaves.
+    nested = _resolved()
+    nested["convection"] = {"emanuel": {"mass_consistent_layers": False}}
+    assert list(gc.config_diff(fixture, nested)["added"]) == [
+        "convection.emanuel.mass_consistent_layers"
+    ]
+
+
 def test_env_notes_flag_a_compiled_run_against_an_eager_fixture():
     """FREEZE2: a CPU check run with GLIDE_COMPILE=1 (left over from a CUDA step)
     differed from the eager fixture; the comparison now prints both environments

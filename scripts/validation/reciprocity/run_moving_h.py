@@ -12,6 +12,12 @@ case; it writes ``<name>_n<N>_s<S>.json`` (summary, timings) and ``.npz`` (both
 maps, tested cells, 95% ranges). The second runs
 ``tests/test_reciprocity.py::row_transfer`` for each seed and writes one JSON
 line per seed to ``rows_<COLUMN>_n<N>[_fdonly].jsonl``. CPU only.
+
+``--scheme-option KEY=VALUE`` passes an extra ``HannaScheme`` constructor keyword
+to every variant of the moving cases and faults, in both directions (an option
+that is off by default, e.g. ``drift_displacement=half``); it is recorded in the
+JSON with the ``lpdm`` that ran and its provenance. ``--expect-src`` refuses to
+run unless ``lpdm`` is imported from under DIR.
 """
 
 from __future__ import annotations
@@ -21,6 +27,7 @@ import dataclasses
 import json
 import sys
 import time
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -31,6 +38,10 @@ sys.path.insert(0, str(REPO / "tests"))
 
 import test_reciprocity as tr  # noqa: E402
 import test_reciprocity_moving_h as mh  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import provenance  # noqa: E402
+from run_cases import _parse_options  # noqa: E402
 
 
 def _save(out: Path, name: str, res: mh.MovingResult, extra: dict) -> None:
@@ -75,7 +86,30 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--recheck", nargs="*", type=Path, default=None,
                     help="re-score saved .npz maps with the current verdict and coverage rules "
                     "(no particles are run); prints one JSON line per file")  # fmt: skip
+    ap.add_argument("--scheme-option", action="append", default=[], metavar="KEY=VALUE",
+                    help="extra HannaScheme keyword for every variant (both directions)")  # fmt: skip
+    ap.add_argument("--expect-src", type=Path, default=None,
+                    help="refuse to run unless lpdm is imported from under this directory")  # fmt: skip
     a = ap.parse_args(argv)
+    import lpdm
+
+    lpdm_file = str(Path(lpdm.__file__).resolve())
+    if a.expect_src is not None and not lpdm_file.startswith(str(a.expect_src.resolve()) + "/"):
+        raise SystemExit(f"lpdm imported from {lpdm_file}, not under {a.expect_src}")
+    options = _parse_options(a.scheme_option)
+    if options and a.rows:
+        # row_transfer builds its own HannaScheme, so the option would be ignored.
+        ap.error("--scheme-option is not supported with --rows")
+    if options:
+        for key, cls in list(mh.VARIANTS.items()):
+            mh.VARIANTS[key] = partial(cls, **options)
+    record = {
+        "lpdm": lpdm_file,
+        "scheme_options": options,
+        "provenance": provenance.provenance(
+            lpdm_file, {"scheme_options": options, "production_start": a.production_start}
+        ),
+    }
     torch.set_num_threads(a.threads)
     a.out.mkdir(parents=True, exist_ok=True)
 
@@ -117,7 +151,8 @@ def main(argv: list[str] | None = None) -> int:
         res = mh.moving_reciprocity(case, production_start=a.production_start)
         tag = "steady_" if a.steady else ""
         _save(a.out, f"{tag}{name}_n{a.n_substeps}_s{a.seed}", res,
-              {"seconds": round(time.time() - t0, 1), "production_start": a.production_start})  # fmt: skip
+              {"seconds": round(time.time() - t0, 1), "production_start": a.production_start,
+               **record})  # fmt: skip
     for fault in a.faults:
         case = dataclasses.replace(
             mh.MOVING_CASES[mh.FAULT_CASE], n_substeps=a.n_substeps, seed=a.seed
@@ -126,7 +161,7 @@ def main(argv: list[str] | None = None) -> int:
         kw = {"variant": "no_carry"} if fault == "no_carry" else {"met_time_reversed": True}
         res = mh.moving_reciprocity(case, **kw)
         _save(a.out, f"fault_{fault}_n{a.n_substeps}_s{a.seed}", res,
-              {"seconds": round(time.time() - t0, 1), "fault": fault})  # fmt: skip
+              {"seconds": round(time.time() - t0, 1), "fault": fault, **record})  # fmt: skip
     return 0
 
 
