@@ -33,6 +33,8 @@ import torch
 from lpdm.config import EmanuelConvectionConfig
 from lpdm.convection.emanuel import (
     FRACTIONAL_MIN_DEPTH,
+    GRAVITY_M_S2,
+    R_DRY_AIR_J_KG_K,
     EmanuelReducedConvection,
     _cell_masses_per_area,
     _cell_overlap_fraction,
@@ -45,7 +47,7 @@ from lpdm.convection.emanuel import (
     generator_exponential,
     rate_generator,
 )
-from lpdm.vertical_grid import stretched_agl_levels
+from lpdm.vertical_grid import apply_agl_regrid, compute_agl_regrid_weights, stretched_agl_levels
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_convection_mass_layers import (  # noqa: E402
@@ -62,6 +64,9 @@ import analysis as wm  # noqa: E402
 
 CPU = torch.device("cpu")
 N_EVENTS = 5
+# The two option values that build partial cells (`interpolated` starts the top search at
+# the base; `interpolated_skip` keeps the default's search from i_lcl + 1).
+FRACTIONAL = ("interpolated", "interpolated_skip")
 
 
 def _fixture_columns(grid: str) -> list[dict[str, np.ndarray]]:
@@ -108,6 +113,9 @@ def test_option_is_off_by_default_validated_and_passed_to_the_scheme() -> None:
     scheme = EmanuelReducedConvection(**kwargs)
     assert scheme.run_diagnostics()["cloud_level_assignment"] == "interpolated"
     assert EmanuelReducedConvection().run_diagnostics()["cloud_level_assignment"] == "first_above"
+    for rule in FRACTIONAL:
+        assert EmanuelConvectionConfig(cloud_level_assignment=rule).cloud_level_assignment == rule
+        assert EmanuelReducedConvection(cloud_level_assignment=rule).cloud_level_assignment == rule
 
 
 def test_off_leaves_the_column_state_and_matrices_as_before() -> None:
@@ -172,12 +180,19 @@ def test_interior_shares_equal_the_present_point_weights() -> None:
     np.testing.assert_allclose(got[k] / got[k].sum(), w / w.sum(), rtol=1e-12)
 
 
-def test_extent_is_at_the_lcl_and_the_zero_of_the_interpolated_buoyancy() -> None:
+@pytest.mark.parametrize("rule", FRACTIONAL)
+@pytest.mark.parametrize("grid", ["L40", "L240"])
+def test_extent_is_at_the_lcl_and_the_zero_of_the_interpolated_buoyancy(
+    rule: str, grid: str
+) -> None:
     """On real columns: the height at ξ_b is the LCL (ln p interpolation of its
-    pressure), and the buoyancy interpolated at ξ_t is zero where a crossing exists."""
+    pressure), and the buoyancy interpolated at ξ_t is zero where a crossing exists.
+    `interpolated_skip` keeps the default's top search, so its top lies in the segment
+    below the default's top level, [i_lnb - 1, i_lnb], and sits at i_lnb - 1 = i_lcl
+    (not at a zero) where B at i_lcl is not positive."""
 
-    window = _window(_fixture_columns("L240"))
-    scheme = EmanuelReducedConvection(cloud_level_assignment="interpolated")
+    window = _window(_fixture_columns(grid))
+    scheme = EmanuelReducedConvection(cloud_level_assignment=rule)
     c = scheme.column_state(window, t_alpha=0.5, device=CPU, dtype=torch.float32)
     from lpdm.convection.emanuel import compute_lcl_lnb_cape_columns
 
@@ -189,6 +204,12 @@ def test_extent_is_at_the_lcl_and_the_zero_of_the_interpolated_buoyancy() -> Non
         k = int(np.floor(xb))
         lp_b = float(lp[i, k] + (xb - k) * (lp[i, k + 1] - lp[i, k]))
         assert lp_b == pytest.approx(float(torch.log(extra["p_lcl"][i].double())), abs=1e-9)
+        if rule == "interpolated_skip" and xt < b.shape[1] - 1:
+            lcl, lnb = int(c.i_lcl[i]), int(c.i_lnb[i])
+            assert lnb - 1 <= xt <= lnb
+            if float(b[i, lcl]) <= 0.0 and lnb == lcl + 1:
+                assert xt == pytest.approx(max(float(lcl), xb), abs=1e-12)
+                continue
         if xb < xt < b.shape[1] - 1:
             j = min(int(np.floor(xt)), b.shape[1] - 2)
             b_t = float(b[i, j] + (xt - j) * (b[i, j + 1] - b[i, j]))
@@ -280,18 +301,17 @@ def test_updraft_sources_and_destinations_are_the_cells_overlapping_the_cloud() 
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.parametrize("rule", FRACTIONAL)
 @pytest.mark.parametrize("grid", ["L40", "L240"])
 @pytest.mark.parametrize("backward", [True, False])
-def test_real_january_columns_stay_well_mixed(grid: str, backward: bool) -> None:
+def test_real_january_columns_stay_well_mixed(grid: str, backward: bool, rule: str) -> None:
     """The eight firing columns of the CONVFIX fixture with their own diagnosed clouds,
     option on with `mass_consistent_layers`: the same test and tolerance as
     `test_convection_mass_layers` (reference above 20 m is the column's own pressure)."""
 
     cols = _fixture_columns(grid)
     window = _window(cols)
-    scheme = EmanuelReducedConvection(
-        mass_consistent_layers=True, cloud_level_assignment="interpolated"
-    )
+    scheme = EmanuelReducedConvection(mass_consistent_layers=True, cloud_level_assignment=rule)
     c = scheme.column_state(window, t_alpha=0.5, device=CPU, dtype=torch.float32)
     assert bool(c.fires.all())
     prob = scheme.transition_matrices(c, torch.arange(len(cols)), backward=backward).double()
@@ -305,7 +325,8 @@ def test_real_january_columns_stay_well_mixed(grid: str, backward: bool) -> None
             assert np.abs(res[k]).max() <= TOL_PER_EVENT * (k + 1), (i, k, res[k])
         worst = max(worst, float(np.abs(res[0]).max()))
     print(
-        f"\n{grid} {'backward' if backward else 'forward'}: worst bin, 1 event {100 * worst:.4f}%"
+        f"\n{rule} {grid} {'backward' if backward else 'forward'}: worst bin, 1 event "
+        f"{100 * worst:.4f}%"
     )
 
 
@@ -330,6 +351,74 @@ def test_synthetic_column_stays_well_mixed(n_levels: int, backward: bool) -> Non
         xi_base=torch.tensor([xi[0]], dtype=torch.float64),
         xi_top=torch.tensor([xi[1]], dtype=torch.float64),
     )
+    prob = scheme.transition_matrices(c, torch.tensor([0]), backward=backward)[0].double()
+    res = wm.column_test(
+        h,
+        prob.numpy(),
+        c.layer_pressure_pa[0].double().numpy(),
+        col["z_fine"],
+        col["p_fine"],
+        n_events=N_EVENTS,
+    )
+    for k in range(N_EVENTS):
+        assert np.abs(res[k]).max() <= TOL_PER_EVENT * (k + 1), (k, res[k])
+
+
+def _deep_cloud_column(n_levels: int) -> dict[str, np.ndarray]:
+    """The reader-like synthetic column (`test_convection_mass_layers._reader_like_column`,
+    regridded the same way) with a moister (+40% at the ground) and warmer (+3 K)
+    boundary layer, both tapering to nothing at 1.5 km, and its pressure integrated
+    hydrostatically from that profile: the scheme's own diagnosis gives a deep cloud, base
+    about 270 m, top about 9.1 km, on 40 and 240 levels and under both fractional rules
+    (measured when the test was written). (Changing T and q without the pressure breaks
+    the hydrostatic balance the reference assumes: the first version did, and failed
+    under `first_above` too, by 0.36% in 0-40 m.)"""
+
+    z_fine = np.arange(0.0, 17000.0, 0.5)
+    w_f = np.clip(1.0 - z_fine / 1500.0, 0.0, 1.0)
+    t_f = np.maximum(290.0 - 0.0065 * z_fine, 216.0) + 3.0 * w_f
+    q_f = 0.009 * np.exp(-z_fine / 2000.0) * (1.0 + 0.4 * w_f)
+    tv = t_f * (1.0 + 0.6077 * q_f)
+    dlnp = -GRAVITY_M_S2 / (R_DRY_AIR_J_KG_K * 0.5 * (tv[1:] + tv[:-1])) * np.diff(z_fine)
+    p_f = 101300.0 * np.exp(np.concatenate([[0.0], np.cumsum(dlnp)]))
+    z_ml = [10.0]
+    dz = 20.0
+    while z_ml[-1] < 16500.0:
+        z_ml.append(z_ml[-1] + dz)
+        dz = min(dz * 1.12, 300.0)
+    z_ml = np.asarray(z_ml)
+    fields = np.stack([np.interp(z_ml, z_fine, f) for f in (t_f, q_f, p_f)])
+    agl = stretched_agl_levels(n_levels, 15000.0)
+    wts = compute_agl_regrid_weights(z_ml.reshape(-1, 1, 1), agl)
+    reg = apply_agl_regrid(fields.reshape(1, 3, -1, 1, 1)[0], wts)[:, :, 0, 0]
+    return {
+        "height": agl,
+        "t": reg[0],
+        "q": reg[1],
+        "p": reg[2],
+        "sp": np.array(p_f[0]),
+        "z_fine": z_fine,
+        "p_fine": p_f,
+    }
+
+
+@pytest.mark.parametrize("rule", FRACTIONAL)
+@pytest.mark.parametrize("n_levels", [40, 240])
+@pytest.mark.parametrize("backward", [True, False])
+def test_diagnosed_deep_cloud_stays_well_mixed(n_levels: int, backward: bool, rule: str) -> None:
+    """A deep cloud that the option itself diagnoses and builds (nothing prescribed but
+    M_b): the synthetic well-mixed tests of `test_convection_mass_layers` prescribe
+    i_lcl/i_lnb, which the option does not read, so forced on there they test the column's
+    own one-cell cloud. Hydrostatic truth as the reference, the same tolerance."""
+
+    col = _deep_cloud_column(n_levels)
+    h = col["height"]
+    scheme = EmanuelReducedConvection(mass_consistent_layers=True, cloud_level_assignment=rule)
+    c = scheme.column_state(_window([col]), t_alpha=0.5, device=CPU, dtype=torch.float32)
+    assert bool(c.fires[0])
+    z_b, z_t = np.interp([float(c.xi_base[0]), float(c.xi_top[0])], np.arange(h.size), h)
+    assert 150.0 < z_b < 500.0 and z_t > 8000.0, (z_b, z_t)  # deep, not one cell
+    c = c._replace(m_b=torch.tensor([0.03], dtype=torch.float64))
     prob = scheme.transition_matrices(c, torch.tensor([0]), backward=backward)[0].double()
     res = wm.column_test(
         h,
@@ -374,12 +463,17 @@ def _lcl_sweep(n_levels: int, rule: str, n: int = 400) -> tuple[np.ndarray, torc
     return jumps, c.i_lcl
 
 
+@pytest.mark.parametrize("rule", FRACTIONAL)
 @pytest.mark.parametrize("n_levels", [40, 240])
-def test_matrix_is_continuous_as_the_lcl_crosses_a_level(n_levels: int) -> None:
-    jumps, i_lcl = _lcl_sweep(n_levels, "interpolated")
+def test_matrix_is_continuous_as_the_lcl_crosses_a_level(n_levels: int, rule: str) -> None:
+    """(For `interpolated_skip` this holds because B on this column is positive at the
+    levels where the search start moves; its search start still moves a level as the LCL
+    crosses one, as the default's does.)"""
+
+    jumps, i_lcl = _lcl_sweep(n_levels, rule)
     assert len(set(i_lcl.tolist())) >= 3  # the LCL crossed at least two levels
     ratio = jumps.max() / np.median(jumps)
-    print(f"\n{n_levels} levels, interpolated: max step {jumps.max():.2e}, ratio {ratio:.2f}")
+    print(f"\n{n_levels} levels, {rule}: max step {jumps.max():.2e}, ratio {ratio:.2f}")
     assert ratio <= CONTINUITY_RATIO
 
 
@@ -400,7 +494,8 @@ def test_present_rule_jumps_as_the_lcl_crosses_a_level(n_levels: int) -> None:
     assert np.all(jumps[changes] > 5.0 * new.max())
 
 
-def test_matrix_is_continuous_as_the_buoyancy_crossing_moves_past_levels() -> None:
+@pytest.mark.parametrize("skip", [False, True])
+def test_matrix_is_continuous_as_the_buoyancy_crossing_moves_past_levels(skip: bool) -> None:
     """A buoyancy profile that falls linearly in ξ, shifted in small steps so that its
     zero moves across three levels: the new rule's top and matrix change smoothly; the
     present rule's top index jumps."""
@@ -413,7 +508,7 @@ def test_matrix_is_continuous_as_the_buoyancy_crossing_moves_past_levels() -> No
     b = (0.01 * (21.3 + shift.unsqueeze(1) - k)).contiguous()  # zero at ξ = 21.3 + shift
     p_lcl = torch.exp(0.6 * torch.log(p[:, 12]) + 0.4 * torch.log(p[:, 13]))
     i_lcl = torch.full((n,), 13, dtype=torch.long)
-    xb, xt = fractional_cloud_extent_columns(p, p_lcl, i_lcl, b)
+    xb, xt = fractional_cloud_extent_columns(p, p_lcl, i_lcl, b, skip_first_level=skip)
     torch.testing.assert_close(xb, torch.full((n,), 12.4, dtype=torch.float64))
     torch.testing.assert_close(xt, 21.3 + shift)
     m = _cell_masses_per_area(p)
@@ -434,6 +529,75 @@ def test_matrix_is_continuous_as_the_buoyancy_crossing_moves_past_levels() -> No
     assert len(set(i_lnb_present.tolist())) >= 3
     assert ratio <= CONTINUITY_RATIO
     assert np.median(jumps["present"]) == 0.0 and jumps["present"].max() > 5.0 * jumps["new"].max()
+
+
+def _base_buoyancy_sweep(rule: str, n_lev: int = 40, n: int = 400) -> np.ndarray:
+    """Buoyancy at the LCL (800 m) swept from +6e-4 to -6e-4 (as a fraction, B = ΔT_v/T),
+    rising above it by 4e-3 per km and returning to zero near 5 km; base, trigger and M_b
+    fixed. Returns the per-step jumps max|ΔP| of the backward hourly matrix (the
+    review's sweep, `physics_probe.py sweep`)."""
+
+    col = _reader_like_column(n_lev)
+    h = torch.as_tensor(col["height"], dtype=torch.float64)
+    p = torch.as_tensor(col["p"], dtype=torch.float64).expand(n, n_lev).contiguous()
+    b0 = torch.linspace(6e-4, -6e-4, n, dtype=torch.float64).unsqueeze(1)
+    dz = (h - 800.0).unsqueeze(0) / 1000.0
+    b = (b0 + 4e-3 * dz * (1.0 - dz / 4.2)).contiguous()
+    i_lcl = torch.full((n,), int(np.searchsorted(col["height"], 800.0)), dtype=torch.long)
+    k = int(i_lcl[0])
+    lp = torch.log(p[0])
+    w = float((800.0 - h[k - 1]) / (h[k] - h[k - 1]))
+    p_lcl = torch.exp(lp[k - 1] + w * (lp[k] - lp[k - 1])).expand(n).contiguous()
+    xb, xt = fractional_cloud_extent_columns(
+        p, p_lcl, i_lcl, b, skip_first_level=rule == "interpolated_skip"
+    )
+    m = _cell_masses_per_area(p)
+    i_lnb = ((b <= 0) & (torch.arange(n_lev) > k)).to(torch.int8).argmax(dim=1)
+    rate = compute_mass_flux_matrices(
+        p,
+        i_lcl,
+        i_lnb,
+        torch.full((n,), 0.02, dtype=torch.float64),
+        cfl_max_outflux_frac=None,
+        layer_mass=m,
+        xi_base=xb,
+        xi_top=xt,
+    )
+    prob = backward_transition_matrices_exponential(rate, m, 3600.0)
+    return (prob[1:] - prob[:-1]).abs().amax(dim=(1, 2)).numpy()
+
+
+def _assert_continuous(jumps: np.ndarray) -> float:
+    med = float(np.median(jumps))
+    ratio = float(jumps.max()) / med if med > 0.0 else float("inf")
+    assert ratio <= CONTINUITY_RATIO, (jumps.max(), ratio)
+    return ratio
+
+
+def test_matrix_is_continuous_as_the_buoyancy_at_the_base_crosses_zero() -> None:
+    """`interpolated_skip` on 40 levels: the matrix changes smoothly as B at the LCL
+    changes sign, because its top search, like the default's, starts at the first level
+    above the LCL level (here about 150 m higher, where B stays positive). On 240 levels
+    that level is about 20 m above the LCL, B there changes sign within the sweep, and the
+    variant switches too, as the default does (not asserted)."""
+
+    jumps = _base_buoyancy_sweep("interpolated_skip")
+    ratio = _assert_continuous(jumps)
+    print(f"\nB(base) sweep, interpolated_skip: max step {jumps.max():.2e}, ratio {ratio:.2f}")
+
+
+def test_interpolated_jumps_as_the_buoyancy_at_the_base_crosses_zero() -> None:
+    """The switch `interpolated` adds, asserted as a fact: its top search includes B at
+    the base, so the cloud falls from about 5 km deep to zero depth (one cell) as B(ξ_b)
+    crosses zero, and the continuity check above fails for it (the review measured
+    max|ΔP| 0.28 per step on 40 levels)."""
+
+    jumps = _base_buoyancy_sweep("interpolated")
+    with pytest.raises(AssertionError):
+        _assert_continuous(jumps)
+    skip = _base_buoyancy_sweep("interpolated_skip")
+    print(f"\nB(base) sweep, interpolated: max step {jumps.max():.2e} (skip {skip.max():.2e})")
+    assert jumps.max() > 0.1 and jumps.max() > 20.0 * skip.max()
 
 
 # ---------------------------------------------------------------------------
@@ -506,8 +670,9 @@ def test_new_rule_converges_to_the_present_rule_as_the_grid_is_refined() -> None
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.parametrize("rule", FRACTIONAL)
 @pytest.mark.parametrize("mcl", [False, True])
-def test_maybe_convect_with_the_option_conserves_particles(mcl: bool) -> None:
+def test_maybe_convect_with_the_option_conserves_particles(mcl: bool, rule: str) -> None:
     from lpdm.convection import ConvectionState
     from lpdm.gpu_engine import GPUEngine
 
@@ -522,8 +687,8 @@ def test_maybe_convect_with_the_option_conserves_particles(mcl: bool) -> None:
     particles[:, 2] = torch.rand(n, generator=g) * 3000.0
     particles[:, 3] = 1.0
     outs = {}
-    for rule in ("first_above", "interpolated"):
-        scheme = EmanuelReducedConvection(mass_consistent_layers=mcl, cloud_level_assignment=rule)
+    for r in ("first_above", rule):
+        scheme = EmanuelReducedConvection(mass_consistent_layers=mcl, cloud_level_assignment=r)
         out, _ = scheme.maybe_convect(
             particles,
             ConvectionState(),
@@ -537,6 +702,31 @@ def test_maybe_convect_with_the_option_conserves_particles(mcl: bool) -> None:
         assert out.shape == particles.shape
         assert torch.equal(out[:, [0, 1, 3]], particles[:, [0, 1, 3]])
         assert float(out[:, 2].min()) >= 0.0 and float(out[:, 2].max()) <= top
-        outs[rule] = out
+        outs[r] = out
         assert int((out[:, 2] != particles[:, 2]).sum()) > 100
-    assert not torch.equal(outs["first_above"], outs["interpolated"])
+    assert not torch.equal(outs["first_above"], outs[rule])
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="needs CUDA")
+@pytest.mark.parametrize("rule", FRACTIONAL)
+def test_cpu_and_cuda_agree_with_the_option(rule: str) -> None:
+    """The fractional extent and the matrices from the scheme's own diagnosis on the
+    CONVFIX fixture columns (40 levels, mcl on) agree between CPU and CUDA, with the
+    tolerances of mcl's agreement test (`test_convection_mass_layers`)."""
+
+    out = {}
+    for dev in ("cpu", "cuda"):
+        scheme = EmanuelReducedConvection(mass_consistent_layers=True, cloud_level_assignment=rule)
+        c = scheme.column_state(
+            _window(_fixture_columns("L40")),
+            t_alpha=0.5,
+            device=torch.device(dev),
+            dtype=torch.float32,
+        )
+        n = c.fires.numel()
+        prob = scheme.transition_matrices(c, torch.arange(n, device=dev))
+        out[dev] = (c.xi_base.cpu(), c.xi_top.cpu(), prob.cpu(), c.fires.cpu())
+    assert torch.equal(out["cpu"][3], out["cuda"][3])
+    torch.testing.assert_close(out["cpu"][0], out["cuda"][0], rtol=0, atol=1e-4)
+    torch.testing.assert_close(out["cpu"][1], out["cuda"][1], rtol=0, atol=1e-4)
+    torch.testing.assert_close(out["cpu"][2], out["cuda"][2], rtol=1e-4, atol=1e-6)
