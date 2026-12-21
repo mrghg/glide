@@ -661,7 +661,8 @@ jackknife over the member index is used whatever the pairing (r is reported).
   near the receptor at 0–3 h from 60 to 30 s (expected +1.7% from ½ D60), `symmetric` by
   +1.3 ± 1.4% (expected about 0). Neither is resolved on its own, and the difference
   between them is not resolved either; the paired D ratio carries the result.
-- *Which order the evidence favours:* `symmetric` (measured, one night, one seed at 30 s):
+- *Which order the evidence favours:* `symmetric` (measured, one night; two seeds for the
+  D ratio, one for the cross-step comparisons):
   the one-sided orders mirror each other about it, their difference from it shrinks
   roughly in proportion to Δt, and `symmetric` at 30 s agrees with the first-order
   (Richardson) extrapolation of `advect_first` to Δt → 0 (−0.3 ± 1.2% near the receptor
@@ -675,7 +676,16 @@ jackknife over the member index is used whatever the pairing (r is reported).
   +1.3 ± 1.4%), so production's near-receptor sensitivity on this night is low by about
   3–5%: the 60 s value is 3.2 ± 0.4% below `symmetric` and not distinguishable from
   4.5% below the 30 s estimates. The whole-domain 0–24 h total is low by 0.4 ± 0.1%.
-SECOND_SEED_A
+- *Second seed at 30 s* (hold P3, seed 3051, AV and SYM at 30 s only; measured,
+  `tables_nearrec_tacn17_s3051.txt`): D30 = +1.61 ± 0.30% near the receptor at 0–3 h
+  (+1.78 ± 0.31% at all ages; whole-domain 0–3 h +1.04 ± 0.23%). Over two independent
+  seeds at each step (D30: 3001, 3051; D60: 3001 and the replica's 42; independent runs,
+  so their errors combine in quadrature; seed 3001 is in both, with members unpaired
+  across steps), D30/D60 = **0.55 ± 0.08** near the receptor at 0–3 h, 0.52 ± 0.07 at
+  all ages and 0.56 ± 0.10 for the whole-domain 0–3 h total (D60 − D30 = +1.5 ± 0.4%,
+  +1.8 ± 0.4%, +1.0 ± 0.3%): consistent with the 0.5 of a first-order error of
+  `advect_first` against a converged `symmetric`, and the difference from no change is
+  4–5 SE (derived from the measured entries).
 
 
 **(b) Two more stable nights at Tacolneston 185 m** (hold P2; measured;
@@ -810,7 +820,7 @@ On 17 January the outer-step test (§4.9a) puts production's near-receptor sensi
   behaves as the one-sided orders' first-order splitting error: `turbulence_first`
   mirrors `advect_first` about `symmetric`, the difference shrinks to 0.57–0.64 of its
   60 s value at 30 s, and `symmetric` at 30 s agrees with the Δt → 0 extrapolation of
-  `advect_first` (§4.9a; one night, one seed at 30 s).
+  `advect_first` (§4.9a; one night; D30/D60 = 0.55 ± 0.08 over two seeds at each step).
 - *Against:* it changes near-receptor quantities by more than 1% at the elevated inlet at
   night (+4–6% for a source at the receptor on 17 January, two seeds; 0.2–1.0% within
   50 km on the two other nights tested, §4.9b) and at Mace Head on 25 January (−1.5%), so
@@ -818,14 +828,14 @@ On 17 January the outer-step test (§4.9a) puts production's near-receptor sensi
   their references or default assertions rewritten for `symmetric` (eight encode the
   `advect_first` leg, two pin the default; §4.1); no unit test exercises conv with
   `symmetric`; the outer-step evidence that `symmetric` is nearer the Δt → 0 limit is
-  one night and one seed at 30 s, and the mechanism of most of the change (the 0–40 m
+  one night (two seeds at 30 s; the cross-step comparisons, one seed), and the mechanism of most of the change (the 0–40 m
   residence in the first hours, §4.9c) is not identified in the code; and nearer the
   Δt → 0 limit of the model is not nearer the atmosphere: no tracer or observation
   comparison exists.
 - No recommendation of a default is made here.
 
 **(d) What this study does not cover.**
-- The outer-step test (§4.9a) is one night; 30 s ran at one seed (SECOND_SEED_D), with
+- The outer-step test (§4.9a) is one night; 30 s ran at two seeds (3001 with `symmetric` and `advect_first`; 3051 with the same two), with
   `turbulence_first` at 60 s only and no 15 s step; the near-receptor result is three
   nights at one inlet, chosen by one rule.
 - One month (January 2024), one domain (EUROPE), 40 levels, 60 s steps, 32 sub-steps

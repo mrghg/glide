@@ -44,7 +44,7 @@ budget, written before any run). Runner `scripts/validation/combo/runner.py`.
 | jan17, jan25n | SPLITORDER's cases (interaction replicas) | 42 (as the reused records) |
 | sub17n, sub17d | TAC 185 m, TAC 10 m, MHD 10 m, 06 and 12 UTC 17 Jan, 12 h | 3601, 3701 |
 
-## Status (20:45 UTC)
+## Status (23:05 UTC)
 
 - [x] draft PR #115; part 2 tests (no fault; `tests/failure_classification.json`)
 - [x] compiled all4+SYM and all4+AV complete (compiles=2); default CUDA golden PASS bit for bit
@@ -53,7 +53,7 @@ budget, written before any run). Runner `scripts/validation/combo/runner.py`.
 - [x] reciprocity 4 seeds × 4 cases + planted fault (mechanism measured)
 - [x] H7 eager cost, H7b compiled cost (not resolved: +2.6 ± 5.1% eager, +1.6 ± 2.0% compiled)
 - [x] H8 on3 pairs tacn17, mhd19: conv × order within 1.6 SE (§4.8); other on3 dropped
-- GPU total: 149.2 min (2.5 h) over 9 holds (H1–H3 via flock before the wrapper)
+- GPU total: 175.0 min (2.9 h) over 12 holds (follow-up P1–P3: 25.8 min) (H1–H3 via flock before the wrapper)
 - [x] full CPU suite at defaults, 6 threads, `--deselect tests/test_shipped_configs_preflight.py`:
   1187 passed, 1 failed (convmem micro timing; passes alone), 32 skipped, 16 deselected (49.7 min)
 - [ ] final page and PR body
@@ -66,7 +66,8 @@ budget, written before any run). Runner `scripts/validation/combo/runner.py`.
   vs SYM60 (paired), −4.5 ± 1.3% vs SYM30; cross-step r 0.0–0.2.
 - P2 done 22:02–22:12 (9.1 min): tacn29 s3801, tacn31 s3901: near 0–3 h +0.92%, +0.21% (same
   sign, much smaller than 17 Jan's +3.3%); TAC10 −0.1%.
-- P3 (chained): tacn17 s3051 24 h, AV/SYM at 30 s (cut to 2 runs for time). STOP file: jobs/STOP.
+- P3 done 22:51–22:58 (6.9 min): tacn17 s3051 AV/SYM 30 s: D30 +1.61 ± 0.30%; two-seed
+  D30/D60 = 0.55 ± 0.08 (near 0–3 h). STOP file: jobs/STOP.
 - (c) derived: horizontal boundary term, δ = ½·60 s·4.5 m/s = 135 m → +0.3% (0–3 h) and
   +0.8–0.9% (all ages) within 50 km (`analysis.py shiftpred`), against +3.3% and +3.75%.
 
@@ -85,6 +86,7 @@ budget, written before any run). Runner `scripts/validation/combo/runner.py`.
 | H8 | on3 AV/SYM for tacn17, mhd19 | 15.2 | all 0 |
 | P1 | tacn17 s3001 24 h: AV/SYM 30 s, AV/SYM/TF 60 s | 9.9 | all 0 |
 | P2 | tacn29 s3801, tacn31 s3901, AV/SYM 60 s, TAC185 + TAC10 | 9.1 | all 0 |
+| P3 | tacn17 s3051 24 h, AV/SYM 30 s | 6.9 | all 0 |
 
 From H4 (16:38) holds go through `outputs/agents/gpu_hold.sh` (coordinator's change at
 ~16:35: fair node-local queue; one waiter per agent). My chain of H4–H6, not yet queued,

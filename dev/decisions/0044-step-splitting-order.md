@@ -154,8 +154,8 @@ advection and turbulence"; numbers in the validation page).
   length) shrinks SYM/AV − 1 to +2.1 ± 0.3% (ratio 0.64 ± 0.11; first order 0.5);
   `symmetric` at 30 s agrees with the Δt → 0 extrapolation of `advect_first`
   (−0.3 ± 1.2%). `advect_first` at 60 s is 3.2 ± 0.4% below `symmetric` at 60 s and
-  4.5 ± 1.3% below it at 30 s near the receptor on that night (M; one night, one seed at
-  30 s). On two more stable nights chosen by a meteorology-only rule the change has the
+  4.5 ± 1.3% below it at 30 s near the receptor on that night (M; one night). With a second seed at
+  30 s (3051), D30/D60 = 0.55 ± 0.08 over two seeds at each step (M). On two more stable nights chosen by a meteorology-only rule the change has the
   same sign but is +0.9% and +0.2% (M). The §2 formula's horizontal term predicts the sign
   and +0.2–0.3% at 0–3 h; most of the 17 January change is a first-order change of the
   0–40 m residence in the first hours, which the formula does not cover (M/derived). The
