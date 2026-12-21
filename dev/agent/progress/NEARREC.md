@@ -104,6 +104,14 @@ on the near path); the sign right on at least 6 of the 8 where resolved; sizes w
 factor of 3 where |D| > 0.2%. TAC 10 m on every night: |D| < 0.3%. Counts against: a
 resolved |D| > 1% on any of them, or the sign wrong on 3 or more resolved nights.
 
+## Expectations for hold G5 (committed before it runs; short runs, 4 h)
+
+- 31 Jan (seed 3901): SYM/AV − 1 near ≈ +0.2% (COMBO); from ERA5 the near-path gap
+  change is mostly the h gradient (U·∇h part −0.86 m, w part +0.13 m per leg), so AVcm
+  should close more than half of SYM − AV and AVz0 little (if D is resolved).
+- 17 Jan (3001): TF with the column read half way (TFcm) within 2 SE of SYM.
+- 29 Jan (3801): AVz0cm within 2 SE of SYM (AVz0 0.98 + AVcm 0.15).
+
 ## Status
 
 - [x] hypotheses committed and pushed (ab55933)

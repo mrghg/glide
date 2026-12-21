@@ -301,3 +301,65 @@ and the measured along-wind moments agree (COMBO §4.3: SYM − AV = −0.22 ± 
 17 January; SPLITORDER: TF − AV = −0.38 ± 0.04 km at Tacolneston 185 m on 17 January).
 The prose under the formula said "toward the receptor for `advect_first`": the formula
 is right and the prose was wrong. Corrected in this PR (documentation only).
+
+## 8. Against the predictions of §2
+
+| hypothesis | prediction | outcome |
+| --- | --- | --- |
+| H2, column read position | AVcm → SYM, AVc0 → TF; ∝ Δt; independent of sub-steps; nothing at 10 m | **carries 17 January** (0.93 ± 0.07, second seed 0.87 ± 0.06; AVc0/TF − 1 = −0.35 ± 0.25%; at 30 s D +2.1%, the AVcm share 0.81 ± 0.07); h is the field (AVhm 0.89 ± 0.06). Sub-steps: COMBO §4.5 found SYM − AV unchanged from 32 to 128 sub-steps (D = −0.11 ± 0.17% at TAC 185 m, 17 January night), as predicted. TAC 10 m: −0.07% to −0.13% on 29 and 31 January (COMBO) |
+| H1, vertical part of the leg | AVz0 closes the w share; sign of −w | 0.19 ± 0.06 of 17 January; **carries 29 January** (0.98 ± 0.05), where the near-path w is subsidence, as predicted before the run |
+| combined, D ≈ ½Δt(U·∇h − w) ∂ln R/∂g | within a factor 2 | 17 January: the h part 0.102 per m × 0.242 m = +2.5% against +3.0 ± 0.4% measured (AVhm) |
+| H3, counting offset | ≪ D | eliminated: node and post-sub-step counts differ by the same factor in every order |
+| H4, leg ground reflection | < 0.1% of 0–40 m particle-steps, not following D | 0.1–0.5%, not following D: eliminated as the cause |
+| H5, time of the met | zero | argued from the code (t_α identical in every order); idealised h(t) case below |
+| "Counts against" | AVcm (+ AVz0) short of two-thirds of SYM − AV by > 3 SE, or closure off by > 2× | neither |
+
+The idealised column with h(t) only (`jan17like_nograd`) is reported in §4.5 when complete.
+
+## 9. What remains unexplained or untested
+
+- Why the sensitivity of the residence to h is as large as 10% per metre on 17 January
+  is argued (the inlet just above h, the particles waiting for the h of their column to
+  pass them, which on that night rises backward in time about as fast as it falls going
+  upwind, so a particle's h changes little over the first hours) and not measured
+  particle by particle.
+- The idealised column did not reproduce the real night quantitatively (§4.5): with
+  neutral air above h the sensitivity has the opposite sign and SYM/AV − 1 is not
+  resolved; with stable air above h no particle comes down in 3 h.
+- The horizontal boundary term of step-splitting.md §2 (+0.3% near at 0–3 h, COMBO) is
+  not separated here; it is within the errors of the AVcm and AVz0cm shares (0.93 ± 0.07,
+  1.14 ± 0.09).
+- Only Tacolneston at 185 m, January 2024, 60 s and 30 s, 32 and 16 sub-steps, all four
+  options on; the mechanism variants on two nights (17 January at two seeds, 29 January at
+  one).
+
+## 10. Reproducing
+
+From a checkout of this branch, `PYTHONPATH=src`, the January 2024 store linked at
+`data/era5-arco/` (the runner asserts `lpdm` comes from this checkout's `src`):
+
+```bash
+O=outputs/agents/NEARREC   # in the main checkout
+# the wrapper against the unwrapped core (bit for bit), and the idealised column (CPU)
+CUDA_VISIBLE_DEVICES="" python scripts/validation/combo/runner.py column $O/column --check
+CUDA_VISIBLE_DEVICES="" python scripts/validation/combo/runner.py column $O/column \
+    --cases uniform jan17like jan17like_nograd jan17like_w_down w_down grad_up \
+    --variants AV,SYM,TF,AVcm,AVz0 --steps 60:32 --n-per 5000 --threads 4
+# real meteorology through the shared GPU queue: the job files of every hold
+python scripts/validation/combo/runner.py hold $O/gpu G1 $O/jobs/G1.tsv --task NEARREC  # also G2, G3, G4
+# one run: a variant of the step core with per-step diagnostics
+python scripts/validation/combo/runner.py nearrec $O/real --case tacn17 --seed 3001 \
+    --hours 4 --variant AVcm --diag
+# the predictor (ERA5 only) and the tables
+python scripts/validation/combo/analysis.py predictor 17 29 31 5 11 14 16 18 19 27 28 \
+    --json $O/predictor.json
+python scripts/validation/combo/analysis.py nrvariants $O/real --case tacn17 --seed 3001 \
+    --json $O/tables_variants_tacn17_s3001.json      # also --seed 4001; --dt 30; tacn29 3801
+python scripts/validation/combo/analysis.py nrdiag /scratch/u6za/chxmr.u6za/NEARREC/diag/*.npz
+python scripts/validation/combo/analysis.py column $O/column/column_*.json
+python scripts/validation/combo/analysis.py nrnights $O/real --predictor $O/predictor.json \
+    --json $O/tables_nights.json
+```
+
+The one-line change of §6 is in `outputs/agents/NEARREC/srcfix.diff`; its runs used a
+scratch copy of the tree with that change (`runner.py realmet ... --tag-suffix _srcfix`).
