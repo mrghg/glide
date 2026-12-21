@@ -93,88 +93,41 @@ only. Seeds: 17 Jan 1042, 19 Jan 42 (pairs with the existing seed-42 records), 2
   exchange between layers shrinks under `interpolated` against `first_above` in most
   windows; the nearest rule shifts the 40-level operator further than `interpolated`.
 
-## 3. Log
+## 3. Log (times UTC, 21 Dec; detail in docs/validation/grid-sensitivity.md §8)
 
 - 16:43 derivation and expectations committed (bca34c9); 16:52 option (3fe516f).
-- One change to the design after §1, before any particle run (measured with the unit
-  tests' sweeps): with ξ_t = ξ_b a zero-depth cloud is a point deposit, which jumps between
-  cells as ξ_b crosses a cell bound (max |ΔP| 0.49 on 40 levels per sweep step). The
-  linear detrainment profile now has a depth of at least one cell
-  (`FRACTIONAL_MIN_DEPTH = 1`; the floor vanishes in height as the grid is refined).
-  After it: 40 levels max |ΔP| 7.9e-3 per step (first_above 0.49), 240 levels 9.8e-2
-  (first_above 0.95); the buoyancy-crossing sweep 3.0e-4 (first_above 2.5e-2).
-- 16:56 particle runs queued through `gpu_hold.sh` (driver
-  `outputs/agents/CLOUDHT/logs/driver1.sh`, code at f383e4f; src unchanged since).
-- Offline prototype, 17 Jan, 4 columns per window (not the result): the 40-level V moves
-  toward the 240-level V under `interpolated` in most windows; `nearest` moves it away.
-- 17:02 offline (step 4) done, before any particle run had started:
-  `outputs/agents/CLOUDHT/offline_17_19.{json,md}` (60 columns per window, 4 windows
-  per receptor-day). Measured: (a) `interpolated` puts the base at the same height on
-  both grids (medians agree to ≤ 4 m; `first_above` to ≤ 10 m, `nearest` 30–70 m low on
-  40 levels). (b) It changes the 40-level per-event ventilation V of 0–40 m by at most
-  0.5% of V (first_above → interpolated); `nearest` raises it by 7–9%. (c) The grid
-  difference V40 − V240 (+0.3 to +1.1e-3, about +1–3% of V) shrinks under
-  `interpolated` in 3 of 6 receptor-days and grows in 2 (17 TACn: 0.34 → 0.67e-3); the
-  layer-exchange difference grows on 17 Jan and shrinks on 19 Jan. (d) With the
-  +⅙-cell bias gone, the 40-level mean detrainment height falls (17 MHD 1223 → 1177 m)
-  and moves *away* from the 240-level value (1301 m) at MHD and TACn on 17 Jan, toward it on
-  19 Jan: the index-linear profile is a different function of height on the two grids,
-  and that, not the base and top, dominates the remaining operator difference.
-- **Revised expectation (offline; committed before any particle result):** the option's
-  0–40 m shift at 40 levels is small, |shift| < 0.2% in most entries, and ΔR is well
-  below E1's 20–50% of the remainder, probably unresolved (< 3 SE) in most entries.
-  E1 is now unlikely; §2 stands as written for the record.
-- 17:20 option forced on as the default (`allon_plugin`, new name `cloudht`; with
-  `conv`) over `tests/test_convection*.py` and `test_near_surface_well_mixed.py`: 18
-  fail, against 10 with `conv` alone. The 8 extra: 2 pin the default (mine); 4
-  `test_entrainment_is_proportional_to_the_cell_masses` force i_lcl/i_lnb into the
-  column state, which the option does not read (it reads ξ); 2 synthetic 12-level columns
-  (`test_emanuel_backward_connects…`, `test_convection_fires_in_the_unstable…`) where
-  B = −0.01 K at the first level above the LCL: the default skips that level (Emanuel's
-  ICB+1 start) and lifts to 11 km; the option, which tests B from ξ_b, gives a one-cell
-  cloud. Not gate failures; a behaviour change, below.
-- Measured (`logs/depth_probe.py`, receptor box, 17 and 19 Jan 12 UTC): B(i_lcl) ≤ 0 in
-  32% / 51–58% of firing columns, and those become one-cell clouds under the option. The
-  default's depth there is small anyway (median 89 m on 40 levels, 17 m on 240, 17 Jan;
-  124 m and 19 m, 19 Jan), but its top lies > 200 m above the option's in 14–17% of
-  firing columns on 40 levels against 0.7–6.6% on 240: skipping one level skips a deeper
-  layer on the coarse grid, a grid dependence of the default that the option removes.
-  As the grid is refined, the default tends to the option's rule (the skipped layer
-  vanishes). Left as designed; reported as a decision for the human.
-- 17:35 hold H1 done (17:16:49–17:35:16, 18.5 min, rc 0): 40-level arms of 17, 19, 29 Jan.
-  The option's 0–40 m shift on 40 levels (against mcl only, paired): 17 MHD +0.57 ± 0.03,
-  TACd +0.44 ± 0.03, TACn −0.03 ± 0.02; 19 MHD −0.16 ± 0.09, TACd +0.45 ± 0.03, TACn
-  +0.20 ± 0.02; 29 MHD +0.42 ± 0.03, TACd −0.05, TACn 0.00; 1–5 km down where 0–40 m is
-  up (17 MHD −1.67 ± 0.04). E5 met (MHD +0.57 and +0.42). My offline revision (|shift| <
-  0.2%) was wrong: V is the backward transfer *out of* 0–40 m, which is the reverse
-  subsidence and barely depends on the cloud; the footprint depends on where lofted air
-  goes, which V does not see. The offline exchange rows *into* 0–40 m do not predict the
-  sign either (17 MHD 1–5 km → 0–40 m: 0.42e-3 → 0.41e-3 on 40 levels, 0.46e-3 on 240).
-- 17:50 option off, bit-identical: CPU smoke golden at 1af825e (src as at f383e4f) PASS
-  bit-identical; seeded digests (`logs/offbytes.py`, CONVFIX's review script extended to mcl
-  on; 17 Jan 13 UTC window, 40 and 80 levels, 3 applications × mcl off/on: column state,
-  P both directions, fmass, a seeded 200k-particle redistribution, diagnostics) 234 of 234
-  identical to main 369e676.
-- 17:55 slow tier (conv,cloudht as defaults; `tests/slow_tier.sh`, 4 threads, running):
-  `test_backward_footprint_equals_forward_concentration` [convective_surface] (sum ratio
-  1.00894, frac 0.896) and [convective_above_h] (frac_agree 0.8938 < 0.90) FAIL. These
-  tests run with convection off (no `convection` in tests/test_reciprocity.py), so neither
-  option has a code path there; substep-error.md records the same 0.894 failure on code
-  bit-identical to main with `drift_displacement: full` (the default), at 4 and 8 threads,
-  and convective_surface sums of 1.003–1.011 off. ALLON passed them with `half` on. Not
-  attributed to the option; to be confirmed by a rerun without the plugin (exact match).
-- 18:25 hold H2 done (18:12:21–18:25:09, 12.8 min; lock asked 17:35:20): 240 levels, 17 Jan
-  s1042. R (0–40 m, 40 vs 240): MHD −0.59 ± 0.05 (mcl only −1.10), ΔR +0.51 ± 0.03, 47% of
-  R_off − R_mcl (R_off at s42); TACd −0.49 ± 0.07 (−0.86), ΔR +0.37 ± 0.03, 34%; TACn
-  −0.11 ± 0.10, ΔR −0.04 ± 0.02. Option's shift at 240 levels +0.06 ± 0.02 (MHD, TACd),
-  a tenth of the 40-level one. E1 (17 Jan entries), E2 (17 TACn), E4 met; against the
-  derivation's criterion not met (R_swap at s42: −0.16 and −0.29, > 2 SE away).
-- 18:30 convection well-mixed gates with the option on (`allon_plugin` conv,cloudht; -k
-  well_mixed over test_convection_mass_layers.py and mine; `tests/wm_on.log`): 28 passed,
-  0 failed; option code ran in all 28. Values (exact operator, no noise): synthetic columns
-  ≤ 0.009% per event in any bin, ≤ 0.014% after 5; real January columns ≤ 0.009% per event,
-  ≤ 0.077% after 5 (0–10 m; tolerance 0.2% per event); long-run limit ≤ 1.5e-4.
-- Cost (measured, `logs/cost_probe.txt`, CPU, one 17 Jan window, 4 threads, best of 3):
-  column_state +2% (40 and 240 levels), transition_matrices within ±8% (noise). The three
-  joined 40-level runs took 1,086–1,096 s against 1,060–1,076 s for CONVDAYS's joined
-  mcl-only runs (node shared; not resolved).
+- Design change after §1, before any particle run (measured, unit sweeps): a zero-depth
+  cloud as a point deposit jumps between cells as ξ_b crosses a cell bound (max |ΔP| 0.49
+  per step on 40 levels), so the detrainment profile has a depth of at least one cell
+  (`FRACTIONAL_MIN_DEPTH = 1`). After: max |ΔP| per step 7.9e-3 (40 levels; first_above
+  0.49), 9.8e-2 (240; 0.95); buoyancy-crossing sweep 3.0e-4 (first_above 2.5e-2).
+- 16:56 particle runs queued through `gpu_hold.sh` (`logs/driver1.sh`, code f383e4f; src
+  unchanged since). 17:02 offline (step 4) done, `offline_17_19.{json,md}`: the option puts
+  the base at the same height on both grids (≤ 3 m; first_above ≤ 10 m; nearest 30–70 m
+  low); it changes the 40-level per-event lift V of 0–40 m air by ≤ 0.5% (nearest +7–9%);
+  V40 − V240 shrinks in 3 of 6 receptor-days, grows in 2; with the ⅙-cell bias gone the
+  40-level mean detrainment height falls, away from 240's on 17 Jan, toward it on 19 Jan.
+  **Revised expectation then (before any particle result):** |shift| < 0.2%, E1 unlikely.
+  That was wrong (17:35): V is the backward transfer *out of* 0–40 m (reverse subsidence)
+  and does not see where lofted air goes.
+- 17:20 option forced on as the default (`allon_plugin`, new name `cloudht`, with `conv`)
+  over tests/test_convection*.py + test_near_surface_well_mixed.py: 18 fail against 10
+  with `conv` alone. Extra 8: 2 pin the default; 4 force i_lcl/i_lnb, which the option
+  does not read; 2 synthetic 12-level columns with B = −0.01 K at the first level above
+  the LCL, where Emanuel's skip (search from ICB+1) lifts to 11 km and the option gives a
+  one-cell cloud.
+- `logs/depth_probe.py` (receptor box, 17/19 Jan 12 UTC): B(i_lcl) ≤ 0 in 32% / 51–58%
+  of firing columns (one-cell clouds under the option; default median depth there 89 m on
+  40 levels, 17 m on 240, 17 Jan); default top > 200 m above the option's in 14–17% of
+  firing columns on 40 levels, 0.7–6.6% on 240. The skip is a grid dependence the option
+  removes; left as designed, a decision for the human.
+- 17:35 H1 (17:16:49–17:35:16): 40-level arms 17, 19, 29 Jan. 17:50 option off:
+  CPU smoke golden PASS bit-identical (1af825e); 234/234 seeded digests (`logs/offbytes.py`,
+  mcl off/on, 3 applications, 40/80 levels) identical to main 369e676.
+- 17:55 slow tier (conv,cloudht; `tests/slow_tier.sh`): reciprocity [convective_surface],
+  [convective_above_h] (0.8938 < 0.90), [stable_surface] fail. Convection is off in
+  those tests (no code path for either option); substep-error.md records the same 0.894
+  and sum failures on main with `drift_displacement: full`; ALLON passed with `half`.
+- 18:25 H2 (18:12:21–18:25:09; asked 17:35:20): 240 levels 17 Jan. 18:30 well-mixed gates
+  with the option on: 28 passed; ≤ 0.009% per event, ≤ 0.077% after 5, long run ≤ 1.5e-4.
+  Cost: column_state +2%; transition matrices within noise (`logs/cost_probe.txt`).

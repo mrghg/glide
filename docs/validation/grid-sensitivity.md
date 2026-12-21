@@ -9,7 +9,8 @@ summary is in [dev/agent/progress/A5A-GRID.md](../../dev/agent/progress/A5A-GRID
 the working details are in the appendix below, and the chronological record in
 git history. Task CONVFIX (§6) corrected both convection defects behind an option
 and re-measured. Task CONVDAYS (§7) measured the 40-vs-240-level error on two more
-January days (of four chosen), with and without the option.
+January days (of four chosen), with and without the option. Task CLOUDHT (§8) tested
+a second option, cloud base and top by interpolated height, on 17, 19, 29 and 25 January.
 
 ## The question
 
@@ -1309,6 +1310,31 @@ particle result). That was wrong:
 
 RESULTS_PLACEHOLDER
 
+**Gates with the option on** (measured; the option and `mass_consistent_layers` forced on
+as defaults by `scripts/validation/allon/allon_plugin.py`, `ALLON_OPTIONS=conv,cloudht`,
+which also counts that the option's code ran):
+- *Convection well-mixed tests.* 28 passed, 0 failed, and the option ran in all 28. Exact
+  operator, so there is no noise:
+  - synthetic columns: at most 0.009% per event in any bin, 0.014% after five events;
+  - real January columns: 0.009% per event and 0.077% after five (in 0–10 m);
+  - long-run limit: 1.5 × 10⁻⁴;
+  - tolerance: 0.2% per event.
+- *The rest of `tests/test_convection*.py`.* 18 fail with both options forced on, against
+  10 with `mass_consistent_layers` alone. The 8 extra are:
+  - 2 that pin the default;
+  - 4 that write i_lcl and i_lnb into the column state, which the option does not read;
+  - 2 on a 12-level synthetic column, where the parcel is at −0.01 K at the first level
+    above the LCL. Today's skip of that level lets the cloud reach 11 km; the option
+    gives a one-cell cloud (above).
+- SLOW_TIER_PLACEHOLDER
+
+**Cost** (measured; `logs/cost_probe.txt`):
+- CPU, one window: `column_state` +2%; the transition matrices within noise.
+- The 40-level particle runs took 1,086–1,096 s with three per hold, against
+  1,060–1,076 s for the comparable mcl-only holds (shared node; not resolved).
+- 240-level runs: COST240_PLACEHOLDER.
+- No host synchronisation added; convection runs eagerly outside the compiled step.
+
 ## Appendix: working details of task A5A-GRID
 
 Moved here from `dev/agent/progress/A5A-GRID.md` when that file was cut to a
@@ -1477,6 +1503,25 @@ python $G/run_grid.py sweep $D/records2 $D/logs2 --own-cache DIR --threads 4 dia
 python $G/analysis.py convdays-tables --extra-records $D/records2 --seeds 25:2042,29:3042 \
     --second-seeds 17:1042,15:4042,18:5042 --days 17,19,15,18,25,29 \
     --ventilation $D/offline/ventilation.json --out-json $D/tables4.json --out-md $D/tables4.md
+# Task CLOUDHT (§8); $H = $GLIDE_AGENT_OUTPUTS/CLOUDHT; read-only caches: A5's, CONVFIX's, CONVDAYS's:
+RO="--ro-cache /scratch/u6za/chxmr.u6za/CONVFIX/metcache --ro-cache /scratch/u6za/chxmr.u6za/CONVDAYS/metcache"
+python $G/analysis.py cloudht-offline $H/offline_17_19.json --days 17,19 --max-columns 60 \
+    --cache-dirs /scratch/u6za/chxmr.u6za/glide-A5-metcache,/scratch/u6za/chxmr.u6za/CONVFIX/metcache \
+    --out-md $H/offline_17_19.md
+# GPU through the shared wrapper (--gpu-hold), one hold per job; the queue as run is $H/logs/driver1.sh:
+python $G/run_grid.py sweep $H/records $H/logs --own-cache DIR $RO --gpu-hold $GLIDE_AGENT_OUTPUTS/gpu_hold.sh \
+    --threads 4 cloudht:40@jan17%1042+cloudht:40@jan19%42+cloudht:40@jan29%3042
+python $G/run_grid.py sweep $H/records $H/logs --own-cache DIR $RO --gpu-hold $GLIDE_AGENT_OUTPUTS/gpu_hold.sh \
+    --threads 8 cloudht:240@jan17%1042 cloudht:240@jan19%42 cloudht:240@jan29%3042
+python $G/run_grid.py sweep $H/records $H/logs --own-cache DIR $RO --gpu-hold $GLIDE_AGENT_OUTPUTS/gpu_hold.sh \
+    --threads 8 cloudht:40@jan25%2042 cloudht:240@jan25%2042
+A=$GLIDE_AGENT_OUTPUTS
+python $G/analysis.py cloudht-tables --records $H/records \
+    --extra-records $A/CONVDAYS/records,$A/CONVDAYS/records2,$A/CONVFIX/records,$A/A5/records/realmet,$A/A5A-GRID/records \
+    --skip-missing-dirs --days 17,19,29,25 --out-json $H/tables.json --out-md $H/tables.md
+# gates with the option on (CPU): $H/tests/slow_tier.sh, and
+ALLON_OPTIONS=conv,cloudht PYTHONPATH=src:scripts/validation/allon python -m pytest -p allon_plugin \
+    -s tests/test_convection_mass_layers.py tests/test_convection_cloud_level_assignment.py -k well_mixed
 ```
 
 The `cellconv` runs (placement only) need task A5A-GRID's private switch, which
