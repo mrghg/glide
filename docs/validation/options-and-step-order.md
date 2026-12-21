@@ -674,7 +674,46 @@ jackknife over the member index is used whatever the pairing (r is reported).
 SECOND_SEED_A
 
 
-FOLLOWUP_B
+**(b) Two more stable nights at Tacolneston 185 m** (hold P2; measured;
+`tables_nearrec_tacn29_s3801.txt`, `tables_nearrec_tacn31_s3901.txt`). Rule, fixed before
+any footprint was looked at (meteorology only, ERA5 at the receptor, 03–06 UTC, release at
+06 UTC as on 17 and 25 January): the surface sensible heat flux downward at every hour
+(stable), and the mean boundary-layer height between the inlet's 185 m and 400 m, so the
+inlet lies inside a shallow stable boundary layer and near-surface footprint in the first
+3 h is possible; of the qualifying January nights other than 17 and 25 January (ten:
+5, 11, 14, 16, 18, 19, 27, 28, 29, 31), the two whose mean is nearest 17 January's 217 m.
+17 January passes the rule; 25 January (mean 95 m) fails it, as its missing near-receptor
+footprint requires. Chosen: 29 January (mean 212 m; 245 → 192 m from 03 to 06 UTC) and
+31 January (194 m; 112 → 264 m). Seeds 3801 and 3901, 60 s, all four on, 24 h, TAC 10 m
+released in the same runs.
+
+| night (seed) | BLH 03→06 UTC | near, 0–3 h | near, all ages | total, 0–3 h | total, 0–24 h | horizontal term, 0–3 h / all ages (c) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 17 Jan (3001), TAC 185 m | 277 → 168 m | +3.33 ± 0.45% | +3.75 ± 0.46% | +2.04 ± 0.35% | +0.37 ± 0.11% | +0.3% / +0.8–0.9% |
+| 17 Jan (42), TAC 185 m | | +3.47 ± 0.40% | +3.76 ± 0.42% | +2.32 ± 0.28% | +0.70 ± 0.10% | |
+| 29 Jan (3801), TAC 185 m | 245 → 192 m | +0.92 ± 0.06% | +1.04 ± 0.06% | +0.70 ± 0.06% | +0.18 ± 0.07% | +0.24% / +0.43% |
+| 31 Jan (3901), TAC 185 m | 112 → 264 m | +0.21 ± 0.04% | +0.34 ± 0.05% | −0.03 ± 0.03% | −0.04 ± 0.11% | +0.25% / +0.79–0.82% |
+| 29 Jan (3801), TAC 10 m | | −0.11 ± 0.01% | −0.13 ± 0.01% | −0.10 ± 0.01% | −0.01 ± 0.06% | |
+| 31 Jan (3901), TAC 10 m | | −0.07 ± 0.02% | −0.11 ± 0.03% | −0.05 ± 0.02% | +0.01 ± 0.07% | |
+
+(SYM/AV − 1 at 60 s, paired by member, r 0.97–0.99 near the receptor; the 17 January
+rows are 24 h runs, the seed-42 row the replica's TACn release, §4.2.)
+- *Sign:* the same on all three nights at the 185 m inlet (SYM above AV near the
+  receptor), beyond 5 SE on each (measured).
+- *Size:* not the same. On 29 and 31 January the near-receptor change is +0.9% and +0.2%
+  at 0–3 h (+1.0% and +0.3% at all ages), a quarter to a sixteenth of 17 January's
+  +3.3–3.5%; only 29 January reaches 1%, at all ages. 17 January is the largest of three
+  nights, not typical of them (measured; three nights, so no distribution).
+- The split into the two parts of (c) follows the nights: on 31 January the whole-domain
+  0–3 h residence does not change (−0.03 ± 0.03%) and the near-receptor change (+0.2–0.3%)
+  is about the horizontal term's size (+0.25% at 0–3 h); on 29 January the residence part
+  is +0.7% and on 17 January +2.0–2.3%. The residence part is largest on the night whose
+  boundary layer falls through the inlet height towards the release (17 January, 168 m at
+  06 UTC with the inlet at 185 m) (measured sizes; the association with the boundary-layer
+  height is an observation from three nights, argued, not tested).
+- TAC 10 m on the same nights: −0.07% to −0.13%, resolved but far below 1%, as expected
+  for a surface receptor (measured).
+
 
 **(c) Theory** (derived from `docs/validation/step-splitting.md` §2 and the code).
 `advect_first` advects each outer step with the height at its start
@@ -742,6 +781,14 @@ sources 75 km and 400 km upwind change by less than 1% wherever resolved. A sing
 patch around it changes by +0.6%, so cell-scale sources near an elevated receptor at
 night can change by several per cent; two other single-cell entries exceed 1% at just
 over 2 SE.
+The Tacolneston 185 m near-receptor change is of the same sign on two more stable
+nights chosen by a meteorology-only rule, but much smaller: +0.9% and +0.2% within 50 km
+at 0–3 h (+1.0% and +0.3% at all ages) against +3.3–3.5% on 17 January; TAC 10 m on those
+nights changes by −0.1% (measured, §4.9b). So above 1% near the receptor is 17 January
+(two seeds) and, marginally, 29 January at all ages; three nights give no distribution.
+On 17 January the outer-step test (§4.9a) puts production's near-receptor sensitivity
+(`advect_first`, 60 s) 3.2 ± 0.4% below `symmetric` at the same step and 4.5 ± 1.3% below
+`symmetric` at 30 s.
 
 **(c) For and against adopting `symmetric` in the same regeneration as the four options.**
 - *For:* it is second order in the outer step where `advect_first` is first order
@@ -753,17 +800,28 @@ over 2 SE.
   the default golden still passes bit for bit; adopting both in one regeneration costs
   one fixture regeneration instead of two.
   Its step-phase cost is not distinguishable from `advect_first` (+2.6 ± 5.1% eager,
-  +1.6 ± 2.0% compiled, §4.7).
+  +1.6 ± 2.0% compiled, §4.7). On the 17 January night the near-receptor difference
+  behaves as the one-sided orders' first-order splitting error: `turbulence_first`
+  mirrors `advect_first` about `symmetric`, the difference shrinks to 0.57–0.64 of its
+  60 s value at 30 s, and `symmetric` at 30 s agrees with the Δt → 0 extrapolation of
+  `advect_first` (§4.9a; one night, one seed at 30 s).
 - *Against:* it changes near-receptor quantities by more than 1% at the elevated inlet at
-  night (+4–6% for a source at the receptor, one night at two seeds before §4.9) and at Mace Head on 25 January (−1.5%), so
+  night (+4–6% for a source at the receptor on 17 January, two seeds; 0.2–1.0% within
+  50 km on the two other nights tested, §4.9b) and at Mace Head on 25 January (−1.5%), so
   any comparison with earlier runs needs both changes accounted for; ten tests would need
   their references or default assertions rewritten for `symmetric` (eight encode the
   `advect_first` leg, two pin the default; §4.1); no unit test exercises conv with
-  `symmetric`; and no study has shown that either order is closer to the truth for
-  footprints (no tracer or observation comparison).
+  `symmetric`; the outer-step evidence that `symmetric` is nearer the Δt → 0 limit is
+  one night and one seed at 30 s, and the mechanism of most of the change (the 0–40 m
+  residence in the first hours, §4.9c) is not identified in the code; and nearer the
+  Δt → 0 limit of the model is not nearer the atmosphere: no tracer or observation
+  comparison exists.
 - No recommendation of a default is made here.
 
 **(d) What this study does not cover.**
+- The outer-step test (§4.9a) is one night; 30 s ran at one seed (SECOND_SEED_D), with
+  `turbulence_first` at 60 s only and no 15 s step; the near-receptor result is three
+  nights at one inlet, chosen by one rule.
 - One month (January 2024), one domain (EUROPE), 40 levels, 60 s steps, 32 sub-steps
   (128 on one night and one day); no 240-level or 30 s runs with all four on.
 - Six part-3 cases and two replica days; each case is one seed, so the case-to-case

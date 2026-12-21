@@ -147,6 +147,20 @@ advection and turbulence"; numbers in the validation page).
   three receptors): 32 within 0.3% of 128 under both orders as point estimates (at two
   receptors the 2-SE intervals pass 0.3%); D = r_SYM − r_AV within 2 SE, |D| ≤ 0.14%,
   not resolved (M).
+- Near-receptor change at Tacolneston 185 m (follow-up, 21 Dec 22:15 UTC; all four on;
+  0–40 m within 50 km): on the 17 January night `turbulence_first` mirrors
+  `advect_first` about `symmetric` (SYM/AV − 1 = +3.3 ± 0.5%, SYM/TF − 1 = −2.8 ± 0.3% at
+  0–3 h, 60 s), and halving the outer step to 30 s (16 sub-steps, the same sub-step
+  length) shrinks SYM/AV − 1 to +2.1 ± 0.3% (ratio 0.64 ± 0.11; first order 0.5);
+  `symmetric` at 30 s agrees with the Δt → 0 extrapolation of `advect_first`
+  (−0.3 ± 1.2%). `advect_first` at 60 s is 3.2 ± 0.4% below `symmetric` at 60 s and
+  4.5 ± 1.3% below it at 30 s near the receptor on that night (M; one night, one seed at
+  30 s). On two more stable nights chosen by a meteorology-only rule the change has the
+  same sign but is +0.9% and +0.2% (M). The §2 formula's horizontal term predicts the sign
+  and +0.2–0.3% at 0–3 h; most of the 17 January change is a first-order change of the
+  0–40 m residence in the first hours, which the formula does not cover (M/derived). The
+  prose under the §2 formula ("toward the receptor for `advect_first`") has the opposite
+  sign to the formula; the measured along-wind moment agrees with the formula (A).
 - Cost with all four on, step phase, 3 interleaved runs per arm: SYM/AV − 1 = +2.6 ± 5.1%
   eager and +1.6 ± 2.0% compiled, not resolved (M).
 
