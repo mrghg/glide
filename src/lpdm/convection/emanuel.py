@@ -179,10 +179,13 @@ APPLICATIONS = ("cfl_scaled", "exponential", "substeps")
 #   and each cell entrains or detrains the part of it below the base or inside the cloud
 #   (`compute_mass_flux_matrices`), so the matrix is continuous as they cross a level.
 CLOUD_LEVEL_ASSIGNMENTS = ("first_above", "interpolated")
-# Least cloud depth in level-index units for `interpolated`: a cloud whose parcel is not
-# buoyant just above the LCL has zero depth and detrains at the LCL; the floor keeps the
-# linear profile defined (and continuous: the limit is all detrainment at the base).
-FRACTIONAL_MIN_DEPTH = 1.0e-6
+# Least depth of the detrainment profile for `interpolated`, in level-index units (one
+# cell). A cloud whose parcel is not buoyant just above the LCL has zero depth; deposited
+# at a point, its detrainment would jump from one cell to the next as the base crosses a
+# cell bound (a whole cell's entrainment changes destination at once). Spread over one
+# cell above the base, it changes linearly instead. The present rule's least cloud is one
+# layer too, and the floor vanishes as the grid is refined.
+FRACTIONAL_MIN_DEPTH = 1.0
 
 # Matrix exponential of a rate generator (`generator_exponential`): scaling and
 # squaring with the scaled generator's diagonal bounded by EXPM_THETA, a Taylor
@@ -1036,8 +1039,9 @@ def fractional_detrainment_shares(
     divided by the whole integral ``(ξ_t − ξ_b)² / 2``. A cell wholly inside the cloud
     receives the present point weight ``1 − (k − ξ_b)/(ξ_t − ξ_b)`` (the midpoint rule is
     exact for a linear profile); the cells holding the base and the top receive their
-    part. The depth is floored at `FRACTIONAL_MIN_DEPTH`, so a zero-depth cloud detrains
-    into the cell holding its base.
+    part. The profile's depth is floored at `FRACTIONAL_MIN_DEPTH` (one cell), so a
+    cloud shallower than that detrains over the cell above its base, and the shares stay
+    continuous (with a bounded slope) as the base crosses a cell bound.
     """
 
     k = torch.arange(n_lev, device=xi_base.device, dtype=torch.float64)

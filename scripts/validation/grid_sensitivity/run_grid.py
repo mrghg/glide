@@ -23,6 +23,8 @@ Variants:
   (task CONVDAYS's diagnosis swap, ``reference_diagnosis_column_state``; test-only
   wrapper, no configuration key); ``diag240rule``: the same values with the scheme's own
   first-level-above rule; ``diag240mb``: the run's own diagnosis with the 240-level m_b;
+- ``cloudht``: ``convfix`` with ``convection.emanuel.cloud_level_assignment: interpolated``
+  (task CLOUDHT: cloud base and top at their interpolated positions, partial cells);
 - ``cellconv``: placement only (task A5A-GRID's private switch, removed by task
   CONVFIX; its records stay, and the run needs main at 0d98143).
 
@@ -35,12 +37,16 @@ one hold, each with ``--threads`` CPU threads (task CONVDAYS: 40-level runs only
 host memory); a job may carry its own case and seed, ``noconv:40@jan15%1042``.
 
 The met windows come from A5's cache (read only); a window not there is read from
-the store and saved under ``--own-cache`` (never into A5's directory). The variant,
-the case, the reference windows used and the store are added to the record.
+the store and saved under ``--own-cache`` (never into A5's directory). ``--ro-cache DIR``
+(repeatable; task CLOUDHT) adds other agents' caches, read only, looked up after A5's and
+before ``--own-cache``. The variant, the case, the reference windows used and the store are
+added to the record.
 
 A sweep runs each job or ``+`` group as ``flock <lock> timeout -k 30 1500 run_grid.py ...``
 (one hold per job or group, under 25 minutes), skips a job whose record exists, and appends every
-hold's start and end to ``LOG_DIR/holds.log`` (formerly ``sweep.sh``).
+hold's start and end to ``LOG_DIR/holds.log`` (formerly ``sweep.sh``). With ``--gpu-hold
+SCRIPT`` (task CLOUDHT) each hold goes through that script instead
+(``SCRIPT 1500 LABEL bash -c ...``, the shared node's fair queue) and no lock is taken here.
 """
 
 from __future__ import annotations
@@ -244,9 +250,10 @@ def reference_diagnosis_column_state(
     return column_state
 
 
-def install_two_level_cache(a5: Path, own: Path) -> dict:
+def install_two_level_cache(a5: Path, own: Path, read_only: list[Path] | None = None) -> dict:
     """``run_realmet.install_met_cache`` with A5's directory read only: the same key,
-    looked up in A5's cache first, then in ours; misses are written to ours."""
+    looked up in A5's cache first, then in the ``read_only`` directories (task CLOUDHT), then
+    in ours; misses are written to ours."""
 
     import torch
 
@@ -255,6 +262,8 @@ def install_two_level_cache(a5: Path, own: Path) -> dict:
     own.mkdir(parents=True, exist_ok=True)
     original = ArcoEra5ZarrReader.fetch_hourly_window
     stats = {"hits_a5": 0, "hits_own": 0, "misses": 0}
+    if read_only:
+        stats["hits_ro"] = 0
 
     def cached(self, request):
         levels = np.asarray(self.agl_levels_m, dtype="float64")
@@ -265,6 +274,10 @@ def install_two_level_cache(a5: Path, own: Path) -> dict:
         if (a5 / name).exists():
             stats["hits_a5"] += 1
             return torch.load(a5 / name, weights_only=False)
+        for ro in read_only or ():
+            if (ro / name).exists():
+                stats["hits_ro"] += 1
+                return torch.load(ro / name, weights_only=False)
         if (own / name).exists():
             stats["hits_own"] += 1
             return torch.load(own / name, weights_only=False)
@@ -290,7 +303,8 @@ CASES = {
 }  # fmt: skip
 TAGS = {"closure": "", "ref40": "ftref40", "const": "ftconst", "noconv": "noconv",
         "cellconv": "cellconv", "convfix": "convfix", "diag240": "convfix_diag240",
-        "diag240rule": "convfix_diag240rule", "diag240mb": "convfix_diag240mb"}  # fmt: skip
+        "diag240rule": "convfix_diag240rule", "diag240mb": "convfix_diag240mb",
+        "cloudht": "convfix_cloudht"}  # fmt: skip
 
 
 LOCK = "/home/u6za/chxmr.u6za/code/glide/outputs/agents/gpu.lock"
@@ -315,6 +329,10 @@ def sweep(argv: list[str]) -> int:
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--own-cache", type=Path, default=OWN_CACHE)
     ap.add_argument("--threads", type=int, default=8)
+    ap.add_argument("--ro-cache", type=Path, action="append", default=[],
+                    help="read-only met cache, after A5's (repeatable; task CLOUDHT)")  # fmt: skip
+    ap.add_argument("--gpu-hold", type=Path, default=None,
+                    help="take each hold through this script (gpu_hold.sh), not flock")  # fmt: skip
     args = ap.parse_args(argv)
     if os.environ.get("CUDA_VISIBLE_DEVICES", None) == "":
         raise SystemExit(
@@ -351,7 +369,9 @@ def sweep(argv: list[str]) -> int:
                 f"cd {repo} && PYTHONPATH={repo}/src OMP_NUM_THREADS={args.threads} "
                 f"timeout -k 30 1500 {VENV_PY} {HERE / 'run_grid.py'} {args.out} "
                 f"--variant {variant} {extra} --case {case} --seed {seed} "
-                f"--own-cache {args.own_cache} > {log} 2>&1"
+                f"--own-cache {args.own_cache}"
+                + "".join(f" --ro-cache {d}" for d in args.ro_cache)
+                + f" > {log} 2>&1"
             )
             labels.append(f"{variant} {label}")
         if not cmds:
@@ -371,7 +391,11 @@ def sweep(argv: list[str]) -> int:
         with holds.open("a") as fh:
             fh.write(f"{subprocess.check_output(['date', '-u', '+%FT%TZ'], text=True).strip()} "
                      f"waiting for lock: {what}\n")  # fmt: skip
-        subprocess.run(["flock", LOCK, "bash", "-c", inner], check=False)
+        if args.gpu_hold is None:
+            subprocess.run(["flock", LOCK, "bash", "-c", inner], check=False)
+        else:  # the node's fair queue (task CLOUDHT); it logs to gpu_holds_all.log too
+            label = "grid:" + "+".join(lab.replace(" ", "_") for lab in labels)
+            subprocess.run([str(args.gpu_hold), "1500", label, "bash", "-c", inner], check=False)
     with holds.open("a") as fh:
         fh.write(
             f"{subprocess.check_output(['date', '-u', '+%FT%TZ'], text=True).strip()} sweep done\n"
@@ -386,6 +410,8 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     ap.add_argument("--variant", choices=tuple(TAGS), required=True)
     ap.add_argument("--own-cache", type=Path, default=OWN_CACHE)
+    ap.add_argument("--ro-cache", type=Path, action="append", default=[],
+                    help="read-only met cache, after A5's (repeatable; task CLOUDHT)")  # fmt: skip
     ap.add_argument("--levels-file", type=Path, default=None,
                     help="JSON list of AGL heights (m): an explicit grid, named by --grid-name")  # fmt: skip
     ap.add_argument("--grid-name", default=None)
@@ -396,7 +422,7 @@ def main(argv: list[str] | None = None) -> int:
     rest = [*rest, "--seed", str(args.seed)]
     common.assert_worktree_lpdm()
     run_realmet.STORE = JAN_STORE
-    stats = install_two_level_cache(A5_CACHE, args.own_cache)
+    stats = install_two_level_cache(A5_CACHE, args.own_cache, args.ro_cache)
     run_realmet.install_met_cache = lambda d: stats  # the two-level cache above
     used: list[str] = []
     if args.variant in ("ref40", "const"):
@@ -449,13 +475,16 @@ def main(argv: list[str] | None = None) -> int:
         "diag240",
         "diag240rule",
         "diag240mb",
+        "cloudht",
     ):  # convection.emanuel.mass_consistent_layers on
         prev_fix = run_realmet.build_config
+        emanuel = {"mass_consistent_layers": True}
+        if args.variant == "cloudht":  # task CLOUDHT
+            emanuel["cloud_level_assignment"] = "interpolated"
 
         def build_config_convfix(a, out):
             cfg = prev_fix(a, out)
-            cfg["convection"] = {"scheme": "emanuel_reduced",
-                                 "emanuel": {"mass_consistent_layers": True}}  # fmt: skip
+            cfg["convection"] = {"scheme": "emanuel_reduced", "emanuel": dict(emanuel)}
             return cfg
 
         run_realmet.build_config = build_config_convfix
@@ -503,6 +532,7 @@ def main(argv: list[str] | None = None) -> int:
         rec["a5a_grid"] = {"variant": args.variant, "store": JAN_STORE, "case": args.case,
                            "seed": args.seed,
                            "met_cache": stats, "reference_windows": sorted(set(used)),
+                           "ro_caches": [str(d) for d in args.ro_cache],
                            "levels_file": str(args.levels_file) if args.levels_file else None,
                            "convection": seen.get("convection"),
                            "vertical_levels": seen.get("vertical_levels")}  # fmt: skip
