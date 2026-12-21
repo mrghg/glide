@@ -220,6 +220,16 @@ the leg's change of the particle's distance below h before the turbulence acts.
   weights at different positions round differently in the last bit, and individual
   trajectories then diverge. The purely 1-D candidates without w give nothing, as
   predicted.
+- *Inlet inside the boundary layer* (h 217 m, θ inversion at h, release 185 m; the
+  residence is large, 610–1,100 s per particle in 3 h): with subsidence (`w_down`,
+  w = −1 cm s⁻¹ above h, falling linearly to 0 at the ground) SYM/AV − 1 = +0.23 ± 0.10%,
+  TF/AV − 1 = +0.56 ± 0.08% (the one-sided orders on either side of SYM, D > 0 for w < 0
+  as H1 predicts) and `AVz0`/AV − 1 = +0.25 ± 0.08% (SYM's value: the vertical part of
+  the leg carries it), `AVcm` 0.00% (h uniform). With h rising 1 m per km downwind
+  (`grad_up`, w = 0): SYM/AV − 1 = +0.04 ± 0.04%, TF/AV − 1 = +0.13 ± 0.05%, `AVcm`
+  +0.03 ± 0.04%: the sign of H2, barely resolved, because a well-mixed boundary layer
+  with the inlet 32 m below h hardly depends on h. These are H1 and H2 in a uniform
+  column, small because the inlet is well inside the layer.
 - *17 January's regime with neutral air above h* (`jan17like`: θ constant up to 277 m,
   h 168 m at the release rising backward to 250 m, h rising 1.3 m per km downwind): the
   residence is small (23 s per particle in 3 h) and very sensitive: AVcm/AV − 1 =
@@ -232,6 +242,18 @@ the leg's change of the particle's distance below h before the turbulence acts.
   shows that the column-read position can matter a great deal near h, with a sign set by
   the turbulence on either side of h, but it did not reproduce the real night
   quantitatively; the real-night variants are the evidence.
+- *The same with h(t) only* (`jan17like_nograd`: no gradient, w = 0; H5): SYM/AV − 1 =
+  −1.1 ± 0.7%, TF/AV − 1 = 0.0 ± 0.8%, AVcm/AV − 1 = −0.8 ± 0.5%: nothing resolved. In
+  this sensitive setup the members stop pairing within about 15 steps (rounding-level
+  differences of the column values at different positions grow to 60–90 m in single
+  trajectories), so the paired errors are near the unpaired ones. With subsidence
+  instead (`jan17like_w_down`, w = −5 mm s⁻¹): `AVz0`/AV − 1 = −12.2 ± 1.6% but SYM/AV − 1 =
+  +0.3 ± 1.3%. In this neutral-above-h setup the one-change variants (`AVcm` in
+  `jan17like`, `AVz0` here) move the residence much further than SYM does, which on the
+  real nights they do not (§4.1, §4.4: within 0.5% of SYM). Not explained; one candidate
+  is that SYM also moves the nodes horizontally (the boundary term), which in a setup this
+  sensitive is not negligible, and that its members decorrelate from AV's within a few
+  steps while the variants' keep AV's horizontal path.
 
 ## 5. A predictor from the meteorology, and the other nights
 
@@ -314,7 +336,7 @@ is right and the prose was wrong. Corrected in this PR (documentation only).
 | H5, time of the met | zero | argued from the code (t_α identical in every order); idealised h(t) case below |
 | "Counts against" | AVcm (+ AVz0) short of two-thirds of SYM − AV by > 3 SE, or closure off by > 2× | neither |
 
-The idealised column with h(t) only (`jan17like_nograd`) is reported in §4.5 when complete.
+The idealised column with h(t) only (`jan17like_nograd`, §4.5) gives SYM/AV − 1 = −1.1 ± 0.7% and TF/AV − 1 = 0.0 ± 0.8%: no time effect resolved (H5 consistent with zero).
 
 ## 9. What remains unexplained or untested
 
