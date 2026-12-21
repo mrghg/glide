@@ -1801,7 +1801,8 @@ def cmd_subcount(argv: list[str]) -> int:
                 print(f"| {case} | {data[(case, dd0)]['seed']} | {s} | " + " | ".join(cells) + " |")
         print()
     # half against full at one count, paired (same seed and members)
-    both = [c for c in cases if (c, "half") in data and (c, "full") in data]
+    both = [c for c in cases if (c, "half") in data and (c, "full") in data
+            and a.ref in data[(c, "full")]["runs"]]  # fmt: skip
     if both:
         print("## Full minus half kick at one count (0-40 m; e(n) each against its own 128; "
               "paired by member)\n")  # fmt: skip
