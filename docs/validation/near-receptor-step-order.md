@@ -209,8 +209,22 @@ gradient, so the prediction (progress file, before hold G2) was that `AVz0` clos
 of SYM − AV and `AVcm` little. Seed 3801, 4 h (`tables_variants_tacn29_s3801.json`):
 SYM/AV − 1 = +0.92 ± 0.06% near, +0.70 ± 0.06% total; **`AVz0` share 0.98 ± 0.05** near
 (1.28 ± 0.08 total), `AVcm` share 0.15 ± 0.04 (0.18 ± 0.05). The vertical part of the
-leading leg (H1) carries this night, the column read (H2) the 17 January night: both are
-the leg's change of the particle's distance below h before the turbulence acts.
+leading leg (H1) carries this night, the column read (H2) the 17 January night.
+
+*What `AVz0` is, and a correction to the picture of §2* (derived from the code, measured
+in the column). `AVz0` applies the leg's vertical displacement w(z_n)Δt after the
+sub-steps, so its sub-steps start from z_n, as TF's do. The "gap" picture of §2 (only the
+height at which the turbulence starts matters) therefore predicts `AVz0` ≈ TF, about
+twice SYM's change. It is not: on 29 January `AVz0` gives SYM's footprint (share 0.98),
+and in the idealised column with subsidence `AVz0`/SYM − 1 = +0.02 ± 0.09% while
+TF/SYM − 1 = +0.33 ± 0.11% (§4.5). `AVz0` is the unsplit update of the vertical motion
+(drift and turbulence both from the step's starting height), which, like SYM, has no
+first-order splitting term between the two; AV (drift first, then turbulence from the
+moved height) and TF (turbulence first, then the drift evaluated at the moved height)
+carry opposite first-order terms. So for the w part the mechanism is the
+non-commutation of the resolved vertical drift with the turbulence (H1 as posed), but not
+only through the height at which the turbulence starts; the gap formula of §2 is verified
+here for the h part only (§4.3).
 
 ### 4.5 The idealised column (measured; partly inconclusive)
 
@@ -224,8 +238,9 @@ the leg's change of the particle's distance below h before the turbulence acts.
   residence is large, 610–1,100 s per particle in 3 h): with subsidence (`w_down`,
   w = −1 cm s⁻¹ above h, falling linearly to 0 at the ground) SYM/AV − 1 = +0.23 ± 0.10%,
   TF/AV − 1 = +0.56 ± 0.08% (the one-sided orders on either side of SYM, D > 0 for w < 0
-  as H1 predicts) and `AVz0`/AV − 1 = +0.25 ± 0.08% (SYM's value: the vertical part of
-  the leg carries it), `AVcm` 0.00% (h uniform). With h rising 1 m per km downwind
+  as H1 predicts) and `AVz0`/AV − 1 = +0.25 ± 0.08% (SYM's value, `AVz0`/SYM − 1 =
+  +0.02 ± 0.09%, not TF's, `AVz0`/TF − 1 = −0.31 ± 0.09%; §4.4), `AVcm` 0.00% (h
+  uniform). With h rising 1 m per km downwind
   (`grad_up`, w = 0): SYM/AV − 1 = +0.04 ± 0.04%, TF/AV − 1 = +0.13 ± 0.05%, `AVcm`
   +0.03 ± 0.04%: the sign of H2, barely resolved, because a well-mixed boundary layer
   with the inlet 32 m below h hardly depends on h. These are H1 and H2 in a uniform
@@ -262,18 +277,20 @@ in `dev/agent/progress/NEARREC.md`, commit f392de0.)*
 
 ## 6. Splitting error or defect? (Question 4)
 
-**The mechanism (measured on two nights, two seeds on one).** In each outer step the
-turbulence acts on the particle with the distance below h that the leading advection leg
-leaves it: under `advect_first` the whole leg, under `symmetric` half of it, under
-`turbulence_first` none. The leg changes that distance in two ways: horizontally, by
-moving the particle to a column with a different h (h is read once per step at the
-post-leg position; 17 January, where h rises 1.3 m per km downwind near the receptor);
-vertically, by the resolved w (29 January, subsidence). The change per leg is
-Δg = −Δt(U·∇h − w), about 0.5 m on 17 January and 0.2 m on 29 January; AV's turbulence
-sees half of it more than SYM's. This is first order in Δt and mirrored for TF, as
-measured by COMBO, and its effect on the footprint is that offset times the sensitivity
-of the 0–40 m residence to h, which is enormous when the inlet sits just above or just
-below h (17 January: 10% per metre near the receptor).
+**The mechanism (measured on two nights, two seeds on one).** The one-sided orders let
+the advection leg move the particle before (AV) or after (TF) the turbulence acts, and
+the turbulence depends on where the particle is in two ways that the leg changes.
+(1) *Horizontally*: h, read once per step at the post-leg position, is the h of a column
+half a step's advection further along the backward path than SYM's (0.24 m lower on
+17 January, where h rises 1.3 m per km downwind near the receptor); reading it half way
+gives SYM's footprint, at the start TF's (17 January). (2) *Vertically*: the resolved w
+moves the particle before the turbulence under AV, after it under TF; an unsplit
+vertical update gives SYM's footprint (29 January, subsidence; §4.4 for why this is not
+simply the starting height). Both terms are first order in Δt and opposite for the two
+one-sided orders, as COMBO measured; the first, the size of the offset in h times the
+sensitivity of the 0–40 m residence to h, accounts for the 17 January change (§4.3).
+That sensitivity is enormous when the inlet sits just above h (17 January: 10% per
+metre near the receptor).
 
 **Is it the declared splitting error?** Yes, as designed: `advect_first` is a Lie
 (sequential) splitting, and a sequential splitting evaluates the second operator (T) in
@@ -307,8 +324,8 @@ and +2.04 ± 0.35% for production AV; AV_fix agrees with the wrapper's `AVcm` to
 horizontal boundary term of step-splitting.md §2 in place: on 29 January, where w
 carries the effect, the equivalent `AVcm` closes only 0.15 ± 0.04 of it (§4.4). Removing
 the vertical part as well within `advect_first` would mean moving the leg's vertical
-displacement after the sub-steps (`AVz0`), which is a different splitting of the
-vertical motion, not a one-line change of where something is read; `AVz0cm` (both) gives
+displacement after the sub-steps (`AVz0`, an unsplit vertical update), a different
+treatment of the vertical motion rather than a change of where something is read; `AVz0cm` (both) gives
 1.14 ± 0.09 of SYM − AV on 17 January (measured). Whether such a hybrid is preferable to
 `symmetric` is not examined here: it would change every output of the default path.
 
@@ -329,7 +346,7 @@ is right and the prose was wrong. Corrected in this PR (documentation only).
 | hypothesis | prediction | outcome |
 | --- | --- | --- |
 | H2, column read position | AVcm → SYM, AVc0 → TF; ∝ Δt; independent of sub-steps; nothing at 10 m | **carries 17 January** (0.93 ± 0.07, second seed 0.87 ± 0.06; AVc0/TF − 1 = −0.35 ± 0.25%; at 30 s D +2.1%, the AVcm share 0.81 ± 0.07); h is the field (AVhm 0.89 ± 0.06). Sub-steps: COMBO §4.5 found SYM − AV unchanged from 32 to 128 sub-steps (D = −0.11 ± 0.17% at TAC 185 m, 17 January night), as predicted. TAC 10 m: −0.07% to −0.13% on 29 and 31 January (COMBO) |
-| H1, vertical part of the leg | AVz0 closes the w share; sign of −w | 0.19 ± 0.06 of 17 January; **carries 29 January** (0.98 ± 0.05), where the near-path w is subsidence, as predicted before the run |
+| H1, vertical part of the leg | AVz0 closes the w share; sign of −w (the "gap" picture would put AVz0 at TF) | 0.19 ± 0.06 of 17 January; **carries 29 January** (0.98 ± 0.05), where the near-path w is subsidence, as predicted before the run |
 | combined, D ≈ ½Δt(U·∇h − w) ∂ln R/∂g | within a factor 2 | 17 January: the h part 0.102 per m × 0.242 m = +2.5% against +3.0 ± 0.4% measured (AVhm) |
 | H3, counting offset | ≪ D | eliminated: node and post-sub-step counts differ by the same factor in every order |
 | H4, leg ground reflection | < 0.1% of 0–40 m particle-steps, not following D | 0.1–0.5%, not following D: eliminated as the cause |
