@@ -1,4 +1,4 @@
-# The sub-step error of the turbulence step (tasks A5A-SUB, HALFKICK and HKLOOSE)
+# The sub-step error of the turbulence step (tasks A5A-SUB, HALFKICK, HKLOOSE and SUBCOUNT)
 
 Where the vertical turbulence sub-step's error comes from, the evidence for it,
 and the option that removes its leading term
@@ -897,6 +897,76 @@ per-particle and per-cell arrays in `/scratch/u6za/chxmr.u6za/SUBCOUNT/`.
   with SE equal to the between-case sd over $\sqrt K$ and a t interval on $K-1$ dof. Entries
   with a member SE above 0.4% are left out of it. The inverse-variance mean with the member
   SEs, and its heterogeneity $\chi^2$, are given beside it.
+
+### Real meteorology with the half kick (measured)
+
+The table gives the 0–40 m footprint, $e(n)$ against 128, as case means over all eight
+cases, with cases as the unit:
+- TAC 185 m has $K = 6$, because 25 Jan and 27 Jan are left out (member SE 0.8% and 0.5%:
+  the footprint is small when the inlet is above $h$ or the day is deep). Both are shown in
+  the per-case table, and neither is resolved there.
+- TAC 10 m at 16 has $K = 7$, because 27 Jan is left out.
+- The worst case is the entry largest in magnitude, with its member SE.
+
+| receptor | n | case mean ± SE | 95% (t) | worst case | heterogeneity $\chi^2$ (dof) |
+|---|---|---|---|---|---|
+| TAC 185 m | 8 | +0.06% ± 0.14% | −0.30 to +0.41% | +0.70% ± 0.22% (17 Jan, z 3.2) | 14.5 (5) |
+| TAC 185 m | 16 | −0.14% ± 0.05% | −0.28 to −0.00% | −0.31% ± 0.24% | 4.3 (5) |
+| TAC 185 m | 32 | −0.09% ± 0.06% | −0.26 to +0.07% | −0.37% ± 0.31% | 2.6 (5) |
+| TAC 10 m | 8 | −0.01% ± 0.06% | −0.16 to +0.14% | +0.24% ± 0.34% | 9.2 (7) |
+| TAC 10 m | 16 | +0.03% ± 0.07% | −0.13 to +0.19% | +0.29% ± 0.15% | 11.3 (6) |
+| TAC 10 m | 32 | −0.00% ± 0.05% | −0.13 to +0.12% | +0.27% ± 0.11% | 9.2 (7) |
+| MHD 10 m | 8 | −0.15% ± 0.06% | −0.28 to −0.01% | −0.34% ± 0.17% | 8.5 (7) |
+| MHD 10 m | 16 | +0.01% ± 0.05% | −0.10 to +0.12% | −0.25% ± 0.19% | 3.6 (7) |
+| MHD 10 m | 32 | +0.01% ± 0.04% | −0.08 to +0.10% | −0.18% ± 0.18% | 3.8 (7) |
+
+- **No count from 8 to 32 has a case mean beyond 0.15%** at any receptor (24 entries per
+  count, 8 cases × 3 receptors). By regime it is the same:
+  - TAC nights at 185 m: +0.08% ± 0.17% at 8, −0.17% ± 0.05% at 16 and −0.11% ± 0.07% at 32
+    ($K = 5$);
+  - TAC 10 m at night: −0.03%, +0.02% and −0.01%, each ± 0.06–0.08%.
+  The heterogeneity $\chi^2$ is near its dof except at TAC 185 m at 8, where it comes from
+  17 Jan alone.
+- **Within a case the counts share the 128 reference.** A fluctuation of $\bar F(128)$
+  therefore shifts $e(8)$, $e(16)$ and $e(32)$ together. TAC 185 m at 16 and 32 (−0.14% and
+  −0.09%, both negative, with 8 at +0.06%) is what a 128 reference high by about 0.1% would
+  give (argued). The member correlation between counts at one seed is +0.02 to +0.22, so
+  each count is nearly an independent sample.
+- **17 Jan, TAC 185 m, at 8 sub-steps: +0.70% ± 0.22%** (z 3.2). It is the one entry beyond
+  0.5% at ≥ 3 SE. In the same case 16 and 32 are −0.31% and −0.37%, and TAC 10 m is +0.20%.
+  It is unreplicated. A replicate of 17 Jan at a second seed (690000) was queued for this
+  reason: see the update below.
+- **Other observables** (case means, all eight cases):
+  - The 40–1000 m layer is within 0.02% at every count and receptor.
+  - The concentration proxy follows the 0–40 m total. At TAC 185 m at 16 it is
+    −0.28% ± 0.09%, from the same shared-reference pattern.
+  - The 1–5 km layer is mostly left out at TAC: its member SEs exceed 0.4%.
+- **Near the receptor and young air, at 8 only** (resolved, small):
+  - The 0–40 m footprint within 50 km is −0.22% ± 0.06% at TAC 10 m and −0.19% ± 0.07% at
+    MHD.
+  - Particles 0–3 h old in the 0–40 m layer are −0.19% ± 0.06% at TAC 10 m and
+    −0.13% ± 0.06% at MHD.
+  - These fall to −0.09% ± 0.04% and −0.05% ± 0.04% at 16, and to within 0.05% at 32. Older
+    ages (3–12 h) at 8 are +0.01% (TAC 10 m) and −0.15% ± 0.08% (MHD).
+- **Per cell** (cells holding 50% or 90% of the 128 footprint, footprint-weighted rms
+  of the relative difference, case mean of the squares, less the paired member noise):
+  - At TAC 185 m and MHD the rms at 8 to 32 is at the noise level (0.4–1.2%), so the
+    systematic part is zero after subtraction.
+  - TAC 10 m at 8 leaves 0.24% (50% cells) and 0.50% (90% cells). This falls to 0.26% and
+    0.18% at 16 and 32 in the 90% cells.
+  - These residuals carry no SE of their own, and they are of the size the noise
+    subtraction leaves by chance (argued).
+- **Sub-step exceedance** (`runtime.substep_exceedance`, fraction of active particle
+  sub-steps with $\Delta > 0.5\,T_{Lw}$):
+  - In the boundary layer it is zero in every run at every count. The worst $\Delta/T_{Lw}$
+    is 0.25 at 8, 0.12 at 16 and 0.06 at 32, which is the floor $T_{Lw} \ge 30$ s.
+  - In the free troposphere at 8 it is 3.0% on 25 Jan (inlet above $h$, worst 0.58), 0.15%
+    on 27 Jan (0.54) and $2.6 \times 10^{-7}$ on 17 Jan (0.51). It is zero in every other run
+    and at 16 and above.
+  - It does not mark where the error is. 25 Jan and 27 Jan show nothing at 8 (TAC 10 m
+    +0.14% ± 0.14% and +0.24% ± 0.34%). The resolved effects (17 Jan TAC 185 m, the young-air
+    deficit) are in the boundary layer, where the counter is zero (measured; argued that
+    this rules it out as a predictor).
 
 ### Closed columns with the half kick (CPU; measured)
 

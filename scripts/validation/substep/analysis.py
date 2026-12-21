@@ -2015,36 +2015,45 @@ def cmd_subcount(argv: list[str]) -> int:
 
 
 def sc_timing(rec_dir: Path) -> None:
-    """The eager timing runs (3 h, solo, interleaved, synchronised phase timers): the ``step``
-    phase per call at each count, in run order."""
+    """The eager timing runs (3 h, solo, in run order, ``GLIDE_PHASE_TIMERS=1`` and
+    ``GLIDE_PHASE_TIMERS_SYNC=1``): the ``step`` phase from the phase table that each run prints
+    to its log (``run_<tag>.log`` beside the records; the table is not in the run metadata)."""
 
+    row_re = re.compile(r"^\s+(?P<name>\S+)\s+(?P<total>-?[\d.]+)\s+(?P<pct>-?[\d.]+)%"
+                        r"(?:\s+(?P<calls>\d+)\s+(?P<ms>[\d.]+))?\s*$")  # fmt: skip
+    name_re = re.compile(r"run_(\d{8})h(\d\d)(hk)?_(.+)_n(\d+)_s(\d+)\.log$")
+    wall_re = re.compile(r"GLIDE phase timers — total wall ([\d.]+)s")
     rows = []
-    for p in sorted(rec_dir.glob("realmet_L40_dt060_n*_p20000x16_h3_cuda_s*_*.json")):
-        r = json.loads(p.read_text())
-        pt = r.get("phase_timers") or {}
-        phases = pt.get("phases", pt)
-        step = phases.get("step") if isinstance(phases, dict) else None
-        tot = step.get("total_s") if isinstance(step, dict) else None
-        calls = step.get("calls") if isinstance(step, dict) else None
-        rows.append((r.get("created", ""), r["settings"]["n_substeps"], tot, calls,
-                     r["wall_seconds"], p.name))  # fmt: skip
-    print("## Eager step-phase time (solo runs, 3 h, in run order)\n")
-    print("| created | n | step phase (s) | calls | ms per step | process wall (s) |")
-    print("|---|---|---|---|---|---|")
+    for p in rec_dir.glob("run_*.log"):
+        m = name_re.search(p.name)
+        text = p.read_text(errors="replace")
+        w = wall_re.search(text)
+        if not m or not w:
+            continue
+        step = None
+        for line in text[w.end() :].splitlines():
+            r = row_re.match(line)
+            if r and r.group("name") == "step":
+                step = (float(r.group("total")), int(r.group("calls")))
+                break
+        if step:
+            rows.append((p.stat().st_mtime, int(m.group(5)), int(m.group(6)), step[0], step[1],
+                         float(w.group(1)), "hk" if m.group(3) else "full"))  # fmt: skip
+    print("## Eager step-phase time (solo runs, 3 h, CUDA-synced phase timers, in run order)\n")
+    print("| order | kick | n | seed | step phase (s) | calls | ms per step | timed wall (s) |")
+    print("|---|---|---|---|---|---|---|---|")
     by_n: dict = defaultdict(list)
-    for cr, n, tot, calls, wall, _ in sorted(rows):
-        ms = 1000 * tot / calls if tot and calls else float("nan")
-        by_n[n].append(ms)
-        tot_s = f"{tot:.1f}" if tot else "—"
-        print(f"| {cr} | {n} | {tot_s} | {calls or '—'} | {ms:.1f} | {wall:.0f} |")
+    for i, (_, n, seed, tot, calls, wall, k) in enumerate(sorted(rows)):
+        by_n[n].append(1000 * tot / calls)
+        print(f"| {i + 1} | {k} | {n} | {seed} | {tot:.1f} | {calls} | {1000 * tot / calls:.1f} "
+              f"| {wall:.0f} |")  # fmt: skip
     print()
     if 32 in by_n:
         ref = np.mean(by_n[32])
         for n, v in sorted(by_n.items()):
-            print(
-                f"- n = {n}: {np.mean(v):.1f} ms per step ({len(v)} runs), "
-                f"{100 * (np.mean(v) / ref - 1):+.0f}% against 32"
-            )
+            print(f"- n = {n}: {np.mean(v):.1f} ms per step (runs: "
+                  f"{', '.join(f'{x:.1f}' for x in v)}), {100 * (np.mean(v) / ref - 1):+.0f}% "
+                  "against 32")  # fmt: skip
     print()
 
 
