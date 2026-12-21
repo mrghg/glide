@@ -31,6 +31,18 @@ at Mace Head, −0.15% ± 0.03% in a −3.9% change (M, two seeds). With all fou
 - The grid dependence is conv alone's in five of six receptor-days. The exception is
   3.8 SE, about 2 SE after SECHECK's caveat for its receptor (M).
 
+*Qualified, 21 Dec 2026* (status unchanged): "SECHECK's caveat" here and below, member
+SEs 1.5–2 times too small at Tacolneston 185 m, was SECHECK's interim reading. Its merged
+page ([docs/validation/standard-errors.md](../../docs/validation/standard-errors.md) §2,
+which owns the number) withdraws it: with six new seeds per night λ̂ is 0.99 (0.63–1.67)
+there, and the earlier excess came from seed 42 drawing high. So the 3.8 SE grid exception
+and the 3.0 SE disagreement of the TACn half × meander seeds stand at their member SEs and
+are not explained by an SE inflation; each is still one seed's entry or one pair. Second,
+"within 0.3% of 128" is a seed-42 point estimate: at Tacolneston 185 m seed 42 sits
++0.32% ± 0.12% above independent seeds in the production 32-against-128 ratio, a draw
+argued there to be shared by every seed-42 entry, and the sub-step data do not show that
+fewer than 32 sub-steps suffice.
+
 All on moves default footprints by −2% to −6% at 0–40 m and +4% to +14% at 1–5 km, mostly
 through conv (M). It costs a few per cent more run time, comparable to run-to-run drift
 (M, 2 eager runs per arm). With today's defaults, the CUDA smoke golden fixture (a compiled-path fixture) passes bit
@@ -172,7 +184,8 @@ What each decision said it still needed, what ALLON added, and what is still ope
   M_b if switched), a second pending design choice in the same scheme. With all four on,
   the 40-against-240-level difference is conv alone's in five of six receptor-days. The
   exception, the stable night at Tacolneston on 17 January, is +0.56% ± 0.15% paired
-  (3.8 SE, M), about 2 SE after SECHECK's caveat for that receptor. Half's own grid
+  (3.8 SE, M), about 2 SE after SECHECK's caveat for that receptor (caveat withdrawn,
+  note under "What ALLON found"). Half's own grid
   dependence is the candidate (half alone at 240 levels not run).
 - **half (0042).** *Open, from 0042:* whether `half` is the v1 default; the slow gate
   `[convective_above_h]`, which fails on `main` at its seed by seed noise (0.906 with all
@@ -224,7 +237,8 @@ both defensible. This record recommends neither: the choice is the human's.
   the regime: −2.9% on the stable night at TACn, +1.0% by day on 17 January, and a −1.8%
   non-conv remainder at TACd on 19 January. The sub-step evidence is the case for it: on
   the nights, production's +2.0% to +3.7% sub-step error at Tacolneston falls to under
-  0.3% at 32 sub-steps (one seed).
+  0.3% at 32 sub-steps (one seed; a point estimate, see the note under "What ALLON
+  found").
 - **conv: for holding it (A).** It is the largest single change to default footprints, and
   the one whose footprint-level correctness is least established. Nothing here shows that
   its footprints are closer to the truth. Its 40-against-240-level remainder is
@@ -277,7 +291,8 @@ both defensible. This record recommends neither: the choice is the human's.
 7. Whether to spend one GPU hold on the default graph's cold compile time (§3, last
    point) before the flip.
 8. Whether the one grid exception (Tacolneston, 17 January night, all on against conv
-   alone, 3.8 SE paired, about 2 SE after SECHECK's caveat) needs half alone at 240 levels
+   alone, 3.8 SE paired, about 2 SE after SECHECK's caveat, which SECHECK's merged page
+   withdraws) needs half alone at 240 levels
    before the flip (one GPU hold).
 
 **Status.** Proposed, 20 Dec 2026 (task ALLON; revised after the review of PR #113).

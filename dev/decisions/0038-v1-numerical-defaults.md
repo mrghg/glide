@@ -208,7 +208,8 @@ sub-steps at the stable night-time receptor (about 4% if it converges as its
 last two steps suggest, *derived*). The others are of the order of 1% or
 less: the outer step where the boundary layer changes along the wind (about
 −0.5% on the synthetic case; not seen on real meteorology) and the vertical
-grid (+0.2% to +1.0% against 240 levels, not converged). A comparison against
+grid (+0.2% to +1.0% against 240 levels, not converged; one day, and −0.52% to
++4.39% over six, see the note of 21 Dec 2026 below). A comparison against
 another model at the 1% level would see all three, and at night the first of
 them at several per cent.
 
@@ -240,9 +241,11 @@ above were studied. What was found, and what was not:
   first-order error of the sub-step itself: the drift kick is counted twice in
   the displacement. Changing that displacement removed 88% to 89% of the
   32-versus-128 difference at the 185 m Tacolneston inlet on two nights
-  (measured, paired). A residual of 0.3% to 0.4% remained there and not at 10 m;
+  (measured, paired; one seed, qualified in the note of 21 Dec 2026 below). A
+  residual of 0.3% to 0.4% remained there and not at 10 m;
   its cause is open, and the boundary-layer-top interface is a candidate, shown
-  small in one synthetic case and not excluded. The stable-night sensitivity
+  small in one synthetic case and not excluded (later refuted as its source by
+  task HALFKICK; note of 21 Dec 2026 below). The stable-night sensitivity
   appeared on every stable Tacolneston night tested (+1.0% to +2.7% at 32
   against 128, five further nights).
 - *128 sub-steps is a finite reference, not the converged answer.* The modified
@@ -263,3 +266,31 @@ sensitivity above documented; so do the 60 s outer step and 20,000 particles.
 Whether the sub-step count or the 40-level grid should change is to be decided
 after the turbulence step and the convection scheme have been corrected and the
 two studies repeated. The two linked files arrive with PRs #103 and #102.
+
+**Qualified, 21 Dec 2026 (tasks HALFKICK, SECHECK, HKLOOSE, CONVFIX, CONVDAYS; PRs
+#105, #107, #110–#112).** Status unchanged (proposed). What the later studies change
+in the evidence above:
+
+- *The 88% to 89%* is a point estimate from one seed (42), and the residual of 0.3% to
+  0.4% at 185 m is not established as a sub-step error. The interface was refuted as
+  its source (HALFKICK). At Tacolneston 185 m seed 42 sits +0.32% ± 0.12% above six
+  independent seeds per night in the 32-against-128 ratio, a high draw that every
+  seed-42 entry there shares, production and modified step alike (argued), and the
+  pooled residual, +0.18%, is 2.2σ once the nights' shared random numbers are allowed
+  for
+  ([docs/validation/standard-errors.md](../../docs/validation/standard-errors.md)).
+  The stable-night error itself reproduces at independent seeds (A5's +3.41% ± 0.35%
+  at seed 42 and +2.94% ± 0.31% at 1042 on 17 January; six new seeds on each of 19 and
+  29 January). The modified step is now the option of
+  [0042](0042-half-kick-drift-displacement.md) (proposed); its data do not show that
+  fewer than 32 sub-steps suffice.
+- *Vertical grid.* "In the one case studied" is now six January days
+  ([grid-sensitivity.md §7](../../docs/validation/grid-sensitivity.md)): production's
+  40-against-240 difference runs from −0.52% to +4.39% (median +0.45%); convection
+  carries all of it at Mace Head and half to all at Tacolneston by day on the four
+  days with convection off at both grids, and a mixed share at night. Both convection defects
+  are corrected behind the option of [0041](0041-convection-mass-consistent-layers.md)
+  (proposed), which does not remove the grid sensitivity (see 0041).
+- [docs/validation/convergence.md](../../docs/validation/convergence.md) is generated
+  from the A5 records and is not edited by hand; its seed-42 sub-step entries at
+  Tacolneston 185 m (32 against 128) carry the shared draw above (argued).

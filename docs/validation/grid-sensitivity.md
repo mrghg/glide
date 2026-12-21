@@ -8,8 +8,11 @@ is labelled **measured** (with the record), **derived** (with how) or
 summary is in [dev/agent/progress/A5A-GRID.md](../../dev/agent/progress/A5A-GRID.md);
 the working details are in the appendix below, and the chronological record in
 git history. Task CONVFIX (§6) corrected both convection defects behind an option
-and re-measured. Task CONVDAYS (§7) measured the 40-vs-240-level error on two more
-January days (of four chosen), with and without the option.
+and re-measured. Task CONVDAYS (§7) measured the 40-vs-240-level error on four more
+January days (six in all, with its 20 December addition), with and without the
+option, and found that the 40-level cloud diagnosis, with its assignment to
+levels, carries most of the option's remainder at three of six entries, the
+level-assignment rule being the larger share of that part.
 
 ## The question
 
@@ -36,7 +39,26 @@ so a few false flags are expected. Marginal entries (t of about 2.2–2.6, for
 example Tacolneston at night under variant (a), +0.31%, and its concentration
 rows) carry no conclusion here.
 
+*Qualified, 21 Dec 2026:* task SECHECK lists the within-case entries stated at
+z 2.0–2.6 as 2σ results as stated but not at the upper bound of the inflation
+factor (λ = 1.30): they remain best estimates, whose significance one seed does
+not establish
+([standard-errors.md §4](standard-errors.md#4-what-changes-in-this-weeks-conclusions)).
+Nine are here: Tacolneston 06 UTC concentration 40 vs 240 (production,
+−0.24% ± 0.10%); variant (a) at TACn (+0.31% ± 0.12%); convection off at Mace Head
+1–5 km (+0.19% ± 0.08%) and at TACn concentration (+0.18% ± 0.08%); placement only
+at TACn 40 vs 160 (−0.22% ± 0.10%) and at Tacolneston 13 UTC 160 vs 240
+(+0.10% ± 0.05%); the FLEXPART-style grid against 40 at TACn (+0.16% ± 0.07%); the
+option on, 160 vs 240, at Tacolneston 06 UTC (−0.15% ± 0.07%) and 13 UTC
+(+0.13% ± 0.05%). Some are bold in the tables below.
+
 ## The answer, in short (this case)
+
+*Updated 21 Dec 2026:* the bullets below are the 17 January case except where they
+cite §6 (CONVFIX) or §7 (CONVDAYS, six days). Until then this summary said "No
+particle run with both corrected exists yet" and that the cloud-diagnosis
+attribution in the particle runs was "still argued"; §6 and §7 superseded both. The
+Scope paragraph above describes §1–§5.
 
 - **The free-troposphere closure does not explain it** (measured, particle
   runs). With the closure's fields taken from the 40-level grid on every grid,
@@ -64,11 +86,28 @@ rows) carry no conclusion here.
   constant-extrapolated below ERA5's lowest model level. Production's 0–10 m
   share survives only because the two errors cancel there. Correcting the
   placement alone drains 0–10 m by about 3.5% per event. A fix needs both
-  corrections. **No particle run with both corrected exists yet.**
-- **Offline, the reversed residual comes from the cloud diagnosis on grid
-  levels** (measured offline by the review and rerun here). The cloud base,
-  cloud top and cloud-base flux all shift with the grid. The attribution in
-  the particle runs is still argued.
+  corrections. Task CONVFIX (§6) made both behind
+  `convection.emanuel.mass_consistent_layers` (off by default; decision 0041,
+  proposed): a well-mixed column then stays well mixed, and the 40-vs-240
+  difference reverses sign, as with placement alone.
+- **The 40-level cloud diagnosis, with its assignment to levels, carries most of
+  the option's remainder at three of six entries** (measured in particle runs, task
+  CONVDAYS, §7 addition; two days, one seed). "Most of the remainder lies in the
+  assignment rule" holds on 17 January only. Swapping in the 240-level cloud diagnosis
+  brings R to within noise of convection off at three of the six entries, about
+  half-way at a fourth, and does nothing at 19 January Mace Head; of the swap's
+  change at the four informative entries the level-assignment rule carries
+  0.48–0.89 and the 240-level values 0.11–0.52.
+  The offline fixed-cloud test of §3 pointed at the cloud diagnosis; an offline
+  ventilation measure did not predict the remainder's size.
+- **Over six January days (§7)** production's 40-vs-240 difference runs from
+  −0.52% to +4.39% (median +0.45%), and with the option from −1.23% to +0.70%
+  (median −0.32%). The option makes it larger in magnitude in 8 of 18 entries,
+  and on 29 January at Mace Head it creates −1.09% ± 0.08% where production has
+  +0.02% ± 0.07%. Whether the option's footprints are closer to the truth is not
+  shown, and neither 240-level run is a converged reference (argued; the
+  option still moves the 240-level footprint). Each ± is a member SE from one
+  seed.
 - A FLEXPART-style transport grid (74 levels) sits between the 40- and
   80-level stretched grids (measured). It is not a test of FLEXPART's
   convection, which runs on native model levels.
@@ -183,7 +222,8 @@ grid-independent (read from `src/lpdm/convection/emanuel.py`):
    because the interval is degenerate: 6–73 of 4×10⁶ probe particles per
    event (measured, `offline/conv_wellmixed_true.json`). This is a defect:
    the redistribution does not keep a well-mixed ensemble well mixed.
-   Flagged, not fixed.
+   Flagged, not fixed. *(Qualified, 21 Dec 2026: corrected, with item 2, behind
+   an option off by default, §6.)*
 
    Offline measurement: one hourly event in up to 200 firing columns of the
    receptor box, 9 windows, mean and standard error over windows, through the
@@ -240,7 +280,8 @@ grid-independent (read from `src/lpdm/convection/emanuel.py`):
      −0.10% per event with mass-cell placement). So the particle-run sizes
      below are not materially contaminated by it (derived). They are,
      however, for the placement alone; **no particle run with both corrections
-     exists yet**.
+     exists yet**. *(Qualified, 21 Dec 2026: §6 has them; the 0–40 m footprints
+     agree with placement only within 0.05%, as argued here.)*
    - FLEXPART's bottom layer runs from the surface pressure to the first half
      level (`conv_mod.f90`, `phconv(1) = psconv`), so FLEXPART does not have
      this problem.
@@ -298,6 +339,12 @@ finding S5; measured offline by the review on two hours and rerun here on
   separated.
 - In the particle runs this attribution is still **argued**: no particle run
   with a fixed cloud was made.
+- *Qualified, 21 Dec 2026:* task CONVDAYS (§7, 20 December addition) made the
+  particle runs: with the option on, the 240-level cloud diagnosis swapped in at
+  40 levels removes most of the reversed remainder at three of six entries, and
+  runs C and D put 0.48–0.89 of that change on the rule that assigns cloud base
+  and top to grid levels (first level above against nearest), 0.11–0.52 on the
+  240-level values (two days, one seed).
 
 At 160 levels (records `realmet_L160_…_{noconv,cellconv}.json`), each grid
 against 240 levels of the same variant, paired:
@@ -351,6 +398,13 @@ device, and one read of its met windows from the store (281 s on the CPU for
 the 57 windows of this case).
 
 ## 5. Options for the operator, with their measured cost
+
+*Qualified, 21 Dec 2026:* option 3 now exists as
+`convection.emanuel.mass_consistent_layers` (§6; decision 0041, proposed) and has
+particle runs on six days (§7). For option 4, §7's runs C and D point to the
+cheaper form, assigning cloud base and top to cells by interpolated height
+(untested). The sizes below are for 17 January only; six days give production
+differences from −0.52% to +4.39% (§7).
 
 None is chosen here; no default, production behaviour or grid was changed.
 Costs are measured on this case (48 h, 960,000 particles, GH200, eager):
@@ -487,6 +541,13 @@ and a test hook, and A5A-GRID reproduced A5's 40-level record exactly, so the
 pairing is argued valid, not re-shown at the CONVFIX base. Without convection the sensitivity
 is −0.02% at Mace Head, +0.24% at Tacolneston by day and +0.38% at night. A
 grid-independent cloud diagnosis (option 4 of §5) is the remaining step.
+*Qualified, 21 Dec 2026:* §7 measured the cause in particle runs: the 40-level
+cloud diagnosis, with its assignment to levels, carries most of the remainder at
+three of six entries and about half at a fourth, and the rule that assigns cloud
+base and top to levels is the larger share of that part (0.48–0.89 of the
+diagnosis swap's change at four entries, two days, one seed), and on six
+days the option's 40-vs-240 difference is larger than production's in 8 of 18
+entries.
 
 **The extra convective case, 19 January 2024** (chosen by a rule: the day of
 19–30 January with the largest box-mean cloud-base mass flux in its 12–13 UTC
@@ -567,6 +628,15 @@ SECHECK found those errors sound within a case, except at Tacolneston 185 m, whe
 may understate the seed-to-seed spread by a factor of about 2 (λ̂ 2.0, range 1.1–5.7).
 So a Tacolneston entry at 3–6 member SE may be only 1.5–3 true SE. No conclusion here
 rests on one entry under 3 SE. Tacolneston entries are read with that factor in mind.
+
+*Qualified, 21 Dec 2026:* λ̂ 2.0 was SECHECK's interim reading, with two new seeds
+per night. Its merged page, which owns the number, withdraws it: with six new seeds
+per night the member SE predicts the seed scatter at Tacolneston 185 m (λ̂ 0.99, 95%
+0.63–1.67, new seeds only), and the earlier excess came from seed 42 drawing high in
+the sub-step ratio
+([standard-errors.md §2](standard-errors.md#2-seed-replicates-does-the-member-se-predict-the-scatter-between-seeds)).
+Below, "SECHECK's factor of about 2" at Tacolneston should be read as withdrawn: the
+member SEs stand as stated, and single entries under 3 SE remain best estimates.
 
 **How the days were chosen** (meteorology only; `analysis.py pick-days`; rule
 committed at 19:47 UTC, scan 19:49–19:54, first new-day run 20:17).
@@ -691,7 +761,8 @@ the same (measured, corrected after review):
   - Tacolneston at night −0.39% ± 0.11% against −0.07% ± 0.10% (2.2 SE).
 - The night-time entry is the kind SECHECK warned about. Seed 42 gives 3.5 SE; seed
   1042 gives a value not distinct from 0. A difference of 2.2 member SE is what
-  SECHECK's factor of about 2 at Tacolneston 185 m would lead one to expect. So
+  SECHECK's factor of about 2 at Tacolneston 185 m would lead one to expect
+  *(withdrawn by SECHECK's merged page; see the note at the start of §7)*. So
   17 January's night-time option-on R is a best estimate, not an established negative.
 - One difference above 2 SE in three is what independent errors give about one time in
   seven. It does not show that the member errors are too small, but it does not support
@@ -768,7 +839,8 @@ with the option on, and the RMS is 0.73% against 0.62%. With it, those figures a
   - at Tacolneston at 06 UTC it is +0.44% (19 Jan), +0.23% and +0.06% (best estimates
     under 3 SE), and −0.52% ± 0.12% (18 Jan). Whether the night-time sign changes from day
     to day rests on that one entry. With SECHECK's factor of about 2 at Tacolneston it is
-    about 2 SE, so it is a best estimate (second seed: addition below).
+    about 2 SE, so it is a best estimate (second seed: addition below; the factor
+    was later withdrawn, note at the start of §7).
 - **Option on, 40 levels:**
   - R runs from −1.23% to +0.70%, median −0.41%, interquartile range −0.72% to −0.22%;
   - the mean is −0.41% ± 0.14% (between entries), and the mean |R| is 0.53% against
@@ -823,6 +895,9 @@ with the option on, and the RMS is 0.73% against 0.62%. With it, those figures a
 
   So, against its own 240-level run, the option makes the grid error larger in half the
   entries, by at most about a quarter of a point, and shrinks the large Mace Head errors.
+  *(Qualified, 21 Dec 2026: over six days it is 8 of 18, and on 29 January at Mace Head
+  the increase is +1.07 ± 0.12 points, the option creating −1.09% where production has
+  +0.02%; see the 20 December addition, "29 January".)*
   Against the production 240-level run it is further away almost everywhere. It shifts R
   downward in every entry, by 0.18 to 3.70 points. Whether it is an improvement depends
   on whether the option's physics is right, not on R.
@@ -1100,7 +1175,8 @@ seed 5042, 40 and 240 levels; expectation committed in 5840d08 before the run.)
 
 - *The expectation is met:* the second seed is within 2 combined SE.
 - *The two seeds together* give −0.63% ± 0.08% at night. That is 7 member SE below 0,
-  and 3.7 SE with SECHECK's factor of 2 at Tacolneston. By the pre-stated criterion the
+  and 3.7 SE with SECHECK's factor of 2 at Tacolneston (a factor SECHECK's merged page
+  withdraws, note at the start of §7). By the pre-stated criterion the
   night-time sign change is **established**: production R at Tacolneston 06 UTC is
   negative on 18 January and positive on 19 January (+0.44% ± 0.04%).
 - *The cause is not convection.* Convection off at 240 levels on 18 January (below) gives
@@ -1152,6 +1228,10 @@ and 18 January, seed 42, paired with the existing 40-level convection-off runs).
   on and 18 January production; the exception is 17 January at night (2.2 SE).
 - *So the member SE is realistic* for R on these three cases, with one marginal
   exception. This does not change SECHECK's factor for pooling across receptor-times.
+  *(Qualified, 21 Dec 2026: SECHECK's merged page has no Tacolneston factor; its
+  pooling factor, 1.5–2.2, applies to cases that share a seed, and for R this page
+  measured no effect of that sharing, "Distribution over the receptor-times and
+  days" above.)*
 
 **29 January** (measured; weakly convective; seed 3042; 40 and 240 levels, production and
 option on).

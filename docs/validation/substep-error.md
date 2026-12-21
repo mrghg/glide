@@ -21,7 +21,11 @@ every table are under "Reproducing" at the end.
   receptor is too high by +1% to +3.7% against 128 sub-steps (measured on six
   real nights); a convective one is low by up to −0.5%
   ([decision 0038](../../dev/decisions/0038-v1-numerical-defaults.md), task A5,
-  and A5A-SUB).
+  and A5A-SUB). These are seed-42 runs; at Tacolneston 185 m seed 42 sits
+  +0.32% ± 0.12% above six independent seeds per night in this ratio, so every
+  seed-42 entry there carries a shared high draw of about 0.3% (argued there), and the error
+  reproduces at independent seeds (+2.18% and +2.04% mean on 19 and 29 Jan;
+  [standard-errors.md §2](standard-errors.md#2-seed-replicates-does-the-member-se-predict-the-scatter-between-seeds)).
 - Most of it is the sub-step's first-order *stationary* (well-mixed) error inside
   the boundary layer, carried by the drift kick moving the particle within its
   own sub-step: the scheme displaces the particle by the kick's $A\Delta^2$ where
@@ -31,15 +35,21 @@ every table are under "Reproducing" at the end.
   is not a second-order scheme; what is left is set out below.
 - With the option (task HALFKICK, measured): closed columns are within 0.006 of
   well mixed from 8 to 64 sub-steps; transient errors are 20–50 times smaller;
-  in the reviewer's reciprocity runs over six seeds the near-surface sum
-  criterion fails in 0 of 27 runs against 11 of 27 without it; on real nights
+  in the steady reciprocity cases (8 seeds, task A6TABLE,
+  [VALIDATION.md §3](../VALIDATION.md#results-at-current-physics-with-and-without-the-half-kick-task-a6table))
+  the sum criterion fails in 1 of 40 runs against 16 of 40 without it, but
+  systematic cell failures remain at the two surface receptors, mostly from the order of
+  advection and turbulence within a step (draft PR #114), not from the
+  turbulence scheme; on real nights
   and days no pooled sub-step dependence is resolved between 8 and 64 sub-steps
   (pooled differences of about 0.15% or less, and single-case differences of
   0.2–0.3%, are not resolved when every case uses one seed; single cases and
   the convective column leave open whether fewer than 32 sub-steps suffice:
   see "The 64-sub-step offset", which accounts for that offset as one
   realisation of seed 42's noise, shared by every case run with that seed, and
-  not seen at independent seeds); its cost is not
+  not seen at independent seeds); the "185 m residual" left at 32 sub-steps
+  (+0.18% pooled over eight seed-42 cases, 2.2σ once the members are kept as
+  the unit) is not established as a sub-step error; its cost is not
   resolved, eager (−1.2% ± 1.9%) or compiled (−0.7% ± 1.3%, warm cache). The
   pre-stated interface test failed in 2 of 24 entries; the reviewer's analysis
   attributes the change beside $h$ to the bulk correction, not to the
@@ -146,6 +156,13 @@ reciprocity (backward/forward 12-h residence, receptor 17 m above a held stable
 $h$: 1.215 ± 0.023 at 32 and 1.101 ± 0.021 at 128 in production; 1.059 ± 0.020
 and 1.029 ± 0.019 with $k = 1/2$). Both are taken up below.
 
+*Qualified, 21 Dec 2026:* every run in this table is seed 42. At Tacolneston
+185 m seed 42 sits +0.32% ± 0.12% above six independent seeds per night in the
+32-against-128 ratio (19 and 29 Jan), so the 185 m entries carry a shared high
+draw of about 0.3%, production and half kick alike (argued there), and the "+0.3–0.4% left at
+the 185 m inlet" is not established as a sub-step error ("The 185 m residual"
+below; [standard-errors.md §2](standard-errors.md#2-seed-replicates-does-the-member-se-predict-the-scatter-between-seeds)).
+
 **Further detail from A5A-SUB** (measured unless marked):
 
 - *The steady case* (06 UTC column held 12 h, receptor 17 m above $h$ = 168 m):
@@ -181,7 +198,11 @@ and 1.029 ± 0.019 with $k = 1/2$). Both are taken up below.
   | 2 Jan (C) | 963 m | +1.43% ± 0.12% (+0.42%) | +0.97% ± 0.11% (+0.21%) | +0.26% ± 0.12% (stable, 2.3) |
 
   Real meteorology pooled over ten TAC rows: (e32 − e128)/(e64 − e128) =
-  3.24 ± 0.19, order 1.16 (1.04–1.28).
+  3.24 ± 0.19, order 1.16 (1.04–1.28). *Qualified, 21 Dec 2026:* the rows are
+  seed-42 nights, which share their random numbers member by member; with the
+  members kept as the unit the ratio is 3.24 ± 0.28 and the order 1.16 ± 0.18
+  (was ± 0.12), still consistent with first order
+  ([standard-errors.md §3](standard-errors.md#3-shared-random-numbers-between-cases)).
 - *Gate values*, near-surface harness, one seed, lowest 5% / 0–40 m occupancy
   (reviewer's runs; tolerance ±0.09):
 
@@ -316,7 +337,12 @@ with the option on and off: it has no power for its fault, because
 `reciprocity()` applies the planted fault to the forward runs too
 (`tests/test_reciprocity.py`, `forward_variant` defaults to the backward
 variant), and a fault shared by both directions preserves reciprocity
-(reviewer's finding, checked in the code). With the option off, on code
+(reviewer's finding, checked in the code). *Qualified, 21 Dec 2026:* task A6TABLE
+found that the fault does break reciprocity grossly (a one-way valve at $h$);
+the companion has no power because the joint ≥ 50-particle cell selection
+removes every cell where the fault shows, not because the fault is shared
+([VALIDATION.md §3](../VALIDATION.md#results-at-current-physics-with-and-without-the-half-kick-task-a6table),
+"The companions"). With the option off, on code
 bit-identical to `main`, the gate
 `test_backward_footprint_equals_forward_concentration[convective_above_h]`
 fails at its seed (agreement fraction 0.894 against 0.90, at 4 and 8 threads;
@@ -335,6 +361,17 @@ criterion fails in 11 of 27 runs off and 0 of 27 on (`convective_surface` sum
 6 of 27 is close to the 10–14% a correct model fails by chance. On the moving-h
 surface receptor at seeds 0–2 the mean sum ratio goes from 1.0065 to 1.0001
 (all pass either way; each run's 95% range ±1.8%).
+
+*Qualified, 21 Dec 2026* (task A6TABLE, 8 seeds per case, the owning record:
+[VALIDATION.md §3](../VALIDATION.md#results-at-current-physics-with-and-without-the-half-kick-task-a6table)):
+the sum criterion fails in 16 of 40 runs off and 1 of 40 on; the verdict in 23
+and 7. "6 of 27 is close to chance" holds for the receptors above and just below
+$h$, not for the convective surface receptor, which agrees 0.046 less than a
+perfect reciprocal model would (t = 3.9); the remaining surface cell failures
+come mostly from the order of advection and turbulence within a step. A perfect
+model fails the single-seed criterion in 7.5% and 14% of runs at the two surface
+receptors (the A6TABLE review's double bootstrap,
+`outputs/agents/A6TABLE/review/dboot_*.json`).
 
 **Transient** (backward releases, 3 h, interface open, 2 × 25,000 coupled to
 256; paired differences from 256 of the same option; measured). Release row
@@ -404,7 +441,15 @@ Tacolneston 10 m and Mace Head pool to within 0.07% of zero at 8, 16 and 32
 (largest entries with an SE under 0.3%: +0.35% ± 0.11% at 8 on 17 Jan, TAC
 10 m; −0.25% ± 0.12% at 32 on 2 Jan, MHD); at 64 TAC 10 m pools to −0.13% ± 0.04%. The full
 table, with every site, the 185 − 10 m differences and the 95% bounds, is
-`outputs/agents/HALFKICK/item4/realmet_table.md`. For comparison, production at 32
+`outputs/agents/HALFKICK/item4/realmet_table.md`. *Qualified, 21 Dec 2026:* the
+pooled rows here and in the per-count table below take the eight cases as
+independent, but all are seed 42 and share their random numbers member by member,
+so their SEs are too small by 1.5–2.2; with the members kept as the unit (joint
+jackknife) they are ±0.06–0.13%, and TAC 185 m at 32 is +0.18% ± 0.081% (2.2σ),
+TAC 10 m at 64 −0.13% ± 0.071% (−1.8σ)
+([standard-errors.md §3](standard-errors.md#3-shared-random-numbers-between-cases);
+"What it means for choosing a sub-step count" below). Single-case entries keep
+their member SEs, which are sound within a case. For comparison, production at 32
 against production at 128 was +1.0% to +2.7% at the Tacolneston inlets on the
 five nights in the table above.
 
@@ -428,7 +473,10 @@ by the next paragraph differences this small are not resolved at one seed.
 Choosing a count would need a dependence that rises above that: several
 independent seeds per case (widely separated, or `simulation.rng_streams:
 independent`), more cases with large footprints at each inlet, and the
-64-sub-step offset explained. They do not tell whether 128 is itself converged: the closed columns
+64-sub-step offset explained. (*Qualified, 21 Dec 2026:* `rng_streams:
+independent` alone is not enough; the device generator is still seeded with the
+run seed, so only distinct seeds stop the sharing,
+[standard-errors.md §3](standard-errors.md#3-shared-random-numbers-between-cases).) They do not tell whether 128 is itself converged: the closed columns
 say it is (the option's error changes by at most 0.003 from 8 to 128 there), but on 17 Jan 64
 against 128 at 185 m is +0.32% ± 0.24%, as large as 32's. So the reference
 passes the pre-stated credibility condition (a) and is borderline on (b).
@@ -458,7 +506,12 @@ noise at each count.
 
 - *Noise* (H0) is refuted by the pre-stated rule: over the six nights,
   185 m − 10 m at 32 pools to +0.23% ± 0.07% (3.3 SE; 185 m alone +0.22% ±
-  0.05%). But the residual does not behave like a sub-step error. A first-order
+  0.05%). *Qualified, 21 Dec 2026:* that SE treats the six seed-42 nights as
+  independent; with the members kept as the unit it is ± 0.128% (1.8σ, range
+  1.2–2.4; recomputed from the records it was 3.1 SE, not 3.3), so by this
+  study's own rule H0 is now *confirmed as noise*
+  ([standard-errors.md §4](standard-errors.md#4-what-changes-in-this-weeks-conclusions)).
+  But the residual does not behave like a sub-step error. A first-order
   error against 128 would give 8 : 16 : 32 in the ratio 15 : 7 : 3; the pooled
   185 m values are +0.17%, +0.05% and +0.22% (six nights), and on three of
   the four nights where 32 shows +0.27–0.42%, 16 shows less.
@@ -489,7 +542,11 @@ errors, the reviewer pooled 24 seed-to-seed comparisons (the 15 entries of
 19 Jan, seeds 42 and 43, and 9 from the A5 review, seeds 42, 1042, 2042):
 $\chi^2$/dof = 28.0/24, so the member jackknife is a valid estimate of
 seed-to-seed spread (95% upper bound on an inflation about 1.5; SECHECK, with
-more comparisons, does not exclude up to about 2.2), and the 3.5 SE
+more comparisons, does not exclude up to about 2.2; *qualified, 21 Dec 2026:*
+that was SECHECK's interim reading, and its merged page bounds the inflation
+of the 32-against-128 ratio at 1.30, λ̂ 1.04 (0.78–1.30), with the TAC 185 m
+excess traced to seed 42 drawing high,
+[standard-errors.md §2](standard-errors.md#2-seed-replicates-does-the-member-se-predict-the-scatter-between-seeds)), and the 3.5 SE
 above is mainly one 2.9σ entry picked out for its size. The seed-43 replicate
 was not fully independent in its releases: release seeds are `seed + index`
 over the 48 release samples, so seed 43 reused 47 of seed 42's 48 release-time
@@ -497,7 +554,10 @@ streams shifted by one (SECHECK's review measured the correlation that release
 times alone induce at r ≈ 0; the 0.13 across counts in "The 64-sub-step offset"
 has another source). Future replicates need widely separated seeds
 (as A5 used, 1042 and 2042) or `simulation.rng_streams: independent`
-(decision 0039, now on `main`).
+(decision 0039, now on `main`). *Qualified, 21 Dec 2026:* the second is not enough
+on its own: it changes the release streams, but the device generator is still
+seeded with the run seed
+([standard-errors.md §3](standard-errors.md#3-shared-random-numbers-between-cases)).
 
 **Minor points** (from the review, checked against the code or records):
 
@@ -769,7 +829,12 @@ where marked):
 
 - *A difference between counts at one seed has two parts.* One is member noise,
   which each case's jackknife SE measures (SECHECK: an inflation up to about 2.2 is
-  not excluded, and at TAC 185 m it may be optimistic by 1.5–2). The other is the
+  not excluded, and at TAC 185 m it may be optimistic by 1.5–2; *qualified,
+  21 Dec 2026:* SECHECK's merged page replaces that interim reading: λ̂ 1.04,
+  95% 0.78–1.30, and at TAC 185 m the new seeds alone give 0.99 (0.63–1.67), the
+  earlier excess being seed 42's high draw,
+  [standard-errors.md §2](standard-errors.md#2-seed-replicates-does-the-member-se-predict-the-scatter-between-seeds);
+  the "10–18" cases below assumed the interim factor). The other is the
   offset of that (seed, count) realisation, which the cases run with the seed
   largely share. Pooling cases at one seed averages the first part and not the
   second.
@@ -793,7 +858,8 @@ where marked):
   (TAC 185 m, MHD 10 m). A two-sided 5% test with 80% power against 0.2% needs a
   pooled SE of 0.071% or less: about 5 cases per count, each with its own seed and
   its own 128 run, or 10–18 if the within-case SE at TAC 185 m is optimistic by
-  SECHECK's factor of 1.5–2. One case at 8, 16, 32 and 128 takes about 1,500
+  SECHECK's factor of 1.5–2 (an interim reading, withdrawn: see the first item of
+  this list). One case at 8, 16, 32 and 128 takes about 1,500
   GPU-seconds, so five cases are 1–2 GPU-hours (four runs per hold, or serial).
   If the error depends on the regime (17 Jan suggests a stable night may differ),
   a pooled mean is the wrong target.
