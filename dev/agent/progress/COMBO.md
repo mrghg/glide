@@ -62,8 +62,10 @@ budget, written before any run). Runner `scripts/validation/combo/runner.py`.
 
 - Budget: 100 GPU-min, until 23:40 UTC. Predictions committed 856e303 (doc §2, follow-up).
 - P1 (queued 20:43): tacn17 s3001 24 h, AV/SYM at 30 s × 16 sub-steps, AV/SYM/TF at 60 s.
+- P1 done 21:24–21:34 (9.9 min): D30/D60 0.64 ± 0.11 (near 0–3 h), TF mirrors; production −3.2 ± 0.4%
+  vs SYM60 (paired), −4.5 ± 1.3% vs SYM30; cross-step r 0.0–0.2.
 - P2 (chained): tacn29 s3801, tacn31 s3901 (rule in runner CASES), TAC185 + TAC10, AV/SYM, 24 h.
-- P3 (chained): tacn17 s3051 24 h, AV/SYM at 30 s and 60 s. STOP file: jobs/STOP.
+- P3 (chained): tacn17 s3051 24 h, AV/SYM at 30 s (cut to 2 runs for time). STOP file: jobs/STOP.
 - (c) derived: horizontal boundary term, δ = ½·60 s·4.5 m/s = 135 m → +0.3% (0–3 h) and
   +0.8–0.9% (all ages) within 50 km (`analysis.py shiftpred`), against +3.3% and +3.75%.
 
@@ -80,6 +82,7 @@ budget, written before any run). Runner `scripts/validation/combo/runner.py`.
 | H7 | eager cost, 6 bench runs interleaved (exclusive) | 17.0 | all 0 |
 | H7b | compiled cost, 6 smoke runs interleaved (warm cache) | 8.9 | all 0 |
 | H8 | on3 AV/SYM for tacn17, mhd19 | 15.2 | all 0 |
+| P1 | tacn17 s3001 24 h: AV/SYM 30 s, AV/SYM/TF 60 s | 9.9 | all 0 |
 
 From H4 (16:38) holds go through `outputs/agents/gpu_hold.sh` (coordinator's change at
 ~16:35: fair node-local queue; one waiter per agent). My chain of H4–H6, not yet queued,

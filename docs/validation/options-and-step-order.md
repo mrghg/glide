@@ -619,7 +619,60 @@ receptor; "0–3 h" and "all ages" are age bands of it (24 h runs); totals are w
 outer step the orders share the seed and pair by member; across outer steps the joint
 jackknife over the member index is used whatever the pairing (r is reported).
 
-FOLLOWUP_A
+**(a) Outer step, 17 January night, all four on, seed 3001, 24 h** (hold P1; measured;
+`tables_nearrec_tacn17_s3001.txt`). 30 s with 16 sub-steps (sub-step 1.875 s, as 32 at
+60 s) and 60 s with 32; `turbulence_first` at 60 s only. Member means (s m³ kg⁻¹):
+
+| quantity | AV 60 s | TF 60 s | SYM 60 s | AV 30 s | SYM 30 s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| near-receptor, 0–3 h | 75.64 | 80.39 | 78.15 | 77.53 | 79.18 |
+| near-receptor, all ages | 88.18 | 94.41 | 91.49 | 90.62 | 92.57 |
+| total 0–40 m, 0–3 h | 104.4 | 108.3 | 106.6 | 105.7 | 107.2 |
+| total 0–40 m, 0–24 h | 5375 | 5419 | 5395 | 5377 | 5391 |
+
+| comparison (paired within a step; r) | near, 0–3 h | near, all ages | total, 0–3 h | total, 0–24 h |
+| --- | ---: | ---: | ---: | ---: |
+| D60 = SYM/AV − 1 at 60 s (0.87–0.92) | +3.33 ± 0.45% | +3.75 ± 0.46% | +2.04 ± 0.35% | +0.37 ± 0.11% |
+| SYM/TF − 1 at 60 s (0.93–0.96) | −2.79 ± 0.25% | −3.10 ± 0.27% | −1.59 ± 0.24% | −0.43 ± 0.08% |
+| D30 = SYM/AV − 1 at 30 s (0.92–0.97) | +2.13 ± 0.25% | +2.15 ± 0.27% | +1.42 ± 0.29% | +0.26 ± 0.08% |
+| D30/D60 (first order: 0.5) | 0.64 ± 0.11 | 0.57 ± 0.09 | 0.70 ± 0.17 | 0.69 ± 0.28 |
+| D60 − D30 | +1.20 ± 0.47% | +1.60 ± 0.46% | +0.62 ± 0.40% | +0.11 ± 0.13% |
+| AV 30 s / AV 60 s − 1 (r 0.21) | +2.50 ± 1.32% | +2.77 ± 1.45% | +1.20 ± 1.00% | +0.04 ± 0.26% |
+| SYM 30 s / SYM 60 s − 1 (r 0.01) | +1.31 ± 1.44% | +1.19 ± 1.57% | +0.59 ± 1.11% | −0.07 ± 0.26% |
+| AV 60 s / (2 AV30 − AV60) − 1 | −4.76 ± 2.41% | −5.24 ± 2.62% | −2.35 ± 1.91% | −0.08 ± 0.52% |
+| SYM 30 s / (2 AV30 − AV60) − 1 | −0.30 ± 1.18% | −0.53 ± 1.31% | +0.23 ± 0.95% | +0.22 ± 0.29% |
+
+- *Mirror:* at 60 s `turbulence_first` lies on the other side of `symmetric` from
+  `advect_first`, by a similar amount (near-receptor 0–3 h: AV −3.2%, TF +2.9% from SYM;
+  the whole-domain 0–3 h total likewise, −2.0% and +1.6%), with `symmetric` near the
+  midpoint of the two one-sided orders (measured). The near-receptor difference is the
+  one-sided orders' splitting error, of opposite sign for the two.
+- *Outer step:* halving the step shrinks the SYM−AV difference to 0.57–0.64 of its 60 s
+  value near the receptor (D60 − D30 = +1.2 ± 0.5% at 0–3 h, +1.6 ± 0.5% at all ages:
+  2.6 and 3.5 SE), within about 1.5 SE of the 0.5 a first-order error of `advect_first`
+  against a converged `symmetric` gives (measured). D30 ≈ D60, the outcome that would have
+  left the order undecided, is excluded at 2.6–3.5 SE.
+- *Each order across steps* (members do not pair across steps: r 0.0–0.2, as predicted,
+  so these errors are nearly unpaired, 1.3–1.6%): `advect_first` rises by +2.5 ± 1.3%
+  near the receptor at 0–3 h from 60 to 30 s (expected +1.7% from ½ D60), `symmetric` by
+  +1.3 ± 1.4% (expected about 0). Neither is resolved on its own, and the difference
+  between them is not resolved either; the paired D ratio carries the result.
+- *Which order the evidence favours:* `symmetric` (measured, one night, one seed at 30 s):
+  the one-sided orders mirror each other about it, their difference from it shrinks
+  roughly in proportion to Δt, and `symmetric` at 30 s agrees with the first-order
+  (Richardson) extrapolation of `advect_first` to Δt → 0 (−0.3 ± 1.2% near the receptor
+  at 0–3 h, −0.5 ± 1.3% at all ages).
+- *How far production (`advect_first`, 60 s) is off near the receptor* on this night
+  (measured, three estimates of the converged value): against `symmetric` at 60 s
+  (paired) **−3.2 ± 0.4%** at 0–3 h and −3.6 ± 0.4% at all ages; against `symmetric` at
+  30 s (unpaired) −4.5 ± 1.3% and −4.7 ± 1.4%; against the Richardson value of
+  `advect_first` alone −4.8 ± 2.4% and −5.2 ± 2.6%. The paired estimate assumes
+  `symmetric` at 60 s converged, which is supported to its error only (SYM 30/60 − 1 =
+  +1.3 ± 1.4%), so production's near-receptor sensitivity on this night is low by about
+  3–5%: the 60 s value is 3.2 ± 0.4% below `symmetric` and not distinguishable from
+  4.5% below the 30 s estimates. The whole-domain 0–24 h total is low by 0.4 ± 0.1%.
+SECOND_SEED_A
+
 
 FOLLOWUP_B
 
@@ -646,7 +699,14 @@ which changes by +2.0 ± 0.4% (seed 3001) and +2.3 ± 0.3% (seed 42).
   whole-domain 0–3 h near-surface residence, which is what carries most of the
   near-receptor change. So most of the measured change is a change in how long particles
   from the elevated inlet spend in the 0–40 m layer in their first hours, not the
-  horizontal boundary term (derived). The code path for that is not identified here.
+  horizontal boundary term (derived). That residence change behaves like a splitting
+  error too: `turbulence_first` mirrors it about `symmetric` and it shrinks with the outer
+  step (whole-domain 0–3 h: SYM/TF − 1 = −1.6 ± 0.2% against SYM/AV − 1 = +2.0 ± 0.4% at
+  60 s; +1.4 ± 0.3% at 30 s; (a), measured). The step-splitting document's formula covers
+  horizontal positions only; which first-order term in the step moves the vertical
+  residence (for example where in the step the turbulence reads its column relative to
+  the advection, with the inlet close to the boundary-layer top on this night) is not
+  identified here.
 
 ## 5. Conclusions
 
