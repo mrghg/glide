@@ -1080,6 +1080,13 @@ These are HALFKICK's coupled closed columns, with the option on:
   against measured ratios of 1.9, 2.0 and 3.2). Extrapolated to the limit with $p = 1$, 128
   itself is high by about 0.07% at 0–10 m and 0.04% at 0–40 m (derived). At 4 sub-steps the
   sign reverses, so 4 is outside the asymptotic range.
+- **With each count's own seed and noise** (`wm_indep`, unpaired). There are 200,000
+  particles per count at 8–32 and 100,000 at 64 and 128. Every layer at every count is within
+  0.6% of well mixed, the noise level (SE 0.15–0.35%).
+  - The one difference the paired design resolves at this size, the convective 0–10 m at 8,
+    is +0.90% ± 0.36% against 128 here, against +1.10% ± 0.08% paired. So the paired
+    result is not an artefact of the coupling.
+  - The stable top layer at 8 is −0.31% ± 0.29% here, against −0.20% ± 0.01% paired.
 - **Steep columns.** The T_L floors are switched off (`no_tl_floor`), the only way to reach
   $\Delta/T_{Lw} > 1$ in the boundary layer. Derived from the profiles before the runs,
   $\Delta/T_{Lw}$ reaches 8.8 at 8 sub-steps in the stable TAC column and 2.6 in a 30 m
