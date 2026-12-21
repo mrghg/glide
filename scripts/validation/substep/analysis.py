@@ -1574,6 +1574,7 @@ def cmd_count_offset(argv: list[str]) -> int:
 # SUBCOUNT (21 Dec 2026): how few sub-steps suffice with the half kick
 # ---------------------------------------------------------------------------
 
+SC_REP_SEEDS = range(690000, 700000)  # replicates of a case; shown per case, never pooled
 _SC_FILE = re.compile(r"realmet_L40_dt060_n(\d{3})_p20000x16_h(\d+)_cuda_s(\d+)_(.+)\.json$")
 SC_OBS = ("sfc", "mid", "high", "conc", "near", "age0_3", "age3_12")
 SC_OBS_LABEL = {"sfc": "0-40 m", "mid": "40-1000 m", "high": "1-5 km", "conc": "conc. proxy",
@@ -1599,7 +1600,8 @@ def _sc_members(rec: dict) -> dict[str, dict[str, np.ndarray]]:
 
 def sc_load(dirs: list[Path], hours: int = 12) -> dict:
     """SUBCOUNT records: {(case, drift): {"seed": s, "runs": {count: record}}}; the case is the
-    tag without ``hk`` and ``_s<seed>`` (``night20240117``, ``day20240117h12``)."""
+    tag without ``hk`` and ``_s<seed>`` (``night20240117``, ``day20240117h12``); a run at a seed in
+    ``SC_REP_SEEDS`` is a replicate, labelled ``<case>_rep<seed>``."""
 
     out: dict = {}
     for d in dirs:
@@ -1611,6 +1613,8 @@ def sc_load(dirs: list[Path], hours: int = 12) -> dict:
             base = re.sub(r"_s\d+$", "", tag)
             drift = "half" if base.endswith("hk") else "full"
             case = base[:-2] if drift == "half" else base
+            if seed in SC_REP_SEEDS:  # a replicate of a case at a second seed: its own label
+                case = f"{case}_rep{seed}"
             rec = json.loads(p.read_text())
             rec["members"] = _sc_members(rec)
             g = out.setdefault((case, drift), {"seed": seed, "runs": {}})
@@ -1756,6 +1760,7 @@ def cmd_subcount(argv: list[str]) -> int:
     a = ap.parse_args(argv)
     data = sc_load(a.dirs)
     cases = sorted({c for c, _ in data})
+    pcases = [c for c in cases if "_rep" not in c]  # pooled, fitted: replicates left out
     res: dict = {}  # (case, drift, site, obs, n) -> (e, se, loo)
     for (case, drift), g in data.items():
         runs = g["runs"]
@@ -1839,16 +1844,16 @@ def cmd_subcount(argv: list[str]) -> int:
         for k in SC_OBS:
             rows = []
             for s in SC_SITES:
-                for reg in sorted({_sc_regime(c, s) for c in cases}):
+                for reg in sorted({_sc_regime(c, s) for c in pcases}):
                     for n in dcounts[drift]:
-                        vals = [res[(c, drift, s, k, n)][:2] for c in cases
+                        vals = [res[(c, drift, s, k, n)][:2] for c in pcases
                                 if (c, drift, s, k, n) in res and _sc_regime(c, s) == reg]  # fmt: skip
                         if vals:
                             rows.append((s, reg, n, _sc_pool(vals, a.max_se)))
                     for n in dcounts[drift]:
-                        vals = [res[(c, drift, s, k, n)][:2] for c in cases
+                        vals = [res[(c, drift, s, k, n)][:2] for c in pcases
                                 if (c, drift, s, k, n) in res]  # fmt: skip
-                        if vals and len({_sc_regime(c, s) for c in cases}) > 1:
+                        if vals and len({_sc_regime(c, s) for c in pcases}) > 1:
                             rows.append((s, "all", n, _sc_pool(vals, a.max_se)))
             if not rows:
                 continue
@@ -1888,7 +1893,7 @@ def cmd_subcount(argv: list[str]) -> int:
             for n in (16, 32, a.ref):
                 rs = [np.corrcoef(data[(c, "half")]["runs"][n]["members"][s]["sfc"],
                                   data[(c, "full")]["runs"][n]["members"][s]["sfc"])[0, 1]
-                      for c in cases if (c, "half") in data and (c, "full") in data
+                      for c in pcases if (c, "half") in data and (c, "full") in data
                       and n in data[(c, "half")]["runs"] and n in data[(c, "full")]["runs"]]  # fmt: skip
                 cells.append(f"{np.mean(rs):+.2f} ({len(rs)})" if rs and drift == "half" else "—")
             print(f"| {drift} | {s} | " + " | ".join(cells) + " |")
@@ -1904,7 +1909,7 @@ def cmd_subcount(argv: list[str]) -> int:
     fits: dict = {}
     for drift in ("half", "full"):
         for s in SC_SITES:
-            cs = [c for c in cases if all((c, drift, s, "sfc", n) in res for n in (16, 32))
+            cs = [c for c in pcases if all((c, drift, s, "sfc", n) in res for n in (16, 32))
                   and res[(c, drift, s, "sfc", 32)][1] <= a.max_se]  # fmt: skip
             if len(cs) < 2:
                 continue
@@ -1944,7 +1949,8 @@ def cmd_subcount(argv: list[str]) -> int:
                 for n in a.counts:
                     rows = [_sc_cells(g["runs"][n], g["runs"][a.ref], s, share)
                             for (c, d), g in data.items()
-                            if d == drift and n in g["runs"] and a.ref in g["runs"]]  # fmt: skip
+                            if d == drift and n in g["runs"] and a.ref in g["runs"]
+                            and "_rep" not in c]  # fmt: skip
                     rows = [r for r in rows if r]
                     if not rows:
                         continue
