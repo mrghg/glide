@@ -150,3 +150,8 @@ only. Seeds: 17 Jan 1042, 19 Jan 42 (pairs with the existing seed-42 records), 2
   subsidence and barely depends on the cloud; the footprint depends on where lofted air
   goes, which V does not see. The offline exchange rows *into* 0–40 m do not predict the
   sign either (17 MHD 1–5 km → 0–40 m: 0.42e-3 → 0.41e-3 on 40 levels, 0.46e-3 on 240).
+- 17:50 option off, bit-identical: CPU smoke golden at 1af825e (src as at f383e4f) PASS
+  bit-identical; seeded digests (`logs/offbytes.py`, CONVFIX's review script extended to mcl
+  on; 17 Jan 13 UTC window, 40 and 80 levels, 3 applications × mcl off/on: column state,
+  P both directions, fmass, a seeded 200k-particle redistribution, diagnostics) 234 of 234
+  identical to main 369e676.
