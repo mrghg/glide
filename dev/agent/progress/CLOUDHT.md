@@ -169,3 +169,12 @@ only. Seeds: 17 Jan 1042, 19 Jan 42 (pairs with the existing seed-42 records), 2
   −0.11 ± 0.10, ΔR −0.04 ± 0.02. Option's shift at 240 levels +0.06 ± 0.02 (MHD, TACd),
   a tenth of the 40-level one. E1 (17 Jan entries), E2 (17 TACn), E4 met; against the
   derivation's criterion not met (R_swap at s42: −0.16 and −0.29, > 2 SE away).
+- 18:33 convection well-mixed gates with the option on (`allon_plugin` conv,cloudht; -k
+  well_mixed over test_convection_mass_layers.py and mine; `tests/wm_on.log`): 28 passed,
+  0 failed; option code ran in all 28. Values (exact operator, no noise): synthetic columns
+  ≤ 0.009% per event in any bin, ≤ 0.014% after 5; real January columns ≤ 0.009% per event,
+  ≤ 0.077% after 5 (0–10 m; tolerance 0.2% per event); long-run limit ≤ 1.5e-4.
+- Cost (measured, `logs/cost_probe.txt`, CPU, one 17 Jan window, 4 threads, best of 3):
+  column_state +2% (40 and 240 levels), transition_matrices within ±8% (noise). The three
+  joined 40-level runs took 1,086–1,096 s against 1,060–1,076 s for CONVDAYS's joined
+  mcl-only runs (node shared; not resolved).
