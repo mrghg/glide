@@ -217,9 +217,10 @@ Argued, to be checked by tests:
   with a small margin (13–14% against a 10% cap). The stencil has its own
   direct unit test, which fails when the stencil is broken (measured, B4a,
   B4b).
-- **The far-upwind deficit in the stable low rows is not resolved as real**:
-  −1.2 ± 1.1% with the mirror and 24 seeds; resolving 1% would need about 260
-  seeds (measured and derived, B6).
+- **The far-upwind deficit in the stable low rows is not real at the 1%
+  level**: −1.2 ± 1.1% with the mirror and 24 seeds in the test's 2 h runs,
+  and +0.1 ± 0.4% in 4 h runs (8 seeds), which sample that region far better;
+  64 sub-steps do not change it (measured, B6).
 
 ### B1. What was run
 
@@ -571,35 +572,50 @@ seed-to-seed standard error. SPLITORDER measured −3.2 ± 1.5% there with 3 see
 
 | Variant | Seeds | All cells | Cells the present rule tests | Pooled over seeds (particle-noise s.e.) |
 | --- | --- | --- | --- | --- |
-| 60 s × 32 sub-steps (the test's) | 24 | −1.2 ± 1.1% | −1.9 ± 1.1% | −1.4 ± 1.1% |
+| 2 h, 60 s × 32 sub-steps (the test's) | 24 | −1.2 ± 1.1% | −1.9 ± 1.1% | −1.4 ± 1.1% |
 | the same, seeds 0–7 only | 8 | −1.5 ± 1.3% | −2.1 ± 1.2% | — |
-| 60 s × 64 sub-steps | 8 | +2.6 ± 1.8% | +4.2 ± 2.0% | +2.4 ± 2.0% |
-| 30 s × 16 sub-steps (the same sub-step, half the outer step; 240 steps) | 8 | −1.3 ± 1.4% | −2.0 ± 1.3% | −1.4 ± 2.0% |
+| 2 h, 60 s × 64 sub-steps | 24 | +0.5 ± 1.3% | +0.7 ± 1.4% | +0.2 ± 1.1% |
+| 2 h, 30 s × 16 sub-steps (the same sub-step, half the outer step) | 8 | −1.3 ± 1.4% | −2.0 ± 1.3% | −1.4 ± 2.0% |
+| **4 h**, 60 s × 32 sub-steps | 8 | **+0.1 ± 0.4%** | +0.2 ± 0.4% | +0.1 ± 0.4% |
 
-(Measured.) Row by row at 24 seeds: −0.4 ± 2.5% (row 0), −1.7 ± 1.7% (row 1),
-−0.4 ± 1.7% (row 2). The nearer column groups of rows 0–2 agree to 0.3% or
-better (−0.0 ± 0.1% at $k \le 2$, −0.2 ± 0.2% at 3–5, +0.3 ± 0.2% at 6–9).
+(Measured.) Row by row in the 2 h runs at 24 seeds: −0.4 ± 2.5% (row 0),
+−1.7 ± 1.7% (row 1), −0.4 ± 1.7% (row 2). The nearer column groups of rows
+0–2 agree to 0.3% or better (−0.0 ± 0.1% at $k \le 2$, −0.2 ± 0.2% at 3–5,
++0.3 ± 0.2% at 6–9).
 
-- **It is not resolved as real.** With the mirror and 24 seeds it is
-  −1.2 ± 1.1%, about 1 standard error; the 95% range is −3.4% to +1.0%. The
-  earlier −3% lies inside that range, as does zero (measured).
-- **No dependence on the sub-step or the outer step at this resolution**: 64
-  sub-steps +2.6 ± 1.8%, the outer step halved −1.3 ± 1.4% (8 seeds each). A
-  first-order sub-step non-reversibility in the stable surface layer (the
-  leading hypothesis stated in Part A) would shrink with more sub-steps; the
-  data neither show nor exclude that (measured; the difference 64 − 32 is
-  +3.8 ± 2.1%, 1.8 standard errors, with the 32-sub-step value at 8 seeds).
-- **Resolving 1% at 3 standard errors needs a standard error of 0.33%**,
-  about 11 times the seeds run here: about 260 seeds of this design, or the
-  same particles spent on that region alone (derived: the standard error falls
-  as one over the square root of the seeds; per seed it is 5.4%).
-- The seed mean of the per-seed ratio is biased upward by its own noise
-  (half the particles gives +0.32 ± 0.12% more, so the bias at the full count
-  is about +0.3%, derived from the halving): small against the standard error.
+- **It is not real at the 1% level.** In the test's 2 h runs it is
+  −1.2 ± 1.1% with 24 seeds (about 1 standard error; 95% range −3.4% to
+  +1.0%), which contains both the earlier −3% and zero. The region is the edge
+  of a 2 h footprint (30–39 km upwind, against 22–43 km of travel in 2 h at
+  3–6 m/s), sampled by few particles in
+  each direction (per seed its standard error is 5.4%). **Run for 4 h, the
+  same region is sampled far better, and the two directions agree to
+  +0.1 ± 0.4%** (8 seeds, per-seed values −2.1% to +1.1%; 95% range −0.7% to
+  +1.0% on 7 degrees of freedom), so a deficit of 1% there is excluded at 3.1
+  standard errors and an excess of 1% at 2.3 (measured). A mechanism in the stable surface layer that made
+  backward and forward differ there at 2 h would act at 4 h too (argued: the
+  identity holds at every run length, and the far columns at 4 h include the
+  same slow, low paths).
+- **The leading hypothesis of Part A** (a first-order sub-step
+  non-reversibility in the stable surface layer) **is not supported**: 64
+  sub-steps give +0.5 ± 1.3% (the paired difference from 32 is +1.7 ± 1.7%,
+  24 seeds), and halving the outer step at the same sub-step changes it by
+  +0.16 ± 0.12% (paired, 8 seeds; the runs are nearly path-identical, so the
+  outer step's own share is small). At 8 seeds the 64 − 32 difference was
+  +4.1 ± 1.5% (2.7 standard errors), which regressed to 1 standard error with
+  24: an example of why one entry under 3 standard errors is not a conclusion
+  (measured).
+- **To resolve 1% at 3 standard errors in the 2 h runs** would take a standard
+  error of 0.33%, about 11 times the seeds run here (about 260 seeds; derived,
+  the standard error falling as one over the square root of the seeds). The
+  4 h runs reach nearly that with 8 seeds.
+- The seed mean of the per-seed ratio is biased upward by its own noise (half
+  the particles gives +0.32 ± 0.12% more, so the bias at the full count is
+  about +0.3%; derived from the halving): small against the standard error.
   The cells the present rule tests sit about 0.7% lower than all cells (the
-  selection keeps the better-sampled cells), which is part of why the earlier
-  figure, on tested cells, was more negative (measured).
+  selection keeps the better-sampled cells), part of why the earlier figure,
+  on tested cells, was more negative (measured).
 - The proposed gate does not flag the stable surface receptor at 24 seeds
-  ($T^2$ = 16.4 on 15 blocks, total 1.0002, $z$ = +0.20; B3): the region is
-  rows 0–2 × $k$ ≥ 10 of one block, and the deficit, if any, is below the
-  gate's resolution.
+  ($T^2$ = 16.4 on 15 blocks, total 1.0002, $z$ = +0.20; B3), nor with 64
+  sub-steps (16.5 on 15, 24 seeds) or in the 4 h runs (10.9 on 15, 8 seeds).
+

@@ -45,3 +45,17 @@ missed.
 - Candidate (d) (symmetric coverage) added to the analysis: it returns
   "insufficient" for the straddling stencil at every seed (forward sensitivity
   lost to the backward rule 13–14%), and passes the correct model.
+- 18:46 phase 1 done (480 tasks); 19:40 phase 2 done; phase 3 (64 sub-steps,
+  stable, seeds 8–23) relaunched with 3 workers (launch_p3.sh, PID 28053; the
+  first launcher, PID 7483, stopped by PID) to leave threads for the suites.
+- 19:47 full analysis (`analysis_p2.json`, `analysis_p2_tables.md`, bootstrap
+  200 × 4 seeds × 5 cases). Results written into the page (B0–B6) and 0046.
+- 19:41 full CPU suites started at HEAD (3cd6444) and at the base e12d543 (a
+  detached worktree under /scratch/u6za/chxmr.u6za/RECIPGATE/base_wt), 4
+  threads each, junit XML in `outputs/agents/RECIPGATE/tests/`.
+- 19:50 slow tests of the new file (GLIDE_SLOW_TESTS=1, 4 threads) started.
+- Finding (measured): the bootstrap of the mixed design puts the block test's
+  0.1% tail at 0.25% (10/4,000); not tuned, recorded as a decision for the
+  human.
+- Finding (measured): the stable_above_h excess seen at 4 seeds (T² 28.9/13)
+  regressed with more seeds (23.9/14 at 24, p = 0.047): chance.

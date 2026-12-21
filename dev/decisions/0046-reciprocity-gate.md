@@ -97,7 +97,7 @@ thresholds from a bootstrap of each comparison (its block test's tail is about
   (caught exactly by the pathwise sign-construction test). The present
   criterion misses the straddling stencil at every seed (0/8).
 - The far-upwind deficit in the stable low rows: −1.2 ± 1.1% (24 seeds, the
-  mirror), not resolved as real.
+  mirror, 2 h) and +0.1 ± 0.4% in 4 h runs (8 seeds): not real at 1%.
 - Run time: the new slow tests (five cases at four seeds, four faults) and
   the fast tests are in the page's B7.
 
