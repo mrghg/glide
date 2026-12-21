@@ -833,6 +833,252 @@ def cmd_ventilation(args) -> int:
 
 
 # ---------------------------------------------------------------------------
+# Task CLOUDHT: the operator under each cloud-level rule, offline
+# ---------------------------------------------------------------------------
+
+LAYERS_M = ((0.0, 40.0), (40.0, 1000.0), (1000.0, 5000.0), (5000.0, 15000.0))
+CLOUD_RULES = ("first_above", "nearest", "interpolated")
+
+
+def layer_exchange(heights, prob, layer_pressure, layers=LAYERS_M, n_quad: int = 1000):
+    """[L, L] fraction of each layer's air (by the option's own air mass) that one
+    backward event moves to each layer: the exact operator of ``column_test``."""
+
+    top = float(heights[-1])
+    layers = tuple((a, min(b, top)) for a, b in layers if a < top)
+    edges = sub_bin_edges(heights, layers)
+    centre = 0.5 * (edges[:-1] + edges[1:])
+    m_all = true_sub_bin_mass(edges, heights, layer_pressure)
+    place = placement_matrix(heights, layer_pressure, edges, n_quad)
+    which = np.searchsorted([b for _, b in layers], centre, side="right").clip(0, len(layers) - 1)
+    out = np.zeros((len(layers), len(layers)))
+    for a in range(len(layers)):
+        m0 = m_all * (which == a)
+        m1 = evolve(m0, edges, heights, prob, place, 1)[0]
+        out[a] = np.bincount(which, weights=m1, minlength=len(layers)) / m0.sum()
+    return out
+
+
+def _cloud_geometry(c, rule: str, n_lev: int):
+    """The column state ``c`` (from a scheme with ``cloud_level_assignment:
+    interpolated``, which also carries i_lcl and i_lnb) for one rule: ``first_above``
+    (whole cells, the scheme's own indices), ``nearest`` (whole cells, base and top at
+    the levels nearest the interpolated LCL and buoyancy zero: the swap's rule on the
+    run's own values; top at least one level above the base) or ``interpolated``."""
+
+    if rule == "interpolated":
+        return c
+    if rule == "first_above":
+        return c._replace(xi_base=None, xi_top=None)
+    i_b = torch.round(c.xi_base).long().clamp(0, n_lev - 1)
+    i_t = torch.maximum(torch.round(c.xi_top).long(), i_b + 1).clamp(max=n_lev - 1)
+    valid = c.i_lcl >= 0
+    return c._replace(
+        i_lcl=torch.where(valid, i_b, c.i_lcl),
+        i_lnb=torch.where(valid, i_t, c.i_lnb),
+        xi_base=None,
+        xi_top=None,
+    )
+
+
+def _effective_extent(c, rule: str, h: np.ndarray, cols: np.ndarray) -> dict:
+    """Heights (m) of the top of the entraining region, of the top of the detraining
+    region and of the mean detrainment height (cell centres weighted by the detrainment
+    shares), for the columns ``cols``: where the scheme's flux profile actually peaks
+    and ends, not the level indices."""
+
+    from lpdm.convection.emanuel import fractional_detrainment_shares
+
+    n_lev = h.shape[1]
+    mid = np.concatenate([h[:, :1], 0.5 * (h[:, 1:] + h[:, :-1]), h[:, -1:]], axis=1)
+    if rule == "interpolated":
+        xb, xt = c.xi_base.numpy()[cols], c.xi_top.numpy()[cols]
+        share = fractional_detrainment_shares(n_lev, torch.as_tensor(xb), torch.as_tensor(xt))
+        share = share.numpy()
+        kk = np.arange(n_lev)
+
+        def z_at(x, row):
+            return np.interp(x, kk, h[row])
+
+        base = np.array([z_at(x, r) for x, r in zip(xb, cols, strict=True)])
+        top = np.array([z_at(max(t, b + 1.0), r) for t, b, r in zip(xt, xb, cols, strict=True)])
+    else:
+        ib, it = c.i_lcl.numpy()[cols], c.i_lnb.numpy()[cols]
+        base = mid[cols, ib]  # lower bound of cell i_b
+        top = mid[cols, it]  # lower bound of cell i_t: detrainment ends there
+        k = np.arange(n_lev)[None, :]
+        w = np.where((k >= ib[:, None]) & (k <= it[:, None]),
+                     1.0 - (k - ib[:, None]) / np.maximum(it - ib, 1)[:, None], 0.0)  # fmt: skip
+        share = w / w.sum(axis=1, keepdims=True)
+    z_det = (share * h[cols]).sum(axis=1)
+    return {"base": base, "top": top, "detrainment": z_det}
+
+
+def cmd_cloudht_offline(args) -> int:
+    """Task CLOUDHT step 4, offline, ``mass_consistent_layers`` on: the convective
+    operator on 40 and 240 levels under each cloud-level rule (``first_above``, today's;
+    ``nearest``, the diagnosis swap's rule on the run's own values; ``interpolated``, the
+    option), in the upwind sector of each receptor-time (``upwind_sector`` of the
+    40-level window at the release slot), over the four 6-hourly windows of the 24 h
+    before release (t_alpha 0.5), on up to ``--max-columns`` columns firing on either grid
+    (the same seeded subsample as ``ventilation``, the same columns for every rule). Per
+    rule and grid: the sector-mean one-event layer exchange (``layer_exchange``: 0-40 m,
+    40-1,000 m, 1-5 km, above 5 km; non-firing columns move nothing) with V = the
+    fraction of the 0-40 m air lifted above 40 m, and the medians over firing columns
+    of the effective base, top and mean detrainment height (``_effective_extent``).
+    The grid difference of each, 40 minus 240, is the quantity of interest."""
+
+    from lpdm.convection.emanuel import EmanuelReducedConvection
+
+    torch.set_grad_enabled(False)
+    torch.set_num_threads(args.threads)
+    cpu = torch.device("cpu")
+    caches = [Path(c) for c in args.cache_dirs.split(",")]
+    readers: dict = {}
+    schemes = {
+        r: EmanuelReducedConvection(
+            mass_consistent_layers=True,
+            cloud_level_assignment="interpolated" if r == "interpolated" else "first_above",
+        )
+        for r in CLOUD_RULES
+    }
+    diag = EmanuelReducedConvection(
+        mass_consistent_layers=True, cloud_level_assignment="interpolated"
+    )
+    res: dict = {"method": cmd_cloudht_offline.__doc__, "layers_m": LAYERS_M, "days": {}}
+    if args.out.exists():
+        res = json.loads(args.out.read_text())
+    for day in [int(d) for d in args.days.split(",")]:
+        key = f"2024-01-{day:02d}"
+        if key in res["days"]:
+            continue
+        times = sorted(
+            {t for (_, _, h) in RECEPTORS.values() for t in release_slots(day, h)}, reverse=True
+        )
+        slot = {r: release_slots(day, h) for r, (_, _, h) in RECEPTORS.items()}
+        sectors: dict = {}
+        per: dict = {r: [] for r in RECEPTORS}
+        for t in times:
+            cols, src = {}, {}
+            for g in (40, 240):
+                w, src[g] = _cached_window(caches, g, t, readers)
+                cols[g] = diag.column_state(w, t_alpha=0.5, device=cpu, dtype=torch.float32)
+                for r in RECEPTORS:
+                    if g == 40 and slot[r][0] == t:
+                        sectors[r] = upwind_sector(w, RECEPTORS[r][:2])
+                del w
+            for r in RECEPTORS:
+                if t not in slot[r]:
+                    continue
+                idx, _ = sectors[r]
+                fires = {g: cols[g].fires.numpy()[idx] for g in cols}
+                union = idx[fires[40] | fires[240]]
+                rng = np.random.default_rng(day * 1000 + t.hour * 10 + list(RECEPTORS).index(r))
+                pick = (
+                    np.sort(rng.choice(union, args.max_columns, replace=False))
+                    if union.size > args.max_columns
+                    else union
+                )
+                scale = union.size / max(1, idx.size)
+                row: dict = {"when": f"{t:%Y%m%dT%H%M}", "sources": src, "n_sector": int(idx.size),
+                             "n_union": int(union.size), "n_columns": int(pick.size)}  # fmt: skip
+                for g, c in cols.items():
+                    n_lev = c.height_m.shape[1]
+                    h = c.height_m.double().numpy()
+                    on = c.fires.numpy()[pick]
+                    fi = idx[fires[g]]
+                    row[str(g)] = {"fire_share": float(fires[g].mean())}
+                    for rule in CLOUD_RULES:
+                        cr = _cloud_geometry(c, rule, n_lev)
+                        ex = np.zeros((pick.size, len(LAYERS_M), len(LAYERS_M)))
+                        ex[:] = np.eye(len(LAYERS_M))
+                        if on.any():
+                            use = torch.as_tensor(pick[on])
+                            prob = schemes[rule].transition_matrices(cr, use, backward=True)
+                            prob = prob.double().numpy()
+                            lp = c.layer_pressure_pa[use].double().numpy()
+                            ex[on] = [
+                                layer_exchange(h[u], prob[k], lp[k])
+                                for k, u in enumerate(use.tolist())
+                            ]
+                        mean_ex = np.eye(len(LAYERS_M)) + scale * (
+                            ex.mean(axis=0) - np.eye(len(LAYERS_M))
+                        )
+                        eff = _effective_extent(cr, rule, h, fi) if fi.size else None
+                        row[str(g)][rule] = {
+                            "exchange": mean_ex.tolist(),
+                            "V": float(1.0 - mean_ex[0, 0]),
+                            **({f"{k}_median_m": float(np.median(v)) for k, v in eff.items()} if eff else {}),
+                        }  # fmt: skip
+                per[r].append(row)
+                print(
+                    f"{key} {r} {row['when']}: V40/V240 "
+                    + "  ".join(
+                        f"{rule} {row['40'][rule]['V']:.5f}/{row['240'][rule]['V']:.5f}"
+                        for rule in CLOUD_RULES
+                    ),
+                    flush=True,
+                )
+            del cols
+        out_day = {}
+        for r, rows in per.items():
+            summ: dict = {"windows": rows}
+            for rule in CLOUD_RULES:
+                ex = {
+                    g: np.mean([x[g][rule]["exchange"] for x in rows], axis=0)
+                    for g in ("40", "240")
+                }
+                v = {g: np.array([x[g][rule]["V"] for x in rows]) for g in ("40", "240")}
+                d = v["40"] - v["240"]
+                summ[rule] = {
+                    "V40": float(v["40"].mean()), "V240": float(v["240"].mean()),
+                    "V40_minus_V240": float(d.mean()),
+                    "V40_minus_V240_se": float(d.std(ddof=1) / np.sqrt(d.size)),
+                    "exchange40": ex["40"].tolist(), "exchange240": ex["240"].tolist(),
+                    "exchange_diff_max": float(np.abs(ex["40"] - ex["240"]).max()),
+                    "exchange_diff_offdiag_sum": float(np.abs((ex["40"] - ex["240"]) * (1 - np.eye(len(LAYERS_M)))).sum()),
+                }  # fmt: skip
+                for q in ("base_median_m", "top_median_m", "detrainment_median_m"):
+                    a = [x["40"][rule].get(q) for x in rows if x["40"][rule].get(q) is not None]
+                    b = [x["240"][rule].get(q) for x in rows if x["240"][rule].get(q) is not None]
+                    summ[rule][q + "_40_240"] = [float(np.mean(a)) if a else None,
+                                                 float(np.mean(b)) if b else None]  # fmt: skip
+            out_day[r] = summ
+        res["days"][key] = out_day
+        args.out.write_text(json.dumps(res, indent=1))
+    if args.out_md:
+        args.out_md.write_text(cloudht_offline_markdown(res))
+    return 0
+
+
+def cloudht_offline_markdown(res: dict) -> str:
+    """The tables of ``cloudht-offline`` (docs/validation/grid-sensitivity.md §8)."""
+
+    lines = [
+        "| day | receptor | rule | V40 | V240 | V40 − V240 (SE over 4 windows) | "
+        "max abs exchange diff | sum off-diagonal diff | base 40/240 m | top 40/240 m | "
+        "mean detrainment 40/240 m |",
+        "|---|---|---|---|---|---|---|---|---|---|---|",
+    ]
+
+    def pair(v):
+        return "/".join("—" if x is None else f"{x:.0f}" for x in v)
+
+    for day, recs in res["days"].items():
+        for r, s in recs.items():
+            for rule in CLOUD_RULES:
+                q = s[rule]
+                lines.append(
+                    f"| {day[-2:]} Jan | {r} | {rule} | {q['V40']:.5f} | {q['V240']:.5f} | "
+                    f"{1e3 * q['V40_minus_V240']:+.3f}e-3 ({1e3 * q['V40_minus_V240_se']:.3f}e-3) | "
+                    f"{q['exchange_diff_max']:.2e} | {q['exchange_diff_offdiag_sum']:.2e} | "
+                    f"{pair(q['base_median_m_40_240'])} | {pair(q['top_median_m_40_240'])} | "
+                    f"{pair(q['detrainment_median_m_40_240'])} |"
+                )
+    return "\n".join(lines) + "\n"
+
+
+# ---------------------------------------------------------------------------
 # tables (task A5A-GRID)
 # ---------------------------------------------------------------------------
 
@@ -2419,6 +2665,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--cache-dirs", default=A5_CACHE,
                    help="comma-separated met caches searched in order; misses read the store")  # fmt: skip
     p.add_argument("--max-columns", type=int, default=30)
+    p = add("cloudht-offline", cmd_cloudht_offline, cache=False)
+    p.add_argument("--days", required=True, help="comma-separated January days, e.g. 17,19")
+    p.add_argument("--cache-dirs", default=A5_CACHE,
+                   help="comma-separated met caches searched in order; misses read the store")  # fmt: skip
+    p.add_argument("--max-columns", type=int, default=40)
+    p.add_argument("--threads", type=int, default=4)
+    p.add_argument("--out-md", type=Path, default=None)
     add("hanna-density", cmd_hanna_density, grids="40,240", every=6)
     p = sub.add_parser("convfix-tables", help=cmd_convfix_tables.__doc__.split("\n")[0])
     p.add_argument("--records", type=Path, default=Path(CONVFIX_RECORDS))
