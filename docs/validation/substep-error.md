@@ -52,8 +52,8 @@ every table are under "Reproducing" at the end.
     means. The worst resolved single entry is +0.70% ± 0.22% at 8; a second seed gave
     +0.10% ± 0.27% (compatible; combined +0.46% ± 0.17%). 8 leaves a resolved deficit of
     about 0.2% in young air near the receptor at TAC 10 m.
-  - Without the option, 32 is +2.0% to +2.8% above its own 128 on stable nights at
-    Tacolneston 185 m. That 128 is itself 0.6–1.1% high, and the error is first order.
+  - Without the option, 32 is +1.4% to +2.8% above its own 128 on nights at Tacolneston
+    185 m. That 128 is itself 0.45–1.1% high, and the error is first order.
   - See "How few sub-steps suffice with the half kick", which also gives the status of each
     earlier sub-step estimate.
 - Found on the way: the slow gate
@@ -999,42 +999,64 @@ own 128 where that run exists.
 
 | case | receptor | full 16 vs half 128 | full 32 vs half 128 | full 128 vs half 128 | full 32 vs full 128 |
 |---|---|---|---|---|---|
+| 2 Jan night | TAC 185 m | +3.11% ± 0.22% | +1.60% ± 0.19% | | |
+| 2 Jan night | TAC 10 m | +2.78% ± 0.13% | +1.47% ± 0.14% | | |
+| 2 Jan night | MHD 10 m | +1.36% ± 0.14% | +0.62% ± 0.12% | | |
+| 4 Jan night | TAC 185 m | +3.75% ± 0.14% | +1.88% ± 0.14% | +0.45% ± 0.03% | +1.43% ± 0.14% |
+| 4 Jan night | TAC 10 m | +3.65% ± 0.12% | +1.64% ± 0.11% | +0.42% ± 0.03% | +1.23% ± 0.12% |
+| 4 Jan night | MHD 10 m | −1.11% ± 0.15% | −0.62% ± 0.12% | −0.16% ± 0.02% | −0.46% ± 0.12% |
 | 17 Jan night | TAC 185 m | +8.34% ± 0.25% | +3.89% ± 0.27% | +1.11% ± 0.10% | +2.78% ± 0.26% |
 | 17 Jan night | TAC 10 m | +6.68% ± 0.14% | +3.51% ± 0.12% | +0.77% ± 0.04% | +2.74% ± 0.12% |
 | 17 Jan night | MHD 10 m | −0.40% ± 0.21% | −0.34% ± 0.17% | −0.07% ± 0.14% | −0.27% ± 0.22% |
 | 19 Jan night | TAC 185 m | +5.41% ± 0.17% | +2.65% ± 0.14% | +0.64% ± 0.03% | +2.01% ± 0.14% |
 | 19 Jan night | TAC 10 m | +4.82% ± 0.10% | +2.49% ± 0.12% | +0.66% ± 0.01% | +1.83% ± 0.11% |
 | 19 Jan night | MHD 10 m | −1.76% ± 0.21% | −0.96% ± 0.15% | −0.17% ± 0.04% | −0.79% ± 0.15% |
-| 29 Jan night | TAC 185 m | +5.71% ± 0.18% | +2.81% ± 0.13% | | |
-| 29 Jan night | TAC 10 m | +5.21% ± 0.13% | +2.50% ± 0.14% | | |
-| 29 Jan night | MHD 10 m | +1.08% ± 0.13% | +0.60% ± 0.12% | | |
+| 25 Jan night | TAC 185 m | +6.93% ± 0.80% | +3.10% ± 0.73% | | |
+| 25 Jan night | TAC 10 m | +6.35% ± 0.24% | +3.19% ± 0.20% | | |
+| 25 Jan night | MHD 10 m | +2.90% ± 0.16% | +1.49% ± 0.21% | | |
+| 29 Jan night | TAC 185 m | +5.71% ± 0.18% | +2.81% ± 0.13% | +0.71% ± 0.03% | +2.10% ± 0.13% |
+| 29 Jan night | TAC 10 m | +5.21% ± 0.13% | +2.50% ± 0.14% | +0.60% ± 0.02% | +1.90% ± 0.15% |
+| 29 Jan night | MHD 10 m | +1.08% ± 0.13% | +0.60% ± 0.12% | +0.12% ± 0.03% | +0.48% ± 0.12% |
 | 17 Jan day | TAC 185 m | −1.71% ± 0.08% | −0.83% ± 0.13% | | |
 | 17 Jan day | TAC 10 m | −1.45% ± 0.14% | −0.93% ± 0.10% | | |
 | 17 Jan day | MHD 10 m | −0.89% ± 0.19% | −0.35% ± 0.17% | | |
+| 27 Jan day | TAC 185 m | +5.94% ± 0.58% | +3.32% ± 0.39% | | |
+| 27 Jan day | TAC 10 m | +6.37% ± 0.44% | +3.80% ± 0.40% | | |
+| 27 Jan day | MHD 10 m | +1.17% ± 0.16% | +0.47% ± 0.17% | | |
 
+- **Case means, TAC nights** (cases as the unit; 25 Jan at 185 m left out by its member SE):
+  - against the half-kick 128: +2.57% ± 0.40% at 32 and +5.27% ± 0.91% at 16 at 185 m
+    ($K = 5$); +2.47% ± 0.33% and +4.92% ± 0.62% at 10 m ($K = 6$);
+  - against its own 128 ($K = 4$: 4, 17, 19, 29 Jan): +2.08% ± 0.28% at 32 at 185 m (1.43%
+    to 2.78%) and +1.93% ± 0.31% at 10 m.
+- **The two days differ in sign.** 17 Jan (day) is low at 32 (−0.83%, −0.93%). 27 Jan
+  (day) is high (+3.32% ± 0.39% at 185 m, +3.80% ± 0.40% at 10 m), as on the nights.
 - **First order.**
-  - Against its own 128, $e(16)/e(32)$ is 2.60 and 2.37 at TAC 185 m on 17 and 19 Jan.
-    First order predicts $(1/16 - 1/128)/(1/32 - 1/128) = 2.33$ (derived).
-  - Against the half-kick 128, the ratio is 2.03–2.14 at 185 m and 1.90–2.08 at 10 m. That
+  - Against its own 128, $e(16)/e(32)$ is 2.31, 2.60, 2.37 and 2.38 at TAC 185 m on 4, 17,
+    19 and 29 Jan. First order predicts $(1/16 - 1/128)/(1/32 - 1/128) = 2.33$ (derived).
+  - Against the half-kick 128, the ratio is 1.94–2.24 at 185 m on the nights (2.03–2.14 on
+    17, 19 and 29 Jan). That
     is $p \approx 1.05$, where first order gives 2 (derived).
-  - The GLS fit over the two nights accepts $p = 1$ ($\chi^2$ 2.3 on 1 dof) and rejects
-    $p = 2$ (56.9) (derived from the measured values).
-- **The full kick's 128 is itself biased.** It is +1.11% ± 0.10% (17 Jan) and +0.64% ± 0.03%
-  (19 Jan) above the half-kick 128 at TAC 185 m (measured).
-  - The first-order extrapolation from 16 and 32 alone predicts about +1.02% (17 Jan) and
-    +0.68% (19 Jan), against +1.11% and +0.64% measured (derived against measured). The two
-    nights differ from each other ($\chi^2$ 20 on 1 dof).
+  - The GLS fit over the four nights with a full-kick 128 accepts $p = 1$ ($\chi^2$ 1.6 on
+    1 dof) and rejects $p = 2$ (124.7) (derived from the measured values).
+- **The full kick's 128 is itself biased.** At TAC 185 m it is +0.45% ± 0.03% (4 Jan),
+  +1.11% ± 0.10% (17 Jan), +0.64% ± 0.03% (19 Jan) and +0.71% ± 0.03% (29 Jan) above the
+  half-kick 128; case mean +0.73% ± 0.14% (measured).
+  - The first-order extrapolation from 16 and 32 alone predicts +0.73% ± 0.01% for the mean
+    of the four nights, and per night about +1.02% (17 Jan) and +0.68% (19 Jan) against
+    +1.11% and +0.64% measured (derived against measured). The nights differ from each other
+    ($\chi^2$ 68 on 3 dof).
   - So at 32 a full-kick error quoted against 128 is about three quarters of its error
-    against the limit (measured 2.39/3.27 = 0.73; at 16 the fraction is about 0.87).
+    against the limit (four nights: 2.08/2.81 = 0.74; at 16 the fraction is about 0.87).
 - **Agreement with the earlier single-seed values** for full 32 against full 128 at TAC 185 m:
   - 17 Jan: +2.78% ± 0.26% at seed 617000, against A5's +3.41% ± 0.35% (seed 42) and
     +2.94% ± 0.31% (seed 1042).
   - 19 Jan: +2.01% ± 0.14%, against SECHECK's independent-seed +2.18% ± 0.06%.
-- **The day.** On 17 Jan (day) the full kick's 32 is low, −0.83% at 185 m and −0.93% at
-  10 m. Against the half-kick 128, Mace Head at night ranges from −0.96% to +0.60% at 32
-  and from −1.76% to +1.08% at 16.
-- **The same cases with the half kick at 32** are −0.37%, −0.17% and +0.03% at TAC 185 m, and
-  +0.27%, −0.09% and −0.04% at TAC 10 m.
+  - 29 Jan: +2.10% ± 0.13%, against SECHECK's +2.04% ± 0.06%.
+- **Mace Head** against the half-kick 128 ranges from −0.96% to +1.49% at 32 and from
+  −1.76% to +2.90% at 16 (case mean +0.11% ± 0.29% at 32).
+- **The same cases with the half kick at 32**: TAC nights at 185 m −0.11% ± 0.07% ($K = 5$),
+  against the full kick's +2.57% ± 0.40% on the same five nights.
 
 ### Cost (eager, measured)
 
@@ -1159,12 +1181,13 @@ The criteria are for the half kick, the 0–40 m footprint and each receptor:
     convective column's positive residual did not carry over to real nights; the
     expectation was too pessimistic.
   - The full kick's $e(32)$ was expected at +1.7 to +2.5% against its own 128. It measured
-    +2.01% (19 Jan, inside) and +2.78% (17 Jan, above).
-  - $e(16)/e(32)$ was expected at 2.1–2.3 (2.33 for exact first order). It measured 2.37 and
-    2.60, both above.
+    +2.01% (19 Jan) and +2.10% (29 Jan), inside; +1.43% (4 Jan), below; +2.78% (17 Jan),
+    above.
+  - $e(16)/e(32)$ was expected at 2.1–2.3 (2.33 for exact first order). It measured 2.31 to
+    2.60; three of four are above 2.3.
   - The full kick's 128 against the limit was expected at about 0.6–0.8%. It measured +0.64%
-    (inside) and +1.11% (17 Jan, above). So the full kick's error on 17 Jan was larger than
-    expected on all three counts.
+    and +0.71% (inside), +0.45% (4 Jan, below) and +1.11% (17 Jan, above). So the full
+    kick's error on 17 Jan was larger than expected on all three counts.
   - The closed columns were expected flat (stable and neutral) and, for the convective
     column at 0–40 m, at +0.32%, +0.23% and +0.13% at 8, 16 and 32. They measured flat, and
     +0.24%, +0.23% and +0.12%.
@@ -1189,9 +1212,11 @@ The criteria are for the half kick, the 0–40 m footprint and each receptor:
   - per-cell differences at TAC 10 m that may hold a systematic part of 0.2–0.5% in the
     cells carrying 90% of the footprint (derived, without an SE);
   - in the convective closed column, +1.1% at 0–10 m, falling as first order (measured).
-- **With the full kick** (today's default), 32 sub-steps on stable nights are +2.0% to +2.8%
-  above the full kick's 128 at TAC 185 m and +2.65% to +3.9% above the half-kick 128. That
-  128 is itself 0.6–1.1% high (measured). The error is first order (measured).
+- **With the full kick** (today's default), 32 sub-steps on the TAC nights are +1.4% to +2.8%
+  above the full kick's 128 at 185 m (mean +2.08%, four nights) and +1.6% to +3.9% above
+  the half-kick 128 (mean +2.57%, five nights). That 128 is itself 0.45–1.1% high (measured).
+  On 27 Jan (day) 32 is +3.3% to +3.8% high; on 17 Jan (day) it is −0.8% to −0.9%. The
+  error is first order (derived from the measured values).
 - **Cost**: the eager step phase at 8 and 16 is 29% and 52% of that at 32 (measured, solo,
   two runs each).
 
@@ -1199,17 +1224,17 @@ The criteria are for the half kick, the 0–40 m footprint and each receptor:
 
 | earlier headline | where | status | why |
 |---|---|---|---|
-| Decision 0027's basis: 32 within about 1% of 128 in the closed-column pulse (−1.00%, −1.40 to −0.61%; 32 vs 64 −0.64%), fallback 64 | decision 0027 | **revised** (as A5A-SUB already found, now at independent seeds) | That closed-column number stands for what it measured. On real stable nights the full kick's 32 is +2.0% and +2.8% above its own 128 at TAC 185 m, and the full 128 is itself 0.6–1.1% high, so 32 is +2.65% to +3.9% above the limit. With the half kick, 32 is within 0.15% of 128 in every case mean. |
+| Decision 0027's basis: 32 within about 1% of 128 in the closed-column pulse (−1.00%, −1.40 to −0.61%; 32 vs 64 −0.64%), fallback 64 | decision 0027 | **revised** (as A5A-SUB already found, now at independent seeds) | That closed-column number stands for what it measured. On real nights the full kick's 32 is +1.4% to +2.8% above its own 128 at TAC 185 m (four nights), and the full 128 is itself 0.45–1.1% high, so 32 is +1.6% to +3.9% above the limit (five nights; +3.3% on 27 Jan, a day). With the half kick, 32 is within 0.15% of 128 in every case mean. |
 | A5's stable night: +3.41% ± 0.35% (seed 42), +2.94% ± 0.31% (seed 1042), 17 Jan TAC 185 m, full 32 vs 128 | A5; this page | **stands**, as one seed's value | At seed 617000 it is +2.78% ± 0.26%. The three seeds agree within their errors, mean about +3.0%. Against the limit it is +3.89% ± 0.27%. |
-| The half kick removes 88–89% of the 32-sub-step error (two nights, seed 42) | decision 0042; this page | **revised: all of it, within noise** | On the three nights with both kicks, the full kick's 32 averages +3.12% above the half-kick 128 at TAC 185 m and the half kick's 32 averages −0.17% (between-case SE 0.12%). That removes 105% ± 4% (derived). The earlier 11% left was mostly seed 42's shared realisation, the 185 m residual below (argued). |
+| The half kick removes 88–89% of the 32-sub-step error (two nights, seed 42) | decision 0042; this page | **revised: all of it, within noise** | On the five TAC nights in the mean, the full kick's 32 averages +2.57% above the half-kick 128 at 185 m and the half kick's 32 averages −0.11% (SE 0.07%). That removes 104% ± 3% (derived). The earlier 11% left was mostly seed 42's shared realisation, the 185 m residual below (argued). |
 | The 185 m residual: half kick at 32 against 128, +0.18% ± 0.081%, z 2.2 (joint jackknife, seed-42 nights) | HALFKICK, SECHECK; decision 0042 | **withdrawn** | At independent seeds, TAC 185 m at 32 is −0.09% ± 0.06% over six cases and −0.11% ± 0.07% over five nights. There is no positive residual; +0.18% lies outside both 95% intervals. |
 | The 64-sub-step offset (−0.14% at seed 42) | HKLOOSE | **stands as HKLOOSE withdrew it** (−0.03% ± 0.035% at independent seeds) | Not remeasured: half 64 was dropped here to make room for the 17 Jan replicate. |
 | All options on: 32 within 0.3% of 128 (seed 42; two nights and one day; MHD day interaction −0.44% ± 0.09%) | all-options-on | **not retested** | These runs have the half kick alone. Its independent-seed values (case means within 0.15% at 32) are consistent with the claim but do not test the interaction, which is still a seed-42, single-day result. |
 
 - Two earlier summary lines read differently now:
   - The summary's "+1% to +3.7% against 128" for the full kick is against a 128 that is
-    itself 0.6–1.1% high on stable nights (measured on two). Against the limit the stable
-    night errors are larger by about a third.
+    itself 0.45–1.1% high on TAC nights (measured on four). Against the limit the night
+    errors at 32 are larger by about a third.
   - The convective column's first-order residual (+1.1% at 0–10 m at 8) is what the half
     kick leaves near the ground. It does not show at the 0–40 m footprints of real
     receptors, in the case means at any count.
@@ -1222,8 +1247,9 @@ The criteria are for the half kick, the 0–40 m footprint and each receptor:
   after a warm-up run at each count.
 - **Half 64** on real meteorology. Command: `runner.py gpu-runs $O/gpu` with
   `<DAY>:<HOUR>:64:<case seed>` for the eight cases, `--slots 3 --drift-displacement half`.
-- **Full kick on the remaining cases** where no hold came in time (see the hold list in
-  `dev/agent/progress/SUBCOUNT.md`).
+- **Full-kick 128 on 2 Jan, 25 Jan and the two days**, if no hold came in time (H8 holds
+  2 Jan, 25 Jan and 17 Jan day; see `dev/agent/progress/SUBCOUNT.md`). Command:
+  `runner.py gpu-runs $O/gpu 2024-01-02:6:128:602000:full ... --slots 3 --drift-displacement half`.
 - **48 h runs**: impossible within a 1,500 s hold at 128.
 
 ## Reproducing
