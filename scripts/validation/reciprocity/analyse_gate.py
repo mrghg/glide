@@ -1,0 +1,271 @@
+"""Analysis of the proposed reciprocity gate's runs (task RECIPGATE).
+
+    .venv/bin/python scripts/validation/reciprocity/analyse_gate.py ROOT OUT_JSON \
+        [--null-records DIR] [--boot N] [--threads N]
+
+ROOT holds ``run_gate.py``'s ``s<seed>/`` directories. For every pairing (a
+backward configuration of a case against a forward one; ``PAIRINGS``) found in
+ROOT this scores, per seed and pooled over k = 2, 4 and 8 disjoint seeds:
+
+- the proposed gate (``test_reciprocity_gate_v2.gate``: block χ², total,
+  presence, coverage; and the structured χ²(4));
+- candidate (a), the present criterion as coded (``test_reciprocity.Result``),
+  its cell selection taken from the next seed's run of the same pairing (an
+  independent run of the same size: the test's rule without its separate
+  selection runs);
+- candidate (b1), the mean agreement fraction over k seeds against the exact
+  nulls of ``--null-records`` (the A6TABLE null runs: mean and sd per case),
+  one-sided at the proposed gate's level;
+
+and for the correct-model pairing the exact nulls (each run split into two
+independent halves: forward against forward, backward against backward; pooled
+over k seeds as for the gate) and, with ``--boot``, a bootstrap of the mixed
+design. It also writes the stable surface receptor's far-upwind low-row ratios
+(task item 5). Writes OUT_JSON; prints the tables.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import sys
+from pathlib import Path
+
+import numpy as np
+from scipy import stats
+
+REPO = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO / "tests"))
+
+import test_reciprocity as tr  # noqa: E402
+import test_reciprocity_gate_v2 as g2  # noqa: E402
+
+CASE_REGIME = {n: c.regime for n, c in tr.CASES.items()}
+ALL = list(tr.CASES)
+
+# label: (cases, backward config, forward config)
+PAIRINGS: dict[str, tuple[list[str], str, str]] = {
+    "correct (half, AV:TF)": (ALL, "half_AV", "half_TF"),
+    "today (full, AV:AV)": (ALL, "full_AV", "full_AV"),
+    "half kick, AV:AV": (ALL, "half_AV", "half_AV"),
+    "half kick, SYM:SYM": (ALL, "half_SYM", "half_SYM"),
+    "full kick, AV:TF": (ALL, "full_AV", "full_TF"),
+    "signflip": (["convective_surface"], "half_AV_signflip", "half_TF"),
+    "nointerface": (["convective_above_h"], "half_AV_nointerface", "half_TF_nointerface"),
+    "straddling": (["convective_above_h"], "half_AV_straddling", "half_TF_straddling"),
+    "valve 0.2": (["convective_above_h"], "half_AV_valve0.2", "half_TF_valve0.2"),
+    "valve 0.05": (["convective_above_h"], "half_AV_valve0.05", "half_TF_valve0.05"),
+    "drift +1%": (["convective_surface", "stable_surface"], "half_AV_drift0.01", "half_TF"),
+    "drift +2%": (["convective_surface", "stable_surface"], "half_AV_drift0.02", "half_TF"),
+    "drift +5%": (["convective_surface", "stable_surface"], "half_AV_drift0.05", "half_TF"),
+    "count +half step": (["convective_surface", "stable_surface"], "half_AV_count", "half_TF"),
+}
+CORRECT = "correct (half, AV:TF)"
+ALPHA = g2.ALPHA_CASE
+
+
+def load(root: Path, seed: int, kind: str, name: str, cfg: str, rr: int | None = None):
+    stem = f"{kind}_{name}_{cfg}" + ("" if rr is None else f"_r{rr}")
+    p = root / f"s{seed}" / f"{stem}.npz"
+    if not p.exists():
+        return None
+    z = np.load(p)
+    return g2.Arm(str(z["kind"]), z["fine"], z["mean"], z["count"], z["dev"], float(z["c_max"]))
+
+
+def arms_for(root: Path, case: str, bcfg: str, fcfg: str, seed: int, mod: str = ""):
+    c = tr.CASES[case]
+    b = load(root, seed, "bwd", case + mod, bcfg)
+    f = load(root, seed, "fwd", c.regime + mod, fcfg, c.receptor_row)
+    return (b, f) if b is not None and f is not None else None
+
+
+def present_criterion(case: str, b: g2.Arm, f: g2.Arm, bsel: g2.Arm, fsel: g2.Arm) -> dict:
+    """Candidate (a): the present criterion and coverage verdict as coded, the
+    selection from an independent run (``bsel``, ``fsel``)."""
+
+    tb = bsel.count >= 50
+    tf = fsel.count >= 50
+    tested = tb & tf
+    dev = b.dev.astype(np.float64) - f.dev.astype(np.float64)
+    lo, hi = np.percentile(dev, [2.5, 97.5], axis=0)
+    s_lo, s_hi = np.percentile(dev[:, tested].sum(axis=1), [2.5, 97.5])
+    res = tr.Result(tr.CASES[case], b.mean, f.mean, tested, lo, hi, float(s_lo), float(s_hi),
+                    dev.shape[0], tb, tf)  # fmt: skip
+    return dict(verdict=res.verdict, frac_agree=res.frac_agree, sum_ratio=res.sum_ratio,
+                sum_ok=bool(res.sum_ok), n_tested=res.n_tested,
+                excluded=res.excluded_fraction)  # fmt: skip
+
+
+def null_reference(null_dir: Path | None) -> dict[str, tuple[float, float, int]]:
+    """Per case: mean, sd and count of the agreement fraction of the A6TABLE exact
+    nulls (forward and backward pooled)."""
+
+    out: dict[str, tuple[float, float, int]] = {}
+    if null_dir is None:
+        return out
+    for case in ALL:
+        v = [json.loads(p.read_text())["frac_agree"]
+             for p in sorted(null_dir.glob(f"null_*_{case}_n32*.json"))]  # fmt: skip
+        if len(v) > 1:
+            out[case] = (float(np.mean(v)), float(np.std(v, ddof=1)), len(v))
+    return out
+
+
+def groups(seeds: list[int], k: int) -> list[list[int]]:
+    return [seeds[i : i + k] for i in range(0, len(seeds) - k + 1, k)]
+
+
+def boot_null(b: g2.Arm, f: g2.Arm, n_rep: int, rng: np.random.Generator) -> list[dict]:
+    """A bootstrap of the mixed design: each arm's particles resampled, the
+    difference recentred on the run's own (so the truth is exact reciprocity),
+    and the gate's block χ² and total recomputed with the resample's covariance."""
+
+    yb = g2._coarse_backward(b.fine)
+    rows = []
+    for s in range(f.fine.shape[0]):
+        y = f.fine[s].astype(np.float64)
+        rows.append(
+            (g2._row_group(s), np.concatenate([y[:, :4], y[:, 4:].sum(1, keepdims=True)], 1))
+        )
+    out = []
+    base_b = g2.block_arm([b])
+    base_f = g2.block_arm([f])
+    for _ in range(n_rep):
+        ib = rng.integers(0, yb.shape[0], yb.shape[0])
+        ybs = yb[ib]
+        mb = ybs.mean(0)
+        cb = np.cov(ybs, rowvar=False) / ybs.shape[0]
+        mf = np.zeros(20)
+        cf = np.zeros((20, 20))
+        nf = np.zeros(20, dtype=np.int64)
+        for g, y in rows:
+            ys = y[rng.integers(0, y.shape[0], y.shape[0])]
+            sl = slice(5 * g, 5 * g + 5)
+            mf[sl] += ys.mean(0)
+            cf[sl, sl] += np.cov(ys, rowvar=False) / ys.shape[0]
+            nf[sl] += (ys > 0).sum(0)
+        a1 = g2.BlockArm(mb - base_b.mean + base_f.mean, cb, (ybs > 0).sum(0), base_b.n_eff,
+                         base_b.c_max, 0.0)  # fmt: skip
+        a2 = g2.BlockArm(mf, cf, nf, base_f.n_eff, base_f.c_max, 0.0)
+        r = g2.gate(a1, a2)
+        out.append(dict(p_blocks=r.p_blocks, p_total=r.p_total, p_structured=r.p_structured))
+    return out
+
+
+def deficit(root: Path, seeds: list[int], mod: str = "") -> dict:
+    """Stable surface receptor, correct pairing: backward over forward − 1 by row
+    (0, 1, 2 and 0-2) and fine column group, per seed, over all cells (no
+    selection), with the seed-to-seed mean ± s.e. and the pooled ratio with its
+    particle-noise s.e."""
+
+    per = []
+    for s in seeds:
+        ab = arms_for(root, "stable_surface", "half_AV", "half_TF", s, mod)
+        if ab is None:
+            continue
+        b, f = ab
+        bm = b.fine.astype(np.float64).mean(0)  # [R, 6]
+        bv = b.fine.astype(np.float64).var(0) / b.fine.shape[0]
+        fm = f.fine.astype(np.float64).mean(1)  # [S, 6]
+        fv = f.fine.astype(np.float64).var(1) / f.fine.shape[1]
+        per.append((s, bm, bv, fm, fv))
+    out: dict = {"seeds": [p[0] for p in per], "mod": mod}
+    if not per:
+        return out
+    labels = ["k-2..0", "k1-2", "k3-5", "k6-9", "k10-12", "k13-20"]
+    for rows, rl in (([0], "row0"), ([1], "row1"), ([2], "row2"), ([0, 1, 2], "rows0-2"),
+                     ([3, 4, 5, 6], "rows3-6"), ([7, 8, 9], "rows7-9")):  # fmt: skip
+        for j, cl in enumerate(labels):
+            r = np.array([p[1][rows, j].sum() / p[3][rows, j].sum() for p in per])
+            b_all = sum(p[1][rows, j].sum() for p in per)
+            f_all = sum(p[3][rows, j].sum() for p in per)
+            vb = sum(p[2][rows, j].sum() for p in per)  # rows' covariance ignored (small)
+            vf = sum(p[4][rows, j].sum() for p in per)
+            pooled = b_all / f_all
+            se_pooled = pooled * math.sqrt(vb / b_all**2 + vf / f_all**2)
+            out[f"{rl} {cl}"] = dict(
+                per_seed=[round(x - 1, 4) for x in r], mean=float(r.mean() - 1),
+                se=float(r.std(ddof=1) / math.sqrt(r.size)) if r.size > 1 else float("nan"),
+                pooled=float(pooled - 1), se_pooled_noise=float(se_pooled),
+            )  # fmt: skip
+    return out
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("root", type=Path)
+    ap.add_argument("out", type=Path)
+    ap.add_argument("--null-records", type=Path, default=None)
+    ap.add_argument("--boot", type=int, default=0)
+    ap.add_argument("--max-seed", type=int, default=99)
+    a = ap.parse_args(argv)
+    ref = null_reference(a.null_records)
+    result: dict = {"alpha_case": ALPHA, "null_reference": ref, "pairings": {}}
+    for label, (cases, bcfg, fcfg) in PAIRINGS.items():
+        for case in cases:
+            seeds = [s for s in range(a.max_seed + 1) if arms_for(a.root, case, bcfg, fcfg, s)]
+            if not seeds:
+                continue
+            arms = {s: arms_for(a.root, case, bcfg, fcfg, s) for s in seeds}
+            rec: dict = {"seeds": seeds, "k": {}}
+            # (a): selection from the next seed of the same pairing.
+            pc = {}
+            if len(seeds) > 1:
+                for i, s in enumerate(seeds):
+                    nxt = seeds[(i + 1) % len(seeds)]
+                    pc[s] = present_criterion(case, *arms[s], *arms[nxt])
+            rec["present"] = pc
+            for k in (1, 2, 4, 8):
+                gs = groups(seeds, k)
+                if not gs:
+                    continue
+                rows = []
+                for grp in gs:
+                    ba = g2.block_arm([arms[s][0] for s in grp])
+                    fa = g2.block_arm([arms[s][1] for s in grp])
+                    r = g2.gate(ba, fa).summary()
+                    if pc:
+                        fr = [pc[s]["frac_agree"] for s in grp]
+                        r["mean_agree"] = float(np.mean(fr))
+                        if case in ref:
+                            mu, sd, _ = ref[case]
+                            zc = stats.norm.isf(ALPHA)
+                            r["b1_fail"] = bool(np.mean(fr) < mu - zc * sd / math.sqrt(k))
+                    r["seeds"] = grp
+                    rows.append(r)
+                rec["k"][k] = rows
+            if label == CORRECT:
+                nulls = {}
+                for k in (1, 2, 4, 8):
+                    gs = groups(seeds, k)
+                    nk = []
+                    for grp in gs:
+                        for kind, idx in (("fwd", 1), ("bwd", 0)):
+                            halves = [g2.split_halves(arms[s][idx]) for s in grp]
+                            r = g2.gate(g2.block_arm([h[0] for h in halves]),
+                                        g2.block_arm([h[1] for h in halves]))  # fmt: skip
+                            nk.append(dict(kind=kind, seeds=grp, **r.summary()))
+                    nulls[k] = nk
+                rec["nulls"] = nulls
+                if a.boot:
+                    rng = np.random.default_rng(12345)
+                    rec["boot"] = {s: boot_null(*arms[s], a.boot, rng) for s in seeds[:4]}
+            result["pairings"].setdefault(label, {})[case] = rec
+            v1 = [r["verdict"] for r in rec["k"][1]]
+            print(f"{label:24s} {case:20s} seeds {len(seeds):2d}  k=1 fail {v1.count('fail')}"
+                  f" insuff {v1.count('insufficient')}  present fail "
+                  f"{sum(p['verdict'] == 'fail' for p in pc.values())}"
+                  f" insuff {sum(p['verdict'] == 'insufficient' for p in pc.values())}", flush=True)  # fmt: skip
+    seeds_all = list(range(a.max_seed + 1))
+    result["deficit"] = {
+        m or "base": deficit(a.root, seeds_all, m) for m in ("", "@n64", "@dt30@n16")
+    }
+    a.out.write_text(json.dumps(result, indent=1, default=float) + "\n")
+    print("wrote", a.out)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

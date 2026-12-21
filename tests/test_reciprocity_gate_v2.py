@@ -42,27 +42,38 @@ docs/validation/reciprocity-gate.md.
 from __future__ import annotations
 
 import math
+import os
 from dataclasses import dataclass, replace
+from datetime import timedelta
 
 import numpy as np
+import pytest
 import torch
 from test_reciprocity import (
+    CASES,
     LAT0,
     LON0,
+    M_PER_DEG_LON,
     REGIMES,
+    T0,
     Case,
     HannaScheme,
     NoBackwardSignFlip,
     NoInterface,
     StraddlingStencil,
     _bootstrap_deviation,
+    _negated_wind,
+    _NegatedNoiseEngine,
     _release_heights,
+    eulerian_sigmas,
     reciprocity_met,
     run_particles,
 )
 
 from lpdm.air_density import ParticleDryAirDensity
 from lpdm.gpu_engine import GPUEngine
+from lpdm.main import _advect_active_particles
+from lpdm.turbulence.base import advection_legs
 from lpdm.turbulence.hanna import N_SUBSTEPS_DEFAULT
 
 # ---------------------------------------------------------------------------
@@ -439,3 +450,340 @@ def split_halves(arm: Arm) -> tuple[Arm, Arm]:
     else:
         parts = (arm.fine[:, 0::2], arm.fine[:, 1::2])
     return tuple(replace(arm, fine=p) for p in parts)  # type: ignore[return-value]
+
+
+# ---------------------------------------------------------------------------
+# candidate (c): pathwise identities with sheared wind (exact, default suite)
+# ---------------------------------------------------------------------------
+
+
+def _wind_at(z: torch.Tensor, regime: str) -> torch.Tensor:
+    """The reciprocity column's westerly wind (m s⁻¹): 3 at the ground to 6 at h,
+    constant above (linear between met levels, which include h, so the met
+    reader's interpolation is exact)."""
+
+    return 3.0 + 3.0 * (z / REGIMES[regime][0]).clamp(0.0, 1.0)
+
+
+def _sheared_run(regime: str, cfg: Config, *, forward: bool, static: bool, n: int = 1500,
+                 n_steps: int = 30, wind: bool = True) -> tuple[torch.Tensor, torch.Tensor, dict]:  # fmt: skip
+    """``n_steps`` production steps of ``cfg`` (its arrangement, kick and fault) in
+    the sheared reciprocity column, backward with the noise η and the Eulerian
+    start velocities, or forward with −η and the start velocities negated; the
+    dynamic path takes the runtime's advection legs (forward on the wind-negated
+    window), the static path the scheme's fold. Returns the start heights and
+    the heights after every step ``[n_steps + 1, n]``, the final longitudes, and
+    the final state. ``wind=False``: the same column with no wind."""
+
+    met = reciprocity_met(*REGIMES[regime], **({} if wind else dict(u_surface=0.0, u_top=0.0)))
+    h = REGIMES[regime][0]
+    engine = (_NegatedNoiseEngine if forward else GPUEngine)(device="cpu", dtype=torch.float32)
+    scheme = cfg.scheme()
+    scheme._static_substeps = static
+    scheme._forward_in_time = forward
+    gen = torch.Generator().manual_seed(5)
+    p = torch.zeros(n, 4)
+    p[:, 0] = LON0 + 0.05 * torch.rand(n, generator=gen)
+    p[:, 1] = LAT0
+    p[:, 2] = 1.3 * h * torch.rand(n, generator=gen)
+    p[:, 3] = 1.0 / n
+    state = scheme.initialize_state(n, device=torch.device("cpu"), dtype=torch.float32)
+    sig = eulerian_sigmas(scheme, met, p[:, :3], engine)
+    eta0 = torch.randn(n, 3, generator=gen)
+    sign = -1.0 if forward else 1.0
+    for i, key in enumerate(("u_prime", "v_prime", "w_prime")):
+        state[key] = sign * sig[:, i] * eta0[:, i]
+    state["sigma_last"] = sig.clone()
+    active = torch.ones(n, dtype=torch.bool)
+    advect_met = _negated_wind(met) if forward else met
+    t_cursor = T0 + timedelta(minutes=30)
+    legs_before, legs_after = advection_legs(scheme.step_splitting, t_cursor, 60.0)
+    torch.manual_seed(11)
+    heights = [p[:, 2].clone()]
+    for _ in range(n_steps):
+        if not scheme.step_includes_advection(engine):
+            for upper, seconds in legs_before:
+                p = _advect_active_particles(engine, engine.device, p, advect_met, upper,
+                                             seconds, torch.float32)[0]  # fmt: skip
+        p, state = scheme.step(p, state, met, 0.5, 60.0, active, engine)
+        if not scheme.step_includes_advection(engine):
+            for upper, seconds in legs_after:
+                p = _advect_active_particles(engine, engine.device, p, advect_met, upper,
+                                             seconds, torch.float32)[0]  # fmt: skip
+            if legs_after:
+                p, state = scheme.ground_after_advection(p, state, active, engine)
+        heights.append(p[:, 2].clone())
+    scheme._forward_in_time = False
+    return torch.stack(heights), p[:, 0].clone(), state
+
+
+def _advection_sum_m(z: torch.Tensor, split: str, regime: str, dt: float = 60.0) -> torch.Tensor:
+    """Δt Σ U over the steps of the heights ``z`` ``[n_steps + 1, n]``, at each
+    step's start height (AV), end height (TF) or half of each (SYM)."""
+
+    u = _wind_at(z, regime)
+    w = {"AV": u[:-1], "TF": u[1:], "SYM": 0.5 * (u[:-1] + u[1:])}[split]
+    return dt * w.sum(0)
+
+
+@pytest.mark.parametrize("static", [False, True], ids=["dynamic", "static"])
+@pytest.mark.parametrize("split", list(SPLITS))
+@pytest.mark.parametrize("regime", list(REGIMES))
+def test_sign_construction_holds_with_sheared_wind_in_every_arrangement(
+    regime: str, split: str, static: bool
+) -> None:
+    """The backward sign construction of the whole step with a sheared wind
+    (3 to 6 m s⁻¹), in each arrangement and on both step paths, with the half
+    kick. The backward run with noise η and the forward run in the same
+    arrangement with −η and negated start velocities:
+
+    - give the same heights after every step, through crossings of h and
+      reflections at the ground, and w′ of opposite sign. Not bit for bit, as
+      without wind (``test_reciprocity.py``): the two runs read the uniform
+      column at mirrored horizontal positions, whose interpolation rounds
+      differently, so heights agree to millimetres (measured: at most 7 mm over
+      30 steps; a rounding-flipped interface draw could separate one path, so
+      99% of the particles are required);
+    - are mirrored along the wind: each run's displacement less that of the same
+      run without wind (the turbulent part, identical with and without wind in
+      this column) is the advection, equal and opposite in the two runs, and it
+      is the arrangement's Δt Σ U at the shared heights (start heights for
+      ``advect_first``, end heights for ``turbulence_first``, half each for
+      ``symmetric``; within 5 m of 11 km, where the other arrangements miss by
+      70-180 m).
+
+    Teeth: a backward drift scaled by 1% (``DriftError``), which the statistical
+    gate does not resolve at 8 seeds (docs/validation/reciprocity-gate.md),
+    separates most paths by more than 1 cm."""
+
+    h = REGIMES[regime][0]
+    cfg = Config("half", split)
+    zb, xb, sb = _sheared_run(regime, cfg, forward=False, static=static)
+    zf, xf, sf = _sheared_run(regime, cfg, forward=True, static=static)
+    same = (zb - zf).abs().amax(0) < 0.01
+    assert float(same.float().mean()) >= 0.99
+    torch.testing.assert_close(sb["w_prime"][same], -sf["w_prime"][same], rtol=0.0, atol=1e-3)
+    _, xb0, _ = _sheared_run(regime, cfg, forward=False, static=static, wind=False)
+    _, xf0, _ = _sheared_run(regime, cfg, forward=True, static=static, wind=False)
+    adv_b = -(xb - xb0)[same] * M_PER_DEG_LON
+    adv_f = (xf - xf0)[same] * M_PER_DEG_LON
+    assert float((adv_b - adv_f).abs().max()) < 0.5
+    for other in SPLITS:
+        err = (adv_f - _advection_sum_m(zb, other, regime)[same]).abs().max()
+        if other == split:
+            assert float(err) < 5.0, (other, float(err))
+        else:
+            assert float(err) > 50.0, (other, float(err))
+    side = zb > h
+    assert int((side[1:] != side[:-1]).sum()) > 0
+    assert float(zb.min()) < 0.05 * h
+    zm, _, _ = _sheared_run(regime, Config("half", split, "drift0.01"), forward=False,
+                            static=static)  # fmt: skip
+    assert float(((zm - zf).abs().amax(0) > 0.01).float().mean()) > 0.5
+
+
+@pytest.mark.parametrize("static", [False, True], ids=["dynamic", "static"])
+def test_mirror_arrangement_reverses_the_advection_along_turbulent_paths(static: bool) -> None:
+    """The time reversal of the advection in the mirror arrangement, along
+    vertical paths recorded from a production backward run (``advect_first``,
+    half kick; convective column, 30 steps: the paths cross h and reflect at the
+    ground). Each recorded path is replayed (``test_step_splitting``'s
+    ``_PrescribedPathScheme``: the sub-step loop replaced by the recorded moves)
+    backward under ``advect_first`` from the start, then in reverse through the
+    forward run under ``turbulence_first``: every particle returns to its start
+    along the wind, to float32 rounding. Forward under ``advect_first`` (the
+    present test's arrangement) misses by exactly Δt·[U(z_n) − U(z_0)]. The
+    recorded vertical path itself is not reproduced by any replay of the noise
+    (the reversed velocity sequence needs different noise, and the sub-step's
+    update-then-move order is not its own reverse), so its reversibility in law
+    is what the statistical gate tests."""
+
+    from test_step_splitting import _PrescribedPathScheme, _run
+
+    regime = "convective"
+    zb, _, _ = _sheared_run(regime, Config("half", "AV"), forward=False, static=False, n=500)
+    n, n_steps = zb.shape[1], zb.shape[0] - 1
+    h = REGIMES[regime][0]
+    side = zb > h
+    assert int((side[1:] != side[:-1]).sum()) > 0 and float(zb.min()) < 0.05 * h
+    start = torch.zeros(n, 4)
+    start[:, 0] = LON0 + 0.05 * torch.rand(n, generator=torch.Generator().manual_seed(5))
+    start[:, 1] = LAT0
+    start[:, 2] = zb[0]
+    start[:, 3] = 1.0 / n
+    back = _run(_PrescribedPathScheme(zb[1:] - zb[:-1], step_splitting="advect_first"), start,
+                n_steps, 60.0, forward=False, static=static)  # fmt: skip
+    assert torch.allclose(back[:, 2], zb[-1], atol=2e-3)
+    inc = -(zb[1:] - zb[:-1]).flip(0)  # forward increments, z_n -> z_0
+    for split in ("turbulence_first", "advect_first"):
+        fwd = _run(_PrescribedPathScheme(inc, step_splitting=split), back, n_steps, 60.0,
+                   forward=True, static=static)  # fmt: skip
+        assert torch.allclose(fwd[:, 2], zb[0], atol=2e-3)
+        miss_m = (fwd[:, 0] - start[:, 0]) * M_PER_DEG_LON
+        if split == "turbulence_first":
+            assert float(miss_m.abs().max()) < 0.2, float(miss_m.abs().max())
+        else:
+            expected = 60.0 * (_wind_at(zb[-1], regime) - _wind_at(zb[0], regime))
+            assert torch.allclose(miss_m, expected, atol=0.2)
+            assert float(miss_m.abs().max()) > 25.0
+
+
+# ---------------------------------------------------------------------------
+# the statistic itself: logic and calibration on synthetic particles (fast)
+# ---------------------------------------------------------------------------
+
+
+def _synthetic_arm(kind: str, rng: np.random.Generator, n: int, shift: np.ndarray | None = None):
+    """Zero-inflated, skewed, correlated per-particle block sums of one direction's
+    shape (backward: every particle in every row; forward: each particle in its own
+    source row), with a known expectation: an exact null when two are drawn alike."""
+
+    rows, cols = 13, len(FINE_COLS)
+    p = np.exp(-np.abs(np.arange(rows)[:, None] - 4) / 4.0 - np.arange(cols)[None, :] / 3.0)
+    p = 0.9 * p / p.max()
+    if kind == "backward":
+        factor = rng.exponential(1.0, (n, 1, 1))
+        hit = rng.random((n, rows, cols)) < p
+        fine = hit * rng.gamma(2.0, 30.0, (n, rows, cols)) * factor
+    else:
+        factor = rng.exponential(1.0, (rows, n, 1))
+        hit = rng.random((rows, n, cols)) < p[:, None, :]
+        fine = hit * rng.gamma(2.0, 30.0, (rows, n, cols)) * factor
+    if shift is not None:
+        fine = fine * shift
+    return Arm(kind, fine.astype(np.float32), np.zeros((rows, 23)), np.zeros((rows, 23)),
+               np.zeros((1, rows, 23), np.float32), 7200.0)  # fmt: skip
+
+
+def test_gate_null_is_calibrated_on_synthetic_particles() -> None:
+    """The block χ² and the total against their analytic nulls, on exact nulls of
+    synthetic particles shaped like each direction's (zero-inflated, skewed,
+    correlated across blocks; 200 replicates of each direction against itself):
+    the rejection rate at 5% is within its binomial range and the p-values are
+    uniform. Deterministic (seeded); a check of the statistic, not of the model."""
+
+    from scipy import stats
+
+    rng = np.random.default_rng(20261221)
+    for kind, n in (("backward", 4000), ("forward", 1500)):
+        pb, pt = [], []
+        for _ in range(200):
+            r = gate(block_arm([_synthetic_arm(kind, rng, n)]),
+                     block_arm([_synthetic_arm(kind, rng, n)]))  # fmt: skip
+            pb.append(r.p_blocks)
+            pt.append(r.p_total)
+            assert r.verdict != "insufficient"
+        for p in (np.array(pb), np.array(pt)):
+            assert 2 <= int((p < 0.05).sum()) <= 20, (kind, int((p < 0.05).sum()))
+            assert stats.kstest(p, "uniform").pvalue > 0.001
+
+
+def test_gate_detects_a_one_way_block_and_reports_insufficient_coverage() -> None:
+    """The presence test and the coverage verdict, deterministically: (1) two
+    alike arms pass; (2) the forward arm emptied in the boundary-layer row groups
+    (a one-way valve: the backward run reaches them, forward particles from them
+    never reach the receptor) fails through the presence test, where the present
+    gate's joint selection would drop those cells and see nothing; (3) the same
+    for the backward arm (the valve turned the other way, which the present
+    coverage verdict does not count); (4) blocks that neither arm samples and that
+    carry more than ``MAX_UNTESTED_MASS`` of the mass give "insufficient"."""
+
+    rng = np.random.default_rng(7)
+    b = _synthetic_arm("backward", rng, 4000)
+    f = _synthetic_arm("forward", rng, 1500)
+    assert gate(block_arm([b]), block_arm([f])).verdict == "pass"
+    keep = np.ones((13, 1, 1), np.float32)
+    keep[:10] = 0.0  # no forward particle from rows 0-9 reaches the receptor
+    r = gate(block_arm([b]), block_arm([replace(f, fine=f.fine * keep)]))
+    assert r.verdict == "fail" and r.p_presence < 1e-6 and r.n_presence > 0, r.summary()
+    r = gate(block_arm([replace(b, fine=b.fine * keep.reshape(1, 13, 1))]), block_arm([f]))
+    assert r.verdict == "fail" and r.p_presence < 1e-6, r.summary()
+    # Both arms sparse outside the lowest row group: 10 particles per row carry
+    # the mass there.
+    sparse_b = b.fine.copy()
+    sparse_b[10:, 3:] = 0.0
+    sparse_b[:10, 3:] *= 400.0
+    sparse_f = f.fine.copy()
+    sparse_f[3:, 10:] = 0.0
+    sparse_f[3:, :10] *= 150.0
+    r = gate(block_arm([replace(b, fine=sparse_b)]), block_arm([replace(f, fine=sparse_f)]))
+    assert r.verdict == "insufficient" and r.untested_mass > MAX_UNTESTED_MASS, r.summary()
+
+
+# ---------------------------------------------------------------------------
+# the proposed gate on the model (slow; GLIDE_SLOW_TESTS=1): a release check,
+# at the configuration recommended for it, the half kick (decision 0042,
+# proposed) with the true mirror. Configurations where the correct but
+# first-order model is expected to fail are documented, not tested
+# (docs/validation/reciprocity-gate.md).
+# ---------------------------------------------------------------------------
+
+SLOW = os.environ.get("GLIDE_SLOW_TESTS", "") not in ("", "0", "false", "False")
+slow = pytest.mark.skipif(
+    not SLOW,
+    reason="release check, minutes on CPU: set GLIDE_SLOW_TESTS=1 "
+    "(docs/validation/reciprocity-gate.md)",
+)
+
+K_SLOW = 4  # seeds pooled per case (docs/validation/reciprocity-gate.md)
+BACKWARD_CFG = Config("half", "AV")
+FORWARD_CFG = Config("half", MIRROR["AV"])
+FAULT_CASES = {
+    "signflip": ("convective_surface", "half_AV_signflip", "half_TF"),
+    "nointerface": ("convective_above_h", "half_AV_nointerface", "half_TF_nointerface"),
+    "straddling": ("convective_above_h", "half_AV_straddling", "half_TF_straddling"),
+    "valve0.2": ("convective_above_h", "half_AV_valve0.2", "half_TF_valve0.2"),
+}
+_ARMS: dict[tuple, Arm] = {}
+
+
+def _arm(kind: str, case: Case, cfg: Config) -> Arm:
+    key = (kind, case.regime, case.receptor_row if kind == "backward" else None, case.seed,
+           cfg)  # fmt: skip
+    if key not in _ARMS:
+        if kind == "backward":
+            _ARMS[key] = backward_arm(case, cfg)
+        else:
+            rows = sorted({c.receptor_row for c in CASES.values() if c.regime == case.regime})
+            for rr, arm in forward_arms(case, cfg, rows).items():
+                _ARMS[("forward", case.regime, None, case.seed, cfg, rr)] = arm
+            _ARMS[key] = True  # type: ignore[assignment]
+    if kind == "forward":
+        return _ARMS[("forward", case.regime, None, case.seed, cfg, case.receptor_row)]
+    return _ARMS[key]
+
+
+def proposed_gate(name: str, bcfg: Config, fcfg: Config, seeds) -> GateResult:
+    """The proposed gate on case ``name`` of ``CASES``, the backward run under
+    ``bcfg`` against the forward run under ``fcfg``, ``seeds`` pooled."""
+
+    cases = [replace(CASES[name], seed=s) for s in seeds]
+    return gate(block_arm([_arm("backward", c, bcfg) for c in cases]),
+                block_arm([_arm("forward", c, fcfg) for c in cases]))  # fmt: skip
+
+
+@slow
+@pytest.mark.parametrize("name", list(CASES))
+def test_proposed_gate_passes_with_the_true_mirror(name: str) -> None:
+    """The proposed gate (block χ², total, presence and coverage; ``ALPHA_CASE``)
+    on ``K_SLOW`` pooled seeds, the half kick, backward ``advect_first`` against
+    forward ``turbulence_first``."""
+
+    res = proposed_gate(name, BACKWARD_CFG, FORWARD_CFG, range(K_SLOW))
+    print(name, res.summary())
+    assert res.verdict == "pass", res.summary()
+
+
+@slow
+@pytest.mark.parametrize("fault", list(FAULT_CASES))
+def test_proposed_gate_detects_the_planted_faults(fault: str) -> None:
+    """The gross planted faults, each on one seed: the backward drift with the
+    forward sign; no interface rule; the drift stencil straddling h; the
+    boundary-layer top a one-way valve for 20% of the upward crossings (the last
+    three in both directions). The straddling stencil, which the present gate
+    cannot see, fails through the presence test."""
+
+    name, b, f = FAULT_CASES[fault]
+    res = proposed_gate(name, Config.parse(b), Config.parse(f), [0])
+    print(fault, res.summary())
+    assert res.verdict == "fail", res.summary()

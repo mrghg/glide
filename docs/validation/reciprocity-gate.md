@@ -49,7 +49,7 @@ The forward reference runs in the arrangement whose time reverse is the
 backward run's: backward `advect_first` against forward `turbulence_first`,
 `symmetric` against `symmetric`, backward `turbulence_first` against forward
 `advect_first` (`simulation.step_splitting`, draft PR #114). The present gate
-runs both in the same order, which differ by $\Delta t\,[U(z_S) - U(z_R)]$
+runs both in the same order, which differ by $\Delta t\ [U(z_S) - U(z_R)]$
 along the wind.
 
 ### A3. Candidates compared
@@ -84,10 +84,10 @@ along the wind.
   block that one arm samples (at least 50 contributing particles) and the
   other does not gets a one-sided **presence test**: under reciprocity its
   sparse arm's expected mass equals the well-sampled arm's, each particle's
-  contribution to a block is bounded by $c_{\max} = N_{\rm steps}\,\Delta t /
+  contribution to a block is bounded by $c_{\max} = N_{\rm steps}\ \Delta t /
   \rho_{\min}$ (times $\Delta z_S / \Delta z_R$ forward), so the sparse arm's
   number of contributing particles is at least Poisson with mean
-  $\lambda_{\min} = N\,(\hat m - 2\hat\sigma)/c_{\max}$; observing fewer than
+  $\lambda_{\min} = N\ (\hat m - 2\hat\sigma)/c_{\max}$; observing fewer than
   its $\alpha$ quantile rejects. Blocks that neither arm samples carry the
   rest; if they hold more than 10% of either arm's total, the verdict is
   "insufficient".
