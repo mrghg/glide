@@ -24,6 +24,9 @@ Commands
 - ``gpu OUT DAY HOUR COUNT [COUNT ...] [--drift-displacement half] [--switch NAME] [--seed S]
   [--timeout S]``: one GPU hold under the shared lock (``flock`` + ``timeout``), the counts
   run together, eager, logged to ``OUT/gpu_holds.log``.
+- ``gpu-runs OUT DAY:HOUR:COUNT:SEED [...] [--slots 4] [--drift-displacement half]
+  [--timeout S]`` (task HKLOOSE): one GPU hold for runs of different days, counts and seeds,
+  at most ``--slots`` at once (longest first), one CPU thread each; otherwise as ``gpu``.
 - ``gate-values OUT.jsonl near_surface|sigma_floor REGIME N off|on SEED``: the value the
   near-surface or sigma-floor gate asserts on, from the gate's own harness (``tests/``), at any
   count, option and seed (appended to OUT.jsonl with the number of loops run with the option).
@@ -917,12 +920,29 @@ def _set_recip_coupled():
                 yield dict(d, name=f"recipc_{tag}_f_n{n:03d}_c{c}")
 
 
+_NEIGHBOUR_COUNTS = (32, 48, 56, 64, 72, 80, 96, 128)
+
+
+def _set_wm_counts(chunks=2, seed=51):
+    """HKLOOSE: the stable closed column (as ``wm``) with the option on at 32-128 sub-steps
+    including the counts beside 64, each count with its OWN noise (``n_fine`` 0: the CPU
+    engine's default generator, seeded per chunk as every other set), so any count-specific
+    departure from well mixed shows unpaired against the known answer 1."""
+
+    col, h = _WM_COLUMNS["stable"]
+    for chunk in range(chunks):
+        for n in _NEIGHBOUR_COUNTS:
+            yield _closed("wmn_stable_on", col, h, n, chunk, seed, counts_fine=0,
+                          scheme_kwargs=_HALF)  # fmt: skip
+
+
 SPEC_SETS = {
     "item1": _set_item1, "item2": _set_item2, "item2b": _set_item2b, "item2c": _set_item2c,
     "item2d": _set_item2d, "item2e": _set_item2e, "item2f": _set_item2f,
     "item2f_forward": lambda: _set_item2f(forward_fixed=True), "more_forward": _set_more_forward,
     "more_steady": _set_more_steady, "rz010": _set_rz010,
     "wm": _set_wm, "wm_pilot": _set_wm_pilot, "transient": _set_transient, "recip": _set_recip, "recip_coupled": _set_recip_coupled,
+    "wm_counts": _set_wm_counts,
 }  # fmt: skip
 
 
@@ -1062,30 +1082,44 @@ def gpu_hold(out: Path, day: str, hour: int, counts: list[int], drift: str, time
     """One hold of the shared GPU: wait for the lock, then run ``counts`` together (eager),
     each a ``night`` run, under ``timeout``; start and end logged to OUT/gpu_holds.log."""
 
+    what = f"{day} {hour:02d}h {drift} {switch} n={counts}" + (
+        "" if seed == 42 else f" seed {seed}"
+    )
+    runs = [(day, hour, c, seed) for c in counts]
+    return _hold(out, runs, drift, timeout_s, met_cache, hours, switch, len(runs), what, 2)
+
+
+def _hold(out: Path, runs: list[tuple[str, int, int, int]], drift: str, timeout_s: int,
+          met_cache: Path, hours: int, switch: str, slots: int, what: str,
+          threads: int) -> int:  # fmt: skip
+    """The GPU hold shared by ``gpu`` and ``gpu-runs``: ``runs`` of (day, hour, count, seed),
+    at most ``slots`` at once (the longest first), under the lock and ``timeout``."""
+
     import os
     import subprocess
 
     out.mkdir(parents=True, exist_ok=True)
     log = out / "gpu_holds.log"
-    what = f"{day} {hour:02d}h {drift} {switch} n={counts}" + (
-        "" if seed == 42 else f" seed {seed}"
-    )
     inner = [f'echo "$(date -u +%FT%T) hold start: {what}" >> {log}']
-    for c in counts:
+    for day, hour, c, seed in sorted(runs, key=lambda r: -r[2]):
         tag = f"{day.replace('-', '')}h{hour:02d}{'hk' if drift == 'half' else ''}_{switch}_n{c}"
         tag += "" if seed == 42 else f"_s{seed}"
+        if slots < len(runs):
+            inner.append(f"while [ $(jobs -rp | wc -l) -ge {slots} ]; do wait -n; done")
         inner.append(
             f"{PY} {Path(__file__).resolve()} night {out} --night {day} --release-hour {hour} "
             f"--drift-displacement {drift} --switch {switch} --n-substeps {c} --hours {hours} "
             f"--device cuda --seed {seed} "
             f"--met-cache {met_cache} > {out}/run_{tag}.log 2>&1 &"
         )
+        if slots < len(runs):
+            inner.append(f'echo "$(date -u +%FT%T) start {tag} pid $!" >> {log}')
     inner += [
         "wait",
         f'echo "$(date -u +%FT%T) hold end: {what}" >> {log}',
     ]
     script = "\n".join(inner)
-    env = dict(os.environ, PYTHONPATH=str(REPO / "src"), OMP_NUM_THREADS="2")
+    env = dict(os.environ, PYTHONPATH=str(REPO / "src"), OMP_NUM_THREADS=str(threads))
     env.pop("GLIDE_COMPILE", None)
     env.pop("CUDA_VISIBLE_DEVICES", None)
     with open(log, "a") as fh:
@@ -1312,6 +1346,24 @@ def main(argv=None) -> int:
         a = ap.parse_args(rest)
         return gpu_hold(a.out, a.day, a.hour, a.counts, a.drift_displacement, a.timeout,
                         a.met_cache, a.hours, a.switch, a.seed)  # fmt: skip
+    if cmd == "gpu-runs":
+        ap = argparse.ArgumentParser(prog="runner.py gpu-runs")
+        ap.add_argument("out", type=Path)
+        ap.add_argument("runs", nargs="+", help="DAY:HOUR:COUNT:SEED, e.g. 2024-01-19:6:64:100042")
+        ap.add_argument("--slots", type=int, default=4)
+        ap.add_argument("--drift-displacement", default="full")
+        ap.add_argument("--timeout", type=int, default=1440)
+        ap.add_argument("--hours", type=int, default=12)
+        ap.add_argument("--met-cache", type=Path,
+                        default=Path("/scratch/u6za/chxmr.u6za/HALFKICK/met"))  # fmt: skip
+        a = ap.parse_args(rest)
+        runs = []
+        for r in a.runs:
+            day, hour, count, seed = r.split(":")
+            runs.append((day, int(hour), int(count), int(seed)))
+        what = f"{a.drift_displacement} {len(runs)} runs, slots {a.slots}: " + " ".join(a.runs)
+        return _hold(a.out, runs, a.drift_displacement, a.timeout, a.met_cache, a.hours,
+                     "production", a.slots, what, 1)  # fmt: skip
     if cmd == "gate-values":
         ap = argparse.ArgumentParser(prog="runner.py gate-values")
         ap.add_argument("out", type=Path, help="JSONL file to append to")
