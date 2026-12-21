@@ -151,3 +151,6 @@ only. Seeds: 17 Jan 1042, 19 Jan 42 (pairs with the existing seed-42 records), 2
   nor mine against the derivation was met.
 - Slow tier (19:09, 1 h 46 min): 13 pass, 4 fail (3 steady reciprocity cases as above,
   straddling_stencil as in ALLON); option and mcl code ran in 0 of 17 tests.
+- 20:16:57 CUDA golden hold ended in 0 s (my error: the worktree's scripts/gpu_env.sh looks
+  for .venv in the worktree). Re-queued after 25 Jan (`logs/driver4.sh`, main checkout's
+  gpu_env.sh, PYTHONPATH the worktree's src; checked on CPU).
