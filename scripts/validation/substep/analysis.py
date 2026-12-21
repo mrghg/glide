@@ -1768,24 +1768,37 @@ def cmd_subcount(argv: list[str]) -> int:
             for s in SC_SITES:
                 for k in SC_OBS:
                     res[(case, drift, s, k, n)] = _sc_e(rec["members"][s][k], ref[s][k])
+    # full kick against the half-kick 128 of the same case: same seed, paired by member; the
+    # half-kick 128 stands in for the limit (its own error is estimated by the order fit)
+    for case in cases:
+        if (case, "full") not in data or a.ref not in data.get((case, "half"), {}).get("runs", {}):
+            continue
+        ref = data[(case, "half")]["runs"][a.ref]["members"]
+        for n, rec in data[(case, "full")]["runs"].items():
+            for s in SC_SITES:
+                for k in SC_OBS:
+                    res[(case, "full_h128", s, k, n)] = _sc_e(rec["members"][s][k], ref[s][k])
+    drifts = ("half", "full", "full_h128")
+    dlabel = {"half": "half kick", "full": "full kick",
+              "full_h128": "full kick against the half-kick 128"}  # fmt: skip
+    dcounts = {"half": a.counts, "full": a.counts, "full_h128": [*a.counts, a.ref]}
     print("## Per case, 0-40 m footprint, e(n) against 128 (member-paired, jackknife SE)\n")
-    for drift in ("half", "full"):
-        cn = [n for n in a.counts if any(k[1] == drift and k[4] == n for k in res)]
+    for drift in drifts:
+        dd0 = "full" if drift == "full_h128" else drift
+        cn = [n for n in dcounts[drift] if any(k[1] == drift and k[4] == n for k in res)]
         if not cn:
             continue
-        print(f"**{drift} kick**\n")
+        print(f"**{dlabel[drift]}**\n")
         print("| case | seed | site | " + " | ".join(f"{n}" for n in cn) + " |")
         print("|---|---|---|" + "---|" * len(cn))
         for case in cases:
-            if (case, drift) not in data:
+            if not any(k[0] == case and k[1] == drift for k in res):
                 continue
             for s in SC_SITES:
                 cells = [_sc_fmt(res.get((case, drift, s, "sfc", n), (None,))[:2]
                                  if (case, drift, s, "sfc", n) in res else None, z=True)
                          for n in cn]  # fmt: skip
-                print(
-                    f"| {case} | {data[(case, drift)]['seed']} | {s} | " + " | ".join(cells) + " |"
-                )
+                print(f"| {case} | {data[(case, dd0)]['seed']} | {s} | " + " | ".join(cells) + " |")
         print()
     # half against full at one count, paired (same seed and members)
     both = [c for c in cases if (c, "half") in data and (c, "full") in data]
@@ -1821,17 +1834,17 @@ def cmd_subcount(argv: list[str]) -> int:
     summary: dict = {}
     print(f"## Pooled over cases (cases as the unit; entries with member SE > {a.max_se}% left "
           "out of the mean)\n")  # fmt: skip
-    for drift in ("half", "full"):
+    for drift in drifts:
         for k in SC_OBS:
             rows = []
             for s in SC_SITES:
                 for reg in sorted({_sc_regime(c, s) for c in cases}):
-                    for n in a.counts:
+                    for n in dcounts[drift]:
                         vals = [res[(c, drift, s, k, n)][:2] for c in cases
                                 if (c, drift, s, k, n) in res and _sc_regime(c, s) == reg]  # fmt: skip
                         if vals:
                             rows.append((s, reg, n, _sc_pool(vals, a.max_se)))
-                    for n in a.counts:
+                    for n in dcounts[drift]:
                         vals = [res[(c, drift, s, k, n)][:2] for c in cases
                                 if (c, drift, s, k, n) in res]  # fmt: skip
                         if vals and len({_sc_regime(c, s) for c in cases}) > 1:
@@ -1839,9 +1852,9 @@ def cmd_subcount(argv: list[str]) -> int:
             if not rows:
                 continue
             summary[f"{drift}/{k}"] = [(s, r, n, p) for s, r, n, p in rows]
-            if k not in ("sfc",) and drift == "full":
+            if k not in ("sfc",) and drift != "half":
                 continue
-            print(f"**{drift} kick, {SC_OBS_LABEL[k]}**\n")
+            print(f"**{dlabel[drift]}, {SC_OBS_LABEL[k]}**\n")
             print("| site | cases | n | K (of) | mean ± SE (between) | 95% (t) | inverse-variance "
                   "± SE | Q (dof) | worst case | max z |")  # fmt: skip
             print("|---|---|---|---|---|---|---|---|---|---|")
