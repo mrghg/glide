@@ -56,7 +56,7 @@ model configurations, the run time) is in the page's Part B; the summary is in
    the true mirror, and it fails today's defaults, which are not reciprocal at
    the sub-step: see Evidence); the four planted gross faults detected; the
    choice of the model's configuration (decisions 0042, 0044) made first, since
-   the gate's verdict depends on it; and the moving-$h$ and other reciprocity
+   the gate's verdict depends on it; and the moving h and other reciprocity
    cases, which this task did not redesign, judged separately.
 
 Any option needs, from the human: which model configuration the gate is run at
