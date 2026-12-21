@@ -92,3 +92,18 @@ only. Seeds: 17 Jan 1042, 19 Jan 42 (pairs with the existing seed-42 records), 2
 - Offline (step 4): the grid difference of the per-event 0–40 m ventilation and of the
   exchange between layers shrinks under `interpolated` against `first_above` in most
   windows; the nearest rule shifts the 40-level operator further than `interpolated`.
+
+## 3. Log
+
+- 16:43 derivation and expectations committed (bca34c9); 16:52 option (3fe516f).
+- One change to the design after §1, before any particle run (measured with the unit
+  tests' sweeps): with ξ_t = ξ_b a zero-depth cloud is a point deposit, which jumps between
+  cells as ξ_b crosses a cell bound (max |ΔP| 0.49 on 40 levels per sweep step). The
+  linear detrainment profile now has a depth of at least one cell
+  (`FRACTIONAL_MIN_DEPTH = 1`; the floor vanishes in height as the grid is refined).
+  After it: 40 levels max |ΔP| 7.9e-3 per step (first_above 0.49), 240 levels 9.8e-2
+  (first_above 0.95); the buoyancy-crossing sweep 3.0e-4 (first_above 2.5e-2).
+- 16:56 particle runs queued through `gpu_hold.sh` (driver
+  `outputs/agents/CLOUDHT/logs/driver1.sh`, code at f383e4f; src unchanged since).
+- Offline prototype, 17 Jan, 4 columns per window (not the result): the 40-level V moves
+  toward the 240-level V under `interpolated` in most windows; `nearest` moves it away.
