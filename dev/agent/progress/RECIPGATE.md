@@ -59,3 +59,36 @@ missed.
   human.
 - Finding (measured): the stable_above_h excess seen at 4 seeds (T² 28.9/13)
   regressed with more seeds (23.9/14 at 24, p = 0.047): chance.
+- 20:15 phase 3 done; 20:19 final analysis (`analysis_final.json`,
+  `analysis_final_tables.md`); B6 rewritten: 64 sub-steps at 24 seeds
+  +0.5 ± 1.3%, 4 h runs +0.1 ± 0.4% (8 seeds). The 8-seed paired 64 − 32
+  difference (+4.1 ± 1.5%, 2.7 SE) regressed to +1.7 ± 1.7% at 24 seeds.
+- 20:31 base suite (e12d543): 1188 passed, 32 skipped, 0 failed (46.6 min).
+  20:37 HEAD suite: 1205 passed, 41 skipped, 0 failed (53.0 min); per-test
+  comparison of the junit XML: 26 new tests (all in the new file), 0 removed,
+  0 pre-existing tests with a different outcome (`tests/suite_comparison.txt`).
+- 20:38 slow tests of the new file: 9 passed, 47.5 min at 4 threads (node
+  loaded by the two suites). Rerun at 8 threads for the budget.
+
+## Incidents
+- Mine: the done-marker naming bug in `run_gate.py` (above). No result was
+  lost; valve 0.05 tasks skipped in phase 1 ran in phase 2.
+- Mine: the first phase-3 launcher was set for six workers, which with the
+  two suites would have gone over 24 threads; stopped by PID before it started
+  any worker, and relaunched with three.
+- Mine: the thread limit was exceeded briefly: the quick straddling test (4
+  threads, about 2 min, 17:24) and the single-threaded analyses (17:31–17:50)
+  ran beside the six 4-thread workers (24 threads).
+- Mine: early in the analysis I printed a "derived power" for the correct
+  model from four seeds that suggested stable_above_h would fail at k = 8; it
+  was the plug-in estimator on a chance excess, which regressed at 24 seeds.
+- Shell `sleep` returned at once in this environment; waits used Python.
+
+## Regenerate
+- Runs: `run_gate.py worker ROOT outputs/agents/RECIPGATE/tasks_p3.txt
+  --index 0 --of 1 --threads 4 --expect-src <code>/src` (any number of
+  workers; claims are exclusive files), from a copy of the branch.
+- Analysis: `analyse_gate.py ROOT OUT.json --null-records
+  outputs/agents/A6TABLE/null --max-seed 23 --boot 200`, then
+  `analyse_gate.py --tables OUT.json`.
+- Slow tests: `GLIDE_SLOW_TESTS=1 pytest tests/test_reciprocity_gate_v2.py -k proposed_gate`.
