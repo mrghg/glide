@@ -381,30 +381,39 @@ variant), and backward only against the correct forward (measured; `analysis.py 
 
 | seed | ordering | correct (agreement, sum, cells, verdict) | fault both ways | fault backward only |
 | --- | --- | --- | --- | --- |
-STRADDLE_ROWS
+| 1 | AV:TF | 0.944, 1.007, 161, pass | 1.000, 1.004, 32, pass | 0.500, 1.138, 32, fail |
+| 4 | AV:TF | 0.831, 0.998, 160, fail | 1.000, 0.998, 32, pass | 0.500, 1.123, 32, fail |
+| 7 | AV:TF | 0.913, 0.995, 161, pass | 1.000, 0.999, 32, pass | 0.500, 1.128, 32, fail |
+| 10 | AV:TF | 0.956, 1.004, 159, pass | 1.000, 1.001, 32, pass | 0.531, 1.134, 32, fail |
+| 1 | SYM:SYM | 0.950, 1.007, 161, pass | 1.000, 1.004, 32, pass | 0.500, 1.138, 32, fail |
+| 4 | SYM:SYM | 0.837, 0.998, 159, fail | 1.000, 0.998, 32, pass | 0.500, 1.123, 32, fail |
+| 7 | SYM:SYM | 0.919, 0.995, 161, pass | 1.000, 0.999, 32, pass | 0.500, 1.128, 32, fail |
+| 10 | SYM:SYM | 0.956, 1.004, 159, pass | 1.000, 1.001, 32, pass | 0.531, 1.134, 32, fail |
 
 **Can the comparison distinguish faulty from correct? Not in the test's setting.** With
 the fault in both directions every seed and both orderings *pass*, with agreement 1.000
-on 32 cells, while the correct model passes or fails on seed noise (agreement 0.83–0.95
+on 32 cells, while the correct model passes or fails on seed noise (agreement 0.83–0.96
 on about 160 cells). Why, exactly (measured at every seed):
 
 1. *The fault confines the backward particles above h.* Released in row 10 (just above
-   h), they never reach rows 0–9: the faulty backward map there is 0.2% of the correct
-   one (it held 10.8% of the correct backward map). The forward run with the same fault
-   sends 45% more sensitivity from rows 0–9 to the receptor than the correct forward run.
+   h), they almost never reach rows 0–9: the faulty backward map there is 0.2% of the
+   correct one (which held 10.5–10.8% of the correct backward map). The forward run with
+   the same fault sends 43–47% more sensitivity from rows 0–9 to the receptor than the
+   correct forward run.
    This is a gross violation of reciprocity, in rows 0–9.
 2. *The joint cell selection removes those cells.* A cell is scored only if at least 50
    backward and 50 forward particles reach it; rows 0–9 have no backward particles, so
    only rows 10–11 (32 cells) are scored.
 3. *The coverage check cannot see them.* Its excluded fraction is computed on the
    backward-selected cells with the backward sensitivity, and is 0.0 here. The same
-   fraction computed on the forward side (forward-selected cells left unscored) is 13.5%
-   of the faulty forward map, above the 10% limit; the test does not compute it.
+   fraction computed on the forward side (forward-selected cells left unscored) is
+   13.1–13.7% of the faulty forward map, above the 10% limit; the test does not compute it.
 4. *In the scored cells the fault changes both directions alike.* Rows 10–11: backward
-   +12.9%, forward +13.4%, so backward and forward agree (sum ratio 1.004).
+   +12.7% to +13.0%, forward +12.6% to +13.4%, so backward and forward agree (sum ratio
+   0.998–1.004).
 
 With the fault backward only, the same 32 cells are scored and every seed *fails*
-(agreement 0.50, sum ratio 1.12–1.14). So the earlier review's explanation, "the joint
+(agreement 0.50–0.53, sum ratio 1.12–1.14). So the earlier review's explanation, "the joint
 cell selection and the coverage verdict remove the cells where it shows", is
 **confirmed** for where the violation is (points 1–3), and it is not the whole cause:
 in the cells that remain, the fault's being applied in both directions is what makes
