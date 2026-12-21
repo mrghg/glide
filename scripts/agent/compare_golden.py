@@ -269,9 +269,22 @@ def main(argv: list[str] | None = None) -> int:
     )
     print(f"  env     {gc.env_summary(run_env)}" + (" (at compare time)" if args.output else ""))
     notes = gc.env_notes(fixture_env, run_env)
-    for key in ("config_file_sha256", "resolved_config_sha256"):
-        if key in manifest and key in hashes and manifest[key] != hashes[key]:
-            notes.append(f"{key} differs from the fixture's")
+    if manifest.get("config_file_sha256") not in (None, hashes["config_file_sha256"]):
+        notes.append("config_file_sha256 differs from the fixture's")
+    if manifest.get("resolved_config_sha256") not in (None, hashes.get("resolved_config_sha256")):
+        # Say what differs, from the fixture's own run metadata: a key the fixture
+        # predates is reported as such, a changed or removed key as a difference.
+        fixture_meta_path = data_dir / gc.METADATA_FILE
+        fixture_config = (
+            json.loads(fixture_meta_path.read_text()).get("config")
+            if fixture_meta_path.is_file()
+            else None
+        )
+        if fixture_config is None or meta.get("config") is None:
+            notes.append("resolved_config_sha256 differs from the fixture's")
+        else:
+            diff_notes = gc.config_diff_notes(gc.config_diff(fixture_config, meta["config"]))
+            notes.extend(diff_notes or ["resolved_config_sha256 differs from the fixture's"])
     if manifest.get("torch_version") != tinfo["torch_version"]:
         notes.append("torch version differs")
     if manifest.get("met_stores") != gc.met_provenance(meta):

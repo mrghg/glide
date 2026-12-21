@@ -2035,8 +2035,13 @@ device, seed, torch version, CUDA version and GPU name, the met stores'
 provenance from `run_metadata.json` (producer, version, commit, recipe, format,
 processing), `GLIDE_COMPILE`, the run's wall time and peak memory, and the
 checksum and size of each data file. `compare_golden.py` notes any difference
-in configuration hash, torch version, met provenance or device before it
-compares.
+in configuration, torch version, met provenance or device before it compares.
+When the resolved configuration's hash differs from the fixture's, it compares
+the two configurations key by key, from the fixture's own `run_metadata.json`:
+a key the fixture predates (a new option at its default) is listed as such, and
+a key whose value changed or that was removed is reported as a difference. A
+new option therefore needs no change to the fixtures, and a changed default is
+still flagged. The manifest's hash is that of the fixture's own configuration.
 
 ### Tolerances
 
