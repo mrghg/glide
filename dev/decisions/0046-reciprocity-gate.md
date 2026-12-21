@@ -44,6 +44,12 @@ model configurations, the run time) is in the page's Part B; the summary is in
    covers the stencil itself; a mutation that lets it straddle h fails it). Cost:
    nothing new; the gate's verdict stays hard to read (a single seed's pass or
    fail says little) and blind to one-way interface faults.
+   A variant: keep it, with its coverage verdict made symmetric (candidate d:
+   forward sensitivity lost to the backward rule, and either direction's mass
+   in cells neither rule selects, also capped at 10%). That would make the
+   straddling stencil "insufficient" at every seed (13–14% lost) and leaves the
+   correct model's verdicts unchanged (measured); it changes an existing test's
+   rule, so only the human can make it.
 2. **Adopt the proposed gate alongside the present one.** The new slow tests
    (release check, `GLIDE_SLOW_TESTS=1`) and the fast pathwise tests run; the
    present gate stays, unchanged, as a descriptive cell-level check. A6 is then
@@ -53,8 +59,9 @@ model configurations, the run time) is in the page's Part B; the summary is in
    companion tests would be removed or re-marked by the human (this task does
    not touch them). Closing A6 would then require: the proposed gate passing in
    all five cases at the chosen configuration (it passes with the half kick and
-   the true mirror, and it fails today's defaults, which are not reciprocal at
-   the sub-step: see Evidence); the four planted gross faults detected; the
+   the true mirror; it fails today's defaults, whose full kick is not
+   reciprocal at first order and whose reference is in the same order: see
+   Evidence); the four planted gross faults detected; the
    choice of the model's configuration (decisions 0042, 0044) made first, since
    the gate's verdict depends on it; and the moving h and other reciprocity
    cases, which this task did not redesign, judged separately.
@@ -62,10 +69,37 @@ model configurations, the run time) is in the page's Part B; the summary is in
 Any option needs, from the human: which model configuration the gate is run at
 (today's full kick fails it; the half kick passes it); whether the forward
 reference is the true mirror (needs decision 0044's option, or the hand-written
-`--forward-order va`); and the seed count of the slow tier (the false-positive
-rate does not depend on it; the power does).
+`--forward-order va`); the seed count of the slow tier (the false-positive
+rate does not depend on it; the power does); whether to take the gate's
+thresholds from a bootstrap of each comparison (its block test's tail is about
+2.5 times nominal in the bootstrap, below); and whether the structured fit
+(reported now) joins the verdict.
 
-**Evidence.** See the page's Part B. (Summary filled in at the end of the task.)
+**Evidence** (the page's Part B; seeds 0–23 at the test's counts):
+
+- Null calibration (measured): 240 split-half exact nulls reject at 5% at the
+  designed rate (block 13/240, total 12/240) and never fail the gate (0/240).
+  A bootstrap of the mixed design (4,000 replicates) puts the block test's
+  0.1% tail at 0.25% (0.12–0.46%) and the total's 0.05% at 0.10%, so the
+  delivered rate is perhaps 0.35–0.5% per case and 2–2.5% for the suite
+  (derived).
+- The correct model (half kick, true mirror) passes in all five cases: 0/120
+  single comparisons, 0/30 at four seeds, all five with 24 seeds pooled. The
+  present criterion fails the same comparisons 12/120 times (10%).
+- Today's defaults (full kick, same order) fail the proposed gate at the
+  convective surface, stable surface and stable below-h receptors; the half
+  kick alone in the same order fails the same three; the full kick with the
+  mirror fails four; symmetric both ways passes all five.
+- Planted faults, proposed gate: sign flip, no interface, straddling stencil
+  and valve 0.2 detected at every seed (8/8 each); the counting error 16/16;
+  the full kick and the same-order step at 2–4 pooled seeds; the valve 0.05
+  at about 6–8; a 2% drift error at about 8–12; a 1% drift error not at 8
+  (caught exactly by the pathwise sign-construction test). The present
+  criterion misses the straddling stencil at every seed (0/8).
+- The far-upwind deficit in the stable low rows: −1.2 ± 1.1% (24 seeds, the
+  mirror), not resolved as real.
+- Run time: the new slow tests (five cases at four seeds, four faults) and
+  the fast tests are in the page's B7.
 
 **Rejected alternatives** (argued): loosening the 90% criterion or the
 coverage cap of the present gate (not done: those are gates, and tuning them to

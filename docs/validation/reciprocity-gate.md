@@ -191,6 +191,36 @@ Argued, to be checked by tests:
 
 ## Part B. Results
 
+### B0. In brief
+
+- **The proposed gate is calibrated at 5% and nearly so in the tail.** On 240
+  split-half exact nulls it rejects at 5% as designed and never fails; a
+  bootstrap of the mixed design puts its block test's tail at about 2.5 times
+  nominal, so the false-positive rate is perhaps 0.35–0.5% per case rather
+  than 0.2% (measured, B2).
+- **The correct model passes it in all five cases** (half kick, true mirror;
+  0 of 120 single comparisons, 0 of 30 at four seeds, every case with 24 seeds
+  pooled), and **so does symmetric both ways** (8 seeds). **Today's defaults
+  fail it** in three cases, **the half kick alone (same order)** in the same
+  three, and **the full kick with the mirror** in four (measured, B3).
+- **It detects every gross planted fault at every seed, the straddling stencil
+  included** (through the presence test and the total over every cell), and
+  the half-step counting error at every seed. The full kick and the same-order
+  step need 2–4 pooled seeds; a 2% backward drift error about 8–12; a 1% drift
+  error is beyond it at 8 seeds and is caught exactly by the pathwise test
+  (measured, B4, B5).
+- **The present criterion cannot see the straddling stencil at any seed
+  count**, for a structural reason: its joint selection drops every cell where
+  the fault acts, its sum covers only the selected cells, and its coverage
+  verdict ignores forward sensitivity lost to the backward rule. Making the
+  coverage symmetric (candidate d) turns it into "insufficient" at every seed,
+  with a small margin (13–14% against a 10% cap). The stencil has its own
+  direct unit test, which fails when the stencil is broken (measured, B4a,
+  B4b).
+- **The far-upwind deficit in the stable low rows is not resolved as real**:
+  −1.2 ± 1.1% with the mirror and 24 seeds; resolving 1% would need about 260
+  seeds (measured and derived, B6).
+
 ### B1. What was run
 
 - **Runs** (measured): the steady cases of `tests/test_reciprocity.py` at the
