@@ -1225,6 +1225,90 @@ R_on is −1.09%, so |R_on| − |R_prod| = +1.07 ± 0.12 points.
   driver13 replaced it to put C and D next. No hold was cut.
 - Every queued command ran, so there are none not run.
 
+## 8. Cloud base and top by interpolated height (task CLOUDHT)
+
+**The human has not decided to adopt this option, nor `mass_consistent_layers` (§6).**
+Both stay off by default.
+
+**The question.** Task CONVDAYS (§7) found that, with `mass_consistent_layers` on, most
+of the remaining 40-vs-240-level error moved when base and top were assigned to the
+40-level cells differently. The question here is whether an unbiased, continuous
+assignment removes the larger part of that remainder.
+
+The option is `convection.emanuel.cloud_level_assignment: interpolated`
+([convection.md §5](../convection.md), decision 0045, proposed):
+- the base sits at the interpolated LCL;
+- the top sits at the first zero of the interpolated buoyancy, searched from the base;
+- fractional cells entrain and detrain.
+
+The derivation, the expectations (E1–E6) and what would count against them were
+committed before any particle run, in
+[dev/agent/progress/CLOUDHT.md](../../dev/agent/progress/CLOUDHT.md) (16:43 UTC,
+21 Dec). Records are in `$GLIDE_AGENT_OUTPUTS/CLOUDHT/` (`records/`, `logs/`, `tests/`,
+`offline_17_19.*`, `tables.*`). Every ± is a member-based standard error over 16
+paired releases from one seed. The Tacolneston 185 m errors may be about 2× too small
+(§7). No conclusion rests on one entry under 3 SE.
+
+**What the derivation said** (derived; progress file §1):
+- Today's rule puts the effective base and top within ±½ cell of the true ones, and they
+  are unbiased; the mean detrainment height is ⅙ cell high.
+- The CONVDAYS swap used the nearest level. Its base and top are ½ cell low on average,
+  so the swap moved the cloud three times as far as today's bias.
+- Expectation E1, from the brief's hypothesis and that bias: R moves toward 0 by 20–50% of
+  the convective remainder R_mcl − R_off, not by the swap's 54–107%.
+
+**Design checks** (measured; `tests/test_convection_cloud_level_assignment.py`, 29
+tests):
+- conservation and row sums on 400 random columns, for every application, in both
+  directions, with `mass_consistent_layers` on and off;
+- the exact well-mixed test: real January columns, worst bin 0.011–0.023% after one
+  event; tolerance 0.2% per event, as in §6;
+- continuity as the LCL sweeps several levels. The largest step change is 1.7× (40
+  levels) and 1.9× (240) the median; today's rule jumps by max |ΔP| 0.49 and 0.95,
+  with a median step of 0;
+- convergence to today's rule, 40 → 960 levels;
+- the updraft's source and destination cells.
+
+With the option off, outputs are bit-identical:
+- the CPU smoke golden;
+- 234 seeded digests of the whole convection path against main (mcl on and off,
+  3 applications, 40 and 80 levels);
+- the CUDA smoke golden, compiled (below).
+
+**A behaviour change beyond the rounding** (measured; `logs/depth_probe.py`, receptor
+box, 17 and 19 Jan 12 UTC):
+- Emanuel's code, and today's rule, start the top search one level above the base, so a
+  negatively buoyant first level is skipped. The option tests B from the base.
+- The parcel is negatively buoyant at the LCL in 32% (17 Jan) and 51–58% (19 Jan) of
+  firing columns. Under the option these become one-cell clouds. Today's clouds there are
+  shallow too: median 89 m on 40 levels, 17 m on 240.
+- On 40 levels, today's top lies more than 200 m above the option's in 14–17% of firing
+  columns; on 240 levels in 0.7–6.6%.
+- Skipping one level skips a deeper layer on the coarser grid, so the skip is itself a
+  grid dependence. The option removes it.
+
+**Offline (step 4, before the particle results)** (measured; `analysis.py
+cloudht-offline`; 60 columns per window, 4 windows per receptor-day, the same columns
+for every rule):
+- The option puts the base at the same height on both grids: medians agree within 3 m.
+  Today's rule agrees within 10 m. The nearest rule is 30–70 m low on 40 levels.
+- It changes the 40-level per-event lift V of 0–40 m air by at most 0.5% of V; the
+  nearest rule raises V by 7–9%.
+- The grid difference V40 − V240 (+0.3 to +1.1 × 10⁻³) shrinks in 3 of 6 receptor-days
+  and grows in 2.
+- With the ⅙-cell bias gone, the 40-level mean detrainment height falls (17 Jan Mace Head:
+  1,223 → 1,177 m). It moves away from the 240-level value (1,301 m) on 17 Jan and toward
+  it on 19 Jan.
+
+I first read this as "small effect" and revised E1 downward (committed before any
+particle result). That was wrong:
+- V is the backward transfer *out of* 0–40 m, which is the reverse subsidence. It barely
+  depends on the cloud.
+- The footprint depends on where lofted air goes, and no one-event layer summary
+  predicted the sign of the particle-run shift.
+
+RESULTS_PLACEHOLDER
+
 ## Appendix: working details of task A5A-GRID
 
 Moved here from `dev/agent/progress/A5A-GRID.md` when that file was cut to a

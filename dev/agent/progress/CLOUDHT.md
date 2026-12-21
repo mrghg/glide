@@ -163,3 +163,9 @@ only. Seeds: 17 Jan 1042, 19 Jan 42 (pairs with the existing seed-42 records), 2
   bit-identical to main with `drift_displacement: full` (the default), at 4 and 8 threads,
   and convective_surface sums of 1.003–1.011 off. ALLON passed them with `half` on. Not
   attributed to the option; to be confirmed by a rerun without the plugin (exact match).
+- 18:25 hold H2 done (18:12:21–18:25:09, 12.8 min; lock asked 17:35:20): 240 levels, 17 Jan
+  s1042. R (0–40 m, 40 vs 240): MHD −0.59 ± 0.05 (mcl only −1.10), ΔR +0.51 ± 0.03, 47% of
+  R_off − R_mcl (R_off at s42); TACd −0.49 ± 0.07 (−0.86), ΔR +0.37 ± 0.03, 34%; TACn
+  −0.11 ± 0.10, ΔR −0.04 ± 0.02. Option's shift at 240 levels +0.06 ± 0.02 (MHD, TACd),
+  a tenth of the 40-level one. E1 (17 Jan entries), E2 (17 TACn), E4 met; against the
+  derivation's criterion not met (R_swap at s42: −0.16 and −0.29, > 2 SE away).
