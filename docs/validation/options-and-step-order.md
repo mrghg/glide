@@ -367,14 +367,19 @@ Distribution over the six cases: the receptor-cell change has median −0.10%, a
 five resolved cases above 1% (TAC 185 m at night, +5.6%; Mace Head on the least
 convective day, −1.5%); the 75 km patch has median −0.24% and none above 1% beyond 2 SE;
 the 400 km patch median +0.25%, none above 1% beyond 2 SE. Single cells 75–400 km away
-are resolved in only some cases and have errors of 0.1–6%; two exceed 1% at just over
-2 SE (TAC 10 m −1.8 ± 0.8%, MHD 25 January +3.1 ± 1.5%), single entries under 3 SE.
+are resolved in only some cases and have errors of 0.1–6%. One is above 1% beyond 3 SE:
+the cell 75 km upwind of TAC 185 m on the 17 January night, +5.87 ± 0.87% (6.7 member SE;
+3.4–4.5 SE with the possible factor 1.5–2), almost all of it at 3–6 h (+5.83 ± 0.87%),
+while the 3 × 3 patch around it changes by +0.60 ± 0.19%: the change moves the
+enhancement between neighbouring cells, not into the area (derived from the patch
+entry). Two more exceed 1% at just over 2 SE (TAC 10 m −1.8 ± 0.8% and MHD 25 January
++3.1 ± 1.5%, both at 400 km), single entries under 3 SE.
 
 - Against the expectations: at the elevated inlet at night the receptor source changes by
   +4.0% (patch) and +5.6% (cell), above the 1–3% expected; Mace Head on 25 January changes
   by −1.3% to −1.5%, above the < 1% expected for surface receptors (this is the same
   receptor and day as the step-order study's 25 January shift). Upwind patches stay
-  below 1% as expected.
+  below 1% as expected; one upwind single cell (75 km, TAC 185 m at night) does not.
 - The step order alone produces these near-receptor changes: on the replica case the
   options-off change at TAC 185 m is +3.56 ± 0.44% (patch) and at Mace Head on the
   25 January night −0.71 ± 0.04% (§4.2).
@@ -495,7 +500,36 @@ that the drift gradient within 1 m of h is one-sided, and that a straddling sten
 would be dominated by the jump, by more than ten times). It passed in this task's runs
 with all four and `symmetric` (§4.1). Not changed.
 
-COST_SECTION
+### 4.7 Cost of `symmetric` with all four on (part 6c)
+
+Step-phase time with synchronised phase timers (`GLIDE_PHASE_TIMERS=1`,
+`GLIDE_PHASE_TIMERS_SYNC=1`, `scripts/agent/benchmark.py --json`), all four on, AV and SYM
+interleaved (AV, SYM, SYM, AV, AV, SYM over seeds 42, 1042, 2042), each mode in one hold
+with the GPU otherwise idle (measured; `analysis.py cost`, `outputs/agents/COMBO/cost/`).
+Eager: 4 releases × 20,000 particles, 420 steps. Compiled: 1 release × 20,000 particles,
+420 steps, warm compile cache (the compiled step phase includes the first step's cache
+load).
+
+| mode | step phase, AV (s) | step phase, SYM (s) | SYM/AV − 1 per seed | mean ± SE (3 seeds) |
+| --- | --- | --- | --- | ---: |
+| eager | 123.6, 131.3, 134.3 | 139.4, 127.0, 132.3 | +12.7%, −3.3%, −1.5% | +2.6 ± 5.1% |
+| compiled | 16.9, 16.8, 17.4 | 17.9, 16.8, 17.3 | +5.7%, −0.3%, −0.5% | +1.6 ± 2.0% |
+
+- No cost difference is resolved: on the step phase, SYM against AV is +2.6 ± 5.1% eager
+  and +1.6 ± 2.0% compiled; a difference above about 13% eager or 6% compiled (mean + 2 SE)
+  is unlikely at this power. Each mode has one high SYM run at seed 42; with three runs per
+  arm that is within the run-to-run spread (eager AV alone spans 8.6%).
+- Wall per step between steps 100 and 400 (from the log timestamps) gives −4.0 ± 0.6%
+  compiled and +2.2 ± 4.6% eager. In compiled runs this wall is dominated by the met
+  fetch and the gridder (31 s and 12 s against 17 s for the step phase over the run), which
+  do not depend on the order, so the −4% is not a step cost (not explained here; it is
+  not used).
+- Argued, from the code (`HannaScheme._step_core`): `symmetric` runs two half-length RK2
+  advection legs where `advect_first` runs one full one, so it adds one RK2 leg (two wind
+  interpolations) and one smooth-wall reflection per particle per outer step, against
+  the turbulence sub-steps (32 per step, each interpolating the turbulence fields). A few
+  per cent of the step at most is the expectation, consistent with the measurement.
+
 
 ## 5. Conclusions
 
@@ -518,9 +552,12 @@ most 0.16% of its value, in six cases with their own seeds (measured, §4.3). Ab
 are only near-receptor quantities: the 0–3 h near-surface residence at Tacolneston 185 m
 on a stable night (+2.0 ± 0.4%, member SEs, possibly 1.5–2 times too small), and the
 enhancement from a compact source at the receptor, +4.0% (patch) to +5.6% (single cell)
-there and −1.3% to −1.5% at Mace Head on the least convective day (§4.4). Sources 75 km
-and 400 km upwind change by less than 1% wherever resolved (two single-cell entries
-above 1% at just over 2 SE).
+there and −1.3% to −1.5% at Mace Head on the least convective day (§4.4). Patch
+sources 75 km and 400 km upwind change by less than 1% wherever resolved. A single cell
+75 km upwind of Tacolneston 185 m at night changes by +5.9 ± 0.9% (member SE) while the
+patch around it changes by +0.6%, so cell-scale sources near an elevated receptor at
+night can change by several per cent; two other single-cell entries exceed 1% at just
+over 2 SE.
 
 **(c) For and against adopting `symmetric` in the same regeneration as the four options.**
 - *For:* it is second order in the outer step where `advect_first` is first order
@@ -530,14 +567,15 @@ above 1% at just over 2 SE).
   with it as default are default-pinned or hand-code the `advect_first` leg (no fault);
   the default golden still passes bit for bit; adopting both in one regeneration costs
   one fixture regeneration instead of two.
+  Its step-phase cost is not distinguishable from `advect_first` (+2.6 ± 5.1% eager,
+  +1.6 ± 2.0% compiled, §4.7).
 - *Against:* it changes near-receptor quantities by more than 1% at the elevated inlet at
-  night (+4–6% for a source at the receptor) and at Mace Head in strong wind (−1.5%), so
-  any comparison with earlier runs needs both changes accounted for; the static/dynamic
-  identity holds bit for bit for horizontal positions in this task's scratch check but
-  the shipped forward static/dynamic test under `symmetric` uses a 1e-4 tolerance;
-  eight tests need their references rewritten for `symmetric` (they encode
-  `advect_first`); the cost (COST_SUMMARY); and no study has shown that either order is
-  closer to the truth for footprints (no tracer or observation comparison).
+  night (+4–6% for a source at the receptor) and at Mace Head on 25 January (−1.5%), so
+  any comparison with earlier runs needs both changes accounted for; ten tests would need
+  their references or default assertions rewritten for `symmetric` (eight encode the
+  `advect_first` leg, two pin the default; §4.1); no unit test exercises conv with
+  `symmetric`; and no study has shown that either order is closer to the truth for
+  footprints (no tracer or observation comparison).
 - No recommendation of a default is made here.
 
 **(d) What this study does not cover.**

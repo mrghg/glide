@@ -142,8 +142,11 @@ advection and turbulence"; numbers in the validation page).
   step-order study's `half` ones); at four seeds, `advect_first` against
   `turbulence_first` and `symmetric` against itself agree within 0.01 and within 2 SE of
   the exact null in each case (M).
-- SUBSTEP_0044
-- COST_0044
+- Sub-steps with all four on, two cases with their own seeds (a stable night and a day at
+  three receptors): 32 within 0.3% of 128 under both orders; D = r_SYM − r_AV within
+  2 SE, |D| ≤ 0.14% (M).
+- Cost with all four on, step phase, 3 interleaved runs per arm: SYM/AV − 1 = +2.6 ± 5.1%
+  eager and +1.6 ± 2.0% compiled, not resolved (M).
 
 **Status.** Proposed; option added, default `advect_first` unchanged (CPU
 smoke golden bit-identical; compiled CUDA smoke golden bit-identical at a commit

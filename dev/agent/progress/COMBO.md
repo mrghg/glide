@@ -66,6 +66,7 @@ budget, written before any run). Runner `scripts/validation/combo/runner.py`.
 | H4 | compiled default golden (PASS, bit-identical); jan17, jan25n on4 AV/SYM | 21.3 | all 0 |
 | H5 | sub17n on4 AV/SYM × 32/128; compile all4+AV (16.9 min cold) | 20.6 | all 0 |
 | H6 | sub17d on4 AV/SYM × 32/128; compiled SYM s1042, s2042; eager SYM s42 | 15.8 | all 0 |
+| H7 | eager cost, 6 bench runs interleaved (exclusive) | 17.0 | all 0 |
 
 From H4 (16:38) holds go through `outputs/agents/gpu_hold.sh` (coordinator's change at
 ~16:35: fair node-local queue; one waiter per agent). My chain of H4–H6, not yet queued,
