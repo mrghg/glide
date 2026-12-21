@@ -45,8 +45,8 @@ import test_reciprocity_gate_v2 as g2  # noqa: E402
 CASE_REGIME = {n: c.regime for n, c in tr.CASES.items()}
 ALL = list(tr.CASES)
 
-# label: (cases, backward config, forward config)
-PAIRINGS: dict[str, tuple[list[str], str, str]] = {
+# label: (cases, backward config, forward config[, case modifier of run_gate.py])
+PAIRINGS: dict[str, tuple] = {
     "correct (half, AV:TF)": (ALL, "half_AV", "half_TF"),
     "today (full, AV:AV)": (ALL, "full_AV", "full_AV"),
     "half kick, AV:AV": (ALL, "half_AV", "half_AV"),
@@ -61,6 +61,10 @@ PAIRINGS: dict[str, tuple[list[str], str, str]] = {
     "drift +2%": (["convective_surface", "stable_surface"], "half_AV_drift0.02", "half_TF"),
     "drift +5%": (["convective_surface", "stable_surface"], "half_AV_drift0.05", "half_TF"),
     "count +half step": (["convective_surface", "stable_surface"], "half_AV_count", "half_TF"),
+    "straddling, full kick": (["convective_above_h"], "full_AV_straddling", "full_TF_straddling"),
+    "correct, 64 sub-steps": (["stable_surface", "stable_above_h"], "half_AV", "half_TF", "@n64"),
+    "correct, 30 s × 16": (["stable_surface", "stable_above_h"], "half_AV", "half_TF", "@dt30@n16"),
+    "correct, 4 h": (["stable_surface"], "half_AV", "half_TF", "@h4"),
 }
 CORRECT = "correct (half, AV:TF)"
 ALPHA = g2.ALPHA_CASE
@@ -254,19 +258,20 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     ref = null_reference(a.null_records)
     result: dict = {"alpha_case": ALPHA, "null_reference": ref, "pairings": {}}
-    for label, (cases, bcfg, fcfg) in PAIRINGS.items():
+    for label, (cases, bcfg, fcfg, *mods) in PAIRINGS.items():
+        mod = mods[0] if mods else ""
         for case in cases:
-            seeds = [s for s in range(a.max_seed + 1) if arms_for(a.root, case, bcfg, fcfg, s)]
+            seeds = [s for s in range(a.max_seed + 1) if arms_for(a.root, case, bcfg, fcfg, s, mod)]
             if not seeds:
                 continue
-            arms = {s: arms_for(a.root, case, bcfg, fcfg, s) for s in seeds}
+            arms = {s: arms_for(a.root, case, bcfg, fcfg, s, mod) for s in seeds}
             rec: dict = {"seeds": seeds, "k": {}}
             # (a): selection from the next seed of the same pairing.
             pc = {}
             if len(seeds) > 1:
                 for i, s in enumerate(seeds):
                     nxt = seeds[(i + 1) % len(seeds)]
-                    pc[s] = present_criterion(case, *arms[s], *arms[nxt])
+                    pc[s] = present_criterion(case, *arms[s], *arms[nxt])  # same N and steps
             rec["present"] = pc
             for k in (1, 2, 4, 8):
                 gs = groups(seeds, k)
@@ -311,7 +316,7 @@ def main(argv: list[str] | None = None) -> int:
                   f" insuff {sum(p['verdict'] == 'insufficient' for p in pc.values())}", flush=True)  # fmt: skip
     seeds_all = list(range(a.max_seed + 1))
     result["deficit"] = {
-        m or "base": deficit(a.root, seeds_all, m) for m in ("", "@n64", "@dt30@n16")
+        m or "base": deficit(a.root, seeds_all, m) for m in ("", "@n64", "@dt30@n16", "@h4")
     }
     a.out.write_text(json.dumps(result, indent=1, default=float) + "\n")
     print("wrote", a.out)
@@ -333,23 +338,38 @@ def _cp(x: int, n: int) -> str:
     return f"{x}/{n} ({lo:.2f}–{hi:.2f})"
 
 
-def derived_power(rows1: list[dict], k: int) -> float:
-    """Power of the proposed gate at k pooled seeds, derived from the k = 1 runs:
-    the block χ²'s noncentrality (mean T² − B, scaling with k) and the total's
-    mean z (scaling with √k), the presence p-values taken as at k = 1. The
-    union of the three tests at their Bonferroni levels."""
+def derived_power(rec: dict, k: int) -> float:
+    """Power of the proposed gate at k pooled seeds, derived from all the seeds
+    run (plug-in, so it is noisy for effects near zero): the block χ²'s
+    noncentrality per seed from the comparison pooled over every seed
+    ((T² − B)/K, scaling with k), the total's mean z per seed from the same
+    comparison (z/√K, scaling with √k), and the presence test's rate at k = 1;
+    the union of the three tests at their Bonferroni levels."""
 
+    rows1 = rec["k"].get("1", [])
     if not rows1:
         return float("nan")
-    b = int(np.median([r["n_blocks"] for r in rows1]))
-    lam = max(0.0, float(np.mean([r["t2"] for r in rows1])) - b)
+    kmax = str(max(int(x) for x in rec["k"]))
+    pooled = rec["k"][kmax]
+    big = len(pooled[0]["seeds"])
+    b = int(np.median([r["n_blocks"] for r in pooled]))
+    lam = max(0.0, float(np.mean([r["t2"] for r in pooled])) - b) / big
     crit = stats.chi2.isf(g2.ALPHA_BLOCKS, b)
     p_blocks = float(stats.ncx2.sf(crit, b, k * lam)) if lam > 0 else g2.ALPHA_BLOCKS
-    z = float(np.mean([r["z_total"] for r in rows1])) * math.sqrt(k)
+    z = float(np.mean([r["z_total"] for r in pooled])) / math.sqrt(big) * math.sqrt(k)
     zc = stats.norm.isf(g2.ALPHA_TOTAL / 2)
     p_total = float(stats.norm.sf(zc - z) + stats.norm.cdf(-zc - z))
     p_pres = float(np.mean([r["p_presence"] < g2.ALPHA_PRESENCE for r in rows1]))
     return 1.0 - (1.0 - p_blocks) * (1.0 - p_total) * (1.0 - p_pres)
+
+
+def seeds_needed(rec: dict, power: float = 0.8) -> str:
+    """The smallest k (up to 256) at which ``derived_power`` reaches ``power``."""
+
+    for k in (1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256):
+        if derived_power(rec, k) >= power:
+            return str(k)
+    return "> 256"
 
 
 def tables(path: Path) -> None:
@@ -396,7 +416,7 @@ def tables(path: Path) -> None:
               f"{_cp(int((pt < 0.05).sum()), n)} | {_cp(int((pt < 0.0005).sum()), n)} |")  # fmt: skip
     print("\n## Verdicts by pairing, case and candidate\n")
     print("| Pairing | Case | Seeds | (a) present criterion, k = 1: fail / insufficient | (d) symmetric coverage, k = 1: not pass | (b1) mean agreement, k = 1, 2, 4, 8 | "
-          "(b2) proposed gate, k = 1 | k = 2 | k = 4 | k = 8 | derived power k = 2, 4, 8 | (b3) structured p < 0.002, k = 1 |")  # fmt: skip
+          "(b2) proposed gate, k = 1 | k = 2 | k = 4 | k = 8 | derived power k = 2, 4, 8; seeds for 80% | (b3) structured p < 0.002, k = 1 |")  # fmt: skip
     print("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
     for label, cases in P.items():
         for case, rec in cases.items():
@@ -417,7 +437,8 @@ def tables(path: Path) -> None:
                 )
             r1 = rec["k"].get("1", [])
             st = sum(r["p_structured"] < ALPHA for r in r1)
-            dp = ", ".join(f"{derived_power(r1, k):.2f}" for k in (2, 4, 8))
+            dp = ", ".join(f"{derived_power(rec, k):.2f}" for k in (2, 4, 8))
+            dp += f"; 80% at k = {seeds_needed(rec)}"
             print(f"| {label} | {case} | {len(rec['seeds'])} | {a_fail} / {a_ins} of {n1} | {d_np}/{n1} | {' · '.join(b1)} | "
                   f"{' | '.join(cells)} | {dp} | {st}/{len(r1)} |")  # fmt: skip
     print("\n## Values pooled over all seeds (the proposed gate's statistics)\n")
