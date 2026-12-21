@@ -27,6 +27,7 @@ Commands
 - ``gpu-runs OUT DAY:HOUR:COUNT:SEED [...] [--slots 4] [--drift-displacement half]
   [--timeout S]`` (task HKLOOSE): one GPU hold for runs of different days, counts and seeds,
   at most ``--slots`` at once (longest first), one CPU thread each; otherwise as ``gpu``.
+  A run may end in ``:full`` or ``:half`` to override ``--drift-displacement`` for itself.
   ``--label L`` (task SUBCOUNT) takes the hold through the shared ``gpu_hold.sh`` wrapper
   (fair queue, timeout at most 1500 s) instead of ``flock``; ``--in-order`` starts the runs
   in the order given (the interleaved timing runs); ``--cells-dir D`` keeps each release's
@@ -1189,14 +1190,16 @@ def _hold(out: Path, runs: list[tuple[str, int, int, int]], drift: str, timeout_
     out.mkdir(parents=True, exist_ok=True)
     log = out / "gpu_holds.log"
     inner = [f'echo "$(date -u +%FT%T) hold start: {what}" >> {log}']
-    for day, hour, c, seed in runs if in_order else sorted(runs, key=lambda r: -r[2]):
-        tag = f"{day.replace('-', '')}h{hour:02d}{'hk' if drift == 'half' else ''}_{switch}_n{c}"
+    for run in runs if in_order else sorted(runs, key=lambda r: -r[2]):
+        day, hour, c, seed = run[:4]
+        rdrift = run[4] if len(run) > 4 else drift  # SUBCOUNT: a run may carry its own kick
+        tag = f"{day.replace('-', '')}h{hour:02d}{'hk' if rdrift == 'half' else ''}_{switch}_n{c}"
         tag += "" if seed == 42 else f"_s{seed}"
         if slots < len(runs):
             inner.append(f"while [ $(jobs -rp | wc -l) -ge {slots} ]; do wait -n; done")
         inner.append(
             f"{PY} {Path(__file__).resolve()} night {out} --night {day} --release-hour {hour} "
-            f"--drift-displacement {drift} --switch {switch} --n-substeps {c} --hours {hours} "
+            f"--drift-displacement {rdrift} --switch {switch} --n-substeps {c} --hours {hours} "
             f"--device cuda --seed {seed} "
             f"--met-cache {met_cache}"
             + (f" --cells-dir {cells_dir}" if cells_dir else "")
@@ -1445,7 +1448,9 @@ def main(argv=None) -> int:
     if cmd == "gpu-runs":
         ap = argparse.ArgumentParser(prog="runner.py gpu-runs")
         ap.add_argument("out", type=Path)
-        ap.add_argument("runs", nargs="+", help="DAY:HOUR:COUNT:SEED, e.g. 2024-01-19:6:64:100042")
+        ap.add_argument(
+            "runs", nargs="+", help="DAY:HOUR:COUNT:SEED[:full|half], e.g. 2024-01-19:6:64:100042"
+        )
         ap.add_argument("--slots", type=int, default=4)
         ap.add_argument("--drift-displacement", default="full")
         ap.add_argument("--timeout", type=int, default=1440)
@@ -1469,8 +1474,8 @@ def main(argv=None) -> int:
         a = ap.parse_args(rest)
         runs = []
         for r in a.runs:
-            day, hour, count, seed = r.split(":")
-            runs.append((day, int(hour), int(count), int(seed)))
+            day, hour, count, seed, *drift = r.split(":")
+            runs.append((day, int(hour), int(count), int(seed), *drift))
         what = f"{a.drift_displacement} {len(runs)} runs, slots {a.slots}: " + " ".join(a.runs)
         return _hold(a.out, runs, a.drift_displacement, a.timeout, a.met_cache, a.hours,
                      "production", a.slots, what, 1, a.label, a.in_order,
