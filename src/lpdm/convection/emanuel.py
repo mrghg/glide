@@ -178,7 +178,13 @@ APPLICATIONS = ("cfl_scaled", "exponential", "substeps")
 # - `interpolated`: base and top at fractional level indices (`fractional_cloud_extent_columns`),
 #   and each cell entrains or detrains the part of it below the base or inside the cloud
 #   (`compute_mass_flux_matrices`), so the matrix is continuous as they cross a level.
-CLOUD_LEVEL_ASSIGNMENTS = ("first_above", "interpolated")
+#   The top search starts at the base and includes B there (a cloud of zero depth where
+#   B(base) <= 0), which is a second change: the matrix jumps as B at the base crosses 0;
+# - `interpolated_skip`: the same partial cells, with the default's top search, which starts
+#   at the first level above the LCL level (FLEXPART's ICB + 1, decisions 0031/0034) and
+#   does not read B at the base or at i_lcl.
+CLOUD_LEVEL_ASSIGNMENTS = ("first_above", "interpolated", "interpolated_skip")
+FRACTIONAL_ASSIGNMENTS = ("interpolated", "interpolated_skip")
 # Least depth of the detrainment profile for `interpolated`, in level-index units (one
 # cell). A cloud whose parcel is not buoyant just above the LCL has zero depth; deposited
 # at a point, its detrainment would jump from one cell to the next as the base crosses a
@@ -958,6 +964,7 @@ def fractional_cloud_extent_columns(
     p_lcl: torch.Tensor,
     i_lcl: torch.Tensor,
     buoyancy: torch.Tensor,
+    skip_first_level: bool = False,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Cloud base and top as fractional level indices, ``(xi_base, xi_top)``, float64 [C].
 
@@ -976,7 +983,15 @@ def fractional_cloud_extent_columns(
 
     The first-zero definition itself still jumps where a buoyancy minimum touches zero (the
     first-LNB choice, decision 0031), but not where the base or the crossing moves past a
-    level. ``pressure_pa`` and ``buoyancy`` are [C, Z] with the surface at level 0;
+    level. Including B at the base adds one more switch: the top falls from the first zero
+    above to the base as B(ξ_b) crosses 0.
+
+    ``skip_first_level`` (option value ``interpolated_skip``): the search for the first
+    level with B <= 0 starts at ``i_lcl + 1``, as `compute_lcl_lnb_cape_columns`'s does, and
+    B at the base sets no zero depth; the crossing is interpolated between that level and
+    the one below it (``i_lcl``; at ``i_lcl`` itself when B there is not positive). The base
+    is the same. It keeps the default's switches (the search start moves a level as the
+    LCL crosses one; a minimum touching zero above), not the one at B(ξ_b) = 0. ``pressure_pa`` and ``buoyancy`` are [C, Z] with the surface at level 0;
     ``p_lcl`` and ``i_lcl`` [C]. Columns with ``i_lcl < 0`` get 0 (the caller masks them).
     Static shapes, no host synchronisation.
     """
@@ -998,7 +1013,7 @@ def fractional_cloud_extent_columns(
 
     # First level at or above i_lcl with B <= 0; the zero lies between it and the point
     # before it (the base itself when that level is i_lcl).
-    start = i_lcl.clamp(min=0).unsqueeze(1)
+    start = (i_lcl.clamp(min=0) + (1 if skip_first_level else 0)).unsqueeze(1)
     neg = (b <= 0.0) & (k.unsqueeze(0) >= start)
     has_neg = neg.any(dim=1)
     first = neg.to(torch.int8).argmax(dim=1)
@@ -1010,7 +1025,8 @@ def fractional_cloud_extent_columns(
     frac = (prev_b / (prev_b - b_first).clamp(min=1e-300)).clamp(0.0, 1.0)
     crossing = prev_xi + frac * (first.double() - prev_xi)
     xi_top = torch.where(has_neg, crossing, torch.full_like(crossing, float(n_lev - 1)))
-    xi_top = torch.where(b_base <= 0.0, xi_base, xi_top)
+    if not skip_first_level:
+        xi_top = torch.where(b_base <= 0.0, xi_base, xi_top)
     valid = i_lcl >= 0
     zero = torch.zeros_like(xi_base)
     return torch.where(valid, xi_base, zero), torch.where(valid, xi_top.clamp(min=xi_base), zero)
@@ -1445,7 +1461,9 @@ class EmanuelReducedConvection(ConvectionScheme):
                         levels i_lcl..i_lnb). ``interpolated``: base and top at
                         fractional level indices (`fractional_cloud_extent_columns`)
                         and partial cells (`compute_mass_flux_matrices`), so the matrix
-                        is continuous as they cross a level. Trigger and M_b unchanged.
+                        is continuous as they cross a level; the top search starts at the
+                        base. ``interpolated_skip``: the same partial cells with the
+                        default's top search (from i_lcl + 1). Trigger and M_b unchanged.
         """
 
         if closure_c <= 0:
@@ -1660,9 +1678,13 @@ class EmanuelReducedConvection(ConvectionScheme):
         m_b = torch.where(fires, m_b, torch.zeros_like(m_b))
         xi_base: torch.Tensor | None = None
         xi_top: torch.Tensor | None = None
-        if self.cloud_level_assignment == "interpolated":  # task CLOUDHT
+        if self.cloud_level_assignment in FRACTIONAL_ASSIGNMENTS:  # task CLOUDHT
             xi_base, xi_top = fractional_cloud_extent_columns(
-                pressure_pa, extra["p_lcl"], i_lcl, extra["buoyancy"]
+                pressure_pa,
+                extra["p_lcl"],
+                i_lcl,
+                extra["buoyancy"],
+                skip_first_level=self.cloud_level_assignment == "interpolated_skip",
             )
         return ColumnConvection(
             t=t_col,

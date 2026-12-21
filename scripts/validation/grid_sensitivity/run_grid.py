@@ -25,6 +25,8 @@ Variants:
   first-level-above rule; ``diag240mb``: the run's own diagnosis with the 240-level m_b;
 - ``cloudht``: ``convfix`` with ``convection.emanuel.cloud_level_assignment: interpolated``
   (task CLOUDHT: cloud base and top at their interpolated positions, partial cells);
+  ``cloudhtskip``: the same with ``interpolated_skip`` (partial cells, the default's top
+  search from the first level above the LCL level);
 - ``cellconv``: placement only (task A5A-GRID's private switch, removed by task
   CONVFIX; its records stay, and the run needs main at 0d98143).
 
@@ -304,7 +306,7 @@ CASES = {
 TAGS = {"closure": "", "ref40": "ftref40", "const": "ftconst", "noconv": "noconv",
         "cellconv": "cellconv", "convfix": "convfix", "diag240": "convfix_diag240",
         "diag240rule": "convfix_diag240rule", "diag240mb": "convfix_diag240mb",
-        "cloudht": "convfix_cloudht"}  # fmt: skip
+        "cloudht": "convfix_cloudht", "cloudhtskip": "convfix_cloudhtskip"}  # fmt: skip
 
 
 LOCK = "/home/u6za/chxmr.u6za/code/glide/outputs/agents/gpu.lock"
@@ -476,11 +478,14 @@ def main(argv: list[str] | None = None) -> int:
         "diag240rule",
         "diag240mb",
         "cloudht",
+        "cloudhtskip",
     ):  # convection.emanuel.mass_consistent_layers on
         prev_fix = run_realmet.build_config
         emanuel = {"mass_consistent_layers": True}
         if args.variant == "cloudht":  # task CLOUDHT
             emanuel["cloud_level_assignment"] = "interpolated"
+        if args.variant == "cloudhtskip":  # task CLOUDHT, the review's variant
+            emanuel["cloud_level_assignment"] = "interpolated_skip"
 
         def build_config_convfix(a, out):
             cfg = prev_fix(a, out)
