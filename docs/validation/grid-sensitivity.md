@@ -1331,6 +1331,9 @@ which also has the layers, concentration and age bands):
 | 29 Jan (3042) | MHD | **-0.74 ± 0.07** | **-1.09 ± 0.08** | +0.02 ± 0.07 | — | — | **+0.35 ± 0.03** | — |
 | 29 Jan (3042) | TACd | +0.30 ± 0.12 | +0.25 ± 0.10 | **+0.56 ± 0.11** | — | — | +0.05 ± 0.05 | — |
 | 29 Jan (3042) | TACn | -0.02 ± 0.10 | +0.01 ± 0.10 | +0.08 ± 0.11 | — | — | -0.03 ± 0.02 | — |
+| 25 Jan (2042) | MHD | +0.03 ± 0.03 | **-0.21 ± 0.03** | **+0.17 ± 0.03** | — | — | **+0.23 ± 0.03** | — |
+| 25 Jan (2042) | TACd | **+0.26 ± 0.06** | **+0.17 ± 0.05** | **+0.46 ± 0.05** | — | — | **+0.09 ± 0.02** | — |
+| 25 Jan (2042) | TACn | +0.02 ± 0.05 | **-0.29 ± 0.04** | **+0.44 ± 0.04** | — | — | **+0.31 ± 0.04** | — |
 
 ΔR is R with the option minus R with mcl only. Its SE is the jackknife over the 16
 members, with the four arms paired. The share removed is ΔR / (R_off − R_mcl); its SE
@@ -1346,6 +1349,9 @@ comes from ΔR alone.
 | 19 Jan Tacolneston night | **+0.20 ± 0.02** | +0.01 ± 0.01 |
 | 19 Jan Mace Head | −0.16 ± 0.09 | +0.18 ± 0.08 |
 | 29 Jan Mace Head | **+0.42 ± 0.03** | +0.06 ± 0.02 |
+| 25 Jan Mace Head | **+0.20 ± 0.02** | −0.03 ± 0.02 |
+| 25 Jan Tacolneston day | **+0.09 ± 0.02** | −0.00 ± 0.02 |
+| 25 Jan Tacolneston night | **+0.33 ± 0.03** | +0.01 ± 0.02 |
 | the other three | within ±0.05 | within ±0.11 |
 
 Where the 0–40 m footprint rises, the 1–5 km footprint falls. On 40 levels that is
@@ -1373,7 +1379,13 @@ carries air, which surface-released particles meet only after hours.
   swap's −0.16 and −0.29 at seed 42 lie more than 2 SE from −0.59 and −0.49.
 - The offline revision of E1, made before any particle result, was wrong (above).
 
-DAY25_PLACEHOLDER
+**25 January** (weak convection; measured):
+- The option moves R from −0.21 to **+0.03 ± 0.03** at Mace Head and from −0.29 to
+  +0.02 ± 0.05 at Tacolneston at night.
+- At Tacolneston by day it moves R from +0.17 to **+0.26 ± 0.06**: ΔR is +0.09 ± 0.02,
+  so |R| grows.
+- E6 (every shift under 0.3) is narrowly missed at Tacolneston at night: shift
+  +0.33 ± 0.03, ΔR +0.31 ± 0.04.
 
 **What it would change in default footprints**, adopted together with
 `mass_consistent_layers` (measured; against production at the same seed, 40 levels,
@@ -1390,34 +1402,43 @@ DAY25_PLACEHOLDER
 | 29 Jan Mace Head | **−1.81 ± 0.06** | **−2.22 ± 0.06** |
 | 29 Jan Tacolneston day | **−0.95 ± 0.11** | **−0.89 ± 0.08** |
 | 29 Jan Tacolneston night | **−0.23 ± 0.03** | **−0.22 ± 0.03** |
+| 25 Jan Mace Head | **−0.68 ± 0.03** | **−0.88 ± 0.02** |
+| 25 Jan Tacolneston day | **−0.66 ± 0.03** | **−0.75 ± 0.04** |
+| 25 Jan Tacolneston night | **−1.66 ± 0.05** | **−1.98 ± 0.04** |
 
 So on 40 levels the option gives back up to 0.55 points of mcl's fall in the 0–40 m
 footprint. Most of mcl's effect, the placement correction, remains.
 
 **Conclusions** (each labelled). This is not a recommendation to adopt either option.
-- *Does it reduce the 40-level grid error?* Yes, where there is a convective error to
-  reduce (measured). It reduces |R| in all six entries where the mcl-only R is resolved
-  and convective (17 and 29 Jan Mace Head, 17 and 19 Jan Tacolneston by day, 19 Jan
-  Tacolneston at night, and 19 Jan Mace Head at 2.8 SE). The reduction is 0.19–0.51
-  points, or 34–61% of the convective remainder where that is known (67% ± 24% on 19 Jan
-  at Mace Head). Where mcl-only R is
-  within noise (17 Jan and 29 Jan Tacolneston at night, 29 Jan Tacolneston by day), it
-  changes R by at most 0.05. It never makes |R| larger by a resolved amount. Seven
-  entries on three days is not a typical-case statement.
+- *Does it reduce the 40-level grid error?* Mostly (measured). Whether it removes the cause is
+  not shown.
+  - *Direction.* On 40 levels it raises the 0–40 m footprint by 0.09–0.57% in 8 of 12
+    entries, whatever the sign of R. It lowers it in none by a resolved amount (19 Jan
+    Mace Head −0.16 ± 0.09). The 240-level arms move by at most 0.18.
+  - *Where mcl-only R is negative and resolved* (7 entries): |R| falls in all 7, by
+    0.19–0.51 points, or 34–61% of the convective remainder where that is known
+    (17 and 19 Jan).
+  - *Where it is positive:* 19 Jan Mace Head falls from +0.70 to +0.35 (2.8 SE). On
+    25 Jan at Tacolneston by day, |R| grows from +0.17 to +0.26.
+  - *Where mcl-only R is within noise* (17 and 29 Jan Tacolneston at night, 29 Jan
+    Tacolneston by day): R changes by at most 0.05.
+  - So it shrinks the error largely because mcl left R negative on most of these days,
+    and the option shifts R upward (argued).
+    Twelve entries on four days is not a typical-case statement.
 - *29 January, Mace Head:* the error that mcl creates (−1.09%, where production has
   +0.02%) falls to −0.74% ± 0.07%. It is not removed.
 - *Where the change comes from* (measured and argued): almost all of it is on the
   40-level grid; the 240-level arms move by at most 0.18. It appears only at particle
   ages over 3 h, and it lowers the 40-level 1–5 km footprint. Two parts of the option
   could carry it: the base and top no longer rounded to cells, and the top search no
-  longer skipping the first level above the LCL. On 40 levels the second deepens 14–17%
-  of firing clouds by more than 200 m, against 1–7% on 240 levels. These runs do not
+  longer skipping the first level above the LCL. Today's skip makes 14–17% of firing
+  clouds more than 200 m deeper on 40 levels, against 1–7% on 240 levels. These runs do not
   separate the two parts (argued: the skip's grid dependence is the larger candidate,
   since the rounding is unbiased).
 - *Footprints, if adopted with mcl* (measured, table above): on 40 levels the 0–40 m
   footprint is 0.4–0.6 points less low than with mcl alone at Mace Head (17 and 29 Jan)
-  and Tacolneston by day. Elsewhere it is within ±0.2. The 1–5 km footprint is up to
-  1.9 points less high.
+  and Tacolneston by day, and 0.1–0.3 on 25 Jan. Elsewhere it is within ±0.2. The 1–5 km
+  footprint is up to 1.9 points less high.
 - *Cost* (measured): none resolved (below).
 - *What remains unexplained:*
   - R with both options is still −0.6% (17 Jan Mace Head), −0.5% (17 Jan Tacolneston by

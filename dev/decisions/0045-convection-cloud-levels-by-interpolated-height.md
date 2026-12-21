@@ -58,7 +58,7 @@ run_metadata.json. With `interpolated`:
   $[0, \xi_b]$, and deposits only in cells that overlap the cloud.
 
 **What turning it on changes** (measured; with `mass_consistent_layers`; 16 releases ×
-20,000 particles, 48 h, paired by member; three days so far;
+20,000 particles, 48 h, paired by member; four January 2024 days;
 [grid-sensitivity.md §8](../../docs/validation/grid-sensitivity.md)):
 - *40-vs-240-level error in the 0–40 m footprint (R).*
   - 17 Jan Mace Head: −1.10% → **−0.59% ± 0.05%**;
@@ -67,12 +67,17 @@ run_metadata.json. With `interpolated`:
   - 19 Jan Tacolneston at night: −0.36% → **−0.17% ± 0.04%**;
   - 19 Jan Mace Head: +0.70% → +0.35% ± 0.21%;
   - 29 Jan Mace Head: −1.09% → **−0.74% ± 0.07%** (production +0.02%).
+  - 25 Jan Mace Head: −0.21% → +0.03% ± 0.03%; 25 Jan Tacolneston at night: −0.29% → +0.02%;
+  - 25 Jan Tacolneston by day: +0.17% → **+0.26% ± 0.06%**, so |R| grows.
 
-  That removes 34–61% of the convective remainder where it is known. Entries without a
-  resolved error change by at most 0.05. The 240-level footprint moves by at most 0.18%:
+  On 40 levels the option raises the 0–40 m footprint by 0.09–0.57% in 8 of 12 entries,
+  whatever the sign of R. So |R| falls wherever mcl left it negative: in all 7 such
+  entries, by 34–61% of the convective remainder where that is known. |R| grows where R
+  is positive (25 Jan Tacolneston by day). Entries without a resolved error change by
+  at most 0.05. The 240-level footprint moves by at most 0.18%:
   the change is on the coarse grid.
 - *Default (40-level) footprint, against production:* the 0–40 m footprint falls
-  1.8–6.2% at Mace Head with both options, against 2.2–6.1% with mcl alone. Most of mcl's
+  0.7–6.2% at Mace Head with both options, against 0.9–6.1% with mcl alone. Most of mcl's
   change remains.
 - *Cost:* none resolved. Column state +2% on CPU; GPU run times within node noise.
 - *With it off,* outputs are bit-identical: the CPU smoke golden, 234 seeded digests of
