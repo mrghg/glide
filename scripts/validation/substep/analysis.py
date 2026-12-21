@@ -1665,7 +1665,7 @@ def _sc_pool(vals: list[tuple[float, float]], max_se: float = 0.4) -> dict:
     out["Q"] = float((w * (e - out["ivw"]) ** 2).sum())
     i = int(np.argmax(np.abs(e)))
     out["worst"] = (float(e[i]), float(se[i]))
-    j = int(np.argmax(e / se))
+    j = int(np.argmax(np.abs(e / se)))  # the entry furthest from zero in SEs, either sign
     out["max_z"] = float(e[j] / se[j])
     return out
 
