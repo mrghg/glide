@@ -1917,30 +1917,32 @@ def cmd_subcount(argv: list[str]) -> int:
                   f"{f2['e128']:+.3f}% ± {f2['e128_se']:.3f}% | {bl} |")  # fmt: skip
     print()
     # per-cell errors
-    print("## Per-cell error of the 0-40 m footprint (cells holding 50% of the 128 footprint; "
-          "rms over cells, footprint-weighted; systematic = sqrt(raw² − noise²), case mean of "
-          "the squares)\n")  # fmt: skip
-    print("| kick | site | n | cases | cells (median) | raw rms | noise rms | systematic rms | "
-          "signed mean |")  # fmt: skip
-    print("|---|---|---|---|---|---|---|---|---|")
     cell_rows = []
-    for drift in ("half", "full"):
-        for s in SC_SITES:
-            for n in a.counts:
-                rows = [_sc_cells(g["runs"][n], g["runs"][a.ref], s) for (c, d), g in data.items()
-                        if d == drift and n in g["runs"] and a.ref in g["runs"]]  # fmt: skip
-                rows = [r for r in rows if r]
-                if not rows:
-                    continue
-                ms = np.mean([r["ms"] for r in rows])
-                ns = np.mean([r["noise"] for r in rows])
-                sy = math.sqrt(max(ms - ns, 0.0))
-                cell_rows.append((drift, s, n, len(rows), ms, ns))
-                print(f"| {drift} | {s} | {n} | {len(rows)} | "
-                      f"{int(np.median([r['cells'] for r in rows]))} | {100 * math.sqrt(ms):.2f}% | "
-                      f"{100 * math.sqrt(ns):.2f}% | {100 * sy:.2f}% | "
-                      f"{100 * np.mean([r['signed'] for r in rows]):+.2f}% |")  # fmt: skip
-    print()
+    for share in (0.5, 0.9):
+        print(f"## Per-cell error of the 0-40 m footprint (cells holding {100 * share:.0f}% of the "
+              "128 footprint; rms over cells, footprint-weighted; systematic = sqrt(raw² − "
+              "noise²), case mean of the squares)\n")  # fmt: skip
+        print("| kick | site | n | cases | cells (median) | raw rms | noise rms | systematic rms "
+              "| signed mean |")  # fmt: skip
+        print("|---|---|---|---|---|---|---|---|---|")
+        for drift in ("half", "full"):
+            for s in SC_SITES:
+                for n in a.counts:
+                    rows = [_sc_cells(g["runs"][n], g["runs"][a.ref], s, share)
+                            for (c, d), g in data.items()
+                            if d == drift and n in g["runs"] and a.ref in g["runs"]]  # fmt: skip
+                    rows = [r for r in rows if r]
+                    if not rows:
+                        continue
+                    ms = np.mean([r["ms"] for r in rows])
+                    ns = np.mean([r["noise"] for r in rows])
+                    sy = math.sqrt(max(ms - ns, 0.0))
+                    cell_rows.append((share, drift, s, n, len(rows), ms, ns))
+                    print(f"| {drift} | {s} | {n} | {len(rows)} | "
+                          f"{int(np.median([r['cells'] for r in rows]))} | "
+                          f"{100 * math.sqrt(ms):.2f}% | {100 * math.sqrt(ns):.2f}% | "
+                          f"{100 * sy:.2f}% | {100 * np.mean([r['signed'] for r in rows]):+.2f}% |")  # fmt: skip
+        print()
     # exceedance
     print("## Sub-step exceedance (fraction of active particle-sub-steps with Δ > 0.5 T_Lw; "
           "worst Δ/T_Lw), mean (max) over cases\n")  # fmt: skip

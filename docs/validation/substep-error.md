@@ -868,7 +868,37 @@ session with the script HKLOOSE left, unchanged.
     logged a graph break or recompile.
   - The 19 Dec attempt stopped at 13 min, before that point.
 
-## Reproducing
+## How few sub-steps suffice with the half kick (task SUBCOUNT, 21 Dec 2026)
+
+**Question.** The earlier studies ran every night at seed 42, so their pooled errors were
+1.5–2.2 times too small. With the option on, could fewer than 32 sub-steps per 60 s step
+match 128? This study gives every case its own seed and treats cases as the unit. It
+changes nothing under `src/`. The design, the power calculation, the expectations and the
+criteria were committed before any run (`dev/agent/progress/SUBCOUNT.md`, commit 9566040,
+16:45 UTC; the first hold started at 17:00). Records are in `outputs/agents/SUBCOUNT/` and
+per-particle and per-cell arrays in `/scratch/u6za/chxmr.u6za/SUBCOUNT/`.
+
+**Design.**
+- *Cases.* Each case is chosen by a meteorology-only rule that earlier tasks fixed before
+  their runs:
+  - A5A-SUB's six nights, released at 06 UTC: 25 Jan (inlet above $h$, $h$ 103 m); 17, 29
+    and 19 Jan (inlet near $h$); 4 and 2 Jan (well inside).
+  - HALFKICK's two weakly convective days, released at 12 UTC: 27 and 17 Jan.
+- *Receptors.* Every run releases Tacolneston 185 m and 10 m and Mace Head 10 m together:
+  16 members × 20,000 particles each, 12 h back, 40 levels, CUDA eager. Mace Head is
+  convective at 06 UTC on 29, 19 and 4 Jan and on both days.
+- *Seeds.* Each case has its own seed, $600000 + 1000\cdot$day, plus 500 for a 12 UTC
+  release, so any two cases are at least 500 apart. Within a case every count and both kicks
+  share the seed and are paired by member.
+- *The statistic.* For case $c$ and count $n$,
+  $e_c(n) = 100 \ln[\bar F(n)/\bar F(128)]$ in percent, member-paired, with a jackknife SE
+  over the 16 members.
+- *Pooling, cases as the unit.* The primary estimate is the equal-weight mean over cases,
+  with SE equal to the between-case sd over $\sqrt K$ and a t interval on $K-1$ dof. Entries
+  with a member SE above 0.4% are left out of it. The inverse-variance mean with the member
+  SEs, and its heterogeneity $\chi^2$, are given beside it.
+
+
 
 All from a worktree with `PYTHONPATH=src`, CPU work with
 `CUDA_VISIBLE_DEVICES=""`. `O` is the records directory, `P` the per-particle

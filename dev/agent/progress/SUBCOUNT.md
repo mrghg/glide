@@ -102,3 +102,6 @@ floors.
 
 - 16:41 setup: data link (January 2024 store only, ignored), met cache of symlinks to
   HALFKICK's read-only cache, runner holds through `gpu_hold.sh` (`gpu-runs --label`).
+- 16:46 draft PR #117. Columns launched (wm_more → steep → wm_indep, 5 jobs). Queue driver
+  `outputs/agents/SUBCOUNT/queue.sh` (one waiter at a time, cutoff 22:40 UTC).
+- H1 (half, N17+N19) 17:00:04–17:16:49 (1,005 s), rc 0.
