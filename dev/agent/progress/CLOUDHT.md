@@ -124,7 +124,7 @@ only. Seeds: 17 Jan 1042, 19 Jan 42 (pairs with the existing seed-42 records), 2
   0–40 m shift at 40 levels is small, |shift| < 0.2% in most entries, and ΔR is well
   below E1's 20–50% of the remainder, probably unresolved (< 3 SE) in most entries.
   E1 is now unlikely; §2 stands as written for the record.
-- 17:30 option forced on as the default (`allon_plugin`, new name `cloudht`; with
+- 17:20 option forced on as the default (`allon_plugin`, new name `cloudht`; with
   `conv`) over `tests/test_convection*.py` and `test_near_surface_well_mixed.py`: 18
   fail, against 10 with `conv` alone. The 8 extra: 2 pin the default (mine); 4
   `test_entrainment_is_proportional_to_the_cell_masses` force i_lcl/i_lnb into the
