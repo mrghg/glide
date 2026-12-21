@@ -77,7 +77,7 @@ missed.
   two suites would have gone over 24 threads; stopped by PID before it started
   any worker, and relaunched with three.
 - Mine: the thread limit was exceeded briefly: the quick straddling test (4
-  threads, about 2 min, 17:24) and the single-threaded analyses (17:31–17:50)
+  threads, about 2 min, 17:24) and single-threaded analyses (17:31–18:50)
   ran beside the six 4-thread workers (24 threads).
 - Mine: early in the analysis I printed a "derived power" for the correct
   model from four seeds that suggested stable_above_h would fail at k = 8; it

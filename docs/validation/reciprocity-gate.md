@@ -241,8 +241,10 @@ Argued, to be checked by tests:
   logs, analysis JSON and tables); arrays under `/scratch/u6za/chxmr.u6za/RECIPGATE/runs/`.
 - **Pairings** (backward : forward): the correct model, half kick, backward
   `advect_first` : forward `turbulence_first` (seeds 0–23); today's test, full
-  kick, AV : AV; half kick, AV : AV; half kick, SYM : SYM; full kick, AV : TF
-  (seeds 0–7, some 0–15); the faults (seeds 0–7, some 0–15).
+  kick, AV : AV, and half kick, SYM : SYM (seeds 0–7); half kick, AV : AV, and
+  full kick, AV : TF (seeds 0–15); the gross faults and the 1% drift error
+  (seeds 0–7); the valve 0.05, the 2% and 5% drift errors and the counting
+  error (seeds 0–15); the stable variants of B6.
 - **Reproduction** (measured): at seed 0 the half-kick, same-order backward and
   forward maps equal the A6TABLE record (`halfkick_d64c1aa/convective_surface_n32.npz`)
   bit for bit; at seed 1 the true-mirror maps equal SPLITORDER's
@@ -254,7 +256,7 @@ Argued, to be checked by tests:
   pairing (the test's rule, ≥ 50 different particles in an independent run of
   the same size in each direction), not from dedicated selection runs; so a
   seed's verdict can differ from `run_cases.py`'s at the same seed (seed 1 above:
-  0.903 against 0.895), with the same distribution.
+  0.902 against 0.895), with the same distribution.
 
 ### B2. Null calibration (measured)
 
@@ -376,7 +378,9 @@ blocks tested; that of the total is ±1.96 standard errors).
   wind of the same-order reference, which the true mirror removes.
 - **The full kick with the mirror fails four cases** through the totals
   (+0.76% convective surface, −1.22% stable surface, +0.49% stable below $h$)
-  and the block $\chi^2$ (stable above $h$, $p$ = 8.5 × 10⁻⁵): a real
+  and the block $\chi^2$ (stable above $h$, $p$ = 8.5 × 10⁻⁵); the two
+  stable cases off the surface only with all 16 seeds pooled (they pass at
+  seeds 0–7 and in every group of four): a real
   non-reciprocity of the full kick at first order, as decision 0042 states.
 - **All four options on: not run.** The other three options (independent
   release streams, stationary meander start, mass-consistent convective
@@ -393,9 +397,9 @@ the next seed's runs; (d) the same with the coverage made symmetric; (b1) the
 seed-mean of the agreement fraction against the A6TABLE exact-null reference,
 one-sided at 0.2%; (b2) the proposed gate; (b3) the structured $\chi^2(4)$ at
 0.2% (reported only). Detection counts with 95% Clopper–Pearson intervals;
-"seeds for 80%" is derived from all the seeds run (B1's plug-in: the block
-noncentrality and the total's mean $z$ scaled with $k$), noisy when the
-effect is small.
+"seeds for 80%" is derived from all the seeds run (a plug-in: the block
+noncentrality and the total's mean $z$ from the all-seed comparison, scaled
+with $k$; `analyse_gate.derived_power`), noisy when the effect is small.
 
 | Fault | Case | Seeds | (a) fail / insufficient, k = 1 | (d) not pass, k = 1 | (b1), k = 1 · 2 · 4 · 8 | (b2) gate, k = 1 | k = 2 | k = 4 | k = 8 | (b2) seeds for 80% (derived) | (b3), k = 1 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -484,8 +488,9 @@ the end-to-end gate does.
 
 ### B4b. Why the present gate cannot see `straddling_stencil`, and which candidates can
 
-Measured at seeds 0–3 (receptor just above the convective $h$, half kick, true
-mirror; the same pattern at today's full kick, seeds 0–7, in B4):
+Measured (receptor just above the convective $h$, half kick, true mirror;
+particle counts from seeds 0–3, verdicts from seeds 0–7; at today's full kick
+the fault acts the other way, B4):
 
 - With the stencil straddling $h$ the backward particles released above $h$
   almost never enter the boundary layer: 20–57 of the 40,000 particles in each
@@ -495,8 +500,8 @@ mirror; the same pattern at today's full kick, seeds 0–7, in B4):
   receptor: 1,750–3,460 contributors per row group, 1,130 units (14% of the
   forward total). The fault is applied alike in both directions, but its effect
   is one-way: a barrier to the backward particles, not to the forward ones.
-- **Candidate (a), the present criterion, passes it at every seed (4/4, agreement
-  0.91–1.00), for three reasons that hold at any seed count.** (1) The joint
+- **Candidate (a), the present criterion, passes it at every seed (8/8, agreement
+  0.91–1.00 on 32 cells), for three reasons that hold at any seed count.** (1) The joint
   selection needs at least 50 backward particles in a cell; no cell of rows 0–9
   has them, so only the 32 cells of rows 10–11 are scored, where the fault does
   not act. (2) The sum criterion is over the scored cells only, so it never sees
@@ -509,15 +514,18 @@ mirror; the same pattern at today's full kick, seeds 0–7, in B4):
 - **Candidate (d), the same scoring with the coverage made symmetric** (the
   forward sensitivity the backward rule drops, and either direction's mass in
   cells neither rule selects, also capped at 10%), returns "insufficient" at
-  every seed (forward lost 13.1–14.2%), and passes the correct model (forward
-  lost 0.0%, either direction's mass in unselected cells at most 0.1%). Its
+  every seed (forward lost 13.1–14.2%), and its coverage check passes the
+  correct model (forward lost 0.0%, either direction's mass in unselected
+  cells at most 0.1%; its other verdicts are (a)'s). Its
   margin is small (13% against a 10% cap), and it reports "insufficient", not
   "fail": a reader has to treat insufficient as not passing.
 - **Candidate (b), the proposed gate**, fails it at every seed: the total over
   every cell is 0.864 of the forward total ($z \approx -75$ at four seeds), and
   the presence test finds 13 blocks that the forward arm samples and the
   backward arm cannot ($p_\text{presence} = 0$). The block $\chi^2$ alone does
-  not see it ($T^2$ 6.8 on the 5 blocks both arms sample, $p = 0.24$).
+  not see it in one seed or four ($T^2$ 0.3–12.9 on the 5 blocks both arms
+  sample in single seeds, 6.8 at four); pooled over eight seeds more blocks
+  reach 50 backward contributors and it does (19,418 on 14).
 - **Candidate (c), pathwise**, cannot see it: the fault is applied alike in both
   directions, so the sign construction holds exactly (argued from B5's table).
 
