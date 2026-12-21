@@ -140,6 +140,11 @@ only. Seeds: 17 Jan 1042, 19 Jan 42 (pairs with the existing seed-42 records), 2
 - 19 Jan s42 (H3, 19:01:49–19:13:45): MHD +0.35 ± 0.21 (+0.70), ΔR −0.34 ± 0.12 (2.8 SE);
   TACd −0.10 ± 0.12 (−0.53), +0.43 ± 0.04, 61%; TACn −0.17 ± 0.04 (−0.36), +0.19 ± 0.02,
   54%. Shift at 240 levels ≤ 0.18 ± 0.08.
+- 29 Jan s3042 (H4, 19:51:31–20:03:34): MHD −0.74 ± 0.07 (mcl only −1.09; production
+  +0.02), ΔR +0.35 ± 0.03: reduced, not removed (E3 met); TACd, TACn ΔR ≤ 0.05 (E3 met).
+- 19:35 driver1's third sweep and driver2 stopped by PID; driver3 queues the CUDA golden
+  before 25 Jan. Full CPU suite at f912d0a (src/tests as now): 1169 passed, 32 skipped,
+  16 deselected, 1 failed (test_micro_cpu_cases…, load-dependent; passed alone).
 - Against the expectations: E1 met in 3 of 4 (19 TACd removed more than the range); E2
   17 TACn met, 19 MHD |ΔR| 0.34 > 0.2 but under 3 SE; E4 met; E5 met. Share removed: 2 of
   4 informative entries below half, so neither the brief's criterion (< half in 3 of 4)
