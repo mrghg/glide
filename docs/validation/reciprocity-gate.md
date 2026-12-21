@@ -188,3 +188,93 @@ Argued, to be checked by tests:
 - What would count against the proposal: a null rejection rate above about
   twice nominal; the correct model failing the gate in a case at more than the
   designed rate; a gross fault missed.
+
+## Part B. Results
+
+### B1. What was run
+
+- **Runs** (measured): the steady cases of `tests/test_reciprocity.py` at the
+  test's counts (40,000 backward particles, 10,000 forward per source row, 2 h
+  at 60 s, 32 sub-steps), through the test's own `run_particles` and seed
+  scheme, by `scripts/validation/reciprocity/run_gate.py` from a frozen copy of
+  commit b2cd14b (`src/` identical to this branch's). Each run stores per-particle
+  sums over every row × six column groups, the cell means, the contributing
+  particles per cell and 400 bootstrap deviations per cell, so every candidate
+  is scored on the same runs. Records: `outputs/agents/RECIPGATE/` (task lists,
+  logs, analysis JSON and tables); arrays under `/scratch/u6za/chxmr.u6za/RECIPGATE/runs/`.
+- **Pairings** (backward : forward): the correct model, half kick, backward
+  `advect_first` : forward `turbulence_first` (seeds 0–23); today's test, full
+  kick, AV : AV; half kick, AV : AV; half kick, SYM : SYM; full kick, AV : TF
+  (seeds 0–7, some 0–15); the faults (seeds 0–7, some 0–15).
+- **Reproduction** (measured): at seed 0 the half-kick, same-order backward and
+  forward maps equal the A6TABLE record (`halfkick_d64c1aa/convective_surface_n32.npz`)
+  bit for bit; at seed 1 the true-mirror maps equal SPLITORDER's
+  (`recip/convective_surface_s1_half_bAV_fTF.npz`) bit for bit. The new
+  `run_cases.py --forward-split turbulence_first` reproduces that record's
+  verdict (0.8951 of 143 cells, sum 0.99625) and its forward map to $3\times10^{-11}$
+  relative (3 threads against 4).
+- Candidate (a) takes its cell selection from the next seed's run of the same
+  pairing (the test's rule, ≥ 50 different particles in an independent run of
+  the same size in each direction), not from dedicated selection runs; so a
+  seed's verdict can differ from `run_cases.py`'s at the same seed (seed 1 above:
+  0.903 against 0.895), with the same distribution.
+
+### B5. Pathwise coverage (candidate c)
+
+Two new default-suite tests (`tests/test_reciprocity_gate_v2.py`), measured
+passing:
+
+- `test_sign_construction_holds_with_sheared_wind_in_every_arrangement`
+  (12 cases: two regimes × three arrangements × two step paths, half kick,
+  30 steps, 1,500 particles, through crossings of $h$ and ground reflections).
+  The backward run with noise $\eta$ and the forward run in the same
+  arrangement with $-\eta$ give the same heights and opposite $w'$, and are
+  mirrored along the wind: each run's displacement less the same run's without
+  wind is the advection, equal and opposite (to 0.16 m of 11 km), and equal to
+  the arrangement's $\Delta t \sum U$ at the shared heights (within 2.4 m; the
+  other arrangements miss by 70–180 m). Not bit for bit as the no-wind identity
+  of `test_reciprocity.py` is: the two runs read the uniform column at mirrored
+  horizontal positions, whose interpolation rounds differently (heights agree to
+  at most 7 mm over 30 steps, measured; one path in the full-kick convective
+  `turbulence_first` run separated by 38 m after a rounding-flipped interface
+  draw, so 99% of paths are required). **A backward drift scaled by 1% breaks it
+  for 79–80% of the paths** (more than 1 cm), where the statistical gate does
+  not resolve it at 8 seeds (B4).
+- `test_mirror_arrangement_reverses_the_advection_along_turbulent_paths`
+  (both step paths): vertical paths recorded from a production backward run
+  (half kick, `advect_first`, convective, crossing $h$ and reflecting at the
+  ground), replayed backward under `advect_first` and then in reverse forward
+  under `turbulence_first`, return to the start along the wind within 0.2 m;
+  forward under `advect_first` misses by exactly $\Delta t\ [U(z_n) - U(z_0)]$.
+
+What is exact and what is statistical (argued, with the tests as evidence):
+
+| Part of the model | Pathwise (exact) | Statistical only |
+| --- | --- | --- |
+| sign of every backward term (drift pieces, displacement, advection), any arrangement, both paths, wind and shear | yes: any backward-only change breaks the sign construction (a 1% drift error, the sign flip) | — |
+| advection legs and their order, given the vertical path | yes: the mirror arrangement reverses them exactly | — |
+| ground reflection (deterministic map) | its sign construction, yes | its reversibility, with the velocity |
+| boundary-layer-top interface (randomised transmission) | its sign construction, yes (shared draws) | its reciprocity: a rule applied alike in both directions (the valve, the straddling stencil, no interface) keeps the sign construction exactly and is invisible to any pathwise test |
+| the Langevin sub-step (drift, update-then-move order, half or full kick) | its sign construction, yes | its reversibility in law: a reversed path needs different noise ($\eta' = a\eta - (1-a^2)w/b$ for the exact OU update) and the update-then-move order is not its own reverse, so no replay reproduces it |
+| counting and normalisation (Δt/ρ at the nodes) | no (not a path property) | yes |
+| meander (horizontal OU, same noise mechanism) | its sign construction, yes (inert in this horizontally uniform column) | its reversibility in law |
+
+So the pathwise tests cover defect class 1 (a wrong or mis-scaled backward
+term) completely and at any size, and the arrangement of the advection; classes
+2–4 (a non-reciprocal shared rule, counting, a first-order step asymmetry) need
+the statistical gate. With the mirror arrangement, the two pathwise properties
+reduce the cell-level comparison to the reversibility in law of the vertical
+turbulent chain (argued).
+
+### B4a. The straddling stencil's own unit test
+
+`tests/test_hanna.py::test_drift_stencil_stays_on_the_particles_side_of_h`
+(three regimes) tests the stencil directly. Measured, in a scratch copy of
+`src/` (records `mutation_stencil.diff`, `.log`, `mutation_stencil2.diff`,
+`.log`): with the two lines that keep the probes on the particle's side of $h$
+removed, all three cases fail (`assert torch.equal(grad, one_sided)`); with the
+probes also taking each side's own profile (the planted fault's stencil, which
+differences the jump), the three fail and so does
+`tests/test_sigma_floor_gradient.py::test_stencil_defects_at_a_stable_top[0.0001]`.
+So the stencil itself is covered by a direct test in the default suite, whatever
+the end-to-end gate does.

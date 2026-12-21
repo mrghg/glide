@@ -233,6 +233,13 @@ about 15 minutes for all eight on 8 threads), not part of the default suite.
 A6 stays open against the plan's criterion: the results below are recorded as
 they are, and nothing was tuned to make them pass.
 
+A redesign of this gate is **proposed, not adopted** (task RECIPGATE, decision
+0046 proposed): the true-mirror forward reference, a block statistic with an
+analytic null pooled over seeds, a presence test for blocks only one direction
+samples, and pathwise identities with sheared wind, in new test files that
+leave this gate and its verdicts unchanged
+([validation/reciprocity-gate.md](validation/reciprocity-gate.md)).
+
 #### Results at current physics, with and without the half kick (task A6TABLE)
 
 Measured on 19 Dec 2026 at the default 32 sub-steps, CPU, through the test's
