@@ -49,8 +49,9 @@ every table are under "Reproducing" at the end.
 - With every case at its own seed (task SUBCOUNT, eight real cases, three receptors;
   measured):
   - With the option, 8, 16 and 32 sub-steps agree with 128 to within 0.15% in the case
-    means. The worst single entry is +0.70% ± 0.22% at 8, and it did not replicate at a
-    second seed. 8 leaves a resolved deficit of about 0.2% in young air near the receptor.
+    means. The worst resolved single entry is +0.70% ± 0.22% at 8; a second seed gave
+    +0.10% ± 0.27% (compatible; combined +0.46% ± 0.17%). 8 leaves a resolved deficit of
+    about 0.2% in young air near the receptor at TAC 10 m.
   - Without the option, 32 is +2.0% to +2.8% above its own 128 on stable nights at
     Tacolneston 185 m. That 128 is itself 0.6–1.1% high, and the error is first order.
   - See "How few sub-steps suffice with the half kick", which also gives the status of each
@@ -929,8 +930,9 @@ cases, with cases as the unit:
 | MHD 10 m | 16 | +0.01% ± 0.05% | −0.10 to +0.12% | −0.25% ± 0.19% | 3.6 (7) |
 | MHD 10 m | 32 | +0.01% ± 0.04% | −0.08 to +0.10% | −0.18% ± 0.18% | 3.8 (7) |
 
-- **No count from 8 to 32 has a case mean beyond 0.15%** at any receptor (24 entries per
-  count, 8 cases × 3 receptors). By regime it is the same:
+- **No count from 8 to 32 has a case mean beyond 0.15%** at any receptor (three case means
+  per count, from 21–22 entries with member SE ≤ 0.4%). Two are resolved from zero, both
+  small and negative: TAC 185 m at 16 (−0.14% ± 0.05%) and MHD at 8 (−0.15% ± 0.06%). By regime it is the same:
   - TAC nights at 185 m: +0.08% ± 0.17% at 8, −0.17% ± 0.05% at 16 and −0.11% ± 0.07% at 32
     ($K = 5$);
   - TAC 10 m at night: −0.03%, +0.02% and −0.01%, each ± 0.06–0.08%.
@@ -939,15 +941,16 @@ cases, with cases as the unit:
 - **Within a case the counts share the 128 reference.** A fluctuation of $\bar F(128)$
   therefore shifts $e(8)$, $e(16)$ and $e(32)$ together. TAC 185 m at 16 and 32 (−0.14% and
   −0.09%, both negative, with 8 at +0.06%) is what a 128 reference high by about 0.1% would
-  give (argued). The member correlation between counts at one seed is +0.02 to +0.22, so
+  give (argued). The member correlation between counts at one seed is −0.02 to +0.20, so
   each count is nearly an independent sample.
 - **17 Jan, TAC 185 m, at 8 sub-steps: +0.70% ± 0.22%** (z 3.2). It is the one entry beyond
   0.5% at ≥ 3 SE. In the same case 16 and 32 are −0.31% and −0.37%, and TAC 10 m is +0.20%.
   A replicate of 17 Jan at a second seed (690000, all counts) was run for this reason.
   The replicate is shown per case and never pooled. It gives:
   - TAC 185 m: +0.10% ± 0.27% at 8, +0.17% ± 0.29% at 16 and −0.24% ± 0.22% at 32. The
-    entry does not replicate. The difference between the seeds at 8 is 0.60% ± 0.35%, and
-    their inverse-variance mean is +0.46% ± 0.17%.
+    replicate is lower but compatible (difference 0.60% ± 0.35%, 1.7σ). Their
+    inverse-variance mean is +0.46% ± 0.17% (95% upper bound 0.79%): not beyond 0.5% at
+    3 SE, but not shown to be inside it either.
   - TAC 10 m: +0.35% ± 0.12% at 8 (z 2.9), +0.15% ± 0.10% and +0.02% ± 0.15%. Combined with
     the first seed, 17 Jan at TAC 10 m is +0.27% ± 0.08% at 8, +0.19% ± 0.08% at 16 and
     +0.18% ± 0.09% at 32 (derived). That is a small positive error on this one night which
@@ -955,31 +958,33 @@ cases, with cases as the unit:
     it.
 - **Other observables** (case means, all eight cases):
   - The 40–1000 m layer is within 0.02% at every count and receptor.
-  - The concentration proxy follows the 0–40 m total. At TAC 185 m at 16 it is
-    −0.28% ± 0.09%, from the same shared-reference pattern.
+  - The concentration proxy ($K$ = 6–7 at TAC, 8 at MHD) is close to the 0–40 m total,
+    with more case-to-case scatter at TAC 10 m ($\chi^2$ 15–18 on 6 dof). At TAC 185 m at
+    16 it is −0.28% ± 0.09%, from the same shared-reference pattern.
   - The 1–5 km layer is mostly left out at TAC: its member SEs exceed 0.4%.
 - **Near the receptor and young air, at 8 only** (resolved, small):
   - The 0–40 m footprint within 50 km is −0.22% ± 0.06% at TAC 10 m and −0.19% ± 0.07% at
     MHD.
-  - Particles 0–3 h old in the 0–40 m layer are −0.19% ± 0.06% at TAC 10 m and
-    −0.13% ± 0.06% at MHD.
-  - These fall to −0.09% ± 0.04% and −0.05% ± 0.04% at 16, and to within 0.05% at 32. Older
-    ages (3–12 h) at 8 are +0.01% (TAC 10 m) and −0.15% ± 0.08% (MHD).
+  - Particles 0–3 h old in the 0–40 m layer are −0.19% ± 0.06% at TAC 10 m; at MHD
+    −0.13% ± 0.06% (t interval −0.26 to +0.00, not resolved).
+  - At TAC 10 m both fall to −0.09% ± 0.04% (near) and −0.05% ± 0.04% (young) at 16, and to
+    within 0.05% at 32; MHD's are −0.03% and −0.01% at 16. Older ages (3–12 h) at 8 are
+    +0.01% (TAC 10 m) and −0.15% ± 0.08% (MHD).
 - **Per cell** (cells holding 50% or 90% of the 128 footprint, footprint-weighted rms
   of the relative difference, case mean of the squares, less the paired member noise):
-  - At TAC 185 m and MHD the rms at 8 to 32 is at the noise level (0.4–1.2%), so the
-    systematic part is zero after subtraction.
+  - At TAC 185 m and MHD the rms at 8 to 32 is at the noise level (0.34–1.12%); the
+    systematic part is zero after subtraction except MHD at 8 in the 90% cells (0.21%).
   - TAC 10 m at 8 leaves 0.24% (50% cells) and 0.50% (90% cells). This falls to 0.26% and
     0.18% at 16 and 32 in the 90% cells.
-  - These residuals carry no SE of their own, and they are of the size the noise
+  - These residuals (derived) carry no SE of their own, and they are of the size the noise
     subtraction leaves by chance (argued).
 - **Sub-step exceedance** (`runtime.substep_exceedance`, fraction of active particle
   sub-steps with $\Delta > 0.5 T_{Lw}$):
   - In the boundary layer it is zero in every run at every count. The worst $\Delta/T_{Lw}$
     is 0.25 at 8, 0.12 at 16 and 0.06 at 32, which is the floor $T_{Lw} \ge 30$ s.
   - In the free troposphere at 8 it is 3.0% on 25 Jan (inlet above $h$, worst 0.58), 0.15%
-    on 27 Jan (0.54) and $2.6 \times 10^{-7}$ on 17 Jan (0.51). It is zero in every other run
-    and at 16 and above.
+    on 27 Jan (0.54), and $2.6 \times 10^{-7}$ and $7.3 \times 10^{-8}$ on 17 Jan at its two
+    seeds (0.51). It is zero in every other run and at 16 and above.
   - It does not mark where the error is. 25 Jan and 27 Jan show nothing at 8 (TAC 10 m
     +0.14% ± 0.14% and +0.24% ± 0.34%). The resolved effects (17 Jan TAC 185 m, the young-air
     deficit) are in the boundary layer, where the counter is zero (measured; argued that
@@ -1010,22 +1015,24 @@ own 128 where that run exists.
 - **First order.**
   - Against its own 128, $e(16)/e(32)$ is 2.60 and 2.37 at TAC 185 m on 17 and 19 Jan.
     First order predicts $(1/16 - 1/128)/(1/32 - 1/128) = 2.33$ (derived).
-  - Against the half-kick 128, the ratio is 2.04–2.14 at 185 m and 1.90–2.08 at 10 m. That
-    is $p pprox 1.05$, where first order gives 2 (derived).
+  - Against the half-kick 128, the ratio is 2.03–2.14 at 185 m and 1.90–2.08 at 10 m. That
+    is $p \approx 1.05$, where first order gives 2 (derived).
   - The GLS fit over the two nights accepts $p = 1$ ($\chi^2$ 2.3 on 1 dof) and rejects
-    $p = 2$ (56.9) (measured).
+    $p = 2$ (56.9) (derived from the measured values).
 - **The full kick's 128 is itself biased.** It is +1.11% ± 0.10% (17 Jan) and +0.64% ± 0.03%
   (19 Jan) above the half-kick 128 at TAC 185 m (measured).
-  - The first-order extrapolation from 16 and 32 alone predicts +0.87% ± 0.02% as the mean of
-    the two nights; the measured mean is +0.88% (derived against measured).
-  - So a full-kick error quoted against 128 is about three quarters of its error against
-    the limit.
+  - The first-order extrapolation from 16 and 32 alone predicts about +1.02% (17 Jan) and
+    +0.68% (19 Jan), against +1.11% and +0.64% measured (derived against measured). The two
+    nights differ from each other ($\chi^2$ 20 on 1 dof).
+  - So at 32 a full-kick error quoted against 128 is about three quarters of its error
+    against the limit (measured 2.39/3.27 = 0.73; at 16 the fraction is about 0.87).
 - **Agreement with the earlier single-seed values** for full 32 against full 128 at TAC 185 m:
   - 17 Jan: +2.78% ± 0.26% at seed 617000, against A5's +3.41% ± 0.35% (seed 42) and
     +2.94% ± 0.31% (seed 1042).
   - 19 Jan: +2.01% ± 0.14%, against SECHECK's independent-seed +2.18% ± 0.06%.
 - **The day.** On 17 Jan (day) the full kick's 32 is low, −0.83% at 185 m and −0.93% at
-  10 m. Against the half-kick 128, Mace Head at night ranges from −0.96% to +0.60%.
+  10 m. Against the half-kick 128, Mace Head at night ranges from −0.96% to +0.60% at 32
+  and from −1.76% to +1.08% at 16.
 - **The same cases with the half kick at 32** are −0.37%, −0.17% and +0.03% at TAC 185 m, and
   +0.27%, −0.09% and −0.04% at TAC 10 m.
 
@@ -1045,10 +1052,11 @@ The step phase per 60 s step:
 | 16 | 104.4, 109.7 | −48% | 32, 33 |
 | 32 | 209.7, 198.1 | — | 58, 55 |
 
-- The step phase is close to linear in the count: about 6.1 ms per sub-step plus about 10 ms
-  per step (derived).
+- The step phase is close to linear in the count: about 6.0 ms per sub-step plus about 11 ms
+  per step (derived, least squares).
 - At 12 h with three runs sharing the GPU, the contended walls follow the same pattern:
-  74 s at 8, 142 s at 16, 261 s at 32 and 925 s at 128, over 8 runs each (measured).
+  74 s at 8, 142 s at 16, 261 s at 32 and 925 s at 128, over the 8 design cases (measured;
+  the analysis table, which also counts the 17 Jan replicate, gives 75/140/255/926 s).
 - Compiled timing was not run (see "Not done").
 
 ### Closed columns with the half kick (CPU; measured)
@@ -1072,30 +1080,36 @@ These are HALFKICK's coupled closed columns, with the option on:
 | convective, 0–40 m | −0.98 ± 0.04 | +0.24 ± 0.04 | +0.23 ± 0.03 | +0.12 ± 0.03 | +0.04 ± 0.03 |
 | convective, 600–1000 m (top) | +0.18 ± 0.01 | +0.06 ± 0.01 | +0.02 ± 0.01 | +0.02 ± 0.01 | +0.01 ± 0.01 |
 
-- The stable and neutral columns show no error near the ground at any count from 4 up. The
-  only resolved error in them is in the top layer of the stable column, below $h$: it falls
-  by 2.7, 2.9 and 2.3 times per doubling from 4 to 32.
+- The stable and neutral columns show no error near the ground from 8 up. At 4 the stable
+  column has small resolved errors (0–40 m +0.09% ± 0.03%, 20–40 m +0.19% ± 0.05%,
+  160–200 m +0.18% ± 0.03%). The resolved errors at 8–32 are in the upper stable column:
+  the top layer below $h$ (falling 2.7, 2.9 and 2.3 times per doubling from 4 to 32) and
+  200–300 m (+0.24%, +0.12%, +0.07%, +0.03% at 4, 8, 16, 32, each ± 0.01–0.02%).
 - The convective column's 0–10 m error at 8 to 64 halves with each doubling, which is first
   order (derived: $e(n) - e(128) \propto 1/n - 1/128$ predicts ratios of 2.1, 2.3 and 3.0,
   against measured ratios of 1.9, 2.0 and 3.2). Extrapolated to the limit with $p = 1$, 128
-  itself is high by about 0.07% at 0–10 m and 0.04% at 0–40 m (derived). At 4 sub-steps the
+  itself is high by about 0.07–0.10% at 0–10 m (weighted fit 0.08%) and 0.02–0.04% at
+  0–40 m, depending on the count used (derived). At 4 sub-steps the
   sign reverses, so 4 is outside the asymptotic range.
 - **With each count's own seed and noise** (`wm_indep`, unpaired). There are 200,000
-  particles per count at 8–32 and 100,000 at 64 and 128. Every layer at every count is within
-  0.6% of well mixed, the noise level (SE 0.15–0.35%).
+  particles per count at 8–32 and 100,000 at 64 and 128; three layers are computed (0–10 m,
+  0–40 m, the top). Each is within 0.6% of well mixed at every count, the noise level (SE
+  0.07–0.35%).
   - The one difference the paired design resolves at this size, the convective 0–10 m at 8,
-    is +0.90% ± 0.36% against 128 here, against +1.10% ± 0.08% paired. So the paired
-    result is not an artefact of the coupling.
+    is +0.90% ± 0.36% against 128 here, against +1.10% ± 0.08% paired: consistent with the
+    paired result, so no sign of a coupling artefact.
   - The stable top layer at 8 is −0.31% ± 0.29% here, against −0.20% ± 0.01% paired.
 - **Steep columns.** The T_L floors are switched off (`no_tl_floor`), the only way to reach
   $\Delta/T_{Lw} > 1$ in the boundary layer. Derived from the profiles before the runs,
   $\Delta/T_{Lw}$ reaches 8.8 at 8 sub-steps in the stable TAC column and 2.6 in a 30 m
   shallow column. Each has 2 chunks, paired, and the target is the lowest 10% of $h$.
-  - With the half kick, the error at 4 to 64 is within 0.25% everywhere. The largest values
-    are at 4 (shallow 0–10 m −0.25%, TAC top −0.56%); at 8 they are −0.12% and −0.24%.
+  - With the half kick, the error at 8 to 64 is within 0.25% everywhere (largest at 8:
+    shallow 0–10 m −0.12%, TAC top −0.24%). At 4 it reaches −0.56% (TAC top), −0.25% and
+    +0.28% (shallow 0–10 m and 20–30 m) and +0.27% (TAC 200–300 m).
   - With the full kick, the same columns are off by +23.9% (TAC 0–10 m) and +12.2% (shallow
     0–10 m) at 8. That error halves with each doubling.
-  - So the +0.12 that the reviewer's own column (A5A-SUB) left with the half kick at 8 is not
+  - So the +0.12 (12% of well mixed) that the reviewer's own column (A5A-SUB) left with the
+    half kick at 8 is not
     seen with production profiles, even with the floors off. Under the default floors,
     $\Delta/T_{Lw} \le 0.25$ in the boundary layer at 8 (measured, exceedance counter above).
 
@@ -1109,23 +1123,34 @@ The criteria are for the half kick, the 0–40 m footprint and each receptor:
 
 **The error of the half-kick 128 against the limit** (derived):
 - From the TAC 185 m case mean at 8 with first order, it is $e(8)/15$, at most 0.02% at 2 SE.
+  This assumes monotone convergence from 8 (argued, not shown).
 - A higher order would make it smaller still.
-- The convective column's 0–10 m layer, the largest first-order residual found, gives about
-  0.07%.
+- The convective column's 0–10 m layer, the largest first-order residual found, gives
+  0.07–0.10%.
 
 | tolerance | n = 8 | n = 16 | n = 32 |
 |---|---|---|---|
 | 1% | supported at all three receptors | supported | supported |
-| 0.5% | refuted at TAC 185 m by one single-case entry (17 Jan, +0.70% ± 0.22%, z 3.2); supported at TAC 10 m and MHD | supported | supported |
+| 0.5% | TAC 185 m: refuted or supported depending on the reading (below); supported at TAC 10 m and MHD | supported | supported |
 
-- **The 0.5% refutation at 8** rests on that one entry, as the criterion was written. The
-  replicate of 17 Jan was not in the pre-stated plan; it gives +0.10% ± 0.27% at that count,
-  and +0.46% ± 0.17% for the case with both seeds. Read with the replicate, 8 at TAC
-  185 m is inside 0.5%. The criterion as written does not cover a replicate, so which
-  reading applies is for the human.
+- **Two readings of "a single case beyond 0.5% at ≥ 3 SE".** The pre-stated text does not say
+  whether the 3 SE is counted from zero or from the tolerance.
+  - From zero (the point estimate past 0.5% and z ≥ 3): 17 Jan at TAC 185 m at 8
+    (+0.70% ± 0.22%, z 3.2) meets it, and 8 is refuted there by one entry.
+  - From the tolerance (as the case-mean rule beside it, "beyond ±0.5% at ≥ 2 SE", reads):
+    that entry is only (0.70 − 0.50)/0.22 = 0.9 SE beyond 0.5%. The criterion is not met, and
+    8 is supported (interval −0.30 to +0.41%, plus at most 0.02% for 128).
+  - The replicate of 17 Jan (not in the pre-stated plan) gives +0.10% ± 0.27%; the case with
+    both seeds is +0.46% ± 0.17%, not beyond 0.5% at 3 SE on either reading, but not shown
+    to be inside it. Which reading applies is for the human.
+- **25 Jan at TAC 185 m** (inlet above $h$) is left out of every mean by its member SE: its
+  +1.08% ± 0.82% at 8 is not resolved, and this study does not assess that receptor-night
+  against 1%.
 - **Order test.**
-  - With the half kick, no count differs from 128 by a resolved amount in the case means. The
-    fit has nothing to fit and runs to its bound ($p = 3$), so the test is inconclusive.
+  - With the half kick, the case means at 8, 16 and 32 are within 0.15% of 128 and not
+    monotone in the count (two are resolved, both negative, at 16 at TAC 185 m and at 8 at
+    MHD). The fit runs to its bound ($p = 3$), and neither $p = 1$ nor $p = 2$ fits TAC 185 m
+    well ($\chi^2$ 8.5 and 6.2 on 2 dof, driven by 17 Jan), so the test is inconclusive.
   - With the full kick, $p = 2$ is rejected and $p = 1$ is not: it is first order, as
     expected.
 - **Expectations** (committed before the runs):
@@ -1134,11 +1159,12 @@ The criteria are for the half kick, the 0–40 m footprint and each receptor:
     convective column's positive residual did not carry over to real nights; the
     expectation was too pessimistic.
   - The full kick's $e(32)$ was expected at +1.7 to +2.5% against its own 128. It measured
-    +2.01% and +2.78%.
+    +2.01% (19 Jan, inside) and +2.78% (17 Jan, above).
   - $e(16)/e(32)$ was expected at 2.1–2.3 (2.33 for exact first order). It measured 2.37 and
-    2.60.
+    2.60, both above.
   - The full kick's 128 against the limit was expected at about 0.6–0.8%. It measured +0.64%
-    and +1.11%.
+    (inside) and +1.11% (17 Jan, above). So the full kick's error on 17 Jan was larger than
+    expected on all three counts.
   - The closed columns were expected flat (stable and neutral) and, for the convective
     column at 0–40 m, at +0.32%, +0.23% and +0.13% at 8, 16 and 32. They measured flat, and
     +0.24%, +0.23% and +0.12%.
@@ -1150,19 +1176,21 @@ The criteria are for the half kick, the 0–40 m footprint and each receptor:
 
 - **With the half kick**, on eight real cases at independent seeds, 8, 16 and 32 sub-steps
   agree with 128 to within 0.15% in the case means at all three receptors (measured). The
-  half-kick 128 is within about 0.02–0.07% of the limit (derived). Against the human's 1%
-  tolerance, every count from 8 up is inside with margin. The worst single entry in 24
-  cases × receptors is +0.70% ± 0.22% at 8, and it did not replicate.
-- **At 0.5%**, 16 and 32 pass. 8 passes in the case means and fails once on a single entry,
-  read as the criterion was written.
+  half-kick 128 is within about 0.1% of the limit (derived). Against the human's 1%
+  tolerance, every count from 8 up is inside with margin, for every receptor-case with
+  member SE ≤ 0.4% (25 Jan at TAC 185 m is too noisy to assess). The worst such entry is
+  +0.70% ± 0.22% at 8; a second seed gave +0.10% ± 0.27% (compatible; combined
+  +0.46% ± 0.17%).
+- **At 0.5%**, 16 and 32 pass. 8 passes in the case means; whether 17 Jan's single entry
+  fails it depends on how the criterion is read (see above).
 - **What 8 sub-steps leaves**:
-  - a resolved deficit of about 0.2% in young air (0–3 h) and within 50 km of the receptor,
-    at TAC 10 m and Mace Head, gone by 16 (measured);
+  - a resolved deficit of about 0.2% within 50 km of the receptor (TAC 10 m and Mace Head)
+    and in young air (0–3 h; TAC 10 m), gone by 16 (measured);
   - per-cell differences at TAC 10 m that may hold a systematic part of 0.2–0.5% in the
-    cells carrying 90% of the footprint (measured, without an SE);
+    cells carrying 90% of the footprint (derived, without an SE);
   - in the convective closed column, +1.1% at 0–10 m, falling as first order (measured).
 - **With the full kick** (today's default), 32 sub-steps on stable nights are +2.0% to +2.8%
-  above the full kick's 128 at TAC 185 m and +2.6% to +3.9% above the half-kick 128. That
+  above the full kick's 128 at TAC 185 m and +2.65% to +3.9% above the half-kick 128. That
   128 is itself 0.6–1.1% high (measured). The error is first order (measured).
 - **Cost**: the eager step phase at 8 and 16 is 29% and 52% of that at 32 (measured, solo,
   two runs each).
@@ -1171,9 +1199,9 @@ The criteria are for the half kick, the 0–40 m footprint and each receptor:
 
 | earlier headline | where | status | why |
 |---|---|---|---|
-| Decision 0027's basis: 32 within about 1% of 128 in the closed-column pulse (−1.00%, −1.40 to −0.61%; 32 vs 64 −0.64%), fallback 64 | decision 0027 | **revised** (as A5A-SUB already found, now at independent seeds) | That closed-column number stands for what it measured. On real stable nights the full kick's 32 is +2.0% and +2.8% above its own 128 at TAC 185 m, and the full 128 is itself 0.6–1.1% high, so 32 is +2.6% to +3.9% above the limit. With the half kick, 32 is within 0.15% of 128 in every case mean. |
+| Decision 0027's basis: 32 within about 1% of 128 in the closed-column pulse (−1.00%, −1.40 to −0.61%; 32 vs 64 −0.64%), fallback 64 | decision 0027 | **revised** (as A5A-SUB already found, now at independent seeds) | That closed-column number stands for what it measured. On real stable nights the full kick's 32 is +2.0% and +2.8% above its own 128 at TAC 185 m, and the full 128 is itself 0.6–1.1% high, so 32 is +2.65% to +3.9% above the limit. With the half kick, 32 is within 0.15% of 128 in every case mean. |
 | A5's stable night: +3.41% ± 0.35% (seed 42), +2.94% ± 0.31% (seed 1042), 17 Jan TAC 185 m, full 32 vs 128 | A5; this page | **stands**, as one seed's value | At seed 617000 it is +2.78% ± 0.26%. The three seeds agree within their errors, mean about +3.0%. Against the limit it is +3.89% ± 0.27%. |
-| The half kick removes 88–89% of the 32-sub-step error (two nights, seed 42) | decision 0042; this page | **revised: all of it, within noise** | On the three nights with both kicks, the full kick's 32 averages +3.12% above the half-kick 128 at TAC 185 m and the half kick's 32 averages −0.17% (between-case SE 0.12%). That removes 105% ± 4% (derived). The earlier 11% left was mostly seed 42's shared realisation (the 185 m residual below). |
+| The half kick removes 88–89% of the 32-sub-step error (two nights, seed 42) | decision 0042; this page | **revised: all of it, within noise** | On the three nights with both kicks, the full kick's 32 averages +3.12% above the half-kick 128 at TAC 185 m and the half kick's 32 averages −0.17% (between-case SE 0.12%). That removes 105% ± 4% (derived). The earlier 11% left was mostly seed 42's shared realisation, the 185 m residual below (argued). |
 | The 185 m residual: half kick at 32 against 128, +0.18% ± 0.081%, z 2.2 (joint jackknife, seed-42 nights) | HALFKICK, SECHECK; decision 0042 | **withdrawn** | At independent seeds, TAC 185 m at 32 is −0.09% ± 0.06% over six cases and −0.11% ± 0.07% over five nights. There is no positive residual; +0.18% lies outside both 95% intervals. |
 | The 64-sub-step offset (−0.14% at seed 42) | HKLOOSE | **stands as HKLOOSE withdrew it** (−0.03% ± 0.035% at independent seeds) | Not remeasured: half 64 was dropped here to make room for the 17 Jan replicate. |
 | All options on: 32 within 0.3% of 128 (seed 42; two nights and one day; MHD day interaction −0.44% ± 0.09%) | all-options-on | **not retested** | These runs have the half kick alone. Its independent-seed values (case means within 0.15% at 32) are consistent with the claim but do not test the interaction, which is still a seed-42, single-day result. |
