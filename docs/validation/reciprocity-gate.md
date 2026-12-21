@@ -84,8 +84,9 @@ along the wind.
   block that one arm samples (at least 50 contributing particles) and the
   other does not gets a one-sided **presence test**: under reciprocity its
   sparse arm's expected mass equals the well-sampled arm's, each particle's
-  contribution to a block is bounded by $c_{\max} = N_{\rm steps}\ \Delta t /
-  \rho_{\min}$ (times $\Delta z_S / \Delta z_R$ forward), so the sparse arm's
+  contribution to a block is bounded by
+  $c_{\max} = N_{\rm steps}\ \Delta t / \rho_{\min}$
+  (times $\Delta z_S / \Delta z_R$ forward), so the sparse arm's
   number of contributing particles is at least Poisson with mean
   $\lambda_{\min} = N\ (\hat m - 2\hat\sigma)/c_{\max}$; observing fewer than
   its $\alpha$ quantile rejects. Blocks that neither arm samples carry the

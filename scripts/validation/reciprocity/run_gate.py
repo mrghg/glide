@@ -76,8 +76,11 @@ def run_task(root: Path, task: str, lpdm_file: str) -> None:
     kind, name, cfg_s, seed_s = task.split(":")
     cfg = g2.Config.parse(cfg_s)
     base = _out(root, task)
-    done = base.with_suffix(".json")
-    if done.exists():
+    # Not ``with_suffix``: a config such as ``drift0.01`` has a dot in its name.
+    done = base.parent / (base.name + ".json")
+    rows = RECEPTOR_ROWS[_case(name, 0).regime] if kind == "fwd" else (None,)
+    npz = [base.parent / (base.name + ("" if r is None else f"_r{r}") + ".npz") for r in rows]
+    if done.exists() or all(p.exists() for p in npz):
         print("skip", task, flush=True)
         return
     base.parent.mkdir(parents=True, exist_ok=True)

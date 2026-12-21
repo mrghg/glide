@@ -37,6 +37,14 @@ displacements differ by dt·[u(z_source) − u(z_receptor)]. With ``va`` forward
 is the exact reverse (run names gain ``_va``). A study of the test's reference,
 not of a model change.
 
+``--forward-split SPLIT`` (task RECIPGATE) runs every forward map (and the forward
+selection) with the production option ``step_splitting`` set to SPLIT
+(``advect_first``, ``turbulence_first`` or ``symmetric``; draft PR #114), the
+backward runs keeping theirs: ``turbulence_first`` against the default backward
+order is the true mirror through the model's own option rather than the
+hand-written ``--forward-order va`` (whose forward maps it equals; PR #114). Run
+names gain ``_f<SPLIT>``. Absent, nothing changes.
+
 ``--versus-null PROD NULL`` sets each case's production agreement against the
 exact nulls (Welch, nominal and Holm-adjusted p; ``--reference`` adds t-values
 against a perfect-model level).
@@ -162,6 +170,15 @@ def _run_particles_forward_va(
     scheme._forward_in_time = False
     shape = (n, grid.n_rows, grid.n_k)
     return contrib.view(shape), visited.view(shape)
+
+
+def _run_particles_forward_split(scheme, met, z0, *, forward, split, _original=tr.run_particles,
+                                 **kw):  # fmt: skip
+    """``tr.run_particles`` with the forward runs under ``step_splitting`` ``split``
+    (``--forward-split``); backward runs unchanged."""
+    if forward:
+        scheme.step_splitting = split
+    return _original(scheme, met, z0, forward=forward, **kw)
 
 
 def null_reciprocity(case: tr.Case, kind: str, n_boot: int = 400) -> tr.Result:
@@ -474,6 +491,9 @@ def main(argv: list[str] | None = None) -> int:
                     help="outer step in seconds, keeping the case's duration (n_steps scaled)")  # fmt: skip
     ap.add_argument("--forward-order", choices=["av", "va"], default="av",
                     help="va: forward outer steps as turbulence then advection (study)")  # fmt: skip
+    ap.add_argument("--forward-split", default=None,
+                    choices=["advect_first", "turbulence_first", "symmetric"],
+                    help="forward maps with this step_splitting, backward unchanged (RECIPGATE)")  # fmt: skip
     ap.add_argument("--threads", type=int, default=8)
     ap.add_argument("--scheme-option", action="append", default=[], metavar="KEY=VALUE",
                     help="extra HannaScheme keyword for every variant (both directions)")  # fmt: skip
@@ -530,12 +550,17 @@ def main(argv: list[str] | None = None) -> int:
             tr.VARIANTS[key] = partial(cls, **options)
     if a.forward_order == "va":
         tr.run_particles = _run_particles_forward_va
+    if a.forward_split is not None:
+        if a.forward_order == "va":
+            ap.error("--forward-split and --forward-order va are alternatives")
+        tr.run_particles = partial(_run_particles_forward_split, split=a.forward_split)
     torch.set_num_threads(a.threads)
     a.out.mkdir(parents=True, exist_ok=True)
     record = {
         "lpdm": lpdm_file,
         "scheme_options": options,
         "forward_order": a.forward_order,
+        **({} if a.forward_split is None else {"forward_split": a.forward_split}),
         "provenance": provenance.provenance(lpdm_file, {"scheme_options": options}),
     }
 
@@ -551,6 +576,7 @@ def main(argv: list[str] | None = None) -> int:
     suffix = (
         ("" if a.dt is None else f"_dt{a.dt:g}")
         + ("" if a.forward_order == "av" else f"_{a.forward_order}")
+        + ("" if a.forward_split is None else f"_f{a.forward_split}")
         + ("" if a.n_substeps is None else f"_n{a.n_substeps}")
         + ("" if a.seed == 0 else f"_s{a.seed}")
     )

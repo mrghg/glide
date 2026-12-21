@@ -21,7 +21,8 @@ and for the correct-model pairing the exact nulls (each run split into two
 independent halves: forward against forward, backward against backward; pooled
 over k seeds as for the gate) and, with ``--boot``, a bootstrap of the mixed
 design. It also writes the stable surface receptor's far-upwind low-row ratios
-(task item 5). Writes OUT_JSON; prints the tables.
+(task item 5). Writes OUT_JSON. ``analyse_gate.py --tables OUT_JSON`` prints the
+markdown tables of docs/validation/reciprocity-gate.md from it.
 """
 
 from __future__ import annotations
@@ -194,6 +195,9 @@ def deficit(root: Path, seeds: list[int], mod: str = "") -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
+    if argv is None and len(sys.argv) == 3 and sys.argv[1] == "--tables":
+        tables(Path(sys.argv[2]))
+        return 0
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("root", type=Path)
     ap.add_argument("out", type=Path)
@@ -265,6 +269,125 @@ def main(argv: list[str] | None = None) -> int:
     a.out.write_text(json.dumps(result, indent=1, default=float) + "\n")
     print("wrote", a.out)
     return 0
+
+
+# ---------------------------------------------------------------------------
+# tables from the JSON (``--tables OUT_JSON``)
+# ---------------------------------------------------------------------------
+
+
+def _cp(x: int, n: int) -> str:
+    """x of n with its 95% Clopper-Pearson interval."""
+
+    if n == 0:
+        return "—"
+    lo = stats.beta.ppf(0.025, x, n - x + 1) if x > 0 else 0.0
+    hi = stats.beta.ppf(0.975, x + 1, n - x) if x < n else 1.0
+    return f"{x}/{n} ({lo:.2f}–{hi:.2f})"
+
+
+def derived_power(rows1: list[dict], k: int) -> float:
+    """Power of the proposed gate at k pooled seeds, derived from the k = 1 runs:
+    the block χ²'s noncentrality (mean T² − B, scaling with k) and the total's
+    mean z (scaling with √k), the presence p-values taken as at k = 1. The
+    union of the three tests at their Bonferroni levels."""
+
+    if not rows1:
+        return float("nan")
+    b = int(np.median([r["n_blocks"] for r in rows1]))
+    lam = max(0.0, float(np.mean([r["t2"] for r in rows1])) - b)
+    crit = stats.chi2.isf(g2.ALPHA_BLOCKS, b)
+    p_blocks = float(stats.ncx2.sf(crit, b, k * lam)) if lam > 0 else g2.ALPHA_BLOCKS
+    z = float(np.mean([r["z_total"] for r in rows1])) * math.sqrt(k)
+    zc = stats.norm.isf(g2.ALPHA_TOTAL / 2)
+    p_total = float(stats.norm.sf(zc - z) + stats.norm.cdf(-zc - z))
+    p_pres = float(np.mean([r["p_presence"] < g2.ALPHA_PRESENCE for r in rows1]))
+    return 1.0 - (1.0 - p_blocks) * (1.0 - p_total) * (1.0 - p_pres)
+
+
+def tables(path: Path) -> None:
+    d = json.loads(path.read_text())
+    P = d["pairings"]
+    print("## Null calibration of the proposed statistic (split-half exact nulls)\n")
+    print("| Case | k | Runs (fwd + bwd) | Block χ²: p < 0.05 | Total: p < 0.05 | Structured: p < 0.05 "
+          "| Gate fails (α 0.2%) | KS p (block χ², total) |")  # fmt: skip
+    print("| --- | --- | --- | --- | --- | --- | --- | --- |")
+    pooled: dict[int, dict[str, list]] = {}
+    for case, rec in P.get(CORRECT, {}).items():
+        for k, rows in rec.get("nulls", {}).items():
+            pb = np.array([r["p_blocks"] for r in rows])
+            pt = np.array([r["p_total"] for r in rows])
+            ps = np.array([r["p_structured"] for r in rows])
+            fails = sum(r["verdict"] == "fail" for r in rows)
+            pool = pooled.setdefault(int(k), {"pb": [], "pt": [], "ps": [], "f": 0, "n": 0})
+            pool["pb"] += list(pb)
+            pool["pt"] += list(pt)
+            pool["ps"] += list(ps)
+            pool["f"] += fails
+            pool["n"] += len(rows)
+            ks = (stats.kstest(pb, "uniform").pvalue, stats.kstest(pt, "uniform").pvalue)
+            print(f"| {case} | {k} | {len(rows)} | {_cp(int((pb < 0.05).sum()), len(rows))} | "
+                  f"{_cp(int((pt < 0.05).sum()), len(rows))} | {_cp(int((ps < 0.05).sum()), len(rows))} | "
+                  f"{_cp(fails, len(rows))} | {ks[0]:.2f}, {ks[1]:.2f} |")  # fmt: skip
+    for k, pool in sorted(pooled.items()):
+        pb, pt, ps = (np.array(pool[x]) for x in ("pb", "pt", "ps"))
+        ks = (stats.kstest(pb, "uniform").pvalue, stats.kstest(pt, "uniform").pvalue)
+        print(f"| **all five** | {k} | {pool['n']} | {_cp(int((pb < 0.05).sum()), pool['n'])} | "
+              f"{_cp(int((pt < 0.05).sum()), pool['n'])} | {_cp(int((ps < 0.05).sum()), pool['n'])} | "
+              f"{_cp(pool['f'], pool['n'])} | {ks[0]:.2f}, {ks[1]:.2f} |")  # fmt: skip
+    print("\n## Bootstrap null of the mixed design (backward against forward, 4 seeds per case)\n")
+    print("| Case | Replicates | Block χ²: p < 0.05 | p < 0.001 | Total: p < 0.05 | p < 0.0005 |")
+    print("| --- | --- | --- | --- | --- | --- |")
+    for case, rec in P.get(CORRECT, {}).items():
+        if "boot" not in rec:
+            continue
+        rows = [r for v in rec["boot"].values() for r in v]
+        pb = np.array([r["p_blocks"] for r in rows])
+        pt = np.array([r["p_total"] for r in rows])
+        n = len(rows)
+        print(f"| {case} | {n} | {_cp(int((pb < 0.05).sum()), n)} | {_cp(int((pb < 0.001).sum()), n)} | "
+              f"{_cp(int((pt < 0.05).sum()), n)} | {_cp(int((pt < 0.0005).sum()), n)} |")  # fmt: skip
+    print("\n## Verdicts by pairing, case and candidate\n")
+    print("| Pairing | Case | Seeds | (a) present criterion, k = 1: fail / insufficient | (b1) mean agreement, k = 1, 2, 4, 8 | "
+          "(b2) proposed gate, k = 1 | k = 2 | k = 4 | k = 8 | derived power k = 2, 4, 8 | (b3) structured p < 0.002, k = 1 |")  # fmt: skip
+    print("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
+    for label, cases in P.items():
+        for case, rec in cases.items():
+            pc = rec["present"]
+            n1 = len(pc)
+            a_fail = sum(p["verdict"] == "fail" for p in pc.values())
+            a_ins = sum(p["verdict"] == "insufficient" for p in pc.values())
+            b1 = []
+            cells = []
+            for k in ("1", "2", "4", "8"):
+                rows = rec["k"].get(k, [])
+                b1.append(
+                    f"{sum(r.get('b1_fail', False) for r in rows)}/{len(rows)}" if rows else "—"
+                )
+                cells.append(
+                    _cp(sum(r["verdict"] == "fail" for r in rows), len(rows)) if rows else "—"
+                )
+            r1 = rec["k"].get("1", [])
+            st = sum(r["p_structured"] < ALPHA for r in r1)
+            dp = ", ".join(f"{derived_power(r1, k):.2f}" for k in (2, 4, 8))
+            print(f"| {label} | {case} | {len(rec['seeds'])} | {a_fail} / {a_ins} of {n1} | {' · '.join(b1)} | "
+                  f"{' | '.join(cells)} | {dp} | {st}/{len(r1)} |")  # fmt: skip
+    print("\n## Values pooled over all seeds (the proposed gate's statistics)\n")
+    print("| Pairing | Case | Seeds pooled | T² / blocks (null 95% range) | p blocks | total b/f (± 1.96 s.e. null range) | z total | p presence | verdict | mean agreement (a) |")  # fmt: skip
+    print("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
+    for label, cases in P.items():
+        for case, rec in cases.items():
+            k = str(max(int(x) for x in rec["k"]))
+            r = rec["k"][k][0]
+            lo, hi = stats.chi2.ppf([0.025, 0.975], r["n_blocks"])
+            se = abs(r["total_ratio"] - 1) / abs(r["z_total"]) if r["z_total"] else float("nan")
+            ma = (
+                np.mean([p["frac_agree"] for p in rec["present"].values()])
+                if rec["present"]
+                else float("nan")
+            )
+            print(f"| {label} | {case} | {k} | {r['t2']:.1f} / {r['n_blocks']} ({lo:.0f}–{hi:.0f}) | {r['p_blocks']:.2g} | "
+                  f"{r['total_ratio']:.4f} (±{1.96 * se:.4f}) | {r['z_total']:+.2f} | {r['p_presence']:.2g} | {r['verdict']} | {ma:.3f} |")  # fmt: skip
 
 
 if __name__ == "__main__":
