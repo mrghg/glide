@@ -221,7 +221,21 @@ four eager runs); then all 1,500 steps in 2.3 min; `LPDM run complete`, exit 0;
 recompile line logged. `run_metadata.json` confirms `symmetric`, `independent`, `half`,
 `stationary_start: true`, `mass_consistent_layers: true`.
 
-(Compiled against eager, CPU/CUDA parity and the default golden: §4.1b, below.)
+**The compiled CUDA smoke golden at defaults** (measured; hold H4, cold compile of the
+default graph in this task's caches, `GLIDE_COMPILE=1`, `OMP_NUM_THREADS=8`, then
+`scripts/agent/compare_golden.py tests/golden/smoke_mhd_single_release/cuda --output …`
+at dc7a3ab, `src/` clean): **PASS, bit for bit** (largest cell difference 0.0, release
+total difference 0.0, endpoint particles identical); `compiles=2`, no graph break or
+recompile logged.
+
+**Cold compile times on the GPU node** (measured; each beside four eager real-meteorology
+runs in its hold, so not exclusive; from the compile message to step 100): all four +
+`symmetric` 16.0 min (H1), defaults 17.5 min (H4), all four + `advect_first` 16.9 min
+(H5). So neither the options nor the order lengthens the compile; this answers 0043's
+open point on the default graph's cold compile. The all four + `advect_first` compiled
+run also completed with `compiles=2` and no graph break or recompile.
+
+COMPILED_EAGER_PARITY
 
 ### 4.2 Interaction of the step order with the four options (the pre-registered test)
 
@@ -338,6 +352,8 @@ are resolved in only some cases and have errors of 0.1–6%; two exceed 1% at ju
   options-off change at TAC 185 m is +3.56 ± 0.44% (patch) and at Mace Head on the
   25 January night −0.71 ± 0.04% (§4.2).
 
+SUBSTEP_SECTION
+
 ### 4.6 Reciprocity with all four on, and the planted straddling stencil (part 5, CPU)
 
 `ALLON_OPTIONS=all python scripts/validation/allon/allon_plugin.py run
@@ -426,3 +442,92 @@ forward side would make the result "insufficient"; the fault backward only makes
 that the drift gradient within 1 m of h is one-sided, and that a straddling stencil there
 would be dominated by the jump, by more than ten times). It passed in this task's runs
 with all four and `symmetric` (§4.1). Not changed.
+
+COST_SECTION
+
+## 5. Conclusions
+
+**(a) Interaction.** No interaction by the pre-stated rule: on the five reused
+receptor-cases no entry of I = (SYM/AV − 1)_on4 − (SYM/AV − 1)_off is beyond 3 SE, on any
+layer total, age band, first moment or localized source (measured, §4.2). Post hoc, their
+mean on the 0–40 m total is +0.11 ± 0.03% (3.7 SE, joint jackknife): with all four on,
+`symmetric` raises the near-surface total by about 0.1% more than without them. One
+receptor-case (Mace Head, 17 January) has a per-cell rms of I beyond noise of 0.54%, at
+the pre-stated 0.5% threshold and not distinguishable from it. The earlier studies'
+conclusions hold in combination: the options-off step-order changes are reproduced
+within about 0.2% with all four on, the near-receptor changes at the elevated inlet at
+night and at Mace Head on 25 January are the step order's own (with and without the
+options), and the sub-step and reciprocity results are unchanged (§4.5, §4.6). The
+three-option arm (no conv) is reported in §4.5b if it ran; it was the first item dropped.
+
+**(b) Size against a 1% tolerance.** With all four on, `symmetric` against
+`advect_first` changes every layer total by at most 0.33% and every first moment by at
+most 0.16% of its value, in six cases with their own seeds (measured, §4.3). Above 1%
+are only near-receptor quantities: the 0–3 h near-surface residence at Tacolneston 185 m
+on a stable night (+2.0 ± 0.4%, member SEs, possibly 1.5–2 times too small), and the
+enhancement from a compact source at the receptor, +4.0% (patch) to +5.6% (single cell)
+there and −1.3% to −1.5% at Mace Head on the least convective day (§4.4). Sources 75 km
+and 400 km upwind change by less than 1% wherever resolved (two single-cell entries
+above 1% at just over 2 SE).
+
+**(c) For and against adopting `symmetric` in the same regeneration as the four options.**
+- *For:* it is second order in the outer step where `advect_first` is first order
+  (decision 0044); with all four on it behaves as without them (no interaction beyond
+  0.1% in totals); it compiles as one graph with all four (`compiles=2`, no graph break
+  or recompile, run to completion), with no longer cold compile; the unit tests that fail
+  with it as default are default-pinned or hand-code the `advect_first` leg (no fault);
+  the default golden still passes bit for bit; adopting both in one regeneration costs
+  one fixture regeneration instead of two.
+- *Against:* it changes near-receptor quantities by more than 1% at the elevated inlet at
+  night (+4–6% for a source at the receptor) and at Mace Head in strong wind (−1.5%), so
+  any comparison with earlier runs needs both changes accounted for; the static/dynamic
+  identity holds bit for bit for horizontal positions in this task's scratch check but
+  the shipped forward static/dynamic test under `symmetric` uses a 1e-4 tolerance;
+  eight tests need their references rewritten for `symmetric` (they encode
+  `advect_first`); the cost (COST_SUMMARY); and no study has shown that either order is
+  closer to the truth for footprints (no tracer or observation comparison).
+- No recommendation of a default is made here.
+
+**(d) What this study does not cover.**
+- One month (January 2024), one domain (EUROPE), 40 levels, 60 s steps, 32 sub-steps
+  (128 on one night and one day); no 240-level or 30 s runs with all four on.
+- Six part-3 cases and two replica days; each case is one seed, so the case-to-case
+  spread mixes meteorology and seed.
+- The interaction is measured on the two reused days only (seed 42); the part-3 cases have
+  no options-off arm.
+- The reciprocity harness exercises only `half` among the four options (§4.6), so it says
+  nothing about rng, meander or conv in combination with the order.
+- No unit test exercises conv together with the symmetric order (§4.1); that combination
+  is covered only by the compiled smoke and the real-meteorology runs.
+- Eager CUDA for every real-meteorology record (as the earlier studies); compiled runs
+  only for the smoke configuration.
+- Truth: no comparison with observations or a tracer experiment.
+
+## 6. Reproducing
+
+From a checkout of this branch (`PYTHONPATH=src`, `CUDA_VISIBLE_DEVICES=""` for CPU work):
+
+```bash
+# part 2: tests with all four on and symmetric as defaults (per-test counts in COUNTS)
+ALLON_OPTIONS=all ALLON_STEP_SPLITTING=symmetric ALLON_COUNTS=COUNTS \
+PYTHONPATH=src:scripts/validation/allon python -m pytest -p allon_plugin -p no:cacheprovider \
+    tests/test_step_splitting.py tests/test_hanna.py tests/test_meander_start.py ...
+# a real-meteorology run (one case, arm and order; the GPU through the shared hold wrapper)
+python scripts/validation/combo/runner.py realmet OUT/real --case tacn17 --arm on4 \
+    --split symmetric --seed 3001
+python scripts/validation/combo/runner.py hold OUT/gpu H1 JOBFILE --timeout 1440
+# smoke configurations (compiled, parity, cost)
+python scripts/validation/combo/runner.py smoke-config OUT.yaml --arm on4 --split symmetric \
+    --seed 42 --output RUN_DIR
+# reciprocity, one seed and regime, with the planted fault (about 60 min on 2 threads)
+ALLON_OPTIONS=all python scripts/validation/allon/allon_plugin.py run \
+    scripts/validation/combo/runner.py recip OUT/recip --seed 1 --threads 2 --cases \
+    convective_surface=AV:TF,SYM:SYM \
+    convective_above_h=AV:TF,SYM:SYM,xAV:xTF,xSYM:xSYM,xAV:TF,xSYM:SYM
+# tables (one command per table)
+python scripts/validation/combo/analysis.py {pairing,change,sources,interaction,isources,
+    convorder,substeps} OUT/real
+python scripts/validation/combo/analysis.py {recip,straddle} OUT/recip
+python scripts/validation/combo/analysis.py cost OUT/cost/*.json
+python scripts/validation/combo/analysis.py confighash OUT/real
+```

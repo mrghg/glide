@@ -3,7 +3,8 @@
 A study (no default changed, no fixture regenerated, nothing under `src/` edited). Task from
 the coordinator, 21 Dec 2026; the external review `PR-108-114-REVIEW.md`, first finding.
 Branch `agent/COMBO` from `origin/agent/SPLITORDER` (3afd5d6) with `origin/main` (369e676)
-merged in (merge commit 0229f44; no conflicts: SPLITORDER already contained 369e676).
+merged in (merge commit 0229f44; no conflicts; `src/` unchanged by it; it brought main's
+#108–#113 test and fixture-manifest changes, 5 files under `tests/`).
 Draft PR against `agent/SPLITORDER`.
 Started 2026-12-21 15:33 UTC (`date -u`). **Final report due 2026-12-21 23:33 UTC.**
 Limits: 16 CPU threads, 36 GiB host, one 240-level job at a time (none planned),
@@ -62,6 +63,8 @@ budget, written before any run). Runner `scripts/validation/combo/runner.py`.
 | H1 | compiled all4+SYM s42; tacn17, mhd19 on4 AV/SYM | 19.4 | all 0 |
 | H2 | tacn25, mhd15 on4 AV/SYM | 15.4 | all 0 |
 | H3 | mhd25d, tac10d18 on4 AV/SYM | 15.6 | all 0 |
+| H4 | compiled default golden (PASS, bit-identical); jan17, jan25n on4 AV/SYM | 21.3 | all 0 |
+| H5 | sub17n on4 AV/SYM × 32/128; compile all4+AV (16.9 min cold) | 20.6 | all 0 |
 
 From H4 (16:38) holds go through `outputs/agents/gpu_hold.sh` (coordinator's change at
 ~16:35: fair node-local queue; one waiter per agent). My chain of H4–H6, not yet queued,
@@ -79,3 +82,5 @@ s1042/s2042 for parity + eager SYM s42), H7 (eager cost), H7b (compiled cost), H
 - 16:0x UTC: my first `change` table printed the 1–5 km total in km (unit chosen by "km" in
   the label). Fixed before any number was used.
 - Another process (pytest in the main checkout, not mine, ~6 CPUs) shares the node; left alone.
+- Correction (17:56): I first wrote here that SPLITORDER already contained 369e676. It did
+  not; the merge was clean and left `src/` unchanged, but added 5 test/manifest files.

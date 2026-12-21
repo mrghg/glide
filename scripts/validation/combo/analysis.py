@@ -764,49 +764,62 @@ def cmd_straddle(d: Path, js: Path | None) -> dict:
 # ----------------------------------------------------------------------------- cost
 
 
-_PHASE = re.compile(r"^\s+(?P<name>[a-z_.]+)\s+(?P<total>[\d.]+)\s+[\d.]+%\s+(?P<calls>\d+)\s+")
-_LOGNAME = re.compile(r"(?P<arm>on4|off)_(?P<split>AV|SYM)_s(?P<seed>\d+)")
+_LOGNAME = re.compile(r"(?P<mode>eager|compiled)_(?P<arm>on4|off)_(?P<split>AV|SYM)_s(?P<seed>\d+)")
+_STEPLINE = re.compile(
+    r"^(?P<ts>\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,\d+) INFO __main__: batch=\d+ step=(?P<step>\d+) "
+)
 
 
-def phase_steps(log: Path) -> dict:
-    """The ``step`` phase (exclusive seconds and calls) and the wall from a run's phase-timer
-    table (GLIDE_PHASE_TIMERS), and the convection and loop phases when present."""
+def steady_seconds_per_step(log: Path, first: int = 100, last: int = 400) -> float | None:
+    """Wall seconds per step between the log lines of steps ``first`` and ``last`` (after
+    the first step's compile or cache load; met fetches and convection included)."""
 
-    out = {}
+    from datetime import datetime as _dt
+
+    ts = {}
     for line in log.read_text(errors="replace").splitlines():
-        if "GLIDE phase timers" in line:
-            out = {"wall": float(line.split("total wall")[1].split("s")[0])}
-            continue
-        m = _PHASE.match(line)
-        if m and out:
-            out[m["name"]] = float(m["total"])
-    return out
+        m = _STEPLINE.match(line)
+        if m:
+            ts[int(m["step"])] = _dt.strptime(m["ts"], "%Y-%m-%d %H:%M:%S,%f")
+    if first in ts and last in ts:
+        return (ts[last] - ts[first]).total_seconds() / (last - first)
+    return None
 
 
-def cmd_cost(logs: list[Path]) -> None:
-    """Step-phase cost, SYM against AV: per log, then the paired ratio per seed (the runs of a
-    seed interleaved in one hold) and its mean over seeds with the SE over seeds."""
+def cmd_cost(paths: list[Path]) -> None:
+    """Cost, SYM against AV, from ``scripts/agent/benchmark.py --json`` records named
+    ``{eager,compiled}_on4_{AV,SYM}_s<seed>.json``: the step phase (synchronised phase
+    timers; for compiled runs it includes the first step's cache load) and the steady wall
+    per step between steps 100 and 400 from the run's log. Per seed the ratio SYM/AV - 1,
+    then the mean over seeds with the SE over seeds (the runs were interleaved in one hold)."""
 
     rows = {}
-    for log in logs:
-        m = _LOGNAME.search(log.name)
-        ph = phase_steps(log)
-        if not m or "step" not in ph:
-            print(f"{log.name}: no phase table")
+    for pth in paths:
+        m = _LOGNAME.search(pth.name)
+        if not m or pth.suffix != ".json":
             continue
-        mode = "compiled" if "compiled" in log.name else "eager"
-        rows[(mode, m["arm"], int(m["seed"]), m["split"])] = ph
-        print(f"{log.name}: step {ph['step']:.2f} s, wall {ph['wall']:.1f} s")
+        rec = json.loads(pth.read_text())
+        ph = {q["phase"]: q["total_s"] for q in rec["phase_table"]["phases"]}
+        log = Path(rec["log"])
+        steady = steady_seconds_per_step(log) if log.exists() else None
+        key = (m["mode"], m["arm"], int(m["seed"]), m["split"])
+        rows[key] = {"step_s": ph.get("step"), "wall_s": rec["process_wall_s"],
+                     "steps": rec["steps"], "steady_s_per_step": steady}  # fmt: skip
+        print(
+            f"{pth.name}: step phase {ph.get('step')} s over {rec['steps']} steps; process "
+            f"wall {rec['process_wall_s']} s; steady {steady} s/step"
+        )
     for mode in ("eager", "compiled"):
-        for arm in ("on4", "off"):
+        for metric in ("step_s", "steady_s_per_step"):
             ratios = []
-            for (mo, ar, seed, split), ph in sorted(rows.items()):
-                if (mo, ar, split) == (mode, arm, "SYM") and (mo, ar, seed, "AV") in rows:
-                    ratios.append(ph["step"] / rows[(mo, ar, seed, "AV")]["step"] - 1.0)
+            for (mo, ar, seed, split), v in sorted(rows.items()):
+                other = rows.get((mo, ar, seed, "AV"))
+                if mo == mode and split == "SYM" and other and v[metric] and other[metric]:
+                    ratios.append(v[metric] / other[metric] - 1.0)
             if ratios:
                 r = np.asarray(ratios)
                 se = r.std(ddof=1) / np.sqrt(r.size) if r.size > 1 else float("nan")
-                print(f"{mode} {arm}: step SYM/AV - 1 per seed "
+                print(f"{mode} {metric}: SYM/AV - 1 per seed "
                       f"{', '.join(f'{100 * x:+.1f}%' for x in r)}; mean {100 * r.mean():+.2f} "
                       f"± {100 * se:.2f}% (SE over {r.size} seeds)")  # fmt: skip
 
