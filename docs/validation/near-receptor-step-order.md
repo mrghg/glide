@@ -292,7 +292,7 @@ vertical motion, not a one-line change of where something is read; `AVz0cm` (bot
 
 ## 7. The sign in step-splitting.md §2 (Question 5)
 
-The formula $x_n^{\rm AV} - x_n = +\tfrac12\Delta t\,[U(z_n) - U(z_0)]$, with $x$
+The formula $x_n^{\rm AV} - x_n = +\tfrac12\Delta t\ [U(z_n) - U(z_0)]$, with $x$
 downwind and the backward path $x_0 - \Delta t\sum U$, puts an `advect_first` node that
 has come down into slower wind *upwind* of the trapezoid path, away from the receptor
 (it used the faster inlet wind for half a step too long), and a `turbulence_first` node
