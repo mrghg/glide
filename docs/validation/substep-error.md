@@ -965,7 +965,7 @@ cases, with cases as the unit:
   - These residuals carry no SE of their own, and they are of the size the noise
     subtraction leaves by chance (argued).
 - **Sub-step exceedance** (`runtime.substep_exceedance`, fraction of active particle
-  sub-steps with $\Delta > 0.5\,T_{Lw}$):
+  sub-steps with $\Delta > 0.5 T_{Lw}$):
   - In the boundary layer it is zero in every run at every count. The worst $\Delta/T_{Lw}$
     is 0.25 at 8, 0.12 at 16 and 0.06 at 32, which is the floor $T_{Lw} \ge 30$ s.
   - In the free troposphere at 8 it is 3.0% on 25 Jan (inlet above $h$, worst 0.58), 0.15%
@@ -1127,7 +1127,7 @@ The criteria are for the half kick, the 0–40 m footprint and each receptor:
     column at 0–40 m, at +0.32%, +0.23% and +0.13% at 8, 16 and 32. They measured flat, and
     +0.24%, +0.23% and +0.12%.
   - Boundary-layer exceedance was expected to be zero, and it was.
-  - Free-troposphere exceedance at 8 was expected at $10^{-5}$–$10^{-4}$. It was zero in most
+  - Free-troposphere exceedance at 8 was expected at $10^{-5}$ to $10^{-4}$. It was zero in most
     runs but 3.0% on 25 Jan, higher than expected; it marks no error.
 
 ### Conclusions (plain; no default is recommended here)
