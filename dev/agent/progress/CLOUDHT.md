@@ -124,3 +124,20 @@ only. Seeds: 17 Jan 1042, 19 Jan 42 (pairs with the existing seed-42 records), 2
   0–40 m shift at 40 levels is small, |shift| < 0.2% in most entries, and ΔR is well
   below E1's 20–50% of the remainder, probably unresolved (< 3 SE) in most entries.
   E1 is now unlikely; §2 stands as written for the record.
+- 17:30 option forced on as the default (`allon_plugin`, new name `cloudht`; with
+  `conv`) over `tests/test_convection*.py` and `test_near_surface_well_mixed.py`: 18
+  fail, against 10 with `conv` alone. The 8 extra: 2 pin the default (mine); 4
+  `test_entrainment_is_proportional_to_the_cell_masses` force i_lcl/i_lnb into the
+  column state, which the option does not read (it reads ξ); 2 synthetic 12-level columns
+  (`test_emanuel_backward_connects…`, `test_convection_fires_in_the_unstable…`) where
+  B = −0.01 K at the first level above the LCL: the default skips that level (Emanuel's
+  ICB+1 start) and lifts to 11 km; the option, which tests B from ξ_b, gives a one-cell
+  cloud. Not gate failures; a behaviour change, below.
+- Measured (`logs/depth_probe.py`, receptor box, 17 and 19 Jan 12 UTC): B(i_lcl) ≤ 0 in
+  32% / 51–58% of firing columns, and those become one-cell clouds under the option. The
+  default's depth there is small anyway (median 89 m on 40 levels, 17 m on 240, 17 Jan;
+  124 m and 19 m, 19 Jan), but its top lies > 200 m above the option's in 14–17% of
+  firing columns on 40 levels against 0.7–6.6% on 240: skipping one level skips a deeper
+  layer on the coarse grid, a grid dependence of the default that the option removes.
+  As the grid is refined, the default tends to the option's rule (the skipped layer
+  vanishes). Left as designed; reported as a decision for the human.
