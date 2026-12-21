@@ -221,6 +221,12 @@ Argued, to be checked by tests:
   level**: −1.2 ± 1.1% with the mirror and 24 seeds in the test's 2 h runs,
   and +0.1 ± 0.4% in 4 h runs (8 seeds), which sample that region far better;
   64 sub-steps do not change it (measured, B6).
+- **Against A8's expectations**: all met except one. At 5% the null
+  rejection rate is nominal, but in the far tail the bootstrap puts the block
+  test at about 2.5 times nominal, which is A8's first "against" criterion
+  (above about twice nominal) applied to the tail. (b1) had more power against
+  the small valve than A8 expected, at a false-positive rate it does not
+  control.
 
 ### B1. What was run
 
@@ -619,3 +625,68 @@ seed-to-seed standard error. SPLITORDER measured −3.2 ± 1.5% there with 3 see
   ($T^2$ = 16.4 on 15 blocks, total 1.0002, $z$ = +0.20; B3), nor with 64
   sub-steps (16.5 on 15, 24 seeds) or in the 4 h runs (10.9 on 15, 8 seeds).
 
+### B7. The design recommended for adoption, its tests and its cost
+
+**Recommended, if a statistical gate is adopted** (the human decides, 0046):
+candidate (b2), the proposed gate, at the half kick with the true mirror, four
+seeds pooled per case in the slow tier, together with the pathwise tests
+(candidate c) in the default suite. Candidate (d) is the smallest change that
+would let the present gate see the straddling stencil; (a) alone cannot, and
+(b1) does not control its false-positive rate. Reasons, from B2–B6: (b2) holds
+its false-positive rate where (a) does not (0/120 against 12/120); it detects
+every gross fault at every seed; its power grows with seeds while (a)'s does
+not (each seed is scored alone); it needs no selection runs.
+
+**Tests** (`tests/test_reciprocity_gate_v2.py`, new; all pass at that
+configuration, measured):
+
+| Test | Tier | What it checks | Time (measured) |
+| --- | --- | --- | --- |
+| `test_sign_construction_holds_with_sheared_wind_in_every_arrangement` (12) | default | B5: the sign construction with wind and shear, three arrangements, two step paths; a 1% backward drift error breaks it | 14 s each, 170 s in all |
+| `test_mirror_arrangement_reverses_the_advection_along_turbulent_paths` (2) | default | B5: the mirror arrangement reverses the advection along recorded turbulent paths; the same order misses by $\Delta t\ [U(z_n) - U(z_0)]$ | 3 s each |
+| `test_gate_null_is_calibrated_on_synthetic_particles` | default | the statistic's rejection rate on synthetic exact nulls (200 per arm kind) and the uniformity of its $p$-values | 5 s |
+| `test_gate_detects_a_one_way_block_and_reports_insufficient_coverage` | default | presence and coverage logic on synthetic arms | under 1 s |
+| `test_straddling_stencil_is_detected_quick` | default | the correct model passes and the straddling stencil fails (presence test), receptor above a convective $h$, 1 h, a quarter of the particles | 101 s |
+| `test_proposed_gate_passes_with_the_true_mirror` (5) | slow | the proposed gate on each case at four pooled seeds (0–3) | see below |
+| `test_proposed_gate_detects_the_planted_faults` (4) | slow | sign flip, no interface, straddling stencil, valve 0.2, one seed each | see below |
+
+- The new default-suite tests add 279 s to the CPU suite, measured in the
+  full-suite run at 4 threads alongside other jobs. The pathwise tests take
+  about 14 s each, not "seconds" as A7 put it; the quick statistical check
+  stays inside A7's 2 minutes.
+- **Slow tier** (the nine slow tests, all passing): 47.5 min at 4 threads
+  with the node loaded by two full suites (load average about 28); SLOW8 at 8
+  threads with the node otherwise quiet. A7's budget was 45 minutes on 8
+  threads. The five pass tests share their forward runs, two per seed (one
+  per regime); the four fault tests each need a backward and a forward run.
+- **Configurations not tested, documented here** (B3): today's defaults, the
+  half kick in the same order, and the full kick with the mirror all fail the
+  gate, as a correct gate should for a model with a first-order
+  non-reciprocity. No test of them was added and none is marked xfail.
+- `scripts/validation/reciprocity/run_cases.py` gains one flag,
+  `--forward-split`, that runs the forward reference under another
+  `step_splitting` arrangement. Without it the output is unchanged: the
+  `--table A6TABLE/main A6TABLE/null` output is identical before and after (the
+  diff, `outputs/agents/RECIPGATE/table_before_after.diff`, is empty). With
+  `--forward-split turbulence_first --scheme-option drift_displacement=half`
+  it reproduces SPLITORDER's mirror record at seed 1.
+
+### B8. What was not done
+
+- **All four proposed options on together**: not run (argued in B3 that the
+  three besides the half kick do not act in this harness; not checked).
+- **The designed 0.2% tail** is not verified directly; the bootstrap suggests
+  it is about 2.5 times larger in the block test (B2). No remedy was applied.
+- **The moving h reciprocity case** and the other reciprocity tests were
+  not redesigned; only the five steady cases were.
+- **CUDA**: no GPU was used (task limits); every number here is CPU.
+- **More seeds for the valve 0.05 and the 2% drift error** (16 each) would
+  firm up their seed counts for 80% power, which are derived, not measured,
+  above 8 seeds.
+- **The present gate with a symmetric coverage verdict (candidate d)** is
+  evaluated in the analysis script only; no test of it was added, because it
+  would be a changed copy of an existing test's rule (a decision for the
+  human, 0046).
+- **A cut-down statistical check** in the default suite exists for the
+  straddling stencil only (`test_straddling_stencil_is_detected_quick`); none
+  for the other faults (the pathwise tests cover the backward-only ones).
