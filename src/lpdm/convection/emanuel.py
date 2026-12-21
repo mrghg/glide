@@ -171,6 +171,19 @@ FLEXPART_LV0 = 2.501e6
 #   900 s cadence at n = 4 on hourly meteorology).
 APPLICATIONS = ("cfl_scaled", "exponential", "substeps")
 
+# How the cloud base and top enter the mass-flux matrix (task CLOUDHT):
+# - `first_above` (default, the behaviour before it): base = the first level above the
+#   LCL (i_lcl), top = the first level above it with B <= 0 (i_lnb); cells 0..i_lcl-1
+#   entrain, cells i_lcl..i_lnb carry the index-linear detrainment weights;
+# - `interpolated`: base and top at fractional level indices (`fractional_cloud_extent_columns`),
+#   and each cell entrains or detrains the part of it below the base or inside the cloud
+#   (`compute_mass_flux_matrices`), so the matrix is continuous as they cross a level.
+CLOUD_LEVEL_ASSIGNMENTS = ("first_above", "interpolated")
+# Least cloud depth in level-index units for `interpolated`: a cloud whose parcel is not
+# buoyant just above the LCL has zero depth and detrains at the LCL; the floor keeps the
+# linear profile defined (and continuous: the limit is all detrainment at the base).
+FRACTIONAL_MIN_DEPTH = 1.0e-6
+
 # Matrix exponential of a rate generator (`generator_exponential`): scaling and
 # squaring with the scaled generator's diagonal bounded by EXPM_THETA, a Taylor
 # series of EXPM_TAYLOR_DEGREE terms on the non-negative shifted matrix
@@ -931,9 +944,111 @@ def compute_lcl_lnb_cape_columns(
             ),
             "p_lcl": p_lcl,
             "dtv": tv_parcel - tv_env,
+            "buoyancy": buoyancy,
         }
         return i_lcl, i_lnb, cape, dtv_lcl_plus_1, extra
     return i_lcl, i_lnb, cape, dtv_lcl_plus_1
+
+
+def fractional_cloud_extent_columns(
+    pressure_pa: torch.Tensor,
+    p_lcl: torch.Tensor,
+    i_lcl: torch.Tensor,
+    buoyancy: torch.Tensor,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Cloud base and top as fractional level indices, ``(xi_base, xi_top)``, float64 [C].
+
+    Option ``cloud_level_assignment: interpolated`` (task CLOUDHT). ξ is the level index
+    made continuous by interpolating linearly between levels (linear in height within a
+    segment), so the host cell of level k is ``[k - 1/2, k + 1/2]`` in ξ.
+
+    - ``xi_base``: the LCL, at ``p_lcl`` interpolated linearly in ln p between the levels
+      either side of it (``i_lcl - 1`` and ``i_lcl``, the same profile the LCL index was
+      found on); 0 when ``i_lcl == 0``. It is continuous as the LCL crosses a level.
+    - ``xi_top``: the first downward zero of the buoyancy ``B`` interpolated linearly in ξ,
+      searched upward from ``xi_base`` (B there interpolated between the same two levels),
+      including the first level above the LCL, which `compute_lcl_lnb_cape_columns`'s top
+      search skips. ``xi_top = xi_base`` where B at the base is not positive (a cloud of
+      zero depth, which detrains at the base), the column top where B stays positive.
+
+    The first-zero definition itself still jumps where a buoyancy minimum touches zero (the
+    first-LNB choice, decision 0031), but not where the base or the crossing moves past a
+    level. ``pressure_pa`` and ``buoyancy`` are [C, Z] with the surface at level 0;
+    ``p_lcl`` and ``i_lcl`` [C]. Columns with ``i_lcl < 0`` get 0 (the caller masks them).
+    Static shapes, no host synchronisation.
+    """
+
+    n_col, n_lev = buoyancy.shape
+    k = torch.arange(n_lev, device=buoyancy.device)
+    b = buoyancy.double()
+    lp = torch.log(pressure_pa.double().clamp(min=P_MIN_PA))
+    hi = i_lcl.clamp(min=1, max=n_lev - 1).unsqueeze(1)
+    lo = hi - 1
+    lp_lo, lp_hi = lp.gather(1, lo).squeeze(1), lp.gather(1, hi).squeeze(1)
+    w = (
+        (lp_lo - torch.log(p_lcl.double().clamp(min=P_MIN_PA))) / (lp_lo - lp_hi).clamp(min=1e-12)
+    ).clamp(0.0, 1.0)
+    b_lo, b_hi = b.gather(1, lo).squeeze(1), b.gather(1, hi).squeeze(1)
+    at_ground = i_lcl <= 0
+    xi_base = torch.where(at_ground, torch.zeros_like(w), lo.squeeze(1).double() + w)
+    b_base = torch.where(at_ground, b[:, 0], b_lo + w * (b_hi - b_lo))
+
+    # First level at or above i_lcl with B <= 0; the zero lies between it and the point
+    # before it (the base itself when that level is i_lcl).
+    start = i_lcl.clamp(min=0).unsqueeze(1)
+    neg = (b <= 0.0) & (k.unsqueeze(0) >= start)
+    has_neg = neg.any(dim=1)
+    first = neg.to(torch.int8).argmax(dim=1)
+    first_c = first.unsqueeze(1)
+    from_base = first <= i_lcl.clamp(min=0)
+    prev_xi = torch.where(from_base, xi_base, (first - 1).double())
+    prev_b = torch.where(from_base, b_base, b.gather(1, (first_c - 1).clamp(min=0)).squeeze(1))
+    b_first = b.gather(1, first_c).squeeze(1)
+    frac = (prev_b / (prev_b - b_first).clamp(min=1e-300)).clamp(0.0, 1.0)
+    crossing = prev_xi + frac * (first.double() - prev_xi)
+    xi_top = torch.where(has_neg, crossing, torch.full_like(crossing, float(n_lev - 1)))
+    xi_top = torch.where(b_base <= 0.0, xi_base, xi_top)
+    valid = i_lcl >= 0
+    zero = torch.zeros_like(xi_base)
+    return torch.where(valid, xi_base, zero), torch.where(valid, xi_top.clamp(min=xi_base), zero)
+
+
+def _cell_overlap_fraction(n_lev: int, lo: torch.Tensor, hi: torch.Tensor) -> torch.Tensor:
+    """Fraction of each level's host cell ``[k - 1/2, k + 1/2]`` (clipped to ``[0, Z-1]``,
+    so the end cells are half cells) that lies inside ``[lo, hi]`` in fractional level
+    index, [C, Z] float64; ``lo``, ``hi`` are [C] (task CLOUDHT)."""
+
+    k = torch.arange(n_lev, device=lo.device, dtype=torch.float64)
+    lb = (k - 0.5).clamp(min=0.0).unsqueeze(0)
+    ub = (k + 0.5).clamp(max=float(n_lev - 1)).unsqueeze(0)
+    a = torch.maximum(lb, lo.double().unsqueeze(1))
+    b = torch.minimum(ub, hi.double().unsqueeze(1))
+    return (b - a).clamp(min=0.0) / (ub - lb)
+
+
+def fractional_detrainment_shares(
+    n_lev: int, xi_base: torch.Tensor, xi_top: torch.Tensor
+) -> torch.Tensor:
+    """Share of the detrainment in each cell, [C, Z] float64, summing to 1 (task CLOUDHT).
+
+    The profile is the present one, linear from 1 at the base to 0 at the top, but in the
+    continuous index ξ: cell k receives ∫ (ξ_t − ξ) dξ over its part of ``[ξ_b, ξ_t]``,
+    divided by the whole integral ``(ξ_t − ξ_b)² / 2``. A cell wholly inside the cloud
+    receives the present point weight ``1 − (k − ξ_b)/(ξ_t − ξ_b)`` (the midpoint rule is
+    exact for a linear profile); the cells holding the base and the top receive their
+    part. The depth is floored at `FRACTIONAL_MIN_DEPTH`, so a zero-depth cloud detrains
+    into the cell holding its base.
+    """
+
+    k = torch.arange(n_lev, device=xi_base.device, dtype=torch.float64)
+    xb = xi_base.double().unsqueeze(1)
+    xt = torch.maximum(xi_top.double(), xi_base.double() + FRACTIONAL_MIN_DEPTH).unsqueeze(1)
+    lb = (k - 0.5).clamp(min=0.0).unsqueeze(0)
+    ub = (k + 0.5).clamp(max=float(n_lev - 1)).unsqueeze(0)
+    a = torch.minimum(torch.maximum(lb, xb), xt)
+    b = torch.minimum(torch.maximum(ub, xb), xt)
+    share = (b - a) * (2.0 * xt - a - b)  # 2 ∫_a^b (ξ_t − ξ) dξ
+    return share / share.sum(dim=1, keepdim=True).clamp(min=1e-300)
 
 
 def cloud_base_mass_flux_columns(
@@ -967,12 +1082,22 @@ def compute_mass_flux_matrices(
     m_b: torch.Tensor,
     cfl_max_outflux_frac: float | None = CFL_MAX_OUTFLUX_FRAC,
     layer_mass: torch.Tensor | None = None,
+    xi_base: torch.Tensor | None = None,
+    xi_top: torch.Tensor | None = None,
 ) -> torch.Tensor:
     """`compute_mass_flux_matrix` for C columns at once: returns [C, Z, Z].
 
     ``layer_mass`` [C, Z] (kg m⁻²) replaces the layer masses
     `_layer_masses_per_area` would take from ``pressure_pa`` (the option
     ``mass_consistent_layers`` passes the host-cell masses, task CONVFIX).
+
+    ``xi_base``, ``xi_top`` [C] (option ``cloud_level_assignment: interpolated``, task
+    CLOUDHT; `fractional_cloud_extent_columns`) replace the whole-cell geometry: cell k
+    entrains in proportion to its mass times the fraction of it below ``xi_base``, and
+    detrains its share of the linear profile over ``[xi_base, xi_top]``
+    (`fractional_detrainment_shares`). The cell holding the base may do both; its
+    self-transfer is dropped from the matrix (it moves nothing, and the matrix stays
+    non-divergent). ``i_lcl``, ``i_lnb`` still decide which columns are valid.
 
     ``pressure_pa`` is [C, Z] (ascending from the surface); ``i_lcl``, ``i_lnb``
     are [C] level indices and ``m_b`` [C] the cloud-base mass flux already
@@ -999,23 +1124,40 @@ def compute_mass_flux_matrices(
 
     m = _layer_masses_per_area(pressure_pa) if layer_mass is None else layer_mass.to(dtype)
 
-    # Entrainment: BL [0, LCL), mass-weighted so Σ e = m_b.
-    in_bl = (k.unsqueeze(0) < lcl) & valid.unsqueeze(1)
-    m_bl = torch.where(in_bl, m, torch.zeros_like(m))
-    bl_total = m_bl.sum(dim=1, keepdim=True).clamp(min=1e-12)
-    e = mb * m_bl / bl_total
+    fractional = xi_base is not None
+    if fractional != (xi_top is not None):
+        raise ValueError("xi_base and xi_top must be given together")
+    if not fractional:
+        # Entrainment: BL [0, LCL), mass-weighted so Σ e = m_b.
+        in_bl = (k.unsqueeze(0) < lcl) & valid.unsqueeze(1)
+        m_bl = torch.where(in_bl, m, torch.zeros_like(m))
+        bl_total = m_bl.sum(dim=1, keepdim=True).clamp(min=1e-12)
+        e = mb * m_bl / bl_total
 
-    # Detrainment: linear 1 → 0 over [LCL, LNB], Σ d = m_b. The weight is
-    # formed in float64, as the single-column loop formed it in Python floats.
-    depth = (lnb - lcl).clamp(min=1).double()
-    w64 = 1.0 - (k.unsqueeze(0) - lcl).double() / depth
-    in_cloud = (k.unsqueeze(0) >= lcl) & (k.unsqueeze(0) <= lnb) & valid.unsqueeze(1)
-    w = torch.where(in_cloud, w64.to(dtype), torch.zeros((), dtype=dtype, device=device))
-    w_total = w.sum(dim=1, keepdim=True).clamp(min=1e-12)
-    d = mb * w / w_total
+        # Detrainment: linear 1 → 0 over [LCL, LNB], Σ d = m_b. The weight is
+        # formed in float64, as the single-column loop formed it in Python floats.
+        depth = (lnb - lcl).clamp(min=1).double()
+        w64 = 1.0 - (k.unsqueeze(0) - lcl).double() / depth
+        in_cloud = (k.unsqueeze(0) >= lcl) & (k.unsqueeze(0) <= lnb) & valid.unsqueeze(1)
+        w = torch.where(in_cloud, w64.to(dtype), torch.zeros((), dtype=dtype, device=device))
+        w_total = w.sum(dim=1, keepdim=True).clamp(min=1e-12)
+        d = mb * w / w_total
+    else:
+        # Option `cloud_level_assignment: interpolated` (task CLOUDHT): the part of each
+        # cell below the base entrains, by mass; the part inside [xi_base, xi_top]
+        # detrains its share of the linear profile.
+        below = _cell_overlap_fraction(n_lev, torch.zeros_like(xi_base.double()), xi_base)
+        m_bl = torch.where(valid.unsqueeze(1), m * below.to(dtype), torch.zeros_like(m))
+        bl_total = m_bl.sum(dim=1, keepdim=True).clamp(min=1e-12)
+        e = mb * m_bl / bl_total
+        share = fractional_detrainment_shares(n_lev, xi_base, xi_top)
+        d = mb * torch.where(valid.unsqueeze(1), share.to(dtype), torch.zeros_like(m))
 
     # Coherent updraft (BL source → cloud) and compensating subsidence.
     fmass = e.unsqueeze(2) * d.unsqueeze(1) / mb.unsqueeze(2)
+    if fractional:  # the base cell's self-transfer moves nothing
+        eye = torch.eye(n_lev, dtype=torch.bool, device=device)
+        fmass = torch.where(eye, torch.zeros((), dtype=dtype, device=device), fmass)
     phi = (torch.cumsum(e, dim=1) - torch.cumsum(d, dim=1))[:, :-1].clamp(min=0.0)
     fmass = fmass + torch.diag_embed(phi, offset=-1)
 
@@ -1190,6 +1332,11 @@ class ColumnConvection(NamedTuple):
     # `mass_consistent_layers`, `surface_consistent_pressure` (task CONVFIX); None
     # otherwise (the layers then use `pressure_pa`, as the diagnosis does).
     layer_pressure_pa: torch.Tensor | None = None
+    # Cloud base and top as fractional level indices, float64 [C], with the option
+    # `cloud_level_assignment: interpolated` (task CLOUDHT,
+    # `fractional_cloud_extent_columns`); None otherwise (whole cells, i_lcl and i_lnb).
+    xi_base: torch.Tensor | None = None
+    xi_top: torch.Tensor | None = None
 
 
 def convection_interval_seconds(met_window: HourlyMetTensors) -> float:
@@ -1243,6 +1390,7 @@ class EmanuelReducedConvection(ConvectionScheme):
         trigger_height_above_lcl_m: float | None = None,
         trigger: str = "flexpart_cloud_base",
         mass_consistent_layers: bool = False,
+        cloud_level_assignment: str = "first_above",
     ) -> None:
         """Construct the scheme.
 
@@ -1287,6 +1435,13 @@ class EmanuelReducedConvection(ConvectionScheme):
                         (`_cell_masses_per_area`), and a mover is placed uniformly
                         in air mass within its destination cell. The cloud
                         diagnosis (lift, trigger, closure) is unchanged.
+                cloud_level_assignment: task CLOUDHT, default ``first_above`` (the
+                        behaviour before it: whole cells below the first level above
+                        the LCL entrain, the index-linear detrainment runs over the
+                        levels i_lcl..i_lnb). ``interpolated``: base and top at
+                        fractional level indices (`fractional_cloud_extent_columns`)
+                        and partial cells (`compute_mass_flux_matrices`), so the matrix
+                        is continuous as they cross a level. Trigger and M_b unchanged.
         """
 
         if closure_c <= 0:
@@ -1322,6 +1477,12 @@ class EmanuelReducedConvection(ConvectionScheme):
                 f"mass_consistent_layers must be a bool, got {mass_consistent_layers!r}"
             )
         self.mass_consistent_layers = mass_consistent_layers
+        if cloud_level_assignment not in CLOUD_LEVEL_ASSIGNMENTS:
+            raise ValueError(
+                f"cloud_level_assignment must be one of {CLOUD_LEVEL_ASSIGNMENTS}, "
+                f"got {cloud_level_assignment!r}"
+            )
+        self.cloud_level_assignment = cloud_level_assignment
         self.trigger = trigger
         self.trigger_height_above_lcl_m = (
             None if trigger_height_above_lcl_m is None else float(trigger_height_above_lcl_m)
@@ -1493,6 +1654,12 @@ class EmanuelReducedConvection(ConvectionScheme):
                 t_col, pressure_pa, i_lcl, cape, self.closure_c, self.updraft_w_max_m_s
             )
         m_b = torch.where(fires, m_b, torch.zeros_like(m_b))
+        xi_base: torch.Tensor | None = None
+        xi_top: torch.Tensor | None = None
+        if self.cloud_level_assignment == "interpolated":  # task CLOUDHT
+            xi_base, xi_top = fractional_cloud_extent_columns(
+                pressure_pa, extra["p_lcl"], i_lcl, extra["buoyancy"]
+            )
         return ColumnConvection(
             t=t_col,
             q=q_col,
@@ -1509,6 +1676,8 @@ class EmanuelReducedConvection(ConvectionScheme):
             interval_s=interval_s,
             dtmin_k=dtmin,
             layer_pressure_pa=layer_pressure_pa,
+            xi_base=xi_base,
+            xi_top=xi_top,
         )
 
     @staticmethod
@@ -1532,12 +1701,16 @@ class EmanuelReducedConvection(ConvectionScheme):
         layer_mass = None
         if cols.layer_pressure_pa is not None:
             layer_mass = self._layer_masses(cols, cols.layer_pressure_pa)
+        extra = {}
+        if cols.xi_base is not None:  # option `cloud_level_assignment` (task CLOUDHT)
+            extra = {"xi_base": cols.xi_base, "xi_top": cols.xi_top}
         return compute_mass_flux_matrices(
             cols.pressure_pa,
             cols.i_lcl,
             cols.i_lnb,
             (cols.m_b * cols.interval_s).to(cols.pressure_pa.dtype),
             layer_mass=layer_mass,
+            **extra,
         )
 
     def transition_matrices(
@@ -1610,12 +1783,19 @@ class EmanuelReducedConvection(ConvectionScheme):
             layer_mass = self._layer_masses(cols, cols.layer_pressure_pa[idx]).clamp(min=1e-6)
             m_entrain = layer_mass
         dtype = p.dtype
+        # The cloud extent keywords only with the option (task CLOUDHT), so the call is
+        # the same as before it without.
+        geom = (
+            {}
+            if cols.xi_base is None
+            else {"xi_base": cols.xi_base[idx], "xi_top": cols.xi_top[idx]}
+        )
         if self.application == "exponential":
             # The layer-mass keyword only with the option, so the call is the
             # same as before task CONVFIX without it.
             extra = {} if m_entrain is None else {"layer_mass": m_entrain.double()}
             rate = compute_mass_flux_matrices(
-                p.double(), lcl, lnb, mb.double(), cfl_max_outflux_frac=None, **extra
+                p.double(), lcl, lnb, mb.double(), cfl_max_outflux_frac=None, **extra, **geom
             )
             q = rate_generator(rate, layer_mass.double(), backward=backward)
             del rate
@@ -1628,7 +1808,7 @@ class EmanuelReducedConvection(ConvectionScheme):
             return generator_exponential(q, dt).to(dtype)
         n = self.n_substeps if self.application == "substeps" else 1
         extra = {} if m_entrain is None else {"layer_mass": m_entrain}
-        fmass = compute_mass_flux_matrices(p, lcl, lnb, (mb * (dt / n)).to(dtype), **extra)
+        fmass = compute_mass_flux_matrices(p, lcl, lnb, (mb * (dt / n)).to(dtype), **extra, **geom)
         if backward:
             step = backward_transition_matrices(fmass, layer_mass)
         else:
@@ -1670,6 +1850,7 @@ class EmanuelReducedConvection(ConvectionScheme):
             "trigger": self.trigger,
             "application": self.application,
             "mass_consistent_layers": self.mass_consistent_layers,
+            "cloud_level_assignment": self.cloud_level_assignment,
             "expm_courant_max": EXPM_COURANT_MAX,
         }
         if self._diag is None:
