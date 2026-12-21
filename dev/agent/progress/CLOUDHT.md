@@ -112,7 +112,7 @@ only. Seeds: 17 Jan 1042, 19 Jan 42 (pairs with the existing seed-42 records), 2
   per receptor-day). Measured: (a) `interpolated` puts the base at the same height on
   both grids (medians agree to ≤ 4 m; `first_above` to ≤ 10 m, `nearest` 30–70 m low on
   40 levels). (b) It changes the 40-level per-event ventilation V of 0–40 m by at most
-  0.5% of V (first_above → interpolated); `nearest` raises it by 4–8%. (c) The grid
+  0.5% of V (first_above → interpolated); `nearest` raises it by 7–9%. (c) The grid
   difference V40 − V240 (+0.3 to +1.1e-3, about +1–3% of V) shrinks under
   `interpolated` in 3 of 6 receptor-days and grows in 2 (17 TACn: 0.34 → 0.67e-3); the
   layer-exchange difference grows on 17 Jan and shrinks on 19 Jan. (d) With the
