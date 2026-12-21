@@ -1274,7 +1274,8 @@ With the option off, outputs are bit-identical:
 - the CPU smoke golden;
 - 234 seeded digests of the whole convection path against main (mcl on and off,
   3 applications, 40 and 80 levels);
-- the CUDA smoke golden, compiled (below).
+- the CUDA smoke golden with `GLIDE_COMPILE=1` and `OMP_NUM_THREADS=8`: 0 cells differ,
+  endpoints identical (`logs/golden_cuda_compiled.log`).
 
 **A behaviour change beyond the rounding** (measured; `logs/depth_probe.py`, receptor
 box, 17 and 19 Jan 12 UTC):
@@ -1315,7 +1316,8 @@ particle result). That was wrong:
   the existing mcl-only arm of the same day and seed. 19 Jan reuses the seed-42 records,
   and for 17 Jan the production 240-level arm, convection off and the swap exist only at
   seed 42; they are marked † and are not paired with the other arms.
-- GPU_PLACEHOLDER
+- GPU: eight holds through the shared wrapper, 102 min in all: six particle-run holds of
+  12–19 min, the compiled CUDA golden (21 min), and one failed in 0 s (`logs/holds.log`).
 
 **R, 0–40 m footprint, 40 against 240 levels** (measured; `$GLIDE_AGENT_OUTPUTS/CLOUDHT/tables.md`,
 which also has the layers, concentration and age bands):

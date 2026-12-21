@@ -132,6 +132,8 @@ only. Seeds: 17 Jan 1042, 19 Jan 42 (pairs with the existing seed-42 records), 2
   (test_micro_cpu_cases…, load-dependent; passed alone).
 - 20:16:57 CUDA golden hold ended in 0 s (my error: the worktree's gpu_env.sh looks for
   .venv in the worktree). Re-queued after 25 Jan (`logs/driver4.sh`, main's gpu_env.sh).
+- H7 22:30:30–22:51:21: CUDA smoke golden, compiled, option off: PASS, bit-identical
+  (0 cells differ, endpoints identical). GPU total 102 min over 8 holds.
 
 ## 4. Results so far (R = 0–40 m, 40 vs 240 levels, %; tables: `analysis.py cloudht-tables`)
 

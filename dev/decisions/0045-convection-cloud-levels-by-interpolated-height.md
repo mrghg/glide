@@ -81,7 +81,8 @@ run_metadata.json. With `interpolated`:
   change remains.
 - *Cost:* none resolved. Column state +2% on CPU; GPU run times within node noise.
 - *With it off,* outputs are bit-identical: the CPU smoke golden, 234 seeded digests of
-  the convection path (`$GLIDE_AGENT_OUTPUTS/CLOUDHT/logs`); CUDA_GOLDEN_PLACEHOLDER. `runtime.convection.cloud_level_assignment` is
+  the convection path, and the CUDA smoke golden with compilation on
+  (`$GLIDE_AGENT_OUTPUTS/CLOUDHT/logs`). `runtime.convection.cloud_level_assignment` is
   always written.
 
 **A behaviour change beyond the rounding (measured).** By including $B$ at the base, the
