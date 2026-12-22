@@ -571,8 +571,8 @@ day share seed and members, so ± is a paired member jackknife; every entry is i
 
 Read it for sizes, not as a second proof. The reference is free of the placement
 error by construction, so the default's distance is mostly that error, and the option is
-measured against its own finer run. That the option is the right one of the two rests on the
-criterion. That its footprints are right is not shown.
+measured against its own finer run. The ranking of the two placements rests on the
+criterion. That the option's footprints are right is not shown.
 
 **What the option leaves.** Against that reference a 40-level grid dependence of up to
 1.23% remains, a deficit in 13 of 18 entries. The cloud base and top are

@@ -692,8 +692,8 @@ paired member jackknife):
 "Unexplained" above predates the swap runs of [grid-sensitivity.md §7](grid-sensitivity.md), which trace most of conv's
 remainder at three of six entries to the grid-level cloud diagnosis.
 
-This is the best available reference, because conv meets the well-mixed criterion and half
-converges in the sub-step, and the defaults do neither. It is not converged or independent,
+The all-on 240-level run is the best available reference, because conv meets the well-mixed criterion and
+half leaves no resolved sub-step error in the mean at 32, and the defaults do neither. It is not converged or independent,
 and being the all-on configuration's own run it favours all on by construction. In the same way, "back at production's +0.23%" above
 compares two self-comparisons that happen to agree; it does not mean all on returns to
 production's answer (+0.17% against +4.96% from this reference). Why the convection option is
