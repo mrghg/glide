@@ -116,6 +116,16 @@ so AVz0cm shares about 0.6, 0.4 and 0.4.
 w is upward (+23 mm/s), so the w part is positive with ascent as with subsidence (29 Jan).
 Idealised `w_up` column (CPU, colG, 01:20–01:29): nothing resolved (|D| ≤ 0.06 ± 0.05%).
 
+## Review (01:57 UTC) and expectations for G7 (committed before it runs)
+
+Independent review (`outputs/agents/NEARREC/review/REVIEW.md`): `AVz0` is TF's vertical
+arrangement (full reversal of the w term), not SYM's half; adopted `AVzs`/`AVzT` (own
+implementation in `nearrec.py`). G7 expectations: own `AVzs` share within 2 SE of the
+reviewer's at 3801 (0.69 ± 0.03), 6001 (0.72 ± 0.08), 3001 (0.30 ± 0.07), 6501
+(0.46 ± 0.05); `AVzT` ≈ 2 × `AVzs` within 0.15 on 5 and 19 Jan; 5 Jan seed 7501: D
+within 2 SE of +0.50%, `AVzs` 0.5–0.9, `AVz0` ≈ `AVzT`, remainder 1 − `AVcm` − `AVzs` > 0;
+16, 18 Jan: `AVzs` and `AVcm` each < 0.3.
+
 ## Status
 
 - [x] hypotheses (ab55933); column; G1, G2; Q4 scratch-src; Q5; page; 0044; PR #120

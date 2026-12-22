@@ -55,7 +55,21 @@ VARIANTS = {
     "AVhn10": dict(order="AV", hoff=-10.0),
     "AVhp2": dict(order="AV", hoff=2.0),
     "AVhn2": dict(order="AV", hoff=-2.0),
+    # The vertical part of the leg rearranged, the horizontal leg and the column read kept
+    # as AV's (added after an independent review, which proposed them as AVzs/AVzT):
+    # AVzs: half of the resolved vertical move before the sub-steps (a half leg from the
+    #       node), the other half after them (a half leg from the post-sub-step position,
+    #       its dz only): a Strang split of the vertical motion alone, SYM's half-correction
+    #       of the w term.
+    # AVzT: all of it after the sub-steps (a full leg from the post-sub-step position, dz
+    #       only): TF's vertical arrangement, the full reversal of the w term.
+    # AVz0 (above) adds the leading leg's dz, computed from the node, after the sub-steps:
+    # with w uniform over a step's turbulent excursion it equals AVzT, not AVzs.
+    "AVzs": dict(order="AV", zsplit="half"),
+    "AVzT": dict(order="AV", zsplit="after"),
 }
+# Hourly met windows: the half legs' time weights as HannaScheme._half_leg_alphas.
+WINDOW_SPAN_S = 3600.0
 BASE_SPLIT = {"AV": "advect_first", "SYM": "symmetric", "TF": "turbulence_first"}
 
 DIAG_KEYS = (
@@ -110,7 +124,7 @@ def uninstall() -> None:
 
 
 def _wrapped_core(self, **kw):
-    v = dict(col="post", honly=False, z0=False, hoff=0.0) | VARIANTS[STATE["variant"]]
+    v = dict(col="post", honly=False, z0=False, hoff=0.0, zsplit=None) | VARIANTS[STATE["variant"]]
     lead, trail = ORDERS[v["order"]]
     particles = kw.pop("particles")
     alpha = kw["alpha"]
@@ -151,6 +165,13 @@ def _wrapped_core(self, **kw):
     p_in = p_lead.clone()
     if v["z0"]:
         p_in[:, 2] = orig[:, 2]
+    half_shift = 0.25 * float(dt) / WINDOW_SPAN_S
+    a_later = max(0.0, min(1.0, float(alpha) + half_shift))  # first half leg (backward)
+    a_earlier = max(0.0, min(1.0, float(alpha) - half_shift))
+    if v["zsplit"] == "half":
+        p_in[:, 2] = leg(orig, a_later, 0.5 * dt)[:, 2]
+    elif v["zsplit"] == "after":
+        p_in[:, 2] = orig[:, 2]
     shift_back = v["col"] != "post" and not v["honly"]
     if shift_back:
         p_in[:, :2] = xy_col
@@ -185,6 +206,12 @@ def _wrapped_core(self, **kw):
     if v["z0"]:
         moved = moved.clone()
         moved[:, 2] = moved[:, 2] + dz_lead
+        moved, w_new = engine.reflect_surface(moved, w_new, z_surface=0.0)
+    if v["zsplit"] is not None:
+        a_tr, sec = (a_earlier, 0.5 * dt) if v["zsplit"] == "half" else (alpha, float(dt))
+        dz_tr = leg(moved, a_tr, sec)[:, 2] - moved[:, 2]
+        moved = moved.clone()
+        moved[:, 2] = moved[:, 2] + dz_tr
         moved, w_new = engine.reflect_surface(moved, w_new, z_surface=0.0)
     post_t = moved
     n_leg_ground = (p_lead[:, 2] < 0.0) & active
