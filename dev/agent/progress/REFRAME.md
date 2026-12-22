@@ -98,7 +98,7 @@ R = reframe in place, A = dated note beside it, L = leave.
 | 67 | 0028–0037, 0039, 0040 | changes against the previous code, labelled as such, beside a WM or analytic test | previous code | L |
 | 68 | convergence.md | 40 vs 240, 32 vs 128 | own runs | L (generated; note 24 and 0038's cover it) |
 
-Done as planned; 68 entries: 23 reframed in place, 25 annotated, 20 left. Differences from the
+Done as planned; 68 entries: 24 reframed in place, 27 annotated, 17 left. Differences from the
 plan: 51 and 52 carry their notes inside the sections named; 0041 has its note in the evidence
 list and one line in Status; 58 became two notes. The review added three places the inventory had
 missed: the emission-pulse "about 1% below 128" (STATUS, turbulence.md, physics.md §8) now says
