@@ -57,6 +57,20 @@ the convective rate over that interval (§6, decision
 [0033](../dev/decisions/0033-buoyancy-closure-exact-exponential.md)), so one
 3-hourly event moves what three hourly ones would on the same meteorology.
 
+**Known consequence, not fixed: a release that does not end on a window boundary.** The
+event is applied at the *batch's* first step in the window, for the whole window's
+duration, to the particles already released by then. A 12:30 release run alone
+therefore gets the whole 12–13 UTC event at its first step. In a batch with a 13:00
+release, whose first step has used that event up, it gets none until the cursor
+crosses 12:00. Its footprint so depends on what it is batched with, whichever way
+`mass_consistent_layers` is set. *Measured* on one real column at the release height most
+exposed to it (137 m, one hour back, Hanna turbulence, default configuration): the 0–40 m
+residence is 22.1 ± 0.6% larger alone than batched
+(`scripts/validation/conv/found_not_fixed.py batch`); for a 10 m release in another
+column no difference is detected (−0.35 ± 0.23%). A release whose window ends on a
+boundary of the meteorology, such as the hour-long ones in the shipped configurations,
+does not depend on its batch, and its particles get one event per hour of age.
+
 **Columns.** Each event works on every column of the meteorology window at once:
 the profiles are tensors of shape [columns, levels], interpolated in time to the
 event, and the parcel lift, the trigger and the closure are evaluated for all
@@ -498,8 +512,10 @@ $$
 \mathbf{m}^{\mathsf{T}} P = \mathbf{m}^{\mathsf{T}}
 $$
 
-An initially well-mixed (mass-proportional) ensemble therefore stays well-mixed
-after a convection event, in either time direction. This is asserted
+The scheme's layer masses therefore stay as they are after a convection event, in
+either time direction. (Whether a well-mixed ensemble of *particles* stays well mixed
+depends also on those masses being the air's and on where movers land; see below.)
+This is asserted
 deterministically in the tests, not just checked statistically
 (`test_convection_transition_preserves_mass_distribution_both_directions`, and
 for every column of a box whose columns differ,
@@ -507,6 +523,142 @@ for every column of a box whose columns differ,
 matrix that preceded it had an updraft but no subsidence, was divergent, and
 violated the well-mixed criterion; no ad-hoc move-probability clamp is needed
 once the matrix is built correctly.
+
+### Particles against the well-mixed criterion
+
+The statement above is about a matrix and layer masses. Task WMPART tests the particles
+themselves (`tests/test_convection_particle_well_mixed.py`; harness and measurements
+`scripts/validation/conv/particle_well_mixed.py`): an ensemble started in proportion to
+air mass goes through the host-cell rule, the random draw, the placement and the
+runtime's loop, and its share of each height bin is compared with the **true air mass**.
+That reference comes from the sounding's hydrostatic pressure, or on real columns from
+ERA5's 137 model levels and the surface pressure, never from the scheme's own layers. A
+correct scheme departs from it by zero. On real columns the reference is the same
+hydrostatic integral the reader uses, from the same temperature, humidity and surface
+pressure, so it is not mathematically independent of the model. The independent review of
+PR #123 therefore built one that is, from ECMWF's published level coefficients
+($p = a + b p_s$ at the archive's own geopotential heights): the two agree within 0.02% in
+every bin below 100 m on all 56 real columns used, and against it the option's exact operator
+still departs by at most 0.004% in one event.
+
+*Measured*, departure from the true air mass in 10–40 m after **one event** with no other
+transport (% ± standard error; CUDA, 4 × 10⁶ particles × 100 events; in brackets the
+exact operator's value, no sampling):
+
+| column, cloud | levels | default (full-layer placement), backward | forward | `mass_consistent_layers`, backward | forward |
+|---|---|---|---|---|---|
+| synthetic, 0.6–1.6 km | 40 | +4.06 ± 0.03 (+4.08) | +3.09 ± 0.03 (+3.07) | +0.03 ± 0.03 (0.00) | +0.02 ± 0.03 (0.00) |
+| synthetic, 0.9–11 km | 40 | +6.24 ± 0.03 (+6.22) | +4.61 ± 0.04 (+4.62) | −0.01 ± 0.04 (0.00) | −0.05 ± 0.04 (0.00) |
+| 24 real, 17 Jan 2024 | 40 | +4.89 ± 0.03 (+4.87) | +3.57 ± 0.04 (+3.56) | −0.04 ± 0.03 (0.00) | −0.02 ± 0.03 (0.00) |
+| 24 real, 19 Jan 2024 | 40 | +2.53 ± 0.02 (+2.54) | +1.93 ± 0.03 (+1.90) | +0.02 ± 0.02 (0.00) | −0.03 ± 0.02 (0.00) |
+| synthetic, 0.6–1.6 km | 240 | +3.37 ± 0.03 (+3.41) | +2.35 ± 0.03 (+2.39) | +0.01 ± 0.03 (0.00) | −0.00 ± 0.03 (0.00) |
+| synthetic, 0.9–11 km | 240 | +5.29 ± 0.03 (+5.28) | +3.60 ± 0.04 (+3.62) | −0.00 ± 0.04 (0.00) | −0.03 ± 0.04 (0.00) |
+| 24 real, 17 Jan 2024 | 240 | +3.95 ± 0.03 (+3.96) | +2.68 ± 0.04 (+2.64) | +0.02 ± 0.03 (0.00) | +0.00 ± 0.03 (0.00) |
+| 24 real, 19 Jan 2024 | 240 | +2.07 ± 0.02 (+2.02) | +1.41 ± 0.02 (+1.41) | +0.00 ± 0.02 (0.00) | +0.05 ± 0.02 (0.00) |
+
+- **The default fails the criterion** in all 16 cases, by what the exact operator gives (the
+  smallest p of 48 comparisons is 0.006), so the known placement and bottom-layer mass
+  errors account for all that is resolved here. The departure accumulates: averaged over
+  events 44–200 with nothing to refill the layers, 10–40 m holds 1.6 to 3.1 times its
+  share and 0–10 m 0.8 to 10.7 times.
+- **With `mass_consistent_layers` no departure is detected** in any of the 16 cases. In 10–40 m,
+  after one event: the largest measured is 0.05%, standard errors 0.02% to 0.04%, largest z
+  1.9. Averaged over events 44–200: the largest is 0.58%, standard errors 0.23% to 0.42%,
+  largest z 2.0. In the ground cell after 200 events: the largest is +4.3%, standard error
+  1.9%, largest z 2.2; in the top cell +2.2%, standard errors 0.3% to 1.1%, largest z 2.1.
+- **One departure only particles have is known, and negligible.** A uniform draw of exactly 0,
+  which is one float32 draw in 2²⁴, sends a particle to the ground cell from any height,
+  whatever its row of the transition matrix (the search of the cumulative row in
+  `_redistribute_particles` returns the first level). That is about 6 × 10⁻⁸ of the particles
+  in firing columns per event, with the option on or off, and was so before this test. No
+  other is resolved.
+- **Through the model's own loop** (`lpdm.main._run`, 8 real columns, 24 hours, no wind or
+  turbulence) both results are the same, and the dynamic and static step paths give
+  identical particles.
+- **With turbulence on** (the same loop and columns, 6 hours, Hanna, 60 s steps, 3.84 × 10⁶
+  particles) the footprint's residence is compared with the air mass, next to a run
+  without convection, because turbulence has an error of its own. In 0–10, 10–40, 40–100 and
+  100–1,000 m:
+
+  | | 0–10 m | 10–40 m | 40–100 m | 100–1,000 m |
+  |---|---|---|---|---|
+  | no convection | −1.77 ± 0.10 | −0.74 ± 0.09 | −0.19 ± 0.10 | +0.12 ± 0.06 |
+  | default | +0.63 ± 0.10 | +1.82 ± 0.10 | +2.39 ± 0.10 | +1.73 ± 0.05 |
+  | `mass_consistent_layers` | −1.83 ± 0.12 | −0.82 ± 0.11 | −0.10 ± 0.09 | +0.18 ± 0.05 |
+
+  With the option no departure due to convection is detected (−0.08 ± 0.09% in 10–40 m, paired). With the
+  default it adds +2.55 ± 0.09% there: +3% to +5% just after an event, about half of it mixed
+  away within the hour, and what remains builds up from hour to hour. With
+  `turbulence.drift_displacement: half`, `simulation.rng_streams: independent` and the
+  stationary meander start on as well as the option (3 hours, 1.92 × 10⁶ particles) the
+  departures are −0.15 ± 0.21%, −0.05 ± 0.19%, −0.07 ± 0.12% and −0.03 ± 0.07%.
+- **On real meteorology** (17 January 2024, 13 UTC, 24 hours back, ERA5 winds, 40 levels) an
+  ensemble that fills 60° W–30° E, 30–75° N and 0–15 km is followed, and its residence
+  over 51° W–0°, 39–66° N compared with each hour's air mass there. What this run can
+  show is what convection adds to a run without it. In 10–40 m, hours 13–24: the option
+  **+0.19 ± 0.17%** (three seeds), the default **+5.5 ± 0.5%** (one seed), growing
+  throughout the 24 hours. Departures from the air mass in the same hours, %:
+
+  | cells | | seeds | 0–10 m | 10–40 m | 40–100 m | 100–1,000 m |
+  |---|---|---|---|---|---|---|
+  | all 153 | no convection | 3 | −0.73 ± 0.23 | −0.09 ± 0.20 | −0.30 ± 0.19 | −1.63 ± 0.14 |
+  | | `mass_consistent_layers` | 3 | −0.43 ± 0.30 | +0.25 ± 0.26 | −0.04 ± 0.22 | −1.63 ± 0.15 |
+  | | default | 1 | +4.37 ± 0.55 | +5.11 ± 0.53 | +4.80 ± 0.47 | +1.58 ± 0.29 |
+  | the 134 where convection fires at least half the time | no convection | 3 | −2.06 ± 0.25 | −1.19 ± 0.22 | −1.09 ± 0.20 | −1.53 ± 0.15 |
+  | | `mass_consistent_layers` | 3 | −1.74 ± 0.27 | −0.86 ± 0.25 | −0.87 ± 0.22 | −1.50 ± 0.16 |
+  | | default | 1 | +3.43 ± 0.47 | +4.34 ± 0.50 | +4.30 ± 0.48 | +1.96 ± 0.30 |
+
+  - The near-zero values over all cells are area means. Without convection the 10–40 m
+    residence by 3° of longitude runs from −16% to +11% across the evaluated box at
+    hour 24.
+  - Where convection fires often, 0–10 m is short of air by about 2% with or without
+    convection, so the shortfall is not convection's. On steady columns without convection the
+    review measured the same kind of shortfall, −1.44 ± 0.17%, and +0.02 ± 0.18% with
+    `turbulence.drift_displacement: half`: it is the full-kick sub-step error. That it is
+    the whole of the 2% on real winds is likely but was not tested.
+  - 5–15 km is 12% short in every run by hours 13–24, because air that enters through the
+    sides of the box is not tagged. At hour 24 the run without convection is within 4% of the
+    air mass at 28–40° W and 40% to 90% short near the eastern and western edges; loss through
+    the top would thin every longitude.
+  - The errors are from the 16 releases of each seed. The seeds scatter more than that in the
+    option's difference (chi-square 5.0 in 10–40 m and 12.5 in 40–100 m, for 2 degrees of
+    freedom), so those two errors are too small by a factor of about 1.6 and 2.5.
+  - One winter day: no statement about other days or seasons.
+
+**What these tests see and miss.** *Measured*: tests failing when the scheme is changed in a
+scratch copy, for the 27 mutations of the independent review (default tier; the older
+tests are `test_convection.py`, `_closure`, `_mass_layers` and `_trigger`):
+
+| mutation | these tests, of 12 | the older tests, of 127 |
+|---|---|---|
+| host cell taken by floor instead of nearest level | 12 | **0** |
+| a row of the draw left unnormalised by 1% | 6 | **0** |
+| the uniform draw biased by 0.1% / 1% | 8 / 12 | **0 / 0** |
+| placement half a cell low | 8 | 27 |
+| movers placed uniformly in height | 1 | 2 |
+| destination one level up: from the ground cell / everywhere | 8 / 12 | 2 / 5 |
+| destination one level down from the top cell | 1 | 1 |
+| surface-pressure rebuild of the lowest mass off | 8 | 27 |
+| one layer's mass (16–28 m) +1% / +3% / +10% | **0 / 0** / 6 | 12 / 15 / 22 |
+| mass +10%: ground cell / 5–16 m / 185–222 m / top cell | **0** / 1 / 2 / 1 | 22 / 22 / 17 / 7 |
+| backward only: divided by the wrong mass / subsidence 10% weak | 7 / 7 | 16 / 16 |
+| backward uses the forward matrix | 2 (pinned size only) | 4 |
+| cloud flux × 2 / × 1.1 | 3 / 3 (pinned size only) | 3 / 3 |
+| option off: one layer's mass (16–28 m) +50% / +10% | 3 / 3 (pinned size only) | 1 / 1 |
+| option off: placement 0.1 cell low | 4 | 2 |
+| particle given its neighbour's column / another column's matrix | **0 / 0** | 2 / 1 |
+
+- Only these tests see the first three rows, which exist only on the particle path.
+- They miss small steady errors in a layer's mass. The default tier has power 0.99 for
+  0.5% per event only if the error **accumulates**; one that settles at a steady wrong state
+  must reach 4.5% to 6.3% in 10–40 m, or 9% to 12% in 0–10 m. The exact tests catch 1% in
+  one layer's mass; the slow CPU tier fails in 2 of 3 cases at +3% (16–28 m) and in 3 of 3
+  at +10% in the ground cell.
+- They cannot see an error that keeps the air mass. The forward matrix used backward, or a
+  different cloud flux, meets the criterion, and fails here only because the default tests
+  pin the size of the known defect. Each test column fills a 3 × 3 block, so a particle
+  given a neighbour's column passes; the older tests cover those. This test complements
+  the older ones and replaces none.
 
 ---
 
