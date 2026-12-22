@@ -1418,8 +1418,37 @@ So neither change alone carries the shift in general:
 This withdraws the first version's argued claim that the skip's removal was "the larger
 candidate". It was wrong on 17 and 29 Jan and right only for 19 Jan Tacolneston by day.
 
-R with `interpolated_skip`, 40 levels against `interpolated`'s 240-level arm (paired; its
-own 240-level arms are below where run): VARIANT_R_PLACEHOLDER
+R for the three settings (measured; mcl on in all three; ‡ the variant's 40-level arm
+against `interpolated`'s 240-level arm, paired):
+
+| entry | mcl only | `interpolated` | `interpolated_skip` | variant vs `interpolated` on 240 levels |
+|---|---|---|---|---|
+VARIANT_ROWS
+
+Against X1–X3 (committed before the variant's code):
+- X1 (17 Jan): met.
+- X2: met at 29 Jan Mace Head (−0.80; 79% of the shift kept), 19 Jan Tacolneston at
+  night (−0.23), 19 Jan Mace Head (+0.36) and 29 Jan Tacolneston. **Not met at 19 Jan
+  Tacolneston by day**: −0.41, outside −0.35 to −0.05. The variant keeps 29% of the
+  shift there, so most of it is the search from the base.
+- X3: met. On 240 levels the two values differ by at most 0.03.
+
+**Which value the evidence favours, criterion by criterion** (not a recommendation;
+the choice, and whether to adopt either, is the human's):
+- *Continuity:* `interpolated_skip`. It has no jump as B at the base crosses zero on 40
+  levels; `interpolated` jumps by 0.31 there (both tested). Both keep the partial cells'
+  continuity in the LCL and the buoyancy crossing. The variant keeps the default's
+  switches at B(i_b + 1) and as the LCL crosses a level, which `interpolated` removes.
+  On 240 levels all three rules jump in the review's sweep.
+- *FLEXPART fidelity:* `interpolated_skip`. It keeps the search from ICB + 1 (decisions
+  0031, 0034). `interpolated` lets B at the LCL, which FLEXPART's trigger tolerates up to
+  0.9 K cold, decide a zero-depth cloud.
+- *Grid error R:* `interpolated`. Its |R| is smaller in every entry where the two
+  differ by a resolved amount: by 0.03–0.04 on 17 Jan, 0.06 on 19 Jan Tacolneston at
+  night and 29 Jan Mace Head, and 0.31 on 19 Jan Tacolneston by day. It is not known
+  whether this is a better cloud or a compensation: on 240 levels the two give the same
+  R, and on 40 levels `interpolated`'s zero-depth clouds imitate what the fine grid's
+  thin skipped layer does.
 
 **By particle age** (measured): ΔR is zero below 3 h. It builds over 12–24 h and beyond
 24 h, for example on 17 Jan at Mace Head +0.65 ± 0.06 and +0.94 ± 0.05, and on 29 Jan at
@@ -1737,6 +1766,15 @@ python $G/run_grid.py sweep $H/records $H/logs --own-cache DIR $RO --gpu-hold $G
     --threads 8 cloudht:240@jan17%1042 cloudht:240@jan19%42 cloudht:240@jan29%3042
 python $G/run_grid.py sweep $H/records $H/logs --own-cache DIR $RO --gpu-hold $GLIDE_AGENT_OUTPUTS/gpu_hold.sh \
     --threads 8 cloudht:40@jan25%2042 cloudht:240@jan25%2042
+# the variant interpolated_skip (review of PR #119; queue as run: $H/logs/driver5.sh, which
+# wrote the same commands into its own holds):
+python $G/run_grid.py sweep $H/records $H/logs --own-cache DIR $RO --gpu-hold $GLIDE_AGENT_OUTPUTS/gpu_hold.sh \
+    --threads 4 cloudhtskip:40@jan17%1042+cloudhtskip:40@jan19%42+cloudhtskip:40@jan29%3042
+python $G/run_grid.py sweep $H/records $H/logs --own-cache DIR $RO --gpu-hold $GLIDE_AGENT_OUTPUTS/gpu_hold.sh \
+    --threads 8 cloudhtskip:240@jan29%3042 cloudhtskip:240@jan19%42 cloudhtskip:240@jan17%1042
+# the default path on the mcl-only arms' commits (CPU, small): run_grid.py OUT --variant convfix
+#   --levels 40 --case jan19 --seed 42 --n-particles 2000 --members 2 --hours 6 --device cpu,
+#   from each old commit's src and from this branch; compare the records' observables
 A=$GLIDE_AGENT_OUTPUTS
 python $G/analysis.py cloudht-tables --records $H/records \
     --extra-records $A/CONVDAYS/records,$A/CONVDAYS/records2,$A/CONVFIX/records,$A/A5/records/realmet,$A/A5A-GRID/records \

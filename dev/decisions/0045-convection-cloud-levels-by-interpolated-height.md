@@ -89,7 +89,7 @@ With either fractional value:
 - *Where the updraft goes.* The updraft draws only from cells that overlap
   $[0, \xi_b]$, and deposits only in cells that overlap the cloud.
 
-**What turning it on changes** (measured; with `mass_consistent_layers`; 16 releases ×
+**What turning on `interpolated` changes** (measured; with `mass_consistent_layers`; 16 releases ×
 20,000 particles, 48 h, paired by member; four January 2024 days;
 [grid-sensitivity.md §8](../../docs/validation/grid-sensitivity.md)):
 - *40-vs-240-level error in the 0–40 m footprint (R).*
@@ -102,12 +102,31 @@ With either fractional value:
   - 25 Jan Mace Head: −0.21% → +0.03% ± 0.03%; 25 Jan Tacolneston at night: −0.29% → +0.02%;
   - 25 Jan Tacolneston by day: +0.17% → **+0.26% ± 0.06%**, so |R| grows.
 
-  On 40 levels the option raises the 0–40 m footprint by 0.09–0.57% in 8 of 12 entries,
-  whatever the sign of R. So |R| falls wherever mcl left it negative: in all 7 such
-  entries, by 34–61% of the convective remainder where that is known. |R| grows where R
-  is positive (25 Jan Tacolneston by day). Entries without a resolved error change by
-  at most 0.05. The 240-level footprint moves by at most 0.18%:
-  the change is on the coarse grid.
+  - On 40 levels the option raises the 0–40 m footprint by 0.09–0.57% in 8 of 12
+    entries and lowers it in none by a resolved amount.
+  - The shift tracks the mcl-only error (Pearson −0.93, the review), with a small
+    upward offset.
+  - |R| falls in all 7 entries where mcl left it negative and resolved: by 34–61% of the
+    convective remainder where that is known. That share uses the unpaired seed-42
+    convection-off arms on 17 Jan, and with the denominator's error it is 47 ± 4 and
+    34 ± 3 on 17 Jan and 61 ± 20 and 54 ± 10 on 19 Jan.
+  - Of the 4 positive-R entries, the largest falls (19 Jan Mace Head), two do not move,
+    and one grows (25 Jan Tacolneston by day).
+  - The 240-level footprint moves by at most 0.18%.
+
+- *The two changes separated* (`interpolated_skip`, 40 levels, 17/19/29 Jan). The
+  40-level shift splits between partial cells and the search from the base:
+  - 17 Jan Mace Head: +0.54 and +0.04;
+  - 17 Jan Tacolneston by day: +0.40 and +0.04;
+  - 19 Jan Tacolneston by day: +0.13 and +0.32;
+  - 19 Jan Tacolneston at night: +0.14 and +0.06;
+  - 29 Jan Mace Head: +0.32 and +0.09.
+
+  R with `interpolated_skip`: VARIANT_R_0045. On 240 levels the two values agree within
+  0.03. Criterion by criterion: continuity and FLEXPART fidelity favour
+  `interpolated_skip`; the 40-vs-240 error favours `interpolated` (|R| smaller by
+  0.03–0.31 wherever the two differ by a resolved amount). Grid-sensitivity §8 has the
+  detail.
 - *Default (40-level) footprint, against production:* the 0–40 m footprint falls
   0.7–6.2% at Mace Head with both options, against 0.9–6.1% with mcl alone. Most of mcl's
   change remains.

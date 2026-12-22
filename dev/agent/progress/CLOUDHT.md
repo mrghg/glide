@@ -81,15 +81,9 @@ adds the most one-cell clouds (29 > 19 > 17 Jan).
   per step on 40 levels), so the detrainment profile has a depth of at least one cell
   (`FRACTIONAL_MIN_DEPTH = 1`). After: max |ΔP| per step 7.9e-3 (40 levels; first_above
   0.49), 9.8e-2 (240; 0.95); buoyancy-crossing sweep 3.0e-4 (first_above 2.5e-2).
-- 16:56 particle runs queued through `gpu_hold.sh` (`logs/driver1.sh`, code f383e4f; src
-  unchanged since). 17:02 offline (step 4) done, `offline_17_19.{json,md}`: the option puts
-  the base at the same height on both grids (≤ 3 m; first_above ≤ 10 m; nearest 30–70 m
-  low); it changes the 40-level per-event lift V of 0–40 m air by ≤ 0.5% (nearest +7–9%);
-  V40 − V240 shrinks in 3 of 6 receptor-days, grows in 2; with the ⅙-cell bias gone the
-  40-level mean detrainment height falls, away from 240's on 17 Jan, toward it on 19 Jan.
-  **Revised expectation then (before any particle result):** |shift| < 0.2%, E1 unlikely.
-  That was wrong (17:35): V is the backward transfer *out of* 0–40 m (reverse subsidence)
-  and does not see where lofted air goes.
+- 16:56 particle runs queued (`logs/driver1.sh`, code f383e4f). 17:02 offline:
+  `offline_17_19.md`. My revised expectation from it (|shift| < 0.2%) was wrong: V is the
+  backward transfer out of 0–40 m and does not see where lofted air goes.
 - 17:20 option forced on (`allon_plugin` name `cloudht`, with `conv`) over the convection
   and near-surface tests: 18 fail against 10 with `conv` alone. Extra 8: 2 pin the
   default; 4 force i_lcl/i_lnb, which the option does not read; 2 synthetic columns where
@@ -128,12 +122,13 @@ adds the most one-cell clouds (29 > 19 > 17 Jan).
 - 25 Jan s2042 (H5 20:51:25–21:04:15, 40 levels; H6 21:33:51–21:46:47, 240): MHD −0.21 →
   +0.03 ± 0.03; TACn −0.29 → +0.02 ± 0.05 (ΔR +0.31 ± 0.04, shift +0.33: E6 narrowly
   missed); TACd +0.17 → +0.26 ± 0.06 (ΔR +0.09 ± 0.02: |R| grows). Over 12 entries the
-  option raises the 40-level 0–40 m footprint by 0.09–0.57% in 8, whatever R's sign, so
-  |R| falls in all 7 entries where mcl left it negative and resolved, and grows at 25 TACd.
-- Against the expectations: E1 met in 3 of 4 (19 TACd removed more than the range); E2
-  17 TACn met, 19 MHD |ΔR| 0.34 > 0.2 but under 3 SE; E4 met; E5 met. Share removed: 2 of
-  4 informative entries below half, so neither the brief's criterion (< half in 3 of 4)
-  nor mine against the derivation was met.
+  option raises the 40-level 0–40 m footprint by 0.09–0.57% in 8 (the shift tracks R_mcl,
+  Pearson −0.93; one of four positive-R entries moved the wrong way, 25 TACd).
+- Against the expectations (restated after the review): E1 R ranges met in 3 of 4, its
+  share criterion in 2 of 4 (61%, 54% on 19 Jan above 50%); E2 17 TACn met, 19 MHD not
+  (|ΔR| 0.34 > 0.2, under 3 SE); E3 met; E4 (committed "in every entry") not met: 19 MHD
+  240-level +0.18 ± 0.08 > |−0.16| (29 TAC formally, noise); E5 met; E6 narrowly missed.
+  The brief's criterion and mine against the derivation: neither met.
 
 ## 5. Review of PR #119 (from 23:27 UTC; limit 02:56; GPU ≤ 70 min more)
 
