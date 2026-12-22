@@ -528,7 +528,8 @@ in proportion to air mass unchanged. Change of a height bin's share per event; 0
 correct (measured; means over 50 firing columns in each of 9 windows, 15–17 January
 2024, [validation/grid-sensitivity.md](validation/grid-sensitivity.md) §6; last column:
 the worst single column and bin against ERA5's 137 model levels, on 30 columns in each of
-3 windows and 4 grids, from the independent review of PR #107):
+3 windows and 4 grids, from the independent review of PR #107. The last column is the independent
+check: above 20 m the reference of the others is the option's own pressure model):
 
 | placement | levels | 0–10 m, backward / forward | 10–40 m, backward / forward | worst column and bin |
 |---|---|---|---|---|

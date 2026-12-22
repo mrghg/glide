@@ -106,6 +106,13 @@ in `runtime.convection` of run_metadata.json). With it on:
   two days, one seed). Whether the option's footprints are closer to the truth is not
   shown, and the 240-level production run, which carries the placement defect, is not
   a converged reference (argued; all-options-on.md, "Grid").
+- *Reframed, 22 Dec 2026.* The first bullet above is the evidence on correctness: the
+  default fails the well-mixed criterion and the option meets it. The footprint bullets say
+  how far outputs move, which is the size of the default's error if the option is right,
+  not a cost. "Larger in magnitude in 8 of 18" and "creates" compare each variant with its own
+  240-level run, which hides the default's error, so they cannot rank the two. Against
+  the option's 240-level run the default at 40 levels is +0.03% to +7.23% and the option
+  −1.23% to +0.70% ([convection.md §6](../../docs/convection.md#the-default-and-the-option-against-a-reference), which also says what is not shown).
 - Runtime: the same operations plus a few gathers per mover. Wall time of the
   48 h runs (GH200, shared node): 723, 784 and 787 s on 40, 160 and 240 levels,
   against 724, 734 and 749 s for placement only (measured once each; the
@@ -160,3 +167,6 @@ grid comparison alone cannot say which 240-level run is right. *(Qualified, 21 D
 2026: that range is the four convective days; with the two days of the 20 December
 addition it is −0.22% (29 January, Tacolneston at night) to −6.09%; the comparison with
 either variant's 40-vs-240 error is stated in §7 for the four convective days only.)*
+*(Reframed, 22 Dec 2026: the shift against production is not evidence about correctness.
+The grid comparison cannot say which 240-level run is right, but the well-mixed criterion
+separates the two placements: see the note above.)*

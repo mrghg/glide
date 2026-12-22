@@ -2154,7 +2154,7 @@ CI:
 | `test_v1_density_weighted_well_mixed_with_F2` | a $\rho$-weighted distribution stays $\rho$-weighted under varying $\rho$ |
 | `test_hanna_well_mixed_no_runaway_lofting` | no systematic upward drift (this caught the frozen $(1+w'^2/\sigma_w^2)$ factor) |
 | `test_reflect_surface_w_flip_resolves_one_way_downward_drift` | the joint $(z, w')$ reflection removes the post-reflection downward bias |
-| `test_convection_transition_preserves_mass_distribution_both_directions` | $\mathbf{m}^{\mathsf{T}}P = \mathbf{m}^{\mathsf{T}}$ for the convection matrix, forward **and** backward — proved deterministically, not sampled |
+| `test_convection_transition_preserves_mass_distribution_both_directions` | $\mathbf{m}^{\mathsf{T}}P = \mathbf{m}^{\mathsf{T}}$ for the convection matrix and the scheme's own layer masses, forward **and** backward — proved deterministically, not sampled. It does not test where movers are placed, nor those masses against the true air mass; both are wrong in the default ([convection.md §6](convection.md#the-default-and-the-option-against-a-reference)) |
 | `test_total_mass_conservation_in_bounds`, `test_static_path_footprint_conservation` | total particle weight and footprint mass conserved |
 
 ---
@@ -2192,9 +2192,12 @@ degrades to eager rather than killing the run.
 - Free-troposphere transport accuracy. The engine-level OU dispersion that the
   Richardson closure feeds is verified; the closure's own $\sigma$ and $T_L$
   magnitudes are not.
-- Convective transport magnitude. The matrix is proven mass-conserving and
-  well-mixed-preserving; whether it moves the *right amount* of mass is untested
-  against a reference.
+- Convective transport magnitude. The matrix is proven to conserve mass and to keep
+  the scheme's own layer masses stationary; whether it moves the *right amount* of mass is
+  untested against a reference. Separately, the default placement of movers and its
+  bottom-layer mass **fail** the well-mixed criterion in the true air mass (10–40 m gains 2.4%
+  to 4.3% per event on real columns); `convection.emanuel.mass_consistent_layers`, off by
+  default, meets it ([convection.md §6](convection.md#the-default-and-the-option-against-a-reference)).
 
 **Reciprocity at the defaults.** The forward–backward reciprocity test (§3,
 task A6) confirms the backward *sign construction* exactly (pathwise, bit for
@@ -2844,6 +2847,12 @@ and top to levels is the larger share at all four (0.48–0.89 of the diagnosis
 swap's change; two days, one seed). Whether the
 option's footprints are closer to the truth is not shown, and the 240-level
 production run is not a converged reference (argued; all-options-on.md, "Grid").
+*Reframed, 22 Dec 2026:* "larger in 8 of 18" and "creates −1.09%" compare each variant with its
+own 240-level run, where the default's placement error drops out, so they cannot rank the two.
+The default fails the well-mixed criterion and the option meets it. Against the option's 240-level
+run (the best available reference, not a converged or independent one) the 40-level default is
++0.03% to +7.23% and the option −1.23% to +0.70%; on 29 January at Mace Head +1.15% ± 0.07% and
+−1.09% ± 0.08% ([convection.md §6](convection.md#the-default-and-the-option-against-a-reference)).
 
 What it found, in short (all measured; the page has the tables and what each
 comparison is paired on):
@@ -2891,7 +2900,11 @@ comparison is paired on):
   (argued there); the interface was refuted as the source of what is left
   (task HALFKICK), and that "185 m residual" is not established as a sub-step
   error. The pooled order has an SE of 0.18 once the nights' shared random
-  numbers are allowed for (1.16 ± 0.18). In the same study the steady-column reciprocity check
+  numbers are allowed for (1.16 ± 0.18).
+  *Reframed, 22 Dec 2026:* the 32-against-128 numbers compare the default with its own finer
+  run, which still carries about a quarter of the error. Against the half kick at 128
+  sub-steps the default at 32 is +1.3% to +5.0% at Tacolneston on the six nights and the half kick
+  at 32 within 0.5%, one noisy entry apart ([substep-error.md](validation/substep-error.md#the-default-against-the-half-kick-at-128-sub-steps)). In the same study the steady-column reciprocity check
   (receptor 17 m above a held stable top) is off by 10%: backward/forward
   1.101 ± 0.021 at 128 sub-steps (1.03 with the half kick), not explained
   ([physics.md §8](physics.md#8-known-approximations);
@@ -2929,7 +2942,10 @@ comparison is paired on):
   [grid-sensitivity.md §7](validation/grid-sensitivity.md#7-more-january-days-task-convdays))
   the production difference runs from −0.52% to +4.39% (median +0.45%), and
   convection carries all of it at Mace Head on the four days with
-  convection-off runs at both grids.
+  convection-off runs at both grids. *Reframed, 22 Dec 2026:* these are distances from the
+  default's own 240-level run, which carries the same convective placement error, so they
+  understate the default's error: against the convection option's 240-level run the
+  default at 40 levels is +0.03% to +7.23% (median +1.42%; [convection.md §6](convection.md#the-default-and-the-option-against-a-reference)).
 - *Particle count.* The RMS error falls as N^−½: plume −0.52 ± 0.03, pass;
   emission pulse −0.52 ± 0.02, pass (a sweep added afterwards, not in the
   design); real meteorology −0.52 to −0.60 (± 0.09), pass, except the

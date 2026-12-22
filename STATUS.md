@@ -5,7 +5,7 @@ what GLIDE is, see [README.md](README.md); for the physics and engineering, see
 [docs/](docs/); for why the major choices were made, see
 [dev/decisions/](dev/decisions/). Narrative history lives in git.
 
-_Last updated: 2026-12-21 (sub-steps, reciprocity, convection and grid, seeds: the state merged at 369e676)._
+_Last updated: 2026-12-22 (every comparison stated against its reference; the state merged at 369e676)._
 
 > **Research code under active development. The physics has not been validated
 > against other models or observations. Not for production use.**
@@ -21,9 +21,9 @@ gate; a seed rule for validation runs. Each is under Known follow-ups.
 
 | Area | State |
 | --- | --- |
-| **Core backward LPDM** | RK2 advection, exact-OU Langevin turbulence with the full Thomson well-mixed drift and Stohl–Thomson density correction, ground reflection, turbulence sub-stepping with one fixed count for every particle (32 at the 60 s step for v1, about 1% below the 128-sub-step result, the finest count tested, on the predicted enhancement, a documented limitation; on stable nights at Tacolneston the 0–40 m footprint at 32 is +1% to +3.7% above 128, mostly a first-order error of the sub-step that a proposed option removes, see Known follow-ups; 16 until 30 Nov 2026), every coefficient re-evaluated each sub-step (decision 0027); the boundary-layer top treated as a Thomson–Physick–Maryon interface (decision 0028), with the analytic drift gradient where the stencil is cut at $h$ or meets the σ_w floor (decision 0030; the floor's value, which sets exchange across a stable $h$, is open). Mass-conserving. ([docs/physics.md](docs/physics.md)) |
+| **Core backward LPDM** | RK2 advection, exact-OU Langevin turbulence with the full Thomson well-mixed drift and Stohl–Thomson density correction, ground reflection, turbulence sub-stepping with one fixed count for every particle (32 at the 60 s step for v1, about 1% below the 128-sub-step result, the finest count tested, on the predicted enhancement, a documented limitation; on stable January nights at Tacolneston the 0–40 m footprint at 32 is +1.3% to +5.0% above the converged reference, a first-order error of the sub-step that a proposed option removes, see Known follow-ups; 16 until 30 Nov 2026), every coefficient re-evaluated each sub-step (decision 0027); the boundary-layer top treated as a Thomson–Physick–Maryon interface (decision 0028), with the analytic drift gradient where the stencil is cut at $h$ or meets the σ_w floor (decision 0030; the floor's value, which sets exchange across a stable $h$, is open). Mass-conserving. ([docs/physics.md](docs/physics.md)) |
 | **Turbulence** | Hanna (1982) in three regimes, aligned to FLEXPART v11; gradient-Richardson free-troposphere closure; Maryon meander. Behind a swappable `TurbulenceScheme` interface. ([docs/turbulence.md](docs/turbulence.md)) |
-| **Convection** | Reduced Emanuel mass-flux scheme, non-divergent matrix, in each meteorology column, once per meteorology interval. Cloud-base mass flux from FLEXPART's steady-state buoyancy closure, applied as the exact exponential of the rate matrix over the met interval, so the transport per firing column no longer depends on the vertical grid or the met cadence (decision 0033). FLEXPART's cloud-base trigger without memory (decision 0034, 28 Nov 2026): fires in 49–60% of column-hours against FLEXPART's 56–61% (GLIDE's earlier trigger: 0.5–1.3%), domain-total cloud-base flux 91–96% of FLEXPART's, grid-independent to ±7% on 23/40/80 levels; Jungfraujoch 0–40 m +3.0%. Open: the cloud top (first, not highest, LNB) and the detrainment profile, which leave the lift above 3 km at 7% (Jan) and 40% (Jul) of FLEXPART's. Two defects of the particle redistribution (movers placed half a layer low, a near-massless bottom layer) are corrected behind `convection.emanuel.mass_consistent_layers`, off by default (decision 0041, proposed); its effect on footprints is not validated (Known follow-ups, "Convection option and the vertical grid"). ([docs/convection.md](docs/convection.md)) |
+| **Convection** | Reduced Emanuel mass-flux scheme, non-divergent matrix, in each meteorology column, once per meteorology interval. Cloud-base mass flux from FLEXPART's steady-state buoyancy closure, applied as the exact exponential of the rate matrix over the met interval, so the transport per firing column no longer depends on the vertical grid or the met cadence (decision 0033). FLEXPART's cloud-base trigger without memory (decision 0034, 28 Nov 2026): fires in 49–60% of column-hours against FLEXPART's 56–61% (GLIDE's earlier trigger: 0.5–1.3%), domain-total cloud-base flux 91–96% of FLEXPART's, grid-independent to ±7% on 23/40/80 levels; against the earlier trigger it moved the Jungfraujoch 0–40 m footprint by +3.0% (July 2019). Open: the cloud top (first, not highest, LNB) and the detrainment profile, which leave the lift above 3 km at 7% (Jan) and 40% (Jul) of FLEXPART's. **The default does not keep a well-mixed ensemble well mixed** (movers placed half a layer low, a near-massless bottom layer: one event raises the 10–40 m share by 2.4% to 4.3%); `convection.emanuel.mass_consistent_layers`, off by default (decision 0041, proposed), does, within 0.02% per event (Known follow-ups, "Convection option and the vertical grid"). ([docs/convection.md](docs/convection.md)) |
 | **Terrain-following vertical coordinate** | Meteorology resampled onto a fixed AGL grid per window, with slope-corrected vertical velocity. Fixed the zero-surface-footprint problem over high terrain. |
 | **Model-level meteorology** | Reader auto-detects hybrid model levels and reconstructs per-level pressure hydrostatically. **Validated and the default** (task A01, [decision 0017](dev/decisions/0017-model-levels-default.md)): runs end to end on a GH200 with graph capture intact; the hydrostatic pressure matches ECMWF's L137 a/b to under 1 Pa near the surface where the surface geopotential is consistent (not in steep terrain on ARCO stores: see A01's progress file); with the same surface fields, 0–40 m sensitivity changes by +0.5 to +3.5% against pressure levels. Built-in grid: 40 stretched levels. |
 | **Meteorology input** | Met format 2.0 ([docs/met_schema.md](docs/met_schema.md); decisions [0019](dev/decisions/0019-met-format-versioning.md), [0020](dev/decisions/0020-time-meaning-of-period-fields.md)): provenance attributes, a fill rule for isolated missing source values, and per-variable labels for means and accumulations, which the reader holds through the window they average (as NAME does). Where no grid point lies on a `met_domain` bound, the reader also reads the first point beyond it. u\* comes from the surface stresses. Stores are prepared by [met-bazarr](https://github.com/mrghg/met-bazarr) `v0.2.0` ([decision 0018](dev/decisions/0018-met-bazarr.md)): ERA5 from the ARCO copy (bit-identical to GLIDE's own downloader apart from u\*) and the Met Office UM analyses NAME runs on. ERA5 straight from ECMWF is a separate, later source. |
@@ -238,19 +238,22 @@ relevant docs page with its consequence.
   [dev/roadmap.md](dev/roadmap.md) §5). Tables:
   [docs/VALIDATION.md](docs/VALIDATION.md) §3, "Re-measured on the v0-physics
   candidate".
-  - *Real meteorology (A5, A5a; 18–20 Dec 2026).* On stable nights the error is
-    larger and of the other sign: the 0–40 m footprint at Tacolneston at 32
-    sub-steps is +1% to +3.7% above 128 on six January 2024 nights (seed 42;
-    reproduced at independent seeds, +2.18% and +2.04% means over six seeds on
-    19 and 29 Jan), and −0.5% to −0.6% by day
-    ([decision 0038](dev/decisions/0038-v1-numerical-defaults.md), proposed).
+  - *Real meteorology (A5, A5a; 18–20 Dec 2026).* On stable nights the default's error is
+    larger and of the other sign. Against the best converged reference (the half kick at
+    128 sub-steps), its 0–40 m footprint at Tacolneston at 32 sub-steps is +1.3% to +5.0%
+    on six January 2024 nights (mean +2.71% ± 0.09%, seed 42), and −0.35% to −0.85% on one
+    convective day ([docs/validation/substep-error.md](docs/validation/substep-error.md#the-default-against-the-half-kick-at-128-sub-steps)). Against the default's own
+    128-sub-step run, which still carries about a quarter of the error, it is +1.0% to
+    +3.7%, reproduced at independent seeds (+2.18% and +2.04% means over six seeds on 19
+    and 29 Jan; [decision 0038](dev/decisions/0038-v1-numerical-defaults.md), proposed).
     Most of it is a first-order error of the sub-step: the drift kick displaces
     the particle twice as far as a constant acceleration would
     ([docs/validation/substep-error.md](docs/validation/substep-error.md)).
   - *The half kick* (`turbulence.drift_displacement: half`, off by default;
     [decision 0042](dev/decisions/0042-half-kick-drift-displacement.md),
     proposed) removes that term: closed columns within 0.006 of well mixed from 8
-    to 64 sub-steps; no step-phase cost resolved (compiled −0.7% ± 1.3%). On real
+    to 64 sub-steps (the default up to 0.12 off), and +0.06% ± 0.08% from the same reference
+    at 32 on the same nights; no step-phase cost resolved (compiled −0.7% ± 1.3%). On real
     meteorology what is left is below what the one-seed studies resolve, and they
     do not show that fewer than 32 sub-steps suffice; the "185 m residual" and the
     "64-sub-step offset" are not established as sub-step errors (the second is best
@@ -357,30 +360,32 @@ relevant docs page with its consequence.
     constants); the release checklist of VALIDATION.md §6, rerun on the final
     physics. Slow cases are a release check (`GLIDE_SLOW_TESTS=1`).
 - **Convection option and the vertical grid** (tasks A5, A5A-GRID, CONVFIX,
-  CONVDAYS; **open**;
-  [docs/validation/grid-sensitivity.md](docs/validation/grid-sensitivity.md)). The
-  40-level default grid is not shown to be converged. Over 18 receptor-times on six
-  January 2024 days (one seed per entry) the 0–40 m footprint on 40 levels against
-  240 runs from −0.52% to +4.39% (median +0.45%). The free-troposphere closure does
-  not explain it (tested on 17 January); convection carries all of it at Mace Head and half to all at
-  Tacolneston by day on the four days with convection off at both grids; at night
-  it is mixed (18 Jan: −0.93% ± 0.10% with convection off). Two defects of the convective
-  redistribution are corrected behind `convection.emanuel.mass_consistent_layers`
-  (off by default; [decision 0041](dev/decisions/0041-convection-mass-consistent-layers.md),
-  proposed): a well-mixed column then stays well mixed within 0.02% per event against
-  the true air mass. On 40 levels the option lowers the default 0–40 m footprint by
-  0.22% to 6.09%. It does not remove the
-  grid sensitivity: the difference is larger in magnitude with it in 8 of 18 entries,
-  and on 29 Jan at Mace Head it creates −1.09% ± 0.08% where production has
-  +0.02% ± 0.07%. The 40-level cloud diagnosis, with its assignment to levels, carries
-  most of the option's remainder at three of six entries and about half at a fourth;
-  of that part the rule that assigns cloud base and top to levels is the larger share
-  at all four (0.48–0.89 of a diagnosis swap's change; two days, one seed). Whether its footprints are closer to the truth is not shown, and the
-  240-level production run is not a converged reference (argued). *Open for the
-  human:* whether to adopt the option (0041, 0043); the candidate fix of the
-  remainder (assign cloud base and top by interpolated height: a `src/` change,
-  untested); whether 40 levels stand for v1
-  ([decision 0038](dev/decisions/0038-v1-numerical-defaults.md), proposed).
+  CONVDAYS; **open**; the evidence is weighed in [docs/convection.md §6](docs/convection.md#the-default-and-the-option-against-a-reference), the runs are in
+  [docs/validation/grid-sensitivity.md](docs/validation/grid-sensitivity.md)).
+  - *Against the known answer.* One convective event must leave a well-mixed ensemble
+    unchanged. The default fails: on real January columns it raises the 10–40 m share by
+    2.4% to 4.3% and forward drains 0–10 m by 2.5% to 2.9%, on every grid from 40 to 240 levels.
+    `convection.emanuel.mass_consistent_layers` (off by default;
+    [decision 0041](dev/decisions/0041-convection-mass-consistent-layers.md), proposed) meets
+    it, within 0.02% per event against the true air mass. This is shown for the operator; a
+    well-mixed test of particles through a run is being added.
+  - *Footprints.* There is no known answer, and no tracer or observation comparison has been
+    made, so that the option's footprints are right is not shown. Against the option's
+    240-level run (the best available reference, because it meets the criterion; not converged
+    or independent), the 0–40 m footprint on 40 levels over 18 receptor-times on six January
+    2024 days is +0.03% to +7.23% with the default (median +1.42%) and −1.23% to +0.70% with
+    the option (median −0.32%).
+  - *What is left.* The 40-level grid is not shown to be converged with or without the
+    option. The option's remaining 1.2% at most comes largely from diagnosing the cloud on grid levels, which the
+    default does too: the 40-level diagnosis with its assignment to levels carries most of
+    it at three of six entries and about half at a fourth, the assignment rule being the
+    larger share at all four (two days, one seed). At night at Tacolneston part of the
+    grid dependence is not convective (18 Jan: −0.93% ± 0.10% with convection off). The
+    free-troposphere closure does not explain the dependence (tested on 17 January).
+  - *Open for the human:* whether to adopt the option (0041, 0043); the candidate fix of
+    what is left (assign cloud base and top by interpolated height: a `src/` change,
+    untested here); whether 40 levels stand for v1
+    ([decision 0038](dev/decisions/0038-v1-numerical-defaults.md), proposed).
 - **Standard errors and seeds** (task SECHECK,
   [docs/validation/standard-errors.md](docs/validation/standard-errors.md)). Within
   one case the member-based standard errors of the real-meteorology studies are
@@ -402,9 +407,12 @@ relevant docs page with its consequence.
   proposed). Run together they are
   additive on real meteorology (17 January, three receptor-times): on every layer total the
   all-on change is the sum of the single changes to within 0.36%, with one real interaction (half kick × convection option at Mace
-  Head, −0.15% ± 0.03% in a −3.9% change). Together they move default footprints by
-  −2% to −6% at 0–40 m and +4% to +14% at 1–5 km over 48 hours, mostly through the
-  convection option. Adopting them needs small code or fixture changes first
+  Head, −0.15% ± 0.03% in a −3.9% change). Two of them correct errors measured against a
+  known answer or a converged run (the two entries above on the sub-step and on convection), the meander
+  start corrects a start-up bias against a forward run, and the release streams a CPU-only
+  coupling. *How far outputs move if all are adopted* (for users comparing versions, not
+  evidence about correctness): −2% to −6% at 0–40 m and +4% to +14% at 1–5 km over 48 hours, mostly
+  through the convection option. Adopting them needs small code or fixture changes first
   (0043 §1), then one default flip and one fixture regeneration. *Open for the human:* which
   to adopt (all four, three while holding the convection option, another subset, or
   none) and the order relative to the step-order option (draft PR #114). None has
