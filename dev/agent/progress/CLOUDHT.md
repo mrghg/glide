@@ -141,7 +141,7 @@ adds the most one-cell clouds (29 > 19 > 17 Jan).
   −0.36), 29 MHD −0.80 (−0.74; −1.09). X3 met (240-level difference ≤ 0.04).
   X1 met; X2 met except 19 TACd (R −0.41 outside −0.35 to −0.05: the variant keeps 29%
   of the shift there); "against" not triggered at 29 MHD (79% kept). X3 pending.
-- New tests (53 in the file): B(base) sweep (variant ratio 1.7; interpolated max |ΔP|
+- New tests (55 in the file): B(base) sweep (variant ratio 1.7; interpolated max |ΔP|
   0.31, the check fails for it, asserted); diagnosed deep cloud well-mixed (first
   version changed T, q without p and failed under first_above too: a test artefact,
   fixed by integrating p); CPU/CUDA agreement (queued, `logs/driver6.sh`).
@@ -154,3 +154,7 @@ adds the most one-cell clouds (29 > 19 > 17 Jan).
   Seeded digests at b01d16c: 234/234 identical to main.
   CPU smoke golden at b01d16c: PASS, bit-identical. Compiled CUDA golden not rerun
   (default-path change: one membership test in eager code; digests identical).
+- CPU/CUDA tests: H12 01:19:10–01:19:25 failed (float32 ξ_t tolerance 1e-4, off by
+  1.2e-4; set before deriving it). Test revised: float64 (1e-9) and float32 (1e-3,
+  derived, disclosed); H13 01:20:15–01:20:29: 5 passed (with mcl's). GPU this round
+  55.6 min (holds H8–H13).

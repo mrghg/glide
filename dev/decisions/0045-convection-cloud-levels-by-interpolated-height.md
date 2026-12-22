@@ -172,7 +172,8 @@ on, because the skip of one 1.8 km level is what lets their cloud reach 11 km.
   a cloud of about 270 m to 9.1 km that each fractional value diagnoses itself, on 40 and
   240 levels, both directions (passes).
 - *CPU/CUDA agreement.* Added: `test_cpu_and_cuda_agree_with_the_option`, both
-  fractional values. CUDA_RESULT_PLACEHOLDER.
+  fractional values, float64 (to rounding) and float32. It passes, with a float32
+  tolerance on ξ that was set after the first version failed (grid-sensitivity §8).
 - *Evidence breadth.* Four January days, one seed each, three receptors. The split of
   the two changes covers 17, 19 and 29 Jan on both grids, not 25 Jan. FLEXPART's source was not re-read: its
   search start is taken from the quotations in decisions 0031 and 0034.

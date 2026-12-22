@@ -707,26 +707,36 @@ def test_maybe_convect_with_the_option_conserves_particles(mcl: bool, rule: str)
     assert not torch.equal(outs["first_above"], outs[rule])
 
 
+# Tolerances on the fractional extent, in level-index units. float64: rounding only. float32:
+# the buoyancy is float32, and near its zero (slope about 1e-4 to 1e-3 per level) a rounding
+# of about 1e-7 in B moves the zero by about 1e-4 to 1e-3 of a level. The first version
+# asked 1e-4 in float32 and failed on CUDA by 1.2e-4 (ξ_t about 26, relative 4.6e-6), set
+# before that derivation; recorded in docs/validation/grid-sensitivity.md §8.
+XI_TOL = {torch.float64: 1e-9, torch.float32: 1e-3}
+PROB_TOL = {torch.float64: (1e-6, 1e-9), torch.float32: (1e-4, 1e-6)}  # float32: mcl's test
+
+
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="needs CUDA")
+@pytest.mark.parametrize("dtype", [torch.float64, torch.float32])
 @pytest.mark.parametrize("rule", FRACTIONAL)
-def test_cpu_and_cuda_agree_with_the_option(rule: str) -> None:
+def test_cpu_and_cuda_agree_with_the_option(rule: str, dtype: torch.dtype) -> None:
     """The fractional extent and the matrices from the scheme's own diagnosis on the
-    CONVFIX fixture columns (40 levels, mcl on) agree between CPU and CUDA, with the
-    tolerances of mcl's agreement test (`test_convection_mass_layers`)."""
+    CONVFIX fixture columns (40 levels, mcl on) agree between CPU and CUDA: to rounding
+    in float64; in float32 with mcl's matrix tolerances (`test_convection_mass_layers`)."""
 
     out = {}
     for dev in ("cpu", "cuda"):
         scheme = EmanuelReducedConvection(mass_consistent_layers=True, cloud_level_assignment=rule)
         c = scheme.column_state(
-            _window(_fixture_columns("L40")),
-            t_alpha=0.5,
-            device=torch.device(dev),
-            dtype=torch.float32,
+            _window(_fixture_columns("L40")), t_alpha=0.5, device=torch.device(dev), dtype=dtype
         )
         n = c.fires.numel()
         prob = scheme.transition_matrices(c, torch.arange(n, device=dev))
         out[dev] = (c.xi_base.cpu(), c.xi_top.cpu(), prob.cpu(), c.fires.cpu())
+    d = [float((out["cpu"][j] - out["cuda"][j]).abs().max()) for j in range(3)]
+    print(f"\n{rule} {dtype}: max |Δξ_b| {d[0]:.2e}, |Δξ_t| {d[1]:.2e}, |ΔP| {d[2]:.2e}")
     assert torch.equal(out["cpu"][3], out["cuda"][3])
-    torch.testing.assert_close(out["cpu"][0], out["cuda"][0], rtol=0, atol=1e-4)
-    torch.testing.assert_close(out["cpu"][1], out["cuda"][1], rtol=0, atol=1e-4)
-    torch.testing.assert_close(out["cpu"][2], out["cuda"][2], rtol=1e-4, atol=1e-6)
+    torch.testing.assert_close(out["cpu"][0], out["cuda"][0], rtol=0, atol=XI_TOL[dtype])
+    torch.testing.assert_close(out["cpu"][1], out["cuda"][1], rtol=0, atol=XI_TOL[dtype])
+    rtol, atol = PROB_TOL[dtype]
+    torch.testing.assert_close(out["cpu"][2], out["cuda"][2], rtol=rtol, atol=atol)

@@ -1264,7 +1264,7 @@ paired releases from one seed. The Tacolneston 185 m errors may be about 2× too
   the convective remainder R_mcl − R_off, not by the swap's 54–107%.
 
 **Design checks** (measured; `tests/test_convection_cloud_level_assignment.py`; 29
-tests in the first version, 53 now, with both fractional values in each operator test):
+tests in the first version, 55 now (4 of them CUDA-only), with both fractional values in each operator test):
 - conservation and row sums on 400 random columns, for every application, in both
   directions, with `mass_consistent_layers` on and off;
 - the exact well-mixed test: real January columns, worst bin 0.011–0.023% after one
@@ -1280,7 +1280,15 @@ tests in the first version, 53 now, with both fractional values in each operator
     (asserted);
   - a deep cloud (about 270 m to 9.1 km) that each fractional value diagnoses itself,
     well mixed on 40 and 240 levels;
-  - CPU/CUDA agreement with the option on (CUDA_TEST_PLACEHOLDER).
+  - CPU/CUDA agreement with the option on, both fractional values (passes;
+    `logs/cuda_tests2.log`):
+    - float64: ξ to 1e-9 of a level, matrices to 1e-6 relative;
+    - float32: matrices with mcl's tolerances, ξ to 1e-3 of a level.
+
+    The first version asked 1e-4 of a level in float32 and failed on ξ_t by 1.2e-4
+    (relative 4.6e-6; `logs/cuda_tests_first.log`). I then derived the float32 bound
+    (float32 buoyancy, slope 1e-4 to 1e-3 per level near its zero) and added the
+    float64 case. The bound was set after the failure, so it is disclosed here.
 
 With the option off, outputs are bit-identical:
 - the CPU smoke golden;
@@ -1341,7 +1349,7 @@ particle result). That was wrong:
   12–19 min, the compiled CUDA golden (21 min), and one failed in 0 s (`logs/holds.log`).
 - After the review: `interpolated_skip` on 40 levels (17/19/29 Jan, one hold, 18.2 min)
   and on 240 levels (29, 19, 17 Jan, 11.9, 12.5 and 12.5 min), plus the CPU/CUDA tests
-  (CUDA_HOLD_PLACEHOLDER).
+  (two holds of 15 and 14 s). 55.6 GPU-minutes in this round, 158 in all.
 
 **R, 0–40 m footprint, 40 against 240 levels** (measured; `$GLIDE_AGENT_OUTPUTS/CLOUDHT/tables.md`,
 which also has the layers, concentration and age bands):
