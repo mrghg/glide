@@ -118,6 +118,17 @@ the sign is wrong on 3 resolved nights (5, 11, 18) and 19 Jan exceeds 1%: **the
 predictor fails by its own stated criterion.** D > 0 on all 11 nights (10 beyond 3 SE).
 Post hoc: the three largest D are the three smallest g at 06 UTC (−18, +10, +24 m).
 
+## G5 outcome (01:01 UTC) and expectations for G6 (committed before it runs)
+
+G5: 11 Jan AVz0cm share 0.01 ± 0.07 near (H1 + H2 carry nothing); 19 Jan 0.44 ± 0.05;
+31 Jan AVcm, AVz0 small; TFcm (17 Jan) 1.13 ± 0.10; AVz0cm (29 Jan) 1.14 ± 0.05.
+The rest is the horizontal boundary term: COMBO's `shiftpred` with
+δ = ½Δt(U185 − U20) at the receptor gives B = +0.16% to +0.56% within 50 km on the
+eight nights (11 Jan +0.38%, 19 Jan +0.56%: remainders +0.46 ± 0.03%, +0.58 ± 0.06%).
+G6 (4 h; 5, 16, 18 Jan, AV, SYM, AVz0cm; 5 Jan also AVcm, AVz0). Expected: the remainder
+SYM/AVz0cm − 1 near within a factor 2 of B (5 Jan +0.19%, 16 Jan +0.35%, 18 Jan +0.32%),
+so AVz0cm shares about 0.6, 0.4 and 0.4.
+
 ## Status
 
 - [x] hypotheses (ab55933); column; G1, G2; Q4 scratch-src; Q5; page; 0044; PR #120
