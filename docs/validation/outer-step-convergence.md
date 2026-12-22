@@ -416,7 +416,7 @@ distant source cells. AV at 60 s is not adequate near the receptor in three of t
 | the same, AV −3 to −4%, total −0.4%, receptor cell about −5% | held: −3.28 ± 0.28%, −0.35 ± 0.06%, −5.64 ± 0.28% |
 | `tacn29` 185 m, SYM within ±0.2%, AV −0.9% | held: +0.03 ± 0.07%, −1.02 ± 0.06%. The receptor *cell* at −4.5% was not foreseen |
 | surface inlets, SYM **+0.1 to +0.6%** near the receptor, from the trapezoid count just after release | **failed**: +0.00 ± 0.02% and −0.00 ± 0.02% on the two nights, and slightly *negative* by day (−0.13 ± 0.05% at Mace Head, −0.09 ± 0.04% on 18 January). The idealised ground case shows no over-count either (−0.005 ± 0.014% at 60 s) |
-| `mhd25d`, AV near the receptor about +0.7% plus SYM's value, receptor cell about +1.5% | roughly: +1.07 ± 0.05% (0.4% above what was expected) and +1.37 ± 0.06% |
+| `mhd25d`, AV near the receptor about +0.7% plus SYM's value, receptor cell about +1.5% | roughly: +1.07 ± 0.05% (0.5 points above what was expected, with SYM at −0.13%) and +1.37 ± 0.06% |
 | `tac10d18`, AV as SYM within 0.1% | held near the receptor (−0.02 against −0.09%) |
 | moments of SYM within 0.1% | held |
 | column: SYM order 1.7–2.3 with neither boundary, AV 1 | held, where the order could be read (the exaggerated case, added later) |
