@@ -22,6 +22,23 @@ orders carry a first-order error; it did not show that SYM at 60 s is converged.
 
 Sections 1–3 were committed before any run of this task.
 
+**In short** (details and labels in sections 4–9).
+
+- SYM at 60 s meets the committed criterion in every receptor-case: all 54 core
+  entries (6 receptor-cases × 9 quantities) are within 1% of the 15 s solution with 2 SE added.
+  The least tight is 17 January at 185 m, within 50 km at 0–3 h: +0.02 ± 0.29%, so
+  below 0.6%. In the other five the largest |E60| + 2 SE is 0.32% (measured).
+- AV at 60 s, today's default order, is further from the same solution near the receptor in three
+  cases: −3.28 ± 0.28% (17 January, 185 m), −1.02 ± 0.06% (29 January, 185 m) and +1.07 ± 0.05%
+  (Mace Head by day) within 50 km at 0–3 h; for a source in the receptor's own cell −5.6%, −4.5% and
+  +1.4%. It does not meet the criterion. In the other three receptor-cases it does (measured).
+- The observed order of SYM could not be measured on real meteorology: its error is too small. In an
+  idealised column with exaggerated forcing it is 2 (1.91 [1.54, 2.31] and 2.12 [1.46, 3.01]) with
+  neither boundary in play; with every particle near the boundary-layer top it is still
+  about 2 from 120 to 30 s, with a larger error (−0.6% at 60 s) (measured).
+- This holds for two sites in one month at 24 h, and for the outer step only: the
+  sub-step length was the same in every run.
+
 ## 1. Design (committed before any run)
 
 **Cases** (24 h back, 16 members × 20,000 particles, 40 levels, eager CUDA):
@@ -180,3 +197,252 @@ shallow layer of NEARREC with both; and its 17 January-like column. Expected: SY
 (1.7–2.3) with neither boundary in play, AV of order 1; with the ground in play SYM still
 near 2 for a deep layer (200 m) and lower or irregular at 60–120 s for 0–40 m from a 10 m release (item 1); with h in play
 SYM between 1 and 2, because h jumps from step to step past the particles near it.
+
+## 4. Results on real meteorology (measured)
+
+Seeds run, all at SYM 60, 30, 15 s and AV 60 s: `os17` 8001, 8101, 8201, 8301, 8401, 8501;
+`tacn29` 9001, 9101; `mhd25d` 9501, 9601; `tac10d18` 9701, 9801. AV at 30 and 15 s: `os17` 8001 and
+8101, and (added after the first results, to place AV's order where the errors are smallest)
+`tacn29` 9001 and `mhd25d` 9501. The later holds were queued after the first
+`os17` seed had been seen, with the allocation §1 had set (two seeds per case, the rest to `os17`);
+no run was dropped and none was added in response to a verdict.
+
+**The common random numbers do what they should.** The member correlation between the 60 s and
+15 s runs is 0.81–0.98 for the near-receptor quantities and the 0–40 m total (0.0–0.2 without them,
+COMBO). Against production-stream runs of the same configuration, order and outer step (task
+COMBO, other seeds), the common-stream runs agree: 72 comparisons (six quantities; correlated), mean z −0.06, rms 0.69, largest |z| 1.8.
+
+### 4.1 SYM at 60 s against SYM at 15 s
+
+E60 ± SE in per cent; A adequate, U unresolved, **N** not adequate, by §2.
+
+| quantity | 17 Jan 185 m | 29 Jan 185 m | Mace Head 25 Jan | 17 Jan 10 m | 29 Jan 10 m | 18 Jan 10 m, control |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0–40 m total | +0.12 ± 0.04 A | +0.00 ± 0.04 A | -0.02 ± 0.02 A | +0.01 ± 0.02 A | +0.03 ± 0.02 A | -0.08 ± 0.02 A |
+| within 50 km, 0–3 h | +0.02 ± 0.29 A | +0.03 ± 0.07 A | -0.13 ± 0.05 A | +0.00 ± 0.02 A | -0.00 ± 0.02 A | -0.09 ± 0.04 A |
+| 0–40 m, 0–3 h | +0.10 ± 0.21 A | +0.03 ± 0.06 A | -0.06 ± 0.04 A | +0.01 ± 0.02 A | -0.00 ± 0.02 A | -0.07 ± 0.04 A |
+| 0–40 m, 3–12 h | +0.10 ± 0.06 A | -0.02 ± 0.03 A | -0.00 ± 0.02 A | -0.00 ± 0.02 A | +0.02 ± 0.02 A | -0.12 ± 0.03 A |
+| 0–40 m, 12–24 h | +0.15 ± 0.05 A | +0.01 ± 0.06 A | -0.01 ± 0.04 A | +0.02 ± 0.04 A | +0.05 ± 0.04 A | -0.05 ± 0.05 A |
+| along-wind moment | -0.00 ± 0.01 A | +0.00 ± 0.03 A | +0.01 ± 0.02 A | +0.00 ± 0.01 A | +0.02 ± 0.03 A | +0.01 ± 0.03 A |
+| source, receptor patch | +0.09 ± 0.24 A | +0.03 ± 0.07 A | -0.14 ± 0.05 A | +0.00 ± 0.02 A | +0.01 ± 0.02 A | -0.11 ± 0.04 A |
+| source, receptor cell | +0.02 ± 0.28 A | -0.01 ± 0.16 A | -0.17 ± 0.06 A | +0.01 ± 0.02 A | +0.05 ± 0.03 A | -0.14 ± 0.04 A |
+| source, 75 km patch | +0.12 ± 0.08 A | -0.02 ± 0.05 A | +0.04 ± 0.06 A | +0.01 ± 0.02 A | +0.07 ± 0.03 A | -0.08 ± 0.08 A |
+
+The change left between 30 and 15 s (ref ± SE, per cent), which supports 15 s as the reference:
+
+| quantity | 17 Jan 185 m | 29 Jan 185 m | Mace Head 25 Jan | 17 Jan 10 m | 29 Jan 10 m | 18 Jan 10 m, control |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0–40 m total | +0.03 ± 0.06 | -0.00 ± 0.03 | +0.02 ± 0.02 | -0.01 ± 0.02 | -0.00 ± 0.02 | -0.02 ± 0.02 |
+| within 50 km, 0–3 h | -0.23 ± 0.17 | +0.02 ± 0.06 | -0.05 ± 0.04 | +0.00 ± 0.02 | -0.00 ± 0.02 | -0.00 ± 0.03 |
+| 0–40 m, 0–3 h | -0.16 ± 0.15 | +0.04 ± 0.05 | -0.01 ± 0.03 | +0.00 ± 0.02 | -0.00 ± 0.01 | +0.01 ± 0.03 |
+| 0–40 m, 3–12 h | -0.02 ± 0.06 | -0.01 ± 0.02 | +0.02 ± 0.02 | -0.01 ± 0.02 | +0.01 ± 0.02 | -0.04 ± 0.03 |
+| 0–40 m, 12–24 h | +0.12 ± 0.08 | -0.00 ± 0.06 | +0.04 ± 0.04 | -0.00 ± 0.04 | -0.00 ± 0.04 | -0.02 ± 0.04 |
+| along-wind moment | +0.01 ± 0.01 | -0.00 ± 0.03 | +0.01 ± 0.02 | -0.00 ± 0.01 | -0.01 ± 0.02 | -0.01 ± 0.03 |
+| source, receptor patch | -0.19 ± 0.16 | +0.02 ± 0.07 | -0.05 ± 0.04 | +0.00 ± 0.02 | +0.01 ± 0.01 | -0.02 ± 0.03 |
+| source, receptor cell | -0.01 ± 0.28 | -0.03 ± 0.15 | -0.06 ± 0.04 | -0.01 ± 0.02 | +0.03 ± 0.02 | -0.05 ± 0.03 |
+| source, 75 km patch | +0.05 ± 0.07 | +0.02 ± 0.03 | +0.05 ± 0.05 | -0.02 ± 0.02 | +0.02 ± 0.02 | +0.02 ± 0.09 |
+
+- No SYM entry, core or supplementary, is "not adequate", and none is beyond 3 SE *and* above
+  0.5%, so nothing counts against 60 s under §2.
+- Some small departures are resolved: on the control case −0.08 ± 0.02% in the 0–40 m total,
+  −0.12 ± 0.03% at 3–12 h and −0.14 ± 0.04% in the receptor cell. They are real at that
+  size and an order of magnitude below the tolerance.
+- 17 January at 185 m is the least tight. Its six seeds scatter more than the members suggest
+  (E60 near the receptor: −0.07, −0.61, +1.22, −0.64, +0.39, −0.16%), so the seed-based error,
+  the larger of the two, is the one quoted. AV's departure there is −2.4 to −4.1% in every seed.
+
+### 4.2 AV at 60 s against the same reference
+
+| quantity | 17 Jan 185 m | 29 Jan 185 m | Mace Head 25 Jan | 17 Jan 10 m | 29 Jan 10 m | 18 Jan 10 m, control |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0–40 m total | -0.35 ± 0.06 A | -0.24 ± 0.03 A | +0.10 ± 0.02 A | +0.03 ± 0.03 A | -0.03 ± 0.02 A | +0.04 ± 0.02 A |
+| within 50 km, 0–3 h | -3.28 ± 0.28 **N** | -1.02 ± 0.06 U | +1.07 ± 0.05 U | +0.01 ± 0.02 A | +0.10 ± 0.02 A | -0.02 ± 0.04 A |
+| 0–40 m, 0–3 h | -2.06 ± 0.20 **N** | -0.78 ± 0.05 A | +0.60 ± 0.03 A | +0.01 ± 0.02 A | +0.08 ± 0.02 A | -0.06 ± 0.04 A |
+| 0–40 m, 3–12 h | -0.43 ± 0.05 A | -0.23 ± 0.02 A | -0.05 ± 0.03 A | +0.00 ± 0.02 A | -0.06 ± 0.02 A | +0.04 ± 0.03 A |
+| 0–40 m, 12–24 h | -0.17 ± 0.08 A | -0.16 ± 0.05 A | -0.08 ± 0.03 A | +0.09 ± 0.06 A | -0.07 ± 0.04 A | +0.12 ± 0.05 A |
+| along-wind moment | +0.11 ± 0.01 A | +0.17 ± 0.02 A | -0.21 ± 0.01 A | -0.01 ± 0.02 A | -0.04 ± 0.02 A | +0.03 ± 0.03 A |
+| source, receptor patch | -3.81 ± 0.25 **N** | -1.44 ± 0.06 **N** | +1.21 ± 0.05 **N** | +0.04 ± 0.02 A | +0.12 ± 0.02 A | -0.03 ± 0.04 A |
+| source, receptor cell | -5.64 ± 0.28 **N** | -4.51 ± 0.16 **N** | +1.37 ± 0.06 **N** | +0.08 ± 0.02 A | +0.23 ± 0.03 A | -0.03 ± 0.04 A |
+| source, 75 km patch | -0.81 ± 0.08 A | -0.26 ± 0.05 A | +0.21 ± 0.05 A | +0.09 ± 0.02 A | +0.07 ± 0.03 A | +0.17 ± 0.09 A |
+
+- **17 January, 185 m:** −3.28 ± 0.28% within 50 km at 0–3 h, −5.64 ± 0.28% in the receptor cell:
+  not adequate. SYM at the same step is at +0.02 ± 0.29% and +0.02 ± 0.28%.
+- **29 January, 185 m:** −1.02 ± 0.06% (unresolved against 1%, but 16 SE from zero), receptor
+  patch −1.44 ± 0.06% and receptor cell −4.51 ± 0.16% (not adequate). SYM: +0.03 ± 0.07% and
+  −0.01 ± 0.16% in the first and last.
+- **Mace Head, 25 January:** +1.07 ± 0.05% (unresolved against 1%, 21 SE from zero), receptor
+  patch +1.21 ± 0.05%, receptor cell +1.37 ± 0.06% (not adequate). SYM: −0.13 ± 0.05% and
+  −0.17 ± 0.06% in the first and last.
+- **The three Tacolneston 10 m cases:** adequate, within 0.4% with 2 SE added, like SYM.
+- The same-sign rule of §2 also counts against AV: the 0–3 h footprint and the receptor sources
+  are low beyond 3 SE and by more than 0.5% on both 185 m nights.
+- Whole-domain totals and ages beyond 3 h are within 0.6% (2 SE added) in every case for AV too: what
+  its first-order error changes is the footprint near the receptor.
+
+### 4.3 Supplementary quantities
+
+SYM at 60 s:
+
+| quantity | 17 Jan 185 m | 29 Jan 185 m | Mace Head 25 Jan | 17 Jan 10 m | 29 Jan 10 m | 18 Jan 10 m, control |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 40–1000 m | -0.02 ± 0.01 A | +0.00 ± 0.00 A | +0.01 ± 0.01 A | -0.00 ± 0.01 A | -0.00 ± 0.00 A | -0.04 ± 0.01 A |
+| 1–5 km | +0.03 ± 0.07 A | not reached | -0.09 ± 0.08 A | +0.03 ± 0.06 A | not reached | +0.17 ± 0.05 A |
+| source, 75 km cell | +0.09 ± 0.54 U | -0.01 ± 0.12 A | +0.15 ± 0.08 A | +0.01 ± 0.04 A | +0.19 ± 0.09 A | not reached |
+| source, 400 km patch | +0.20 ± 0.58 U | -0.07 ± 0.09 A | -0.07 ± 0.09 A | not reached | +0.08 ± 0.08 A | -0.07 ± 0.19 A |
+| source, 400 km cell | +2.84 ± 3.12 U | +0.14 ± 0.28 A | -1.06 ± 1.09 U | not reached | +0.19 ± 0.21 A | +0.01 ± 0.76 U |
+| per-cell rms, systematic | 0.09, below 0.22 A | 0.00, below 0.52 A | 0.21, below 0.59 A | 0.00, below 0.05 A | 0.39, below 0.70 A | 0.26, below 0.54 A |
+
+AV at 60 s:
+
+| quantity | 17 Jan 185 m | 29 Jan 185 m | Mace Head 25 Jan | 17 Jan 10 m | 29 Jan 10 m | 18 Jan 10 m, control |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 40–1000 m | +0.01 ± 0.01 A | +0.03 ± 0.00 A | +0.00 ± 0.01 A | +0.00 ± 0.01 A | +0.01 ± 0.00 A | -0.05 ± 0.01 A |
+| 1–5 km | +0.26 ± 0.08 A | not reached | -0.12 ± 0.09 A | -0.10 ± 0.06 A | not reached | +0.20 ± 0.06 A |
+| source, 75 km cell | -4.35 ± 0.43 **N** | +0.27 ± 0.10 A | +0.03 ± 0.08 A | +0.43 ± 0.04 A | +0.50 ± 0.10 A | not reached |
+| source, 400 km patch | +0.17 ± 0.48 U | -0.05 ± 0.06 A | -0.40 ± 0.11 A | not reached | -0.07 ± 0.08 A | +0.16 ± 0.19 A |
+| source, 400 km cell | +0.86 ± 2.20 U | +0.32 ± 0.30 A | -3.08 ± 0.93 **N** | not reached | -0.19 ± 0.23 A | +1.41 ± 0.79 U |
+| per-cell rms, systematic | 0.38, below 0.50 A | 0.83, below 1.09 U | 0.31, below 0.60 A | 0.43, below 0.50 A | 0.27, below 0.58 A | 0.30, below 0.54 A |
+
+"Not reached": the source cell is not reached by every member, so no ratio is formed. Single
+cells far upwind stay unresolved for both orders, as §1 expected; they say
+nothing either way. AV at Mace Head for a cell 400 km upwind (−3.08 ± 0.93%) is "not adequate" by the
+rule but is one entry of many at 3.3 SE; no conclusion is drawn from it. The per-cell row gives the
+systematic rms and its upper bound at 2 bootstrap SD. Age-split source entries and values
+per seed: `tables_outerstep.txt`, `tables_report.md`.
+
+### 4.4 Observed order
+
+To be added when hold H8 has run.
+
+## 5. The idealised column (measured, CPU)
+
+The production step core with prescribed fields, 16 × 5,000 particles (`interior_strong` 16 × 10,000,
+`interface` repeated at 16 × 30,000), sub-steps of 1.875 s, common random numbers, one seed each.
+Departures in per cent from SYM at 3.75 s; the order comes from three successive halvings of the step
+with a 95% Fieller interval (n.r.: the changes are not separated from noise).
+
+| case, quantity | SYM 120 s | SYM 60 s | SYM 30 s | SYM order | AV 60 s | AV order |
+| --- | ---: | ---: | ---: | --- | ---: | --- |
+| neither boundary, real-night forcing: residence below 650 m | −0.013 ± 0.014 | +0.003 ± 0.008 | +0.001 ± 0.003 | n.r. | −0.097 ± 0.008 | 1.03 [0.29, 1.69] |
+| the same: along-wind moment | +0.020 ± 0.009 | +0.008 ± 0.004 | +0.003 ± 0.002 | n.r. | +0.274 ± 0.004 | 0.97 [0.88, 1.05] |
+| neither boundary, exaggerated forcing: residence below 1,200 m | +0.036 ± 0.015 | +0.005 ± 0.006 | −0.002 ± 0.003 | n.r. | +0.119 ± 0.008 | 1.12 [0.53, 1.69] |
+| the same: along-wind moment | +0.104 ± 0.005 | +0.027 ± 0.002 | +0.006 ± 0.001 | 1.91 [1.54, 2.31], then 2.12 [1.46, 3.01] | +0.287 ± 0.003 | 1.11 [1.04, 1.18] |
+| ground, release at 10 m: residence 0–40 m | −0.046 ± 0.026 | −0.005 ± 0.014 | −0.001 ± 0.008 | n.r. | +0.046 ± 0.014 | n.r. |
+| ground: along-wind moment 0–200 m | −0.003 ± 0.004 | −0.003 ± 0.002 | +0.001 ± 0.002 | n.r. | −0.073 ± 0.002 | 1.04 [0.71, 1.38] |
+| boundary-layer top, release 50 m below h: residence below 1,350 m | −2.29 ± 0.12 | −0.58 ± 0.14 | −0.16 ± 0.10 | 2.05 [1.34, 3.18], then n.r. | +3.47 ± 0.12 | 1.09 [0.56, 1.74] |
+| both boundaries, h 32 m above the release: residence 0–40 m | −0.18 ± 0.11 | −0.16 ± 0.10 | −0.01 ± 0.07 | n.r. | −0.97 ± 0.14 | 0.94 [−0.57, 3.06] |
+| 17 January-like: residence 0–40 m | +2.7 ± 4.7 | +0.1 ± 3.8 | +1.7 ± 4.8 | n.r. | +2.7 ± 6.4 | n.r. |
+
+SYM's first interval is from 120/60/30 s, its second from 60/30/15 s; AV's is from 60/30/15 s.
+
+- With neither boundary in play SYM is second order and AV first order. Under forcing like a real
+  night's, SYM's error at 120 s is already below 0.05%, so its order cannot be read; the
+  exaggerated case was added for that reason after seeing the first (post hoc).
+- The ground alone does not spoil it: no SYM error above 0.05% is seen even at 120 s for 0–40 m
+  from a 10 m release.
+- The boundary-layer top gives the largest SYM error. With every particle released just below an h
+  that rises 10 m per km, SYM is 0.6% off at 60 s and AV 3.5%. SYM falls about as Δt² from 120 to
+  30 s; below that the changes are inside the noise, so the order between 30 and 15 s is not known.
+  Not every quantity is second order there: the along-wind moment gives 1.36 [0.81, 2.06].
+- The 17 January-like column is too noisy to say anything: few particles reach 40 m in 3 h.
+- These cases order the mechanisms; their sizes are those of the prescribed fields, not of a
+  real night.
+
+## 6. Cost (measured)
+
+SYM alone on the GPU, eager, 17 January at 185 m, 3 h back (240 minutes of model time with the release hour),
+16 × 20,000 particles, phase timers with CUDA synchronisation, three interleaved runs per step
+(hold COST; the tables are in `gpu/logs/COST_L1.log`):
+
+| outer step / sub-steps | step phase, s (mean ± SE of 3) | per outer step, ms | relative to 60 s | whole run, s |
+| --- | ---: | ---: | ---: | ---: |
+| 60 s / 32 | 51.5 ± 1.4 | 215 | 1 | 60 |
+| 30 s / 16 | 56.1 ± 0.7 | 117 | 1.09 ± 0.03 | 66 |
+| 15 s / 8 | 62.8 ± 1.0 | 65 | 1.22 ± 0.04 | 75 |
+
+The criterion is met at 60 s, so 30 s is not needed for these cases. If it were used, it
+would cost about 9 ± 3% more in the step phase, and 10% more in the whole of this short run,
+*at the same sub-step length* (30 s with 16 sub-steps). The work is almost all in the sub-steps
+(derived from the table: about 6 ms per sub-step and 16 ms per outer step), so 30 s with 32 sub-steps
+would cost about twice as much (derived, not run). The compiled path was not timed.
+
+## 7. Verdict against the committed criterion
+
+| receptor-case | SYM at 60 s | largest core bound, SYM | AV at 60 s | largest core bound, AV |
+| --- | --- | ---: | --- | ---: |
+| 17 January, 185 m | adequate (9 of 9) | 0.59% | **not adequate** (4 of 9) | 6.21% |
+| 29 January, 185 m | adequate (9 of 9) | 0.32% | **not adequate** (2 of 9; 1 unresolved) | 4.84% |
+| Mace Head, 25 January | adequate (9 of 9) | 0.29% | **not adequate** (2 of 9; 1 unresolved) | 1.49% |
+| 17 January, 10 m | adequate (9 of 9) | 0.10% | adequate (9 of 9) | 0.20% |
+| 29 January, 10 m | adequate (9 of 9) | 0.13% | adequate (9 of 9) | 0.28% |
+| 18 January, 10 m (control) | adequate (9 of 9) | 0.25% | adequate (9 of 9) | 0.36% |
+
+The bound is the largest |E60| + 2 SE over the core quantities. By §2, **SYM at 60 s is adequate
+for these cases**: every core quantity is adequate, no supplementary one is "not adequate", and
+the same-sign rule finds nothing. Seven supplementary entries are unresolved, all single or
+distant source cells. AV at 60 s is not adequate near the receptor in three of the six.
+
+## 8. Predictions that held and that failed
+
+| prediction (§3) | outcome |
+| --- | --- |
+| `os17` 185 m, SYM near the receptor within ±0.5% | consistent: +0.02 ± 0.29% |
+| the same, AV −3 to −4%, total −0.4%, receptor cell about −5% | held: −3.28 ± 0.28%, −0.35 ± 0.06%, −5.64 ± 0.28% |
+| `tacn29` 185 m, SYM within ±0.2%, AV −0.9% | held: +0.03 ± 0.07%, −1.02 ± 0.06%. The receptor *cell* at −4.5% was not foreseen |
+| surface inlets, SYM **+0.1 to +0.6%** near the receptor, from the trapezoid count just after release | **failed**: +0.00 ± 0.02% and −0.00 ± 0.02% on the two nights, and slightly *negative* by day (−0.13 ± 0.05% at Mace Head, −0.09 ± 0.04% on 18 January). The idealised ground case shows no over-count either (−0.005 ± 0.014% at 60 s) |
+| `mhd25d`, AV near the receptor about +0.7% plus SYM's value, receptor cell about +1.5% | roughly: +1.07 ± 0.05% (0.4% above what was expected) and +1.37 ± 0.06% |
+| `tac10d18`, AV as SYM within 0.1% | held near the receptor (−0.02 against −0.09%) |
+| moments of SYM within 0.1% | held |
+| column: SYM order 1.7–2.3 with neither boundary, AV 1 | held, where the order could be read (the exaggerated case, added later) |
+| column: order lower or irregular for 0–40 m from 10 m | not shown: the error is below 0.05% |
+| column: SYM between 1 and 2 with h in play | not decided: 2.05 [1.34, 3.18] for the residence, 1.36 [0.81, 2.06] for the moment |
+
+Why the trapezoid estimate failed was not studied.
+
+## 9. What this covers, and what it does not
+
+- Two sites, four release times, January 2024, 24 h back, 40 levels, 0.25° ERA5 over Europe, the
+  proposed option set. Not run: other months (summer convection in particular), other sites and
+  inlets, longer horizons, 240 levels, TF, `bl_top_transition: none`.
+- The four cases were chosen: three because the orders differ there, one as a control. They are not a
+  sample, so no rate over nights or sites follows. The eleven January nights of
+  [near-receptor-step-order.md](near-receptor-step-order.md) were compared between orders at
+  60 s only.
+- The sub-step *length* is 1.875 s in every run, so its own error is common to all of them and is
+  not measured here. "Converged" means converged in the outer step only.
+- Common to every step length, and so invisible to this test: the hourly meteorology and its
+  linear interpolation in time.
+- The reference is SYM at 15 s, not zero step. What supports it is the 30–15 s change (§4.1),
+  the first-order extrapolation *cons* in the criterion, and AV tending to the same limit (§4.4).
+  *cons* enters the criterion by its value only, without its error, as committed.
+- Common random numbers were used. They leave every expected value unchanged (derived) and the
+  check against the production stream passes, but that check resolves only differences of about 0.3% (surface inlets and the 29 January night) to 1.7% (17 January, 185 m) at 2 SE near the receptor.
+- The runs are eager, through hooks inside the runner; the compiled path was not run.
+
+## 10. Regenerate
+
+From the root of a checkout of this branch with the January 2024 EUROPE store linked, `O` a records directory:
+
+```bash
+export PYTHONPATH=$PWD/src
+C=scripts/validation/combo
+python $C/analysis.py osmasks $O/masks.json                      # needs COMBO's records
+python $C/analysis.py ospower $O/masks.json
+# one run (GPU, inside a hold); cases and seeds as in section 4
+python $C/runner.py outerstep $O/real --case os17 --split symmetric --dt 60 --seed 8001
+python $C/runner.py outerstep $O/real --case os17 --split advect_first --dt 15 --seed 8001
+python $C/analysis.py outerstep $O/real --masks $O/masks.json --json $O/tables_outerstep.json
+python $C/analysis.py osreport $O/tables_outerstep.json          # the tables of section 4
+python $C/analysis.py osstreams $O/real --masks $O/masks.json    # stream check
+# idealised column (CPU)
+python $C/runner.py oscolumn $O/column --check
+python $C/runner.py oscolumn $O/column --threads 6 \
+  --cases interior ground interface both jan17like
+python $C/runner.py oscolumn $O/column --cases interior_strong --n-per 10000 --threads 6
+python $C/runner.py oscolumn $O/column --cases interface --n-per 30000 --seed 9902 --threads 6
+python $C/analysis.py oscolumn $O/column --json $O/tables_oscolumn.json
+# cost (GPU, alone): repeat at 30 and 15 s
+GLIDE_PHASE_TIMERS=1 GLIDE_PHASE_TIMERS_SYNC=1 python $C/runner.py outerstep $O/cost \
+  --case tacn17 --split symmetric --dt 60 --seed 8901 --hours 3 --stream production \
+  --tag-suffix _t1
+```
