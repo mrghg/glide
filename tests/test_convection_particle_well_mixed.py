@@ -30,6 +30,12 @@ slow, CPU                 4e6 x 300          0.15%   1.00                 0.42-0
 slow, CUDA                3.2e7 x 400        0.05%   1.00                 0.58-0.96
 ========================= ================== ======= ==================== =========
 
+Times: 3-17 s a case in the default suite (8 threads; 75 s in all), 45-110 s on the slow
+CPU tier (10 threads; 15 min in all), 100-130 s on the slow CUDA tier (GH200). Smaller
+errors than these are the exact tests' business (``test_convection_mass_layers.py``: a 1%
+error in one layer's mass is below the default tier's power); a host cell taken by floor,
+or a row of the draw left unnormalised, is seen here and not there.
+
 What the option ``convection.emanuel.mass_consistent_layers`` must do is asserted: the
 criterion holds. The default configuration (option off: full-layer placement) fails it,
 by +1.4% to +6.2% in 10-40 m per event, and the departure accumulates. That is asserted

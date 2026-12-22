@@ -540,8 +540,7 @@ exact operator's value, no sampling):
   case differs from it at the 0.5% level, of 48 comparisons), so the known placement and
   bottom-layer mass errors are all of it. The departure accumulates: averaged over
   events 44–200 with nothing to refill the layers, 10–40 m holds 1.6 to 3.1 times its
-  share and 0–10 m 0.8 to 10.7 times. In the model turbulence mixes much of it away
-  between events.
+  share and 0–10 m 0.8 to 10.7 times.
 - **With `mass_consistent_layers` the criterion holds** in all 16 cases, in every bin, after
   one event (10–40 m within ±0.02% to ±0.04%) and averaged over events 44–200 (±0.2% to
   ±0.4%). The ground cell and the top cell each keep their air mass too, within
@@ -549,6 +548,20 @@ exact operator's value, no sampling):
 - **Through the model's own loop** (`lpdm.main._run`, 8 real columns, 24 hours, no wind or
   turbulence) both statements hold again, and the dynamic and static step paths give
   identical particles.
+- **With turbulence on** (the same loop and columns, 6 hours, Hanna, 60 s steps, 3.84 × 10⁶
+  particles) the footprint's residence is compared with the air mass, next to a run
+  without convection, because turbulence has an error of its own. In 0–10, 10–40, 40–100 and
+  100–1,000 m:
+
+  | | 0–10 m | 10–40 m | 40–100 m | 100–1,000 m |
+  |---|---|---|---|---|
+  | no convection | −1.77 ± 0.10 | −0.74 ± 0.09 | −0.19 ± 0.10 | +0.12 ± 0.06 |
+  | default | +0.63 ± 0.10 | +1.82 ± 0.10 | +2.39 ± 0.10 | +1.73 ± 0.05 |
+  | `mass_consistent_layers` | −1.83 ± 0.12 | −0.82 ± 0.11 | −0.10 ± 0.09 | +0.18 ± 0.05 |
+
+  With the option convection adds no departure (−0.08 ± 0.09% in 10–40 m, paired). With the
+  default it adds +2.55 ± 0.09% there: +3% to +5% just after an event, about half of it mixed
+  away within the hour, and what remains builds up from hour to hour.
 
 
 ---

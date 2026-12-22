@@ -1132,6 +1132,7 @@ def cmd_events(args) -> int:
 ADOPTED = {
     "turbulence.drift_displacement": "half",
     "simulation.rng_streams": "independent",
+    "turbulence.meander.enabled": True,
     "turbulence.meander.stationary_start": True,
 }
 CONV = "convection.emanuel.mass_consistent_layers"

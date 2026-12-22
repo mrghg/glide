@@ -99,12 +99,12 @@ departure 10–40 m +0.03 ± 0.49%, endpoint p 0.98; default +34.7 ± 0.4%, p ag
 | mutation | default-tier tests failing | existing convection tests |
 |---|---|---|
 | host cell by floor | 12 of 12 | none of 111 |
-| placement low by 0.5 / 0.1 / 0.02 cell | 8 / 8 / 5 | fail (0.02: 23) |
-| one row's draw not normalised, +10% / +1% | 11 / 8 | none of 111 |
+| placement low by 0.5 / 0.1 / 0.02 cell | 8 / 8 / 7 | fail (0.02: 23) |
+| one row's draw not normalised, +10% / +1% | 11 / 6 | none of 111 |
 | one row wrong: diagonal +0.1 | 10 | 1 |
 | one row scaled by 1.1 | 0: the particle path renormalises it (harmless) | 0 |
 | uniform in height | 1 (half-cell test) | 2 |
-| one layer mass +1% / +10% / +30% | 0 / 7 / 8 | fail (1%: 12) |
+| one layer mass +1% / +10% / +30% | 0 / 6 / 8 | fail (1%: 12) |
 
 +1% in one layer mass moves 10–40 m by 0.3–0.4% in the long run: power (derived) under 0.001 at the default tier, 0.003–0.03
 slow CPU, 0.81–1.0 slow CUDA.
@@ -117,7 +117,7 @@ option −0.1 ± 0.6, +0.6 ± 0.5, +0.3 ± 0.5, −1.7 ± 0.3.
 - Option minus control, hours 13–24: +0.9 ± 0.5, +1.0 ± 0.5, +1.2 ± 0.4 (up to 3.2 SE; the bins are correlated); zero in
   hours 1–12. Under the pre-stated 4 SE, but not dismissed as noise.
 
-**Follow-up, written before running it:** control and option again, seed 12, 2e6 particles (error of the difference about ±0.3%).
+**Follow-up, written before running it:** control and option again, seed 12, 1.6e6 particles (2e6 planned, cut before the run for GPU time; error of the difference about ±0.35%).
 Test: option minus control, inner cells, hours 13–24, 10–40 and 40–100 m, seed 12 alone. If noise: within 2 SE of 0. If real: about
 +1% again. A real one need not be an error of the option: the control itself is 1–2% short of air near the ground
 (turbulence and wind errors), and convection that mixes correctly refills it; then the option arm would be nearer 1 than the control
