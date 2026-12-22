@@ -29,7 +29,7 @@ The statistics are described at ``summarise``; the design (particle counts, powe
 
     python scripts/validation/conv/particle_well_mixed.py <command> --help
 
-Commands: ``fixture``, ``columns``, ``design``, ``events``, ``model``, ``tables``.
+Commands: ``columns`` (reads the cached met windows), ``events`` and ``model`` (measurements).
 """
 
 from __future__ import annotations
@@ -240,8 +240,10 @@ def reference_shares(cols: Sequence[Column]) -> np.ndarray:
     return (pe[:, :-1] - pe[:, 1:]) / (pe[:, :1] - pe[:, -1:])
 
 
-def sample_heights(cols: Sequence[Column], n: int, seed: int, device="cpu") -> torch.Tensor:
-    """[C, n] heights drawn independently and uniformly in true air mass over 0-15 km
+def sample_heights(
+    cols: Sequence[Column], n: int, seed: int, device="cpu", z0: float = 0.0, z1: float = Z_TOP
+) -> torch.Tensor:
+    """[C, n] heights drawn independently and uniformly in true air mass over [z0, z1]
     (float64 draw and inversion, returned as float32, the runtime's dtype)."""
 
     dev = torch.device(device)
@@ -250,12 +252,12 @@ def sample_heights(cols: Sequence[Column], n: int, seed: int, device="cpu") -> t
     for i, c in enumerate(cols):
         lp = torch.as_tensor(np.log(c.p_true[::-1]).copy(), device=dev)  # ascending
         z = torch.as_tensor(c.z_true[::-1].copy(), device=dev)
-        p_top = float(pressure_at(c, np.array([Z_TOP]))[0])
+        p_bot, p_top = (float(v) for v in pressure_at(c, np.array([z0, z1])))
         u = torch.rand(n, generator=gen, device=dev, dtype=torch.float64)
-        x = torch.log(c.p_true[0] - u * (c.p_true[0] - p_top))
+        x = torch.log(p_bot - u * (p_bot - p_top))
         j = torch.searchsorted(lp, x).clamp(1, lp.numel() - 1)
         f = (x - lp[j - 1]) / (lp[j] - lp[j - 1])
-        out[i] = (z[j - 1] + f * (z[j] - z[j - 1])).clamp(0.0, Z_TOP).float()
+        out[i] = (z[j - 1] + f * (z[j] - z[j - 1])).clamp(z0, z1).float()
     return out
 
 
@@ -598,8 +600,8 @@ class FrozenReader(MetReader):
 @contextlib.contextmanager
 def ensemble_release(position):
     """Inside, the runtime's particle generator keeps its bookkeeping (weights, release
-    indices) but ``position(k, n, device)`` gives release k's longitudes, latitudes and
-    heights, and every particle starts at its release time."""
+    indices) but ``position(k, n, device)`` gives release k's longitudes, latitudes,
+    heights and weight factors, and every particle starts at its release time."""
 
     import lpdm.main as main
 
@@ -612,6 +614,7 @@ def ensemble_release(position):
         particles = pb.particles.clone()
         for j in range(3):
             particles[:, j] = torch.cat([q[j] for q in parts])
+        particles[:, 3] *= torch.cat([q[3] for q in parts])
         zero = torch.zeros_like(pb.release_time_offsets_s)
         return dataclasses.replace(
             pb, particles=particles, release_time_offsets_s=zero, release_window_end_offsets_s=zero
@@ -667,14 +670,20 @@ def run_model(
     static: bool | None = None,
     options: dict[str, object] | None = None,
     convection: EmanuelReducedConvection | None = None,
+    bins_per_hour: int = 1,
+    low: tuple[float, float] | None = None,
 ) -> dict:
     """The model on the frozen window of ``cols``: ``releases`` ensembles of ``n`` particles
     per column, all started at 00 UTC and followed back ``hours`` hours, one convection
     event an hour. ``options`` are dotted configuration keys; ``convection`` replaces the
-    configured scheme object (prescribed clouds, the forward direction).
+    configured scheme object (prescribed clouds, the forward direction). ``low`` (z, f)
+    starts a share f of the particles below z, with weights that keep the ensemble
+    proportional to air mass: less noise near the ground, but the endpoint counts are then
+    not multinomial, so only the residence is returned.
 
-    Returns ``summarise``'s sums for the endpoint particles, and ``residence`` [R, H, C, B]:
-    the share of each hour's residence time per bin, from the model's own footprint."""
+    Returns ``summarise``'s sums for the endpoint particles, and ``residence``
+    [R, H * bins_per_hour, C, B]: each time bin's residence shares, from the model's own
+    footprint."""
 
     import pandas as pd
     import xarray as xr
@@ -712,8 +721,8 @@ def run_model(
             "n_x": c,
             "n_y": 1,
             "z_edges_m": EDGES,
-            "n_time_bins": hours,
-            "time_bin_seconds": 3600,
+            "n_time_bins": hours * bins_per_hour,
+            "time_bin_seconds": 3600 // bins_per_hour,
             "density_weighting": "none",
         },
         "met_domain": {
@@ -727,10 +736,29 @@ def run_model(
     cfg = RunConfig.model_validate(set_options(cfg, options or {}))
     lon = block_centres(c)
 
-    def position(k: int, m: int, dev) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-        z = sample_heights(cols, n, seed * 100_003 + k, str(dev))
+    def position(k: int, m: int, dev) -> tuple[torch.Tensor, ...]:
+        s = seed * 100_003 + k
+        if low is None:
+            z = sample_heights(cols, n, s, str(dev))
+            w = torch.ones_like(z)
+        else:
+            z_low, f = low
+            m_low = round(f * n)
+            z = torch.cat(
+                [
+                    sample_heights(cols, m_low, s, str(dev), 0.0, z_low),
+                    sample_heights(cols, n - m_low, s + 50_000, str(dev), z_low, Z_TOP),
+                ],
+                dim=1,
+            )
+            w = torch.ones_like(z)
+            for i, col in enumerate(cols):
+                pe = pressure_at(col, np.array([0.0, z_low, Z_TOP]))
+                share = float((pe[0] - pe[1]) / (pe[0] - pe[2]))
+                w[i, :m_low] = share * n / m_low
+                w[i, m_low:] = (1.0 - share) * n / (n - m_low)
         x = torch.as_tensor(lon, dtype=torch.float32, device=dev).repeat_interleave(n)
-        return x, torch.full_like(x, 52.0), z.flatten()
+        return x, torch.full_like(x, 52.0), z.flatten(), w.flatten()
 
     kw = {} if turbulence else {"scheme": NoTurbulence()}
     with ensemble_release(position), step_path(static):
@@ -748,7 +776,8 @@ def run_model(
     final = np.bincount(col * len(BINS) + k, minlength=c * len(BINS)).reshape(c, len(BINS))
     ds = xr.open_zarr(out_dir / "footprints.zarr")
     f = ds["footprint"].transpose("release", "time_ago", "longitude", "z_bin", "latitude")
-    res = f.values.astype(np.float64).sum(axis=-1)[:, :hours]  # one more bin than hours
+    res = f.values.astype(np.float64).sum(axis=-1)
+    res = res[:, : hours * bins_per_hour]  # the runtime adds a bin for the release window
     return {
         "n": n * releases,
         "final": final.astype(np.float64),
@@ -788,6 +817,7 @@ def exact_columns(cols: Sequence[Column], scheme: EmanuelReducedConvection):
     idx = torch.as_tensor(BLOCK * n + block_centres(n), dtype=torch.long)  # middle row
     assert bool(c.fires[idx].all())
     prob = scheme.transition_matrices(c, idx).double().numpy()
+    prob = prob / prob.sum(axis=2, keepdims=True)  # float32 rows; the particle path does this
     lp = c.layer_pressure_pa
     return prob, [None if lp is None else lp[i].double().numpy() for i in idx]
 
@@ -886,7 +916,8 @@ def design(
             lag.append(back(lag[-1]))
         r = len(records)
         for k in range(r):
-            ck = (mass[:, None] * ind).T @ lag[k * every] - np.outer(p, p)
+            f = lag[k * every]
+            ck = (mass[:, None] * ind).T @ f - np.outer(p, mass @ f)
             cov += n * (r - k) / r**2 * (ck if k == 0 else ck + ck.T)
         f1 = lag[1] if len(lag) > 1 else back(ind)
         # Var of (after - before): E[a a'] + E[b b'] - E[b a'] - E[a b'].
@@ -902,7 +933,7 @@ def design(
                 gain = bias * inside.sum()
                 m[:, s] = inside * (1 + bias) + other * (1 - gain / other.sum())
             if k in records:
-                acc += ind.T @ m / r
+                acc += ind.T @ m / m.sum(axis=0) / r  # the matrix's rows are float32
         shift += (acc[:, :nb] - acc[:, nb:]).T
         shift0 += acc[:, nb] - p
     expect = n * ref.sum(axis=0)
@@ -1097,6 +1128,101 @@ def cmd_events(args) -> int:
     return 0
 
 
+ADOPTED = {
+    "turbulence.drift_displacement": "half",
+    "simulation.rng_streams": "independent",
+    "turbulence.meander.stationary_start": True,
+}
+CONV = "convection.emanuel.mass_consistent_layers"
+MODEL_ARMS = {
+    "none": {"convection.scheme": "none"},
+    "default": {},
+    "option": {CONV: True},
+    "adopted": {CONV: True, **ADOPTED},
+    "adopted-none": {"convection.scheme": "none", **ADOPTED},
+}
+
+
+def cmd_model(args) -> int:
+    """The model's own cursor loop on frozen columns (``run_model``): every arm on every
+    path, in one direction, with turbulence off or on. One JSON record."""
+
+    sys.path.insert(0, str(HERE.parent / "convergence"))
+    import shutil
+
+    import common
+
+    torch.set_grad_enabled(False)
+    rec = {"bins": BIN_NAMES, "runs": {}, "args": {k: str(v) for k, v in vars(args).items()}}
+    low = (2000.0, 0.6) if args.turbulence else None
+    for levels in (int(x) for x in args.levels.split(",")):
+        for case in args.cases.split(","):
+            cols, cloud = case_columns(case, levels)
+            ref = reference_shares(cols)
+            for arm in args.arms.split(","):
+                for path in args.paths.split(","):
+                    options = dict(MODEL_ARMS[arm])
+                    scheme = None
+                    if options.get("convection.scheme") != "none" and (cloud or args.forward):
+                        kw = {
+                            "backward": not args.forward,
+                            "cloud": cloud,
+                            "mass_consistent_layers": bool(options.get(CONV, False)),
+                        }
+                        scheme = DirectedConvection(**kw)
+                    work = args.work / f"L{levels}_{case}_{arm}_{path}_{args.seed}"
+                    r = run_model(
+                        cols,
+                        work,
+                        n=args.n // len(cols),
+                        releases=args.releases,
+                        hours=args.hours,
+                        turbulence=args.turbulence,
+                        dt=args.dt,
+                        seed=args.seed,
+                        device=args.device,
+                        static=None if path == "auto" else path == "static",
+                        options=options,
+                        convection=scheme,
+                        bins_per_hour=args.bins_per_hour,
+                        low=low,
+                    )
+                    shutil.rmtree(work)
+                    entry = {k: r[k] for k in ("wall", "runtime", "escaped", "options")}
+                    entry["residence"] = residence_departure(r["residence"], ref)
+                    per = r["residence"].sum(axis=2) / ref.sum(axis=0) - 1.0
+                    entry["residence_by_release"] = per.tolist()  # [R, time, B]
+                    if low is None:
+                        op = None
+                        if arm != "none":
+                            fresh = DirectedConvection(
+                                reuse=False,
+                                backward=not args.forward,
+                                cloud=cloud,
+                                mass_consistent_layers=CONV in options,
+                            )
+                            op = operator_shares(cols, fresh, args.hours)
+                        entry["endpoint"] = summarise({**r, "events": args.hours}, ref, op)["final"]
+                    key = f"L{levels}/{case}/{arm}/{path}"
+                    rec["runs"][key] = entry
+                    m = entry["residence"]
+                    line = ", ".join(
+                        f"{100 * a:+.2f}+-{100 * b:.2f}"
+                        for a, b in zip(m["mean"], m["mean_se"], strict=True)
+                    )
+                    end = entry.get("endpoint", {})
+                    print(
+                        f"{key}: residence departure (%) {line}; endpoint p {end.get('p')}, "
+                        f"p_op {end.get('p_operator')}; {r['wall']:.0f} s",
+                        flush=True,
+                    )
+                    rec["provenance"] = common.provenance(
+                        rec["args"], seeds={"seed": args.seed}, device=args.device, settings={}
+                    )
+                    common.write_record(args.out, rec)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -1118,6 +1244,23 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--first", type=int, default=4)
     p.add_argument("--seed", type=int, default=1000)
     p.set_defaults(func=cmd_events)
+    p = sub.add_parser("model", help=cmd_model.__doc__)
+    p.add_argument("out", type=Path)
+    p.add_argument("--work", type=Path, default=Path("/scratch/u6za/chxmr.u6za/WMPART/runs"))
+    p.add_argument("--levels", default="40")
+    p.add_argument("--cases", default="jan17")
+    p.add_argument("--arms", default="default,option")
+    p.add_argument("--paths", default="auto", help="auto, dynamic and/or static")
+    p.add_argument("--forward", action="store_true")
+    p.add_argument("--turbulence", action="store_true")
+    p.add_argument("--device", default="cpu")
+    p.add_argument("--n", type=int, default=60_000, help="particles per release")
+    p.add_argument("--releases", type=int, default=16)
+    p.add_argument("--hours", type=int, default=48)
+    p.add_argument("--dt", type=int, default=1200)
+    p.add_argument("--bins-per-hour", type=int, default=1)
+    p.add_argument("--seed", type=int, default=7)
+    p.set_defaults(func=cmd_model)
     args = ap.parse_args(argv)
     return args.func(args)
 
