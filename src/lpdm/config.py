@@ -576,6 +576,23 @@ class EmanuelConvectionConfig(_Frozen):
             "(docs/convection.md §6)."
         ),
     )
+    # Task CLOUDHT (off by default: the behaviour before it, bit for bit).
+    cloud_level_assignment: Literal["first_above", "interpolated", "interpolated_skip"] = Field(
+        "first_above",
+        description=(
+            "How the cloud base and top enter the mass-flux matrix. 'first_above' "
+            "(default): the base is the first level above the LCL, the top the first level "
+            "above it with B <= 0, and whole cells entrain and detrain. 'interpolated': "
+            "base and top at their interpolated positions (the LCL from its pressure, the "
+            "top at the first zero of the interpolated buoyancy above it), and the cells "
+            "either side entrain and detrain the fraction of the cell below the base or "
+            "inside the cloud, so the matrix changes continuously as they cross a level; "
+            "its top search starts at the base, so a parcel not buoyant there makes a "
+            "cloud of zero depth. 'interpolated_skip': the same partial cells, with the "
+            "default's top search from the first level above the LCL level (FLEXPART's "
+            "ICB + 1). Trigger and M_b unchanged (docs/convection.md §5)."
+        ),
+    )
 
     @model_validator(mode="after")
     def _check_trigger(self) -> EmanuelConvectionConfig:

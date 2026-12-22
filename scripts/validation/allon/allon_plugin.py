@@ -4,8 +4,10 @@ the defaults, and count, per test, that each option was actually used.
     ALLON_OPTIONS=all ALLON_COUNTS=counts.jsonl PYTHONPATH=src:scripts/validation/allon \
         python -m pytest -p allon_plugin [pytest args]
 
-``ALLON_OPTIONS`` is ``all`` or a comma list of ``rng``, ``meander``, ``conv``, ``half``;
-unset or empty, the plugin does nothing (and says so). Nothing under ``tests/`` or
+``ALLON_OPTIONS`` is ``all`` or a comma list of ``rng``, ``meander``, ``conv``, ``half``,
+``cloudht``; unset or empty, the plugin does nothing (and says so). ``cloudht`` (task
+CLOUDHT: ``convection.emanuel.cloud_level_assignment: interpolated``) is not part of
+``all``; ``conv,cloudht`` runs it with ``mass_consistent_layers``. Nothing under ``tests/`` or
 ``src/`` is edited: the plugin changes the *defaults* in the running process only, which
 is what turning the options on by default would do. A value a test sets explicitly
 (``drift_displacement="full"``, ``rng_streams: legacy``, ...) is kept, so a test that
@@ -19,6 +21,9 @@ What is changed, and where:
   ``turbulence.meander.stationary_start`` (equal to ``meander.enabled``, since the
   option needs the meander); the models are rebuilt so every config a test builds,
   from YAML, a dict or the classes, gets them;
+- ``cloudht``: the default ``convection.emanuel.cloud_level_assignment`` (``interpolated``)
+  and ``EmanuelReducedConvection(...)`` without ``cloud_level_assignment``; its own code
+  counted as calls of ``fractional_cloud_extent_columns``;
 - direct construction: ``HannaScheme(...)`` without ``drift_displacement`` gets
   ``half`` and without ``meander_stationary_start`` gets ``meander_enabled``;
   ``EmanuelReducedConvection(...)`` without ``mass_consistent_layers`` gets true;
@@ -42,6 +47,7 @@ import sys
 from collections import Counter
 
 ALL = ("rng", "meander", "conv", "half")
+EXTRA = ("cloudht",)  # accepted by name, not part of "all"
 _STATE: dict = {"options": (), "counts": Counter(), "start": Counter(), "rows": {}}
 
 
@@ -52,9 +58,9 @@ def _options() -> tuple[str, ...]:
     if raw == "all":
         return ALL
     opts = tuple(o.strip() for o in raw.split(",") if o.strip())
-    bad = [o for o in opts if o not in ALL]
+    bad = [o for o in opts if o not in ALL + EXTRA]
     if bad:
-        raise SystemExit(f"ALLON_OPTIONS: unknown option(s) {bad}; use 'all' or {ALL}")
+        raise SystemExit(f"ALLON_OPTIONS: unknown option(s) {bad}; use 'all' or {ALL + EXTRA}")
     return opts
 
 
@@ -90,6 +96,8 @@ def _patch_config(opts: tuple[str, ...]) -> None:
         set_default(C.TurbulenceConfig, "drift_displacement", "half")
     if "conv" in opts:
         set_default(C.EmanuelConvectionConfig, "mass_consistent_layers", True)
+    if "cloudht" in opts:
+        set_default(C.EmanuelConvectionConfig, "cloud_level_assignment", "interpolated")
     if "meander" in opts:
         set_default(
             C.MeanderConfig,
@@ -170,10 +178,21 @@ def _patch_constructors(opts: tuple[str, ...]) -> None:
         given = _explicit(orig_e, (self, *a), kw)
         if "conv" in opts and "mass_consistent_layers" not in given:
             kw["mass_consistent_layers"] = True
+        if "cloudht" in opts and "cloud_level_assignment" not in given:
+            kw["cloud_level_assignment"] = "interpolated"
         orig_e(self, *a, **kw)
         _bump(f"emanuel_built_mcl_{'on' if self.mass_consistent_layers else 'off'}")
+        _bump(f"emanuel_built_cloud_{self.cloud_level_assignment}")
 
     E.EmanuelReducedConvection.__init__ = e_init
+
+    orig_xi = E.fractional_cloud_extent_columns
+
+    def xi(*a, **kw):
+        _bump("cloudht_extent_calls")
+        return orig_xi(*a, **kw)
+
+    E.fractional_cloud_extent_columns = xi
 
     orig_place = E.EmanuelReducedConvection._place_in_cell_by_mass
 
@@ -238,6 +257,7 @@ def activate() -> tuple[str, ...]:
         "half": t.drift_displacement == "half",
         "meander": t.meander.stationary_start is True,
         "conv": e.mass_consistent_layers is True,
+        "cloudht": e.cloud_level_assignment == "interpolated",
     }
     off = C.TurbulenceConfig(
         scheme="hanna_1982", meander={"enabled": False}
@@ -285,6 +305,7 @@ def pytest_terminal_summary(terminalreporter):
         "meander": "meander_start_particles",
         "conv": "conv_place_by_mass_calls",
         "rng": "rng_independent_stream_calls",
+        "cloudht": "cloudht_extent_calls",
     }
     tot = _STATE["counts"]
     terminalreporter.write_sep("-", "allon_plugin: options active per test")

@@ -1740,6 +1740,7 @@ def _convection_scheme_kwargs(cfg: RunConfig) -> dict[str, object]:
         "trigger_height_above_lcl_m": e.trigger_height_above_lcl_m,
         "trigger": e.trigger,
         "mass_consistent_layers": e.mass_consistent_layers,
+        "cloud_level_assignment": e.cloud_level_assignment,
     }
 
 

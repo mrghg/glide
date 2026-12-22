@@ -373,6 +373,130 @@ rather than once per met window.
 
 The matrix is identically zero when there is no cloud.
 
+### Option: cloud base and top by interpolated height (task CLOUDHT, decision 0045, proposed)
+
+**How the default uses the levels.** By default (`cloud_level_assignment: first_above`)
+the cloud is a set of whole cells. $i_b$ is the first level whose pressure is below
+the LCL's. $i_t$ is the first level above $i_b$ with buoyancy $B \le 0$; $B$ at $i_b$
+itself is not tested.
+
+- Cells $0 \ldots i_b - 1$ entrain.
+- Cells $i_b \ldots i_t$ carry the weights $\omega_j$ above. Cell $i_t$ gets weight 0.
+
+So the flux profile rises to $M_b$ at $z_{i_b-1/2}$, the lower bound of cell $i_b$, and
+falls to 0 at $z_{i_t-1/2}$. Here $z_{k\pm1/2}$ are the cell bounds, the height midpoints.
+
+The LCL lies in $(z_{i_b-1}, z_{i_b}]$. The effective base is therefore within half a
+cell of $z_{\mathrm{LCL}}$ and unbiased on average (argued). The top would be too, but
+for the skip: a parcel not buoyant at $i_b$ is still searched for buoyancy above it,
+which raises the default's top on average. On 17 January (12 UTC, 40 levels) the mean
+effective top is 1,849 m by default against 1,655 m when $B$ at the base is read
+(measured by the review, `refine_20240117T1200.json`). The mean detrainment height is
+$\tfrac16$ cell too high (derived).
+
+The defect is the jump. The matrix is piecewise constant in the profiles, and it jumps
+by a whole cell's share each time the LCL or the buoyancy crossing passes a level. On
+40 levels a cell is about 100 m at 700 m and 260 m at 1.8 km; on 240 levels it is
+about 20 m and 35 m. A diagnosis that moved base and top to the *nearest* level
+(task CONVDAYS) lowered the cloud by half a cell on average. That is about three times
+the default's own bias, so it is not an estimate of an unbiased rule.
+
+**The option** has two values that build the cloud from fractional level indices
+$\xi$: `interpolated` and `interpolated_skip`. `interpolated` makes **two changes**, and
+`interpolated_skip` makes only the first:
+
+1. *Partial cells.* The base and the top sit at interpolated heights, and the cells
+   either side entrain or detrain their fractions (below).
+2. *The top search starts at the base* (`interpolated` only). $B$ at $\xi_b$ and at
+   $i_b$ is tested, so a parcel that is not buoyant at the LCL makes a cloud of zero depth.
+   That is one cell after the floor below. FLEXPART's search, and the default's, starts
+   at $i_b + 1$ (ICB + 1, decisions 0031 and 0034). With FLEXPART's trigger, which
+   fires with a parcel up to 0.9 K colder at ICB, that is a third to four fifths of the
+   firing columns on the January days.
+
+In both values, $\xi$ is continuous: height is linear in $\xi$ between levels. Height is linear in $\xi$ between levels, and cell $k$ is
+$[k - \tfrac12, k + \tfrac12]$ in $\xi$, clipped to $[0, Z-1]$.
+
+- **Base, $\xi_b$.** The LCL, placed by interpolating $\ln p_{\mathrm{LCL}}$ linearly
+  between levels $i_b - 1$ and $i_b$.
+- **Top, $\xi_t$, `interpolated`.** The first downward zero of $B$ interpolated
+  linearly in $\xi$, searched upward from $\xi_b$. Unlike the default, the search
+  includes $B$ at $\xi_b$ and at $i_b$. If $B(\xi_b) \le 0$, then $\xi_t = \xi_b$. If $B$
+  never falls to zero, $\xi_t$ is the column top.
+- **Top, $\xi_t$, `interpolated_skip`.** The default's search: $i_t$ is the first level
+  above $i_b$ with $B \le 0$. $\xi_t$ is the zero of $B$ interpolated between $i_t - 1$
+  and $i_t$, or $i_t - 1 = i_b$ where $B(i_b) \le 0$. So $\xi_t \in [i_t - 1, i_t]$, the
+  segment below the default's top level (tested).
+- **Entrainment.** $e_k = M_b\ m_k f_k / \sum_j m_j f_j$, where $f_k$ is the fraction of
+  cell $k$ inside $[0, \xi_b]$.
+- **Detrainment.** With $\xi_t' = \max(\xi_t,\ \xi_b + 1)$, the linear profile
+  $w(\xi) = (\xi_t' - \xi)/(\xi_t' - \xi_b)$ is integrated over each cell's part of
+  $[\xi_b, \xi_t']$, and the integrals are normalised to $M_b$:
+
+$$
+d_k = M_b \frac{\int_{\mathrm{cell}\ k\ \cap\ [\xi_b,\ \xi_t']} w\ \mathrm{d}\xi}{\int_{\xi_b}^{\xi_t'} w\ \mathrm{d}\xi}
+$$
+
+  For a cell wholly inside the cloud this integral is the default's point weight,
+  $\omega_k$ (tested).
+
+- **Why the one-cell floor.** A zero-depth cloud would otherwise put all of $M_b$ into
+  the one cell that holds $\xi_b$. That cell changes as $\xi_b$ crosses a cell bound, so
+  the matrix would jump again. The floor is one cell in $\xi$, so in height it vanishes
+  as the grid is refined.
+- **Updraft and subsidence.** Both are built from $e$ and $d$ exactly as above. The
+  updraft's diagonal, the part of the cell that holds the base sent to itself, is
+  dropped: it moves nothing.
+
+Conservation and row sums hold by construction. Any $e, d \ge 0$ with
+$\sum e = \sum d = M_b$ give a non-divergent matrix, and $\Phi_k \ge 0$ holds because
+cumulative entrainment reaches $M_b$ in the cell where detrainment begins. So the
+transition preserves a well-mixed ensemble, with `mass_consistent_layers` on or off and
+in either time direction.
+
+The matrix is continuous in $\xi_b$ and $\xi_t$. Each top rule has switches where
+$\xi_t$ itself jumps:
+
+- *Both values, and the default:* where a buoyancy minimum touches zero, the first zero
+  jumps.
+- *`interpolated` only:* as $B(\xi_b)$ crosses zero, the top falls from the first zero
+  above to the base.
+  - Tested: on 40 levels, with $B$ swept through zero at an LCL at 800 m and positive
+    above, max $|\Delta P|$ is 0.31 in one step of 400, against 1.4e-5 for
+    `interpolated_skip` (ratio to the median step 1.7).
+  - The default has no jump in that sweep. The review measured 0.28 with its own sweep.
+  - So this value adds a jump of the size of those the partial cells remove: 0.49 per
+    level crossing in the LCL sweep below.
+- *`interpolated_skip`, as the default:*
+  - The search starts at the first level above the LCL level, so its start moves a
+    level as the LCL crosses one, and the top switches with $B$ at that level, not at
+    the base.
+  - On 240 levels that level is about 20 m above the LCL, and the review's sweep jumps
+    there under all three rules (0.94).
+  - In the tested LCL sweep, $B$ is positive at those levels, and both values are
+    continuous.
+
+As the grid is refined, both rules tend to the same limit: base at $z_{\mathrm{LCL}}$,
+top at the buoyancy zero. Unchanged by the option:
+
+- the trigger and $M_b$;
+- the index-linear shape of the detrainment profile;
+- the host rule and placement.
+
+The index-linear shape is a different function of height on the 40- and 240-level grids,
+which is a separate grid dependence.
+
+**Which to choose is open** (decision 0045):
+- `interpolated` makes 40 levels behave as 240 already do: there the skipped layer is
+  about 20 m thick, so a parcel cold at the LCL gives a shallow cloud under every rule.
+  It does so by reading $B$ at the base, which neither FLEXPART nor the default does, at
+  the cost of the jump above.
+- `interpolated_skip` keeps FLEXPART's search and its level-dependent start.
+
+Tests: `tests/test_convection_cloud_level_assignment.py`. What each value does to the
+40- against 240-level footprint difference is in
+[`docs/validation/grid-sensitivity.md` §8](validation/grid-sensitivity.md).
+
 ---
 
 ## 6. Particle redistribution, and the backward transpose
@@ -577,7 +701,13 @@ convection:
     trigger: flexpart_cloud_base   # FLEXPART's cloud-base test, no memory (decision 0034, §3)
     mass_consistent_layers: false  # true: layers = host cells with their air masses, movers
                                    # placed in their cell by mass (task CONVFIX, §6)
+    cloud_level_assignment: first_above  # or interpolated (partial cells, top searched
+                                   # from the base) or interpolated_skip (partial cells,
+                                   # the default's top search) (task CLOUDHT, §5)
 ```
+
+`cloud_level_assignment` is recorded in `runtime.convection` as well. Both fractional
+values work with `mass_consistent_layers` on or off.
 
 A YAML with no `convection:` block produces output identical to a run with no
 convection at all. A run records its closure, application, trigger and
