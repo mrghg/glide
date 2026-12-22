@@ -498,8 +498,10 @@ $$
 \mathbf{m}^{\mathsf{T}} P = \mathbf{m}^{\mathsf{T}}
 $$
 
-An initially well-mixed (mass-proportional) ensemble therefore stays well-mixed
-after a convection event, in either time direction. This is asserted
+The scheme's layer masses therefore stay as they are after a convection event, in
+either time direction. (Whether a well-mixed ensemble of *particles* stays well mixed
+depends also on those masses being the air's and on where movers land; see below.)
+This is asserted
 deterministically in the tests, not just checked statistically
 (`test_convection_transition_preserves_mass_distribution_both_directions`, and
 for every column of a box whose columns differ,
@@ -507,6 +509,41 @@ for every column of a box whose columns differ,
 matrix that preceded it had an updraft but no subsidence, was divergent, and
 violated the well-mixed criterion; no ad-hoc move-probability clamp is needed
 once the matrix is built correctly.
+
+### Particles against the well-mixed criterion
+
+The statement above is about a matrix and layer masses. Task WMPART tests the particles
+themselves (`tests/test_convection_particle_well_mixed.py`; harness and measurements
+`scripts/validation/conv/particle_well_mixed.py`): an ensemble started in proportion to
+air mass goes through the host-cell rule, the random draw, the placement and the
+runtime's loop, and its share of each height bin is compared with the **true air mass**.
+That reference comes from the sounding's hydrostatic pressure, or on real columns from
+ERA5's 137 model levels and the surface pressure, never from the scheme's own layers. A
+correct scheme departs from it by zero.
+
+*Measured*, departure from the true air mass in 10–40 m after **one event** with no other
+transport (% ± standard error; 480,000 particles × 4 events; in brackets the exact
+operator's value, no sampling):
+
+| column, cloud | levels | default (full-layer placement), backward | forward | `mass_consistent_layers`, backward | forward |
+|---|---|---|---|---|---|
+| synthetic, 0.6–1.6 km | 40 | +3.89 ± 0.38 (+4.08) | +2.94 ± 0.48 (+3.07) | +0.27 ± 0.45 (0.00) | +0.39 ± 0.45 (0.00) |
+| synthetic, 0.9–11 km | 40 | +7.23 ± 0.50 (+6.22) | +3.41 ± 0.59 (+4.62) | +0.71 ± 0.57 (0.00) | +0.35 ± 0.56 (0.00) |
+| 24 real, 17 Jan 2024 | 40 | +4.84 ± 0.43 (+4.87) | +3.54 ± 0.53 (+3.56) | +0.91 ± 0.48 (0.00) | +1.03 ± 0.49 (0.00) |
+| 24 real, 19 Jan 2024 | 40 | +3.10 ± 0.31 (+2.54) | +2.33 ± 0.37 (+1.90) | +0.29 ± 0.35 (0.00) | −0.25 ± 0.34 (0.00) |
+| synthetic, 0.6–1.6 km | 240 | +3.37 ± 0.37 (+3.41) | +1.91 ± 0.47 (+2.39) | +0.39 ± 0.45 (0.00) | −0.91 ± 0.45 (0.00) |
+| synthetic, 0.9–11 km | 240 | +5.34 ± 0.49 (+5.28) | +3.99 ± 0.59 (+3.62) | +0.09 ± 0.59 (0.00) | −0.09 ± 0.59 (0.00) |
+| 24 real, 17 Jan 2024 | 240 | +4.58 ± 0.42 (+3.96) | +2.74 ± 0.51 (+2.64) | −0.25 ± 0.50 (0.00) | +0.01 ± 0.50 (0.00) |
+| 24 real, 19 Jan 2024 | 240 | +2.05 ± 0.28 (+2.02) | +1.23 ± 0.35 (+1.41) | +0.08 ± 0.34 (0.00) | −0.38 ± 0.34 (0.00) |
+
+- **The default fails the criterion** in all 16 cases, by what the exact operator gives
+  (the particles differ from the operator in none), so the known placement and
+  bottom-layer mass errors are all of it. The departure accumulates: averaged over events
+  44–200 with nothing to refill the layers, 10–40 m holds 1.6 to 3.1 times its share.
+  In the model turbulence mixes much of it away between events.
+- **With `mass_consistent_layers` the criterion holds** in all 16 cases, in every bin, after
+  one event and averaged over events 44–200 (10–40 m within ±0.7% to ±1.2%).
+
 
 ---
 

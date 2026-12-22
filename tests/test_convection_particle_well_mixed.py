@@ -32,7 +32,7 @@ slow, CUDA                3.2e7 x 400        0.05%   1.00                 0.58-0
 
 What the option ``convection.emanuel.mass_consistent_layers`` must do is asserted: the
 criterion holds. The default configuration (option off: full-layer placement) fails it,
-by +2.4% to +6.2% in 10-40 m per event, and the departure accumulates. That is asserted
+by +1.4% to +6.2% in 10-40 m per event, and the departure accumulates. That is asserted
 too, as agreement with the exact operator, in the tests named ``..._default_...``: they
 document a known defect, are built from the configuration's own default, and must be
 rewritten when that default changes.

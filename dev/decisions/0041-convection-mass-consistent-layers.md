@@ -106,6 +106,22 @@ in `runtime.convection` of run_metadata.json). With it on:
   is always written, and the config key changes `resolved_config_sha256` of the
   golden manifests (the fixtures are not edited).
 
+**Added evidence: particles against the well-mixed criterion (task WMPART, 22 Dec
+2026).** The checks above apply the scheme's matrix to layer masses; these put particles
+through the model's own code (`tests/test_convection_particle_well_mixed.py`,
+[convection.md §6](../../docs/convection.md#particles-against-the-well-mixed-criterion)).
+The reference is the true air mass, for both configurations alike. *Measured*, 16 cases
+(synthetic shallow and deep clouds, 24 real columns on each of 17 and 19 January 2024;
+40 and 240 levels; backward and forward):
+
+- With the option on the criterion holds in every case and bin: 10–40 m within the
+  sampling error of ±0.3% to ±0.6% after one event, ±0.7% to ±1.2% averaged over events
+  44–200.
+- With it off the criterion fails in every case: 10–40 m gains +1.2% to +7.2% in one
+  event (the exact operator: +1.4% to +6.2%), and the gain accumulates. The particles
+  agree with the exact operator in every case, so nothing beyond the two defects above is
+  at work.
+
 **Not changed, and why.** The general pressure field that Hanna uses for density
 and θ (decision 0025) keeps the constant extrapolation. *Measured*
 (`analysis.py hanna-density`): ρ is 0.12% low at the ground level and right from
