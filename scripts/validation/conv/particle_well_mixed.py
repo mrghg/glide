@@ -37,7 +37,6 @@ from __future__ import annotations
 import argparse
 import contextlib
 import dataclasses
-import json
 import math
 import os
 import sys
@@ -368,11 +367,21 @@ def chi2_sf(x: float, dof: int) -> float:
     )
 
 
-def quadratic(d: np.ndarray, cov: np.ndarray) -> tuple[float, float]:
-    """``d' cov^+ d`` without the last bin (the departures sum to zero), and its p-value."""
+def quadratic(d: np.ndarray, cov: np.ndarray) -> tuple[float, float, int]:
+    """``d' cov^+ d``, its p-value and its degrees of freedom, the rank of ``cov``: B - 1
+    when every bin exchanges particles (the departures sum to zero), less when a bin
+    cannot change (above a shallow cloud, over one event). A departure that ``cov`` says
+    is impossible has p = 0."""
 
-    x = float(d[:-1] @ np.linalg.solve(cov[:-1, :-1], d[:-1]))
-    return x, chi2_sf(x, d.size - 1)
+    s = np.sqrt(np.diag(cov))
+    s = np.where(s > 0.0, s, 1.0)
+    lam, vec = np.linalg.eigh(cov / np.outer(s, s))
+    y = vec.T @ (d / s)
+    keep = lam > 1e-9 * lam.max()
+    if np.abs(y[~keep]).max(initial=0.0) > 1e-3:
+        return math.inf, 0.0, int(keep.sum())
+    x, dof = float((y[keep] ** 2 / lam[keep]).sum()), int(keep.sum())
+    return x, chi2_sf(x, dof), dof
 
 
 def summarise(raw: dict, ref: np.ndarray, operator: np.ndarray | None = None) -> dict:
@@ -406,19 +415,20 @@ def summarise(raw: dict, ref: np.ndarray, operator: np.ndarray | None = None) ->
     multinomial = multinomial_of(ref)
 
     def entry(d: np.ndarray, cov: np.ndarray, op=None, op_cov=None) -> dict:
-        x, p = quadratic(d, cov)
+        x, p, dof = quadratic(d, cov)
         rel, se = d / expect, np.sqrt(np.diag(cov)) / expect
-        k = int(np.argmax(np.abs(rel / se)))
+        k = int(np.argmax(np.abs(rel) / np.where(se > 0.0, se, np.inf)))
         out = {
             "rel": rel.tolist(),
             "se": se.tolist(),
             "chi2": x,
             "p": p,
+            "dof": dof,
             "largest": [BIN_NAMES[k], float(rel[k]), float(se[k])],
         }
         if op is not None:
             out["operator"] = op.tolist()
-            out["chi2_operator"], out["p_operator"] = quadratic(
+            out["chi2_operator"], out["p_operator"], _ = quadratic(
                 d - expect * op, cov if op_cov is None else op_cov
             )
         return out
