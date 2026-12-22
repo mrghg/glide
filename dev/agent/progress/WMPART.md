@@ -1,6 +1,6 @@
 # WMPART — a particle-level well-mixed test through the convection scheme
 
-- status: IN PROGRESS
+- status: DONE, draft PR #123, for review
 - started: 2026-12-22 06:56 UTC   **final report due 2026-12-22 12:26 UTC** (5.5 h); draft PR due by 08:56 UTC
 - model: claude-opus-5-6   branch: agent/WMPART (from origin/main 369e676)
 - limits: 12 CPU threads, 30 GiB, 60 GPU-minutes (holds through `gpu_hold.sh`, each under 25 min)
@@ -122,3 +122,29 @@ Test: option minus control, inner cells, hours 13–24, 10–40 and 40–100 m, 
 +1% again. A real one need not be an error of the option: the control itself is 1–2% short of air near the ground
 (turbulence and wind errors), and convection that mixes correctly refills it; then the option arm would be nearer 1 than the control
 in both seeds. An error of the option would put it further from 1 than the control.
+
+**Follow-up result, seed 12:** option minus control, inner cells, hours 13–24: 10–40 m −0.13 ± 0.25%, 40–100 m −0.32 ± 0.21%:
+within 2 SE of 0, so seed 11's +1% was noise by the rule above. The two seeds differ by 3.5 combined SE in 40–100 m, so errors
+from 16 releases are probably somewhat too small. The run's air mass (window pressure) is within 0.06% of a hydrostatic integral below 1 km.
+
+**Turbulence on, 8 real columns** (`model_turb.json`, 6 h, seed 63; paired, 0–10 / 10–40 / 40–100 / 100–1,000 m, %): option minus control
+−0.06 ± 0.07, −0.08 ± 0.09, +0.09 ± 0.09, +0.06 ± 0.03; default minus control +2.40, +2.55, +2.58, +1.60 (± 0.02–0.09). With
+half drift, independent streams and stationary meander too (`model_turb_adopted.json`, 3 h, seed 64): option minus control +0.27 ± 0.25, +0.30 ± 0.20,
++0.23 ± 0.14, −0.02 ± 0.04.
+
+**Tiers:** default 12 passed (75 s, 8 threads); slow CPU 12 passed (15 min); slow CUDA 8 of 13 passed (all six 40-level cases, one 240-level, the
+model loop), five 240-level cases not run (GPU budget). Full CPU suite 1153 passed, 57 skipped (46 min).
+
+**GPU:** H1 1.8 (stopped by me, sized 27 min against its 15 min cap), T1 0.3, H2 8.3, H3 15.1, H4 15.6, H5 15.5: 56.5 of 60 min.
+
+## Incidents
+- No git hooks are installed, so commits do not run pre-commit; da1c145 has unused imports (fixed next commit). Run by hand since.
+- First versions of the tests shared one seed across cases; found in the slow CPU output, fixed to one seed per case, all rerun, none failed.
+- `design` and `operator_shares` first used float32 row sums; normalised as the particle path does (long-run operator values moved by < 0.01%).
+- `adopted` arms failed once in H4 (meander not enabled); rerun in H5.
+
+## Regenerate (worktree root, `PYTHONPATH=src`; `P` = `python scripts/validation/conv/particle_well_mixed.py`; CUDA under `gpu_hold.sh`)
+`P events OUT --device cuda --n 4000008 --events 200 --first 100 --seed 20000`; `P model OUT --device cuda --paths dynamic,static --n 4000000
+--releases 4 --hours 24 --dt 1800 --seed 61`; `P model OUT --turbulence --device cuda --arms none,default,option --n 240000 --hours 6
+--bins-per-hour 4 --dt 60 --seed 63`; `P domain OUT --seed 11`; `P domain OUT --arms none,option --n 100000 --seed 12`; `P domain-table STEM`.
+Not run: `GLIDE_SLOW_TESTS=1 pytest tests/test_convection_particle_well_mixed.py -k "240-cuda and not backward-real"` (11 GPU-min).

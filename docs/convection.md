@@ -561,7 +561,28 @@ exact operator's value, no sampling):
 
   With the option convection adds no departure (−0.08 ± 0.09% in 10–40 m, paired). With the
   default it adds +2.55 ± 0.09% there: +3% to +5% just after an event, about half of it mixed
-  away within the hour, and what remains builds up from hour to hour.
+  away within the hour, and what remains builds up from hour to hour. With
+  `turbulence.drift_displacement: half`, `simulation.rng_streams: independent` and the
+  stationary meander start on as well as the option (3 hours, 1.92 × 10⁶ particles), every
+  bin is within two standard errors of the air mass: −0.15 ± 0.21%, −0.05 ± 0.19%,
+  −0.07 ± 0.12% and −0.03 ± 0.07%.
+- **On real meteorology** (17 January 2024, 13 UTC, 24 hours back, ERA5 winds, 40 levels) an
+  ensemble that fills 60° W–30° E, 30–75° N and 0–15 km is followed, and its
+  residence over 51° W–0°, 39–66° N compared with each hour's air mass there; convection
+  fires in 85% of those columns. Hours 13–24, one row per seed (10⁶ and 1.6 × 10⁶ particles):
+
+  | | 0–10 m | 10–40 m | 40–100 m | 100–1,000 m |
+  |---|---|---|---|---|
+  | no convection | −1.0 ± 0.4 | −0.4 ± 0.3 | −0.8 ± 0.3 | −1.9 ± 0.3 |
+  | no convection, second seed | −0.7 ± 0.4 | +0.1 ± 0.4 | +0.1 ± 0.3 | −1.6 ± 0.2 |
+  | default | +4.4 ± 0.6 | +5.1 ± 0.5 | +4.8 ± 0.5 | +1.6 ± 0.3 |
+  | `mass_consistent_layers` | −0.1 ± 0.6 | +0.6 ± 0.5 | +0.3 ± 0.5 | −1.7 ± 0.3 |
+  | `mass_consistent_layers`, second seed | −0.9 ± 0.5 | −0.1 ± 0.4 | −0.2 ± 0.3 | −1.5 ± 0.3 |
+
+  The run without convection is not at zero: air enters the box from outside untagged, and the
+  interpolated winds and the turbulence have errors of their own. With the default
+  the excess below 1 km grows throughout the 24 hours. With the option each bin below
+  100 m is within 1% of its air mass in hours 13–24. One winter day, so no statement about other seasons.
 
 
 ---

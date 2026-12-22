@@ -115,12 +115,20 @@ The reference is the true air mass, for both configurations alike. *Measured*, 1
 40 and 240 levels; backward and forward):
 
 - With the option on the criterion holds in every case and bin: 10–40 m within the
-  sampling error of ±0.3% to ±0.6% after one event, ±0.7% to ±1.2% averaged over events
-  44–200.
-- With it off the criterion fails in every case: 10–40 m gains +1.2% to +7.2% in one
-  event (the exact operator: +1.4% to +6.2%), and the gain accumulates. The particles
-  agree with the exact operator in every case, so nothing beyond the two defects above is
-  at work.
+  sampling error of ±0.02% to ±0.04% after one event, ±0.2% to ±0.4% averaged over
+  events 44–200. The ground cell and the model's top cell keep their air mass too.
+- With it off the criterion fails in every case: 10–40 m gains +1.4% to +6.2% in one
+  event, and the gain accumulates. The particles agree with the exact operator in every
+  case, so nothing beyond the two defects above is at work.
+- In the model with turbulence on (8 real columns, 6 h) convection adds −0.08% ± 0.09% to the
+  10–40 m residence with the option and +2.55% ± 0.09% with it off, against a run without
+  convection.
+- On real meteorology (one winter day, 24 h back, a domain-filling ensemble) the residence in
+  10–40 m, hours 13–24, is off the air mass by +5.1% ± 0.5% with the option off, and by
+  +0.6% ± 0.5% and −0.1% ± 0.4% (two seeds) with it on; without convection −0.4% ± 0.3% and
+  +0.1% ± 0.4%.
+- A host cell taken by floor instead of nearest level, or a row of the draw left
+  unnormalised, passes the earlier convection tests and fails the new ones.
 
 **Not changed, and why.** The general pressure field that Hanna uses for density
 and θ (decision 0025) keeps the constant extrapolation. *Measured*
