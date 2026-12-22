@@ -16,6 +16,19 @@ mirrors it; it roughly halves at 30 s; most of it is a change of the whole-domai
 residence at 0–3 h (+2.0%), which the horizontal splitting term of
 [step-splitting.md](step-splitting.md) §2 cannot produce.
 
+**In short** (details and labels below). On the eleven January 2024 nights run here,
+SYM/AV − 1 near the receptor at 0–3 h is positive every time (+0.18% to +3.3%, median
++0.55%; §5). Three first-order splitting terms of the one-sided orders make it up:
+(1) the turbulence column, h above all, is read at the position after the advection leg,
+half a step further along the backward path under `advect_first` than under
+`symmetric`; (2) the resolved vertical motion is applied before the turbulence under
+`advect_first` and after it under `turbulence_first`; (3) the horizontal boundary term
+of [step-splitting.md](step-splitting.md) §2. (1) carries the 17 January night, where
+the inlet is just above h and the 0–40 m residence changes by 10% per metre of h; (2)
+carries 29 January (subsidence); (3) carries the ordinary nights (+0.2% to +0.65%). No
+defect was found. A one-line change inside `advect_first` removes (1) but not (2) or
+(3) (§6). A met-only predictor committed before eight of the nights failed (§5).
+
 ## 1. What the code does in one outer step (read before any run; argued)
 
 Static (CUDA) path, `HannaScheme._step_core`, backward from `t_cursor` to `t_cursor − Δt`:
@@ -270,6 +283,38 @@ here for the h part only (§4.3).
   sensitive is not negligible, and that its members decorrelate from AV's within a few
   steps while the variants' keep AV's horizontal path.
 
+### 4.6 The ordinary nights: the horizontal boundary term (measured, derived; after the night runs)
+
+The same variants on 11, 19 and 31 January (hold G5, 4 h, the nights' own seeds;
+`tables_variants_tacn{11,19,31}_*.json`), shares of SYM − AV near the receptor at 0–3 h:
+
+| night | SYM/AV − 1 | `AVcm` | `AVz0` | `AVz0cm` | SYM/`AVz0cm` − 1 (remainder) | B (derived, below) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 11 Jan (6101) | +0.47 ± 0.04% | 0.04 ± 0.09 | −0.09 ± 0.07 | 0.01 ± 0.07 | +0.46 ± 0.03% | +0.38% |
+| 19 Jan (6501) | +1.05 ± 0.05% | 0.12 ± 0.05 | 0.34 ± 0.04 | 0.44 ± 0.05 | +0.58 ± 0.06% | +0.56% |
+| 31 Jan (3901) | +0.21 ± 0.04% | −0.08 ± 0.21 | 0.18 ± 0.16 | — | — | +0.24% |
+| 17 Jan (3001) | +3.33 ± 0.45% | 0.93 ± 0.07 | 0.19 ± 0.06 | 1.14 ± 0.09 | −0.45 ± 0.26% | +0.38% |
+| 29 Jan (3801) | +0.92 ± 0.06% | 0.15 ± 0.04 | 0.98 ± 0.05 | 1.14 ± 0.05 | −0.13 ± 0.04% | +0.25% |
+
+On 11 January the column read and the vertical leg together carry *nothing* of the
++0.47%; on 19 January less than half. The rest is the term step-splitting.md §2 already
+describes: an `advect_first` node of a particle that came down from 185 m into slower
+wind lies δ = ½Δt [U(185 m) − U(z_node)] further upwind than under `symmetric`
+(about 90–200 m at 60 s on these nights, from ERA5 at the receptor with z_node = 20 m),
+which moves footprint out across the edge of the 50-km region without changing the
+whole-domain total. COMBO's `analysis.py shiftpred` turns δ into the change of the sum
+within 50 km by the edge flux of the member-mean SYM map (derived): B = +0.38% on
+11 January and +0.56% on 19 January, against remainders of +0.46 ± 0.03% and
++0.58 ± 0.06% (measured). On the 0.35° × 0.23° output grid the 50-km region is 12 cells
+and the receptor cell alone 1 cell; in the receptor cell SYM/AV − 1 is +0.7% to +5.0% on
+the eight new nights (11 January: +4.0 ± 0.1%), more than the edge flux of that one cell
+predicts (+0.8 to +1.0% on 11 January): the grid is too coarse to test the term there.
+
+On 17 and 29 January `AVz0cm` overshoots SYM (−0.45 ± 0.26%, −0.13 ± 0.04% left,
+where the boundary term would leave +0.38% and +0.25%): the variants' effects do not
+simply add on those nights, by about 0.4–0.8% on 17 January and 0.4% on 29 January.
+Not resolved.
+
 ## 5. A predictor from the meteorology, and the other nights
 
 **The predictor (committed before the eight new nights ran, commit f392de0; its form was
@@ -334,6 +379,21 @@ The single mean-wind path at 185 m is a poor proxy for where the particles that 
 footprint comes from particles that have already left 185 m), and the gap picture is
 wrong for the w part (§4.4). Hold G5 (below) decomposes 11, 19 and 31 January with the
 same variants as 17 and 29 January to see which term carries the positive D there.
+*After the runs (post hoc, derived; not a test).* Adding the boundary term of §4.6
+accounts for the floor. B, from δ = ½Δt [U(185 m) − U(20 m)] at the receptor (ERA5,
+03–05 UTC) and the edge flux of each night's SYM map within 50 km:
+
+| night | 5 | 11 | 14 | 16 | 17 | 18 | 19 | 27 | 28 | 29 | 31 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| δ (m) | 87 | 141 | 107 | 133 | 157 | 151 | 170 | 189 | 195 | 149 | 128 |
+| B | +0.19% | +0.38% | +0.16% | +0.35% | +0.38% | +0.32% | +0.56% | +0.53% | +0.28% | +0.25% | +0.24% |
+| D measured | +0.50% | +0.47% | +0.18% | +0.58% | +3.33% | +0.55% | +1.05% | +0.64% | +0.33% | +0.92% | +0.21% |
+
+On the eight nights with h more than 60 m above the inlet, D/B is 0.9–2.6 (median 1.2);
+on the three with h within 25 m of it, 1.9, 3.7 and 8.8. B needs the footprint map, so
+it is not met-only, but its size is roughly δ/R times the slope d ln F/d ln R ≈ 1.3–1.8
+of the near footprint (derived), about 0.3% per 100 m of δ at R = 50 km.
+
 A usable met-only predictor is therefore *not* delivered: the measured statement is the
 distribution above (sign always the same, size 0.2–0.65% on nights with h more than
 60 m above the inlet, about 1% to several per cent with h within 25 m of it, on the
@@ -354,7 +414,11 @@ simply the starting height). Both terms are first order in Δt and opposite for 
 one-sided orders, as COMBO measured; the first, the size of the offset in h times the
 sensitivity of the 0–40 m residence to h, accounts for the 17 January change (§4.3).
 That sensitivity is enormous when the inlet sits just above h (17 January: 10% per
-metre near the receptor).
+metre near the receptor). (3) On ordinary nights, with h well above the inlet, neither
+matters much and the change, +0.2% to +0.65% within 50 km, is mostly the horizontal
+boundary term of step-splitting.md §2: AV's nodes of particles that came down lie
+90–200 m further upwind, which moves footprint out of the 50-km region (§4.6). All three
+are first-order splitting terms of the one-sided orders.
 
 **Is it the declared splitting error?** Yes, as designed: `advect_first` is a Lie
 (sequential) splitting, and a sequential splitting evaluates the second operator (T) in
@@ -409,15 +473,14 @@ is right and the prose was wrong. Corrected in this PR (documentation only).
 
 | hypothesis | prediction | outcome |
 | --- | --- | --- |
-| H2, column read position | AVcm → SYM, AVc0 → TF; ∝ Δt; independent of sub-steps; nothing at 10 m | **carries 17 January** (0.93 ± 0.07, second seed 0.87 ± 0.06; AVc0/TF − 1 = −0.35 ± 0.25%; at 30 s D +2.1%, the AVcm share 0.81 ± 0.07); h is the field (AVhm 0.89 ± 0.06). Sub-steps: COMBO §4.5 found SYM − AV unchanged from 32 to 128 sub-steps (D = −0.11 ± 0.17% at TAC 185 m, 17 January night), as predicted. TAC 10 m: −0.07% to −0.13% on 29 and 31 January (COMBO) |
+| H2, column read position | AVcm → SYM, AVc0 → TF; ∝ Δt; independent of sub-steps; nothing at 10 m | **carries 17 January** (0.93 ± 0.07, second seed 0.87 ± 0.06; AVc0/TF − 1 = −0.35 ± 0.25%; at 30 s D +2.1%, the AVcm share 0.81 ± 0.07); h is the field (AVhm 0.89 ± 0.06). Sub-steps: COMBO §4.5 found SYM − AV unchanged from 32 to 128 sub-steps (D = −0.11 ± 0.17% at TAC 185 m, 17 January night), as predicted. TAC 10 m: \|D\| < 0.3% on all 10 nights with a 10 m record (both signs; §5) |
 | H1, vertical part of the leg | AVz0 closes the w share; sign of −w (the "gap" picture would put AVz0 at TF) | 0.19 ± 0.06 of 17 January; **carries 29 January** (0.98 ± 0.05), where the near-path w is subsidence, as predicted before the run |
 | combined, D ≈ ½Δt(U·∇h − w) ∂ln R/∂g | within a factor 2 | 17 January: the h part 0.102 per m × 0.242 m = +2.5% against +3.0 ± 0.4% measured (AVhm) |
 | H3, counting offset | ≪ D | eliminated: node and post-sub-step counts differ by the same factor in every order |
 | H4, leg ground reflection | < 0.1% of 0–40 m particle-steps, not following D | 0.1–0.5%, not following D: eliminated as the cause |
-| H5, time of the met | zero | argued from the code (t_α identical in every order); idealised h(t) case below |
-| "Counts against" | AVcm (+ AVz0) short of two-thirds of SYM − AV by > 3 SE, or closure off by > 2× | neither |
+| H5, time of the met | zero | argued from the code (t_α identical in every order); idealised h(t) case: SYM/AV − 1 = −1.1 ± 0.7%, TF/AV − 1 = 0.0 ± 0.8% (§4.5), nothing resolved |
+| "Counts against" | AVcm (+ AVz0) short of two-thirds of SYM − AV by > 3 SE, or closure off by > 2× | neither on 17 and 29 January. On the ordinary nights (11 January: `AVz0cm` share 0.01 ± 0.07) it is met, because there the change is mostly the horizontal boundary term, which §2 set aside (§4.6) |
 
-The idealised column with h(t) only (`jan17like_nograd`, §4.5) gives SYM/AV − 1 = −1.1 ± 0.7% and TF/AV − 1 = 0.0 ± 0.8%: no time effect resolved (H5 consistent with zero).
 
 ## 9. What remains unexplained or untested
 
@@ -429,12 +492,18 @@ The idealised column with h(t) only (`jan17like_nograd`, §4.5) gives SYM/AV −
 - The idealised column did not reproduce the real night quantitatively (§4.5): with
   neutral air above h the sensitivity has the opposite sign and SYM/AV − 1 is not
   resolved; with stable air above h no particle comes down in 3 h.
-- The horizontal boundary term of step-splitting.md §2 (+0.3% near at 0–3 h, COMBO) is
-  not separated here; it is within the errors of the AVcm and AVz0cm shares (0.93 ± 0.07,
-  1.14 ± 0.09).
+- The horizontal boundary term is tested only through its derived size B (§4.6), not by
+  a variant that removes it (that variant would be `symmetric` itself). On 17 and 29
+  January the variants overshoot SYM by 0.4–0.8% where B says they should fall short:
+  the terms do not add there, and why is not known.
+- In the receptor cell (one 0.35° × 0.23° cell) SYM/AV − 1 is 1–5% on ordinary nights,
+  more than the boundary term's edge flux predicts; the output grid is too coarse to say
+  whether that is the same term.
+- On 11 January the whole-domain 0–3 h residence still differs by 0.17 ± 0.02% between
+  `AVz0cm` and SYM, which no tested term explains (a horizontal shift cannot change it).
 - Only Tacolneston at 185 m, January 2024, 60 s and 30 s, 32 and 16 sub-steps, all four
-  options on; the mechanism variants on two nights (17 January at two seeds, 29 January at
-  one).
+  options on; the mechanism variants on 17 January (two seeds), 29, 11, 19 and 31
+  January (one seed each) and 5, 16, 18 January (hold G6).
 
 ## 10. Reproducing
 
@@ -449,7 +518,7 @@ CUDA_VISIBLE_DEVICES="" python scripts/validation/combo/runner.py column $O/colu
     --cases uniform jan17like jan17like_nograd jan17like_w_down w_down grad_up \
     --variants AV,SYM,TF,AVcm,AVz0 --steps 60:32 --n-per 5000 --threads 4
 # real meteorology through the shared GPU queue: the job files of every hold
-python scripts/validation/combo/runner.py hold $O/gpu G1 $O/jobs/G1.tsv --task NEARREC  # also G2, G3, G4
+python scripts/validation/combo/runner.py hold $O/gpu G1 $O/jobs/G1.tsv --task NEARREC  # also G2 ... G6
 # one run: a variant of the step core with per-step diagnostics
 python scripts/validation/combo/runner.py nearrec $O/real --case tacn17 --seed 3001 \
     --hours 4 --variant AVcm --diag
@@ -457,11 +526,18 @@ python scripts/validation/combo/runner.py nearrec $O/real --case tacn17 --seed 3
 python scripts/validation/combo/analysis.py predictor 17 29 31 5 11 14 16 18 19 27 28 \
     --json $O/predictor.json
 python scripts/validation/combo/analysis.py nrvariants $O/real --case tacn17 --seed 3001 \
-    --json $O/tables_variants_tacn17_s3001.json      # also --seed 4001; --dt 30; tacn29 3801
+    --json $O/tables_variants_tacn17_s3001.json      # also --seed 4001; --dt 30; tacn29 3801;
+                                                     # tacn11 6101, tacn19 6501, tacn31 3901 (G5);
+                                                     # tacn05 6001, tacn16 6301, tacn18 6401 (G6)
 python scripts/validation/combo/analysis.py nrdiag /scratch/u6za/chxmr.u6za/NEARREC/diag/*.npz
 python scripts/validation/combo/analysis.py column $O/column/column_*.json
 python scripts/validation/combo/analysis.py nrnights $O/real --predictor $O/predictor.json \
     --json $O/tables_nights.json
+# the boundary term B (COMBO's subcommand) on each night's 24-h SYM map, δ in km from §5
+python scripts/validation/combo/analysis.py shiftpred \
+    $O/real/realmet_L40_dt060_n032_p20000x16_h24_cuda_s6101_combo_tacn11_on4_SYM_nrw.json \
+    --site TACn --delta-km 0.141 --radius-km 50     # line "0-3 h, axis 0-3 h, 10-100 km"
+# SYM/AV - 1 by radius: nrvariants --radius-km 10|25|100
 ```
 
 The one-line change of §6 is in `outputs/agents/NEARREC/srcfix.diff`; its runs used a
