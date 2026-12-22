@@ -25,3 +25,52 @@ Two choices beyond the brief:
   numbers 0.92 near the receptor at 185 m (0.0–0.2 with the production stream, COMBO).
 - 07:22 Idealised case `interior_strong` added after `interior` showed a SYM error below its noise
   (< 0.02% at 120 s): post hoc, to make the order readable.
+- 07:22–10:18 H2–H7; 10:34–10:46 COST; 10:47–10:57 H8 (AV at 30 and 15 s on `tacn29` 9001 and
+  `mhd25d` 9501, added after the first results).
+- 09:43 Column runs done; `interface` repeated with six times the particles (seed 9902, post hoc,
+  the first was too noisy for an order).
+
+## Result (page sections 4–9)
+
+- SYM at 60 s meets the committed criterion in all six receptor-cases (54 of 54 core entries).
+- AV at 60 s does not in three: Tacolneston 185 m on both nights, Mace Head by day.
+- SYM's order is not measurable on real meteorology (its error is too small); it is 2 in the
+  idealised column with neither boundary in play.
+
+## GPU time (wrapper log, start to end)
+
+| hold | runs | minutes |
+| --- | --- | ---: |
+| H1 | `os17` 8001: SYM 60/30/15, AV 60/15 | 12.8 |
+| H2 | `os17` 8101: SYM 60/30/15, AV 60/30/15; 8001 AV 30 | 18.6 |
+| H3 | `tacn29` 9001, `mhd25d` 9501: SYM 60/30/15, AV 60 | 20.7 |
+| H4 | `os17` 8201, `tac10d18` 9701: the same four | 20.3 |
+| H5 | `tacn29` 9101, `mhd25d` 9601: the same four | 20.1 |
+| H6 | `os17` 8301, `tac10d18` 9801: the same four | 20.0 |
+| H7 | `os17` 8401, 8501: the same four | 21.4 |
+| COST | SYM 60/30/15 × 3, alone, phase timers, 3 h | 11.5 |
+| H8 | `tacn29` 9001, `mhd25d` 9501: AV 30/15 | 10.3 |
+| total | | 155.7 of 170 |
+
+## Reused records (read only)
+
+COMBO's on4 records: masks (seeds 3001, 3601, 3801, 3501, 3401) and the stream check (3001, 3051,
+42, 3801, 3501, 3401). None enters an error against the reference. The met caches under
+`/scratch/u6za/chxmr.u6za/` were read, never written.
+
+## Incidents and own mistakes
+
+- The idealised case `both` first used an h gradient of 3 m per km, which let h fall to about 20 m;
+  a small trial (500 particles per member, output discarded) showed it before the criterion was
+  committed and the gradient was changed to 1. That trial looked at the column set-up only.
+- The met prefetch was started in the foreground and passed the shell's time limit; it finished in
+  the background with no cache misses.
+- The cost records have `phase_timers: null`; the timings come from the hold's log.
+- The prediction of a +0.1 to +0.6% over-count at the surface inlets was wrong (page §8).
+
+## Not run
+
+TF, 240 levels, other months and sites, horizons beyond 24 h, the compiled path, other sub-step
+lengths, SYM at 7.5 s on real meteorology. Commands: page §10 with another `--case`, `--seed` or `--split`;
+a step below 15 s needs a change to the runner (whole seconds; the common numbers have 15 s ticks).
+No test suite was run: nothing under `src/` or `tests/` changed.

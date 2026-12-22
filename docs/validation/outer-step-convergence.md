@@ -36,6 +36,8 @@ Sections 1–3 were committed before any run of this task.
   idealised column with exaggerated forcing it is 2 (1.91 [1.54, 2.31] and 2.12 [1.46, 3.01]) with
   neither boundary in play; with every particle near the boundary-layer top it is still
   about 2 from 120 to 30 s, with a larger error (−0.6% at 60 s) (measured).
+- AV is first order (its departure halves with the step) and its own limit agrees with SYM at 15 s
+  within about 1.5 SE, so the reference does not rest on SYM alone (measured).
 - This holds for two sites in one month at 24 h, and for the outer step only: the
   sub-step length was the same in every run.
 
@@ -210,7 +212,8 @@ no run was dropped and none was added in response to a verdict.
 **The common random numbers do what they should.** The member correlation between the 60 s and
 15 s runs is 0.81–0.98 for the near-receptor quantities and the 0–40 m total (0.0–0.2 without them,
 COMBO). Against production-stream runs of the same configuration, order and outer step (task
-COMBO, other seeds), the common-stream runs agree: 72 comparisons (six quantities; correlated), mean z −0.06, rms 0.69, largest |z| 1.8.
+COMBO, other seeds), the common-stream runs agree: 72 comparisons (six
+quantities; correlated), mean z −0.06, rms 0.69, largest |z| 1.8.
 
 ### 4.1 SYM at 60 s against SYM at 15 s
 
@@ -312,7 +315,30 @@ per seed: `tables_outerstep.txt`, `tables_report.md`.
 
 ### 4.4 Observed order
 
-To be added when hold H8 has run.
+**SYM: not resolved** for any quantity in any case. Its changes from 60 to 30 s and from 30 to 15 s are
+both too small against their errors. These runs show that the error is small; they do not show that
+it falls as Δt². The idealised column (§5) is where the order can be read.
+
+**AV: first order**, and it tends to the same solution. AV at 60, 30 and 15 s against SYM at 15 s,
+AV's own first-order limit 2 Q(15) − Q(30) against the same, and the order from AV's three steps (per cent;
+same seeds in a row, so the 60 s values differ from §4.2, which uses all seeds):
+
+| case, quantity | AV 60 s | AV 30 s | AV 15 s | AV limit | order [95%] |
+| --- | ---: | ---: | ---: | ---: | --- |
+| 17 Jan 185 m (2 seeds), within 50 km, 0–3 h | -3.39 ± 0.29 | -1.90 ± 0.30 | -0.93 ± 0.19 | +0.05 ± 0.38 | 0.6 [-0.5, 2.1] |
+| 17 Jan 185 m (2 seeds), source, receptor cell | -6.15 ± 0.53 | -3.37 ± 0.43 | -1.59 ± 0.31 | +0.20 ± 0.53 | 0.6 [-0.3, 1.6] |
+| 29 Jan 185 m (1 seed), within 50 km, 0–3 h | -0.96 ± 0.07 | -0.49 ± 0.10 | -0.26 ± 0.03 | -0.04 ± 0.11 | 1.1 [-0.3, 4.2] |
+| 29 Jan 185 m (1 seed), source, receptor cell | -4.35 ± 0.21 | -2.14 ± 0.17 | -1.14 ± 0.05 | -0.15 ± 0.19 | 1.2 [0.6, 1.9] |
+| Mace Head (1 seed), within 50 km, 0–3 h | +1.07 ± 0.07 | +0.55 ± 0.06 | +0.33 ± 0.03 | +0.10 ± 0.06 | 1.2 [0.4, 2.3] |
+| Mace Head (1 seed), source, receptor cell | +1.34 ± 0.10 | +0.71 ± 0.07 | +0.38 ± 0.02 | +0.05 ± 0.05 | 0.9 [0.3, 1.6] |
+
+- On 29 January and at Mace Head the departure roughly halves with each halving of the step.
+  The order is near 1 with wide intervals; on 17 January it is compatible with 1 and not better known.
+- AV's limit agrees with SYM at 15 s within about 1.5 SE in all six rows, to about 0.1–0.2% in the last
+  four. Two schemes with different errors tend to the same values, which is evidence for the
+  reference that does not rest on SYM alone.
+- AV at 15 s is still further from the reference in these rows (0.3–1.6%) than SYM at 60 s
+  is (§4.1, at most 0.2%).
 
 ## 5. The idealised column (measured, CPU)
 
@@ -416,7 +442,8 @@ Why the trapezoid estimate failed was not studied.
   the first-order extrapolation *cons* in the criterion, and AV tending to the same limit (§4.4).
   *cons* enters the criterion by its value only, without its error, as committed.
 - Common random numbers were used. They leave every expected value unchanged (derived) and the
-  check against the production stream passes, but that check resolves only differences of about 0.3% (surface inlets and the 29 January night) to 1.7% (17 January, 185 m) at 2 SE near the receptor.
+  check against the production stream passes, but that check resolves only near the receptor, at 2 SE,
+  about 0.3% (surface inlets), 0.7% (29 January, 185 m) and 1.7% (17 January, 185 m).
 - The runs are eager, through hooks inside the runner; the compiled path was not run.
 
 ## 10. Regenerate

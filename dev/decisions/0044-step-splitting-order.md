@@ -230,6 +230,9 @@ particles, two to six seeds per case; criterion (1% with 2 SE added) and predict
   50 km at 0–3 h −3.28 ± 0.28% (17 January, 185 m), −1.02 ± 0.06% (29 January, 185 m), +1.07 ±
   0.05% (Mace Head); a source in the receptor's cell −5.64 ± 0.28%, −4.51 ± 0.16%, +1.37 ± 0.06%.
   Its 0–40 m totals are within 0.5% and it meets the criterion at the 10 m Tacolneston inlet (M).
+- At 30 and 15 s `advect_first` halves its departure with the step, and its own first-order limit
+  agrees with `symmetric` at 15 s within about 1.5 SE near the receptor (three cases) (M). The order of `symmetric`
+  on real meteorology is not resolved: its error is too small (M).
 - In an idealised column `symmetric` is second order with neither boundary in play (1.91 [1.54,
   2.31], 2.12 [1.46, 3.01]; exaggerated forcing) and `advect_first` first order. With all particles near h the
   error of `symmetric` is larger (−0.58 ± 0.14% at 60 s, against +3.47 ± 0.12% for `advect_first`) (M).
