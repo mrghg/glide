@@ -78,7 +78,7 @@ combine runs with different seeds.
   Tacolneston +1.3% to +5.0% above the converged half-kick run; half removes this
   ([substep-error.md](substep-error.md#the-default-against-the-half-kick-at-128-sub-steps)). The
   meander's zero start misses the forward answer by 8–13% on the axis rows and 22–48% on the flanks; the
-  stationary start is within noise of it ("Meander reciprocity" below). rng corrects a CPU-only coupling and
+  stationary start is within its noise of it (synthetic cases, upwind rows; "Meander reciprocity" below). rng corrects a CPU-only coupling and
   has no expected effect on totals.
 - **How far output moves if all four are adopted** is recorded in "How far default footprints
   move" (0–40 m −2% to −6% and 1–5 km +4% to +14% over 48 hours). It is for users comparing
@@ -88,8 +88,9 @@ combine runs with different seeds.
   request flips the options adopted and regenerates the fixtures once; each option
   adopted later costs another regeneration
   ([decision 0043](../../dev/decisions/0043-adopting-the-four-proposed-options.md),
-  proposed). The per-option balance is below. *The interaction evidence does not argue for
-  splitting the four. The maturity of the evidence for conv does.* Adopting all four, and
+  proposed). The per-option balance is below. The interaction evidence does not argue for
+  splitting the four. For conv, the operator meets a known-answer test that the default fails,
+  and its footprints have not been checked against any independent reference. Adopting all four, and
   adopting three while holding conv, are both defensible. The choice is the human's.
 - **Missed expectation:** half moves the daytime 0–40 m footprints by +1.0% on 17 January
   (MHD, TACd, both seeds), where I had expected within ±0.7%. On 19 January the non-conv
@@ -697,6 +698,8 @@ judged on the criterion and not on these distances:
 *Label added 22 Dec 2026:* this section is for users comparing model versions. It says how much
 output would change if the four options were adopted. It is not evidence about which
 configuration is right: the default is the baseline here only because it is what users have.
+Without conv, half and meander together would move the 17 January 0–40 m totals by −2.96%, +1.07%
+and +0.99%, and 1–5 km by under 1% (measured; moved here from "Per-option balance").
 
 All four on against today's defaults (measured, member-paired; `tables/total.md`). Layer
 totals over the grid; the receptor's own 0–40 m cell and its 3 × 3 block (time-summed);

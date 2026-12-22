@@ -124,7 +124,8 @@ Scope paragraph above describes §1–§5.
 - *Reframed, 22 Dec 2026:* the two bullets above replace "The option makes it [the
   40-vs-240 difference] larger in magnitude in 8 of 18 entries, and on 29 January at Mace
   Head it creates −1.09% ± 0.08% where production has +0.02% ± 0.07%". Both numbers
-  stand as recorded in §7. They compare each variant with its own 240-level run, which
+  stand as recorded in §7, as does the default's range against its own 240-level run
+  (−0.52% to +4.39%, median +0.45%). They compare each variant with its own 240-level run, which
   hides the error the default's two runs share, so they do not show that either variant
   is better.
 - A FLEXPART-style transport grid (74 levels) sits between the 40- and
