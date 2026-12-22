@@ -285,14 +285,18 @@ here for the h part only (§4.3).
 
 ### 4.6 The ordinary nights: the horizontal boundary term (measured, derived; after the night runs)
 
-The same variants on 11, 19 and 31 January (hold G5, 4 h, the nights' own seeds;
-`tables_variants_tacn{11,19,31}_*.json`), shares of SYM − AV near the receptor at 0–3 h:
+The same variants on 11, 19 and 31 January (hold G5) and 5, 16 and 18 January (hold
+G6), 4 h, the nights' own seeds (`tables_variants_tacn*_s*.json`); shares of SYM − AV
+near the receptor at 0–3 h:
 
 | night | SYM/AV − 1 | `AVcm` | `AVz0` | `AVz0cm` | SYM/`AVz0cm` − 1 (remainder) | B (derived, below) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | 11 Jan (6101) | +0.47 ± 0.04% | 0.04 ± 0.09 | −0.09 ± 0.07 | 0.01 ± 0.07 | +0.46 ± 0.03% | +0.38% |
 | 19 Jan (6501) | +1.05 ± 0.05% | 0.12 ± 0.05 | 0.34 ± 0.04 | 0.44 ± 0.05 | +0.58 ± 0.06% | +0.56% |
 | 31 Jan (3901) | +0.21 ± 0.04% | −0.08 ± 0.21 | 0.18 ± 0.16 | — | — | +0.24% |
+| 16 Jan (6301) | +0.59 ± 0.05% | — | — | 0.10 ± 0.15 | +0.53 ± 0.08% | +0.35% |
+| 18 Jan (6401) | +0.55 ± 0.04% | — | — | 0.23 ± 0.07 | +0.42 ± 0.03% | +0.32% |
+| 5 Jan (6001) | +0.50 ± 0.05% | 0.14 ± 0.09 | 1.38 ± 0.08 | 1.47 ± 0.11 | −0.24 ± 0.04% | +0.19% |
 | 17 Jan (3001) | +3.33 ± 0.45% | 0.93 ± 0.07 | 0.19 ± 0.06 | 1.14 ± 0.09 | −0.45 ± 0.26% | +0.38% |
 | 29 Jan (3801) | +0.92 ± 0.06% | 0.15 ± 0.04 | 0.98 ± 0.05 | 1.14 ± 0.05 | −0.13 ± 0.04% | +0.25% |
 
@@ -310,10 +314,21 @@ and the receptor cell alone 1 cell; in the receptor cell SYM/AV − 1 is +0.7% t
 the eight new nights (11 January: +4.0 ± 0.1%), more than the edge flux of that one cell
 predicts (+0.8 to +1.0% on 11 January): the grid is too coarse to test the term there.
 
-On 17 and 29 January `AVz0cm` overshoots SYM (−0.45 ± 0.26%, −0.13 ± 0.04% left,
-where the boundary term would leave +0.38% and +0.25%): the variants' effects do not
-simply add on those nights, by about 0.4–0.8% on 17 January and 0.4% on 29 January.
-Not resolved.
+On 16 and 18 January (expectation stated before G6: remainder within a factor 2 of B)
+the picture is the same as on 11 and 19 January: remainders +0.53 ± 0.08% and
++0.42 ± 0.03% against B = +0.35% and +0.32%. **On 5 January it is not**: the vertical
+part alone (`AVz0`) closes 1.38 ± 0.08, and `AVz0cm` overshoots SYM by 0.24 ± 0.04%
+where B says it should fall 0.19% short. The resolved w on that night's near path is
+*upward* (+23 mm s⁻¹ from ERA5), so the gap picture of §2 predicted the opposite sign;
+the w part is positive with subsidence (29 January) and with ascent (5 January). The
+idealised column with ascent (`w_up`, §4.5) tests that sign.
+
+On 17, 29 and 5 January, the three nights where the column read or the vertical part
+alone closes ≥ 0.93 of SYM − AV, `AVz0cm` overshoots SYM (−0.45 ± 0.26%,
+−0.13 ± 0.04%, −0.24 ± 0.04% left, where the boundary term would leave +0.38%, +0.25%,
++0.19%): on those nights the variants' effects do not add to the boundary term, by
+0.4–0.8%. Where terms 1 and 2 are small (11, 16, 18 January) or moderate (19 January)
+they do. Not resolved.
 
 ## 5. A predictor from the meteorology, and the other nights
 

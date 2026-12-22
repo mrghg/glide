@@ -12,13 +12,10 @@ Diagnosis only: nothing under `src/` is edited; hooks live in
 
 ## Hypotheses and predictions (committed before any run, 21 Dec 23:07 UTC, ab55933)
 
-The full statement, with what was read from the code, is §1–2 of
-`docs/validation/near-receptor-step-order.md`. Notation: D = SYM/AV − 1 of the 0–40 m
+Full statement and the code reading: §1–2 of the page. Notation: D = SYM/AV − 1 of the 0–40 m
 footprint within 50 km of Tacolneston at ages 0–3 h (185 m inlet); R3 = the whole-domain
 0–40 m residence at 0–3 h; g = h − z (the particle's distance below the boundary-layer
 top it is given).
-
-What was read from the code first is §1 of the page.
 
 | | mechanism | sign of D | Δt | inlet 185 vs 10 m | h − z_inlet | sub-steps | decisive test |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -28,21 +25,9 @@ What was read from the code first is §1 of the page.
 | H4 | ground reflection of a leg's resolved-w crossing | ~0 | — | — | — | — | count leg crossings (expected < 0.1% of 0–40 m particle-steps) |
 | H5 | time of the met relative to the legs | 0 | — | — | — | — | t_α is the same in every order: uniform column with h(t) only → bitwise zero |
 
-Combined (H1 + H2), derived: the leading leg changes the gap by Δg_leg = −Δt(U·∇h − w)
-(backward), so AV acts at g + Δg_leg and SYM at g + ½Δg_leg, and
-D ≈ ½Δt (U·∇h − w) · ∂ln R/∂g, first order, mirrored for TF. The sensitivity
-∂ln R/∂g is measured directly by AV runs with h offset by ±δ (δ = 10 m).
-Expected (argued): H2 carries most of it (U ≈ 8 m s⁻¹ at 185 m against |w| of order
-1 cm s⁻¹, so a 1 m km⁻¹ gradient of h is already as large as the w term).
-
-**Counts against the mechanism:** AVc½ (or AVz0 + AVc½ together) does not move AV's R3
-at least two-thirds of the way to SYM (paired, > 3 SE short of it), or the δh
-sensitivity times the measured ½Δt(U·∇h − w) misses D by more than a factor 2.
-
-**Predictor (stated before the night runs; values committed with the runs, §5 of the
-page):** P = ½Δt (U·∇h − w) at 185 m averaged over the 3 h backward mean-wind path from
-the receptor, from ERA5 alone, with 17 January's measured ∂ln R/∂g for every night; plus
-the condition g = h − 185 m > 0 at the receptor (else no near-receptor footprint).
+Combined (derived): D ≈ ½Δt (U·∇h − w) · ∂ln R/∂g. Counts against: AVc½ (+ AVz0) short
+of two-thirds of SYM − AV by > 3 SE, or the closure off by > 2×. First predictor form
+and condition (g > 0 at the receptor): superseded, see below and git history.
 
 ## G1 outcome (23:21 UTC; detail in the page) and expectations for hold G2 (committed 23:26 UTC)
 
@@ -90,14 +75,6 @@ on the near path); the sign right on at least 6 of the 8 where resolved; sizes w
 factor of 3 where |D| > 0.2%. TAC 10 m on every night: |D| < 0.3%. Counts against: a
 resolved |D| > 1% on any of them, or the sign wrong on 3 or more resolved nights.
 
-## Expectations for hold G5 (committed before it runs; short runs, 4 h)
-
-- 31 Jan (seed 3901): SYM/AV − 1 near ≈ +0.2% (COMBO); from ERA5 the near-path gap
-  change is mostly the h gradient (U·∇h part −0.86 m, w part +0.13 m per leg), so AVcm
-  should close more than half of SYM − AV and AVz0 little (if D is resolved).
-- 17 Jan (3001): TF with the column read half way (TFcm) within 2 SE of SYM.
-- 29 Jan (3801): AVz0cm within 2 SE of SYM (AVz0 0.98 + AVcm 0.15).
-
 ## G3 outcome (00:10 UTC) and additions to G5 (committed before G5 runs)
 
 G3 (11, 16, 18, 19 Jan, 24 h): near 0–3 h SYM/AV − 1 = +0.47 ± 0.04%, +0.58 ± 0.05%,
@@ -120,8 +97,11 @@ Post hoc: the three largest D are the three smallest g at 06 UTC (−18, +10, +2
 
 ## G5 outcome (01:01 UTC) and expectations for G6 (committed before it runs)
 
-G5: 11 Jan AVz0cm share 0.01 ± 0.07 near (H1 + H2 carry nothing); 19 Jan 0.44 ± 0.05;
-31 Jan AVcm, AVz0 small; TFcm (17 Jan) 1.13 ± 0.10; AVz0cm (29 Jan) 1.14 ± 0.05.
+G5 (expected, 00:43: 31 Jan AVcm > half, AVz0 little; TFcm ≈ SYM; 29 Jan AVz0cm ≈ SYM):
+11 Jan AVz0cm share 0.01 ± 0.07 near (H1 + H2 carry nothing); 19 Jan 0.44 ± 0.05;
+31 Jan AVcm, AVz0 not resolved (D small); TFcm (17 Jan) 1.13 ± 0.10 ✓; AVz0cm (29 Jan)
+1.14 ± 0.05 (overshoots SYM by 3 SE ✗). 11 Jan expectation (AVz0cm share < 0.5) ✓;
+19 Jan (AVz0 > 0.5) ✗ (0.34 ± 0.04).
 The rest is the horizontal boundary term: COMBO's `shiftpred` with
 δ = ½Δt(U185 − U20) at the receptor gives B = +0.16% to +0.56% within 50 km on the
 eight nights (11 Jan +0.38%, 19 Jan +0.56%: remainders +0.46 ± 0.03%, +0.58 ± 0.06%).
@@ -129,11 +109,18 @@ G6 (4 h; 5, 16, 18 Jan, AV, SYM, AVz0cm; 5 Jan also AVcm, AVz0). Expected: the r
 SYM/AVz0cm − 1 near within a factor 2 of B (5 Jan +0.19%, 16 Jan +0.35%, 18 Jan +0.32%),
 so AVz0cm shares about 0.6, 0.4 and 0.4.
 
+## G6 outcome (01:19 UTC)
+
+16 Jan remainder +0.53 ± 0.08% (B +0.35%) ✓; 18 Jan +0.42 ± 0.03% (B +0.32%) ✓;
+**5 Jan ✗**: AVz0 share 1.38 ± 0.08, AVz0cm overshoots SYM (−0.24 ± 0.04%); the near-path
+w is upward (+23 mm/s), so the w part is positive with ascent as with subsidence (29 Jan).
+Idealised `w_up` column launched on CPU (colG, pid 235179, 8 threads) to test the sign.
+
 ## Status
 
 - [x] hypotheses (ab55933); column; G1, G2; Q4 scratch-src; Q5; page; 0044; PR #120
 - [x] the eight nights (G3, G4); predictor tested (fails)
-- [ ] G5: decomposition on 11, 19, 31 Jan (queued 00:40)
+- [x] G5, G6: decomposition on 5, 11, 16, 18, 19, 31 Jan; boundary term (derived)
 
 ## GPU holds (own log: `outputs/agents/NEARREC/gpu/gpu_holds.log`; jobs `jobs/G*.tsv`)
 
@@ -142,7 +129,9 @@ so AVz0cm shares about 0.6, 0.4 and 0.4.
   29 Jan (4), scratch-src AV_fix and SYM (2).
 - G3 23:51:45–00:10:12 (18.5 min): 11, 16, 18, 19 Jan, AV and SYM, 24 h.
 - G4 00:22:05–00:40:19 (18.2 min): 5, 14, 27, 28 Jan, AV and SYM, 24 h.
-- G5: 4-h variant runs on 11, 19, 31 Jan and three checks (queued 00:40).
+- G5 00:52:49–01:00:55 (8.1 min): 11, 19, 31 Jan variants; TFcm 17 Jan; AVz0cm 29 Jan.
+- G6 01:13:26–01:19:10 (5.7 min): 5, 16, 18 Jan, AV, SYM, AVz0cm; 5 Jan AVcm, AVz0.
+- Total 62.8 GPU-minutes of 90.
 
 ## Incidents (including my own mistakes)
 
