@@ -220,15 +220,14 @@ the configuration with the measured defects. The evidence against a reference is
 - *conv:* the default fails the well-mixed criterion (10–40 m gains 2.4% to 4.3% per event)
   and conv meets it. Against conv's own 240-level run (the best available reference, not a
   converged or independent one) the default at 40 levels is +0.03% to +7.23% and conv −1.23% to
-  +0.70%. So "the largest single change" is the size of the default's error if conv is
-  right, not a reason to hold it. What stands on the "for holding" side is that no tracer or
-  observation comparison exists, that a grid dependence remains, and that the cloud
-  diagnosis may still change ([convection.md §6](../../docs/convection.md#the-default-and-the-option-against-a-reference)).
+  +0.70%. "The largest single change" measures movement from the default, which is not
+  evidence about correctness either way. The other points under "for holding it" stand, except
+  that "unexplained" is updated below ([convection.md §6](../../docs/convection.md#the-default-and-the-option-against-a-reference)).
 - *half:* against the half kick at 128 sub-steps the default at 32 is +1.3% to +5.0% at Tacolneston
   on six stable nights and half within 0.5%, one noisy entry apart. By day (one day, 12 h) the default is −0.35%
   to −0.85% and half within 0.2%. The 48-hour "+1.0% by day" has no such reference
   ([substep-error.md](../../docs/validation/substep-error.md#the-default-against-the-half-kick-at-128-sub-steps)).
-- *"unexplained"* (conv's remainder) predates the swap runs, which trace most of it at three
+- *"unexplained"*, and "cause unknown" in §3 (conv's remainder), predate the swap runs, which trace most of it at three
   of six entries, and about half at a fourth, to the grid-level cloud diagnosis
   ([grid-sensitivity.md §7](../../docs/validation/grid-sensitivity.md)).
 

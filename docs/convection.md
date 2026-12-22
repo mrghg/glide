@@ -528,7 +528,8 @@ in proportion to air mass unchanged. Change of a height bin's share per event; 0
 correct (measured; means over 50 firing columns in each of 9 windows, 15–17 January
 2024, [validation/grid-sensitivity.md](validation/grid-sensitivity.md) §6; last column:
 the worst single column and bin against ERA5's 137 model levels, on 30 columns in each of
-3 windows and 4 grids, from the independent review of PR #107. The last column is the independent
+3 windows and 4 grids, some with a forced cloud, from the independent review of PR #107 (the task's own check on
+its 50 columns has a worst case of 0.054%). The last column is the independent
 check: above 20 m the reference of the others is the option's own pressure model):
 
 | placement | levels | 0–10 m, backward / forward | 10–40 m, backward / forward | worst column and bin |
@@ -579,9 +580,10 @@ diagnosed on grid levels with or without the option. Two days of swap runs
 (one seed) put most of what remains on that diagnosis and its assignment to levels at three
 of six entries and about half at a fourth; of that part the assignment rule (base and
 top go to the first level above) is the larger share at all four, 0.48–0.89. The
-default carries the same dependence. In most entries it is partly cancelled there by the
-placement error, which has the other sign and is larger on 40 levels than on 240
-(derived). At one entry of 18
+default uses the same grid-level diagnosis, so it is argued to carry the same dependence
+(the swap runs had the option on). In the 13 entries where that dependence is a deficit,
+the placement error, larger on 40 levels than on 240, offsets it, and in 12 of them by more
+than its size, so that the default's own 40-against-240 difference is positive (derived). At one entry of 18
 (18 January, Tacolneston 06 UTC) that cancellation leaves the default closer to the
 reference: +0.03% ± 0.12% against −0.70% ± 0.11%.
 
@@ -590,8 +592,9 @@ comparison is recorded: the 40-against-240 difference is larger in magnitude wit
 the option in 8 of 18 entries, and on 29 January at Mace Head it is −1.09% ± 0.08% with
 the option and +0.02% ± 0.07% without. It measures how much each variant changes
 with the grid. The default's two runs both carry the placement error, and
-what they share drops out. On 29 January both sit about 1.1% above the option's 240-level
-run, which is why they agree with each other. Distance from the
+what they share drops out. On 29 January the placement error is about 1.1 points
+larger on 40 levels (2.2% against 1.1%), which offsets the −1.09% grid dependence seen with the option,
+so the default's two runs agree while both sit about 1.1% above the option's 240-level run (derived). Distance from the
 default's 240-level run cannot rank them either: it counts that run's own error against
 the option.
 

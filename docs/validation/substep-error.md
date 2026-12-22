@@ -234,7 +234,9 @@ run, which still carries part of the same first-order error. The best converged 
 these records is the half kick at 128 sub-steps. In the closed columns, where the answer is
 known (1), it gives 1.001, 0.999 and 0.994 (stable, neutral, convective) against the default's
 1.008, 1.000 and 0.991 at the same count ("Closed columns" below), and no pooled change of its
-footprints is resolved between 8 and 128. 0–40 m footprint, 12 h back, seed 42, all arms of a case sharing seed and members (checked), paired member
+footprints is resolved between 8 and 128. On real meteorology 128 is not itself shown to be
+converged: it is borderline on the pre-stated credibility test (17 January, 185 m, 64 against 128:
++0.32% ± 0.24%; below). 0–40 m footprint, 12 h back, seed 42, all arms of a case sharing seed and members (checked), paired member
 jackknife (measured; records of A5A-SUB, its review, HALFKICK and ALLON):
 
 | case | receptor | default, 32 | half kick, 32 | default, 128 |
@@ -262,7 +264,8 @@ jackknife (measured; records of A5A-SUB, its review, HALFKICK and ALLON):
 | 17 Jan, 12 UTC | MHD 10 m | −0.35% ± 0.12% | +0.15% ± 0.12% | no run |
 
 Averaged over the six nights and both Tacolneston inlets, the default is +2.71% ± 0.09% at 32 and
-+0.65% ± 0.02% at 128 (joint jackknife over the member index, since the nights share a seed): a
++0.65% ± 0.02% at 128 (joint jackknife over the member index, since the nights share a seed; the error
+is for these six nights, not for nights in general): a
 factor of 4.2 ± 0.2 for a factor of 4 in the sub-step. A first-order error with the half kick's
 limit would give 4; extrapolated to a zero sub-step on that assumption, the default ends −0.04% ± 0.05% from
 the reference (derived). So these nights are consistent with the two schemes sharing a limit. That was missing when

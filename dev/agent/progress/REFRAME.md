@@ -97,3 +97,38 @@ R = reframe in place, A = dated note beside it, L = leave.
 | 66 | 0027:88-107 | 32 is +1% to +3.7% above 128 | own 128 | L (qualified in #116; links to the owner) |
 | 67 | 0028–0037, 0039, 0040 | changes against the previous code, labelled as such, beside a WM or analytic test | previous code | L |
 | 68 | convergence.md | 40 vs 240, 32 vs 128 | own runs | L (generated; note 24 and 0038's cover it) |
+
+Done as planned; 68 entries: 23 reframed in place, 25 annotated, 20 left. Differences from the
+plan: 51 and 52 carry their notes inside the sections named; 0041 has its note in the evidence
+list and one line in Status; 58 became two notes. The review added three places the inventory had
+missed: the emission-pulse "about 1% below 128" (STATUS, turbulence.md, physics.md §8) now says
+"the default's own 128". No run was made.
+
+## Review and own mistakes
+
+A fresh-context reviewer (22 Dec) recomputed the main tables from the raw records and found no
+wrong number. It found wording errors of mine, all corrected:
+
+- "The placement error drops out" of the default's 40-against-240 ratio: only the part common to
+  both grids does (40–75% of the 40-level error; checked).
+- "Partly cancelled": in 12 of the 13 deficit entries the default's placement error outweighs it.
+- A sentence saying the evidence for conv is less mature had been dropped from all-options-on.md,
+  and its balance read as a case for conv; both restored.
+- "Mostly" dropped from the sub-step error the half kick removes; "converged reference" without
+  its caveat (128 is borderline on the pre-stated credibility test).
+
+Before that: the first recomputation used a half-kick diagnostic record as the default arm of the
+17 January night. The identical columns showed it, and it was fixed before any number was used.
+
+## Final phrase search
+
+Remaining hits of the inventory's phrases: a dated original with a note beside it, or quoted in a
+note (0041, 0043, VALIDATION.md §11, grid-sensitivity.md §3, §5–§7, all-options-on.md "Grid" and
+"How far"); a labelled difference between arms (grid-sensitivity.md §2, §3, appendix;
+substep-error.md interface test, whose reference is the exact answer 1); a statement about fixtures
+as work (README, STATUS, 0027, 0039, 0040, 0043 §1–§2).
+
+## Left for others
+
+Inventory of the six open branches with proposed text:
+`outputs/agents/REFRAME/open-branches.md` (27 entries; nothing on them was edited).

@@ -2848,7 +2848,8 @@ swap's change; two days, one seed). Whether the
 option's footprints are closer to the truth is not shown, and the 240-level
 production run is not a converged reference (argued; all-options-on.md, "Grid").
 *Reframed, 22 Dec 2026:* "larger in 8 of 18" and "creates −1.09%" compare each variant with its
-own 240-level run, where the default's placement error drops out, so they cannot rank the two.
+own 240-level run, where the part of the placement error common to the default's two grids drops
+out, so they cannot rank the two.
 The default fails the well-mixed criterion and the option meets it. Against the option's 240-level
 run (the best available reference, not a converged or independent one) the 40-level default is
 +0.03% to +7.23% and the option −1.23% to +0.70%; on 29 January at Mace Head +1.15% ± 0.07% and
@@ -2943,8 +2944,8 @@ comparison is paired on):
   the production difference runs from −0.52% to +4.39% (median +0.45%), and
   convection carries all of it at Mace Head on the four days with
   convection-off runs at both grids. *Reframed, 22 Dec 2026:* these are distances from the
-  default's own 240-level run, which carries the same convective placement error, so they
-  understate the default's error: against the convection option's 240-level run the
+  default's own 240-level run, which carries the same convective placement error, so in 17 of
+  18 entries they understate its distance from the reference used here: against the convection option's 240-level run the
   default at 40 levels is +0.03% to +7.23% (median +1.42%; [convection.md §6](convection.md#the-default-and-the-option-against-a-reference)).
 - *Particle count.* The RMS error falls as N^−½: plume −0.52 ± 0.03, pass;
   emission pulse −0.52 ± 0.02, pass (a sweep added afterwards, not in the

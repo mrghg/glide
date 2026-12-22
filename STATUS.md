@@ -5,7 +5,7 @@ what GLIDE is, see [README.md](README.md); for the physics and engineering, see
 [docs/](docs/); for why the major choices were made, see
 [dev/decisions/](dev/decisions/). Narrative history lives in git.
 
-_Last updated: 2026-12-22 (every comparison stated against its reference; the state merged at 369e676)._
+_Last updated: 2026-12-22 (sub-step and convection comparisons restated against named references; the state merged at 369e676)._
 
 > **Research code under active development. The physics has not been validated
 > against other models or observations. Not for production use.**
@@ -21,7 +21,7 @@ gate; a seed rule for validation runs. Each is under Known follow-ups.
 
 | Area | State |
 | --- | --- |
-| **Core backward LPDM** | RK2 advection, exact-OU Langevin turbulence with the full Thomson well-mixed drift and Stohl–Thomson density correction, ground reflection, turbulence sub-stepping with one fixed count for every particle (32 at the 60 s step for v1, about 1% below the 128-sub-step result, the finest count tested, on the predicted enhancement, a documented limitation; on stable January nights at Tacolneston the 0–40 m footprint at 32 is +1.3% to +5.0% above the converged reference, a first-order error of the sub-step that a proposed option removes, see Known follow-ups; 16 until 30 Nov 2026), every coefficient re-evaluated each sub-step (decision 0027); the boundary-layer top treated as a Thomson–Physick–Maryon interface (decision 0028), with the analytic drift gradient where the stencil is cut at $h$ or meets the σ_w floor (decision 0030; the floor's value, which sets exchange across a stable $h$, is open). Mass-conserving. ([docs/physics.md](docs/physics.md)) |
+| **Core backward LPDM** | RK2 advection, exact-OU Langevin turbulence with the full Thomson well-mixed drift and Stohl–Thomson density correction, ground reflection, turbulence sub-stepping with one fixed count for every particle (32 at the 60 s step for v1, about 1% below its own 128-sub-step run, the finest count tested, on the predicted enhancement, a documented limitation; on stable January nights at Tacolneston the 0–40 m footprint at 32 is +1.3% to +5.0% above the best converged reference (the half kick at 128 sub-steps), mostly a first-order error of the sub-step that a proposed option removes, see Known follow-ups; 16 until 30 Nov 2026), every coefficient re-evaluated each sub-step (decision 0027); the boundary-layer top treated as a Thomson–Physick–Maryon interface (decision 0028), with the analytic drift gradient where the stencil is cut at $h$ or meets the σ_w floor (decision 0030; the floor's value, which sets exchange across a stable $h$, is open). Mass-conserving. ([docs/physics.md](docs/physics.md)) |
 | **Turbulence** | Hanna (1982) in three regimes, aligned to FLEXPART v11; gradient-Richardson free-troposphere closure; Maryon meander. Behind a swappable `TurbulenceScheme` interface. ([docs/turbulence.md](docs/turbulence.md)) |
 | **Convection** | Reduced Emanuel mass-flux scheme, non-divergent matrix, in each meteorology column, once per meteorology interval. Cloud-base mass flux from FLEXPART's steady-state buoyancy closure, applied as the exact exponential of the rate matrix over the met interval, so the transport per firing column no longer depends on the vertical grid or the met cadence (decision 0033). FLEXPART's cloud-base trigger without memory (decision 0034, 28 Nov 2026): fires in 49–60% of column-hours against FLEXPART's 56–61% (GLIDE's earlier trigger: 0.5–1.3%), domain-total cloud-base flux 91–96% of FLEXPART's, grid-independent to ±7% on 23/40/80 levels; against the earlier trigger it moved the Jungfraujoch 0–40 m footprint by +3.0% (July 2019). Open: the cloud top (first, not highest, LNB) and the detrainment profile, which leave the lift above 3 km at 7% (Jan) and 40% (Jul) of FLEXPART's. **The default does not keep a well-mixed ensemble well mixed** (movers placed half a layer low, a near-massless bottom layer: one event raises the 10–40 m share by 2.4% to 4.3%); `convection.emanuel.mass_consistent_layers`, off by default (decision 0041, proposed), does, within 0.02% per event (Known follow-ups, "Convection option and the vertical grid"). ([docs/convection.md](docs/convection.md)) |
 | **Terrain-following vertical coordinate** | Meteorology resampled onto a fixed AGL grid per window, with slope-corrected vertical velocity. Fixed the zero-surface-footprint problem over high terrain. |
@@ -221,8 +221,8 @@ relevant docs page with its consequence.
 
 - **Turbulence sub-step count: 32 is about 1% below the finest count tested
   (known limitation for v1).** We retain 32 sub-steps for v1. On the emission-pulse case, the predicted
-  enhancement is about 1% below the 128-sub-step result, the finest count
-  tested; the 32-versus-64 interval crosses the 1% tolerance. Re-measured on the v0-physics candidate code (task
+  enhancement is about 1% below the default's own 128-sub-step result, the finest count
+  tested (its distance from a half-kick 128 run is not cited anywhere, so not known); the 32-versus-64 interval crosses the 1% tolerance. Re-measured on the v0-physics candidate code (task
   RERUN, PR #93; 910e002 with decisions 0036 and 0037; measured): on the
   emission-pulse case the backward-predicted enhancement at 32 sub-steps is
   −1.00% against 128 (paired, 6 seeds, 95% interval −1.40 to −0.61%) and
@@ -376,9 +376,8 @@ relevant docs page with its consequence.
     2024 days is +0.03% to +7.23% with the default (median +1.42%) and −1.23% to +0.70% with
     the option (median −0.32%).
   - *What is left.* The 40-level grid is not shown to be converged with or without the
-    option. The option's remaining 1.2% at most comes largely from diagnosing the cloud on grid levels, which the
-    default does too: the 40-level diagnosis with its assignment to levels carries most of
-    it at three of six entries and about half at a fourth, the assignment rule being the
+    option. With the option up to 1.2% remains. The 40-level cloud diagnosis (the default's too), with its
+    assignment to levels, carries most of it at three of six entries and about half at a fourth, the assignment rule being the
     larger share at all four (two days, one seed). At night at Tacolneston part of the
     grid dependence is not convective (18 Jan: −0.93% ± 0.10% with convection off). The
     free-troposphere closure does not explain the dependence (tested on 17 January).

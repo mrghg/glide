@@ -17,7 +17,9 @@ level-assignment rule being the larger share of that part.
 **What the 40-against-240 numbers on this page compare.** Each variant with its *own*
 240-level run, unless a table says otherwise. That measures how much a variant changes with
 the grid. It cannot rank the default against the option: the default's two runs both carry
-the placement error of §3, which drops out of their ratio. The two are weighed against a
+the placement error of §3, larger on 40 levels than on 240. The part they share, 40–75% of the
+40-level error over the 18 entries of §7 (derived), drops out of their ratio, and the rest offsets or adds to the
+other grid dependence. So the ratio does not measure the error. The two are weighed against a
 common reference in [convection.md §6](../convection.md#the-default-and-the-option-against-a-reference), and every entry is given that way in
 §7, "Both variants against one reference". "Production" below names the default
 configuration; it is not a standard of correctness.
@@ -118,16 +120,17 @@ Scope paragraph above describes §1–§5.
   reference is free of by construction, so these are sizes, not independent evidence for
   the option. That its footprints are closer to the truth is not shown: no tracer or
   observation comparison exists. Each ± on this page is a member SE from one seed.
-- **What the option leaves** is a 40-level grid dependence of up to 1.23%, present in
-  the default too and there partly cancelled in most entries by the placement error
+- **What the option leaves** is a 40-level grid dependence of up to 1.23%, a deficit in
+  13 of 18 entries. The default is argued to carry it too, offset in those entries by a placement error
+  that is larger on 40 levels than on 240
   ([convection.md §6](../convection.md#the-default-and-the-option-against-a-reference)).
 - *Reframed, 22 Dec 2026:* the two bullets above replace "The option makes it [the
   40-vs-240 difference] larger in magnitude in 8 of 18 entries, and on 29 January at Mace
   Head it creates −1.09% ± 0.08% where production has +0.02% ± 0.07%". Both numbers
   stand as recorded in §7, as does the default's range against its own 240-level run
-  (−0.52% to +4.39%, median +0.45%). They compare each variant with its own 240-level run, which
-  hides the error the default's two runs share, so they do not show that either variant
-  is better.
+  (−0.52% to +4.39%, median +0.45%). They compare each variant with its own 240-level run, where
+  the part of the error that the default's two runs share does not show, so they do not
+  show that either variant is better.
 - A FLEXPART-style transport grid (74 levels) sits between the 40- and
   80-level stretched grids (measured). It is not a test of FLEXPART's
   convection, which runs on native model levels.
@@ -345,7 +348,7 @@ sensitivity is the partly cancelling sum of the two (derived).
 *Reframed, 22 Dec 2026:* the production placement fails the well-mixed criterion (table
 under item 1) and the corrected one meets it in 0–40 m, so these differences are the size
 of the default's placement error on each grid, not a cost of correcting it. The default's
-small 40-against-240 difference is a cancellation, not accuracy
+small 40-against-240 difference in this case is a cancellation, not accuracy
 ([convection.md §6](../convection.md#the-default-and-the-option-against-a-reference)).
 
 **Offline, the cloud diagnosis explains the reversed remainder** (review
@@ -434,9 +437,9 @@ differences from −0.52% to +4.39% (§7).
 *Reframed, 22 Dec 2026:* options 2 and 3 below list, beside their run costs, that the
 default footprint "falls 4.8%", that the 40-vs-240 sensitivity grows, and that the golden
 fixtures change. The first is the size of the error being corrected. The second compares
-each variant with its own 240-level run, which hides the default's error. The third is work,
-not a physics argument. None of them counts against a correction. What does count
-against option 2 is that it drains 0–10 m
+each variant with its own 240-level run, which does not show the part of the default's error that both
+its grids share. The third is work, not a physics argument. None of them is evidence that a correction
+is wrong. What does count against option 2 is that it drains 0–10 m
 ([convection.md §6](../convection.md#the-default-and-the-option-against-a-reference)).
 
 None is chosen here; no default, production behaviour or grid was changed.
@@ -782,7 +785,7 @@ Over the 18 first-seed entries the default on 40 levels runs from +0.03% to +7.2
 levels from +0.16% to +2.71% (median +1.02%).
 - *What it shows.* The size of the default's error if the reference is right. Most of it is the
   placement error, which the reference is free of by construction, so that the option is nearer
-  in 17 of 18 entries (29 January Mace Head is a tie within noise) is not independent evidence
+  in 17 of 18 entries (two of them, 29 January Mace Head and 15 January Tacolneston 06 UTC, are under 2 SE) is not independent evidence
   for it. That evidence is the criterion of §6.
 - *What the option leaves.* Its column is R_on again: a 40-level grid dependence of up to 1.23%,
   a deficit in 13 of 18 entries.
@@ -948,8 +951,8 @@ with the option on, and the RMS is 0.73% against 0.62%. With it, those figures a
   Every entry is beyond 10 SE, and each is larger than the 40-vs-240 error of either
   variant on that day. *Reframed, 22 Dec 2026:* this is how far outputs move, not a cost
   of the option. By the well-mixed criterion it is the size of the default's placement error
-  on 40 levels. That it exceeds the default's own 40-vs-240 difference is expected, because
-  that difference hides the error.
+  on 40 levels. That it exceeds the default's own 40-vs-240 difference is expected: 40–75% of the
+  error is common to both grids and does not show there (derived).
 - **The convective share** (production R minus convection-off R; 17 and 19 January
   only):
   - Mace Head +1.06% of +1.04% and +4.21% of +4.39%: all of it;
@@ -1036,8 +1039,8 @@ with the option on, and the RMS is 0.73% against 0.62%. With it, those figures a
 
   The reading stands where it was tested. The option does not remove the error, and it
   reverses its sign in most entries. *Reframed, 22 Dec 2026:* "the error" is the 40-vs-240
-  difference. The option removes the placement error, which that difference mostly hides, and
-  what is left is the dependence on the grid that the cancellation had masked.
+  difference. The option removes the placement error, 40–75% of which that difference does not show. What is
+  left is a dependence on the grid that the placement error had offset in most entries (derived).
 
 **What this does not cover.**
 - One month (January 2024), winter only.
@@ -1361,9 +1364,10 @@ R_on is −1.09%, so |R_on| − |R_prod| = +1.07 ± 0.12 points.
 - It is by far the largest entry where the option worsens the error. The next is
   +0.25 ± 0.07 at 17 January Tacolneston by day.
 - *Reframed, 22 Dec 2026:* the option does not create an error that production lacks.
-  Production's two runs agree with each other (+0.02%) because both carry the placement
-  error: against the option's 240-level run they are +1.15% ± 0.07% (40 levels) and
-  +1.13% ± 0.05% (240). The option on 40 levels is −1.09% ± 0.08% from the same run. So on
+  Production's placement error is about 1.1 points larger on 40 levels than on 240 (2.2% against
+  1.1%), which offsets the −1.09% seen with the option, so its two runs agree (+0.02%) while both are
+  off: against the option's 240-level run they are +1.15% ± 0.07% (40 levels) and
+  +1.13% ± 0.05% (240) (derived). The option on 40 levels is −1.09% ± 0.08% from the same run. So on
   40 levels the two are about equally far from the best available reference, on opposite
   sides, and −1.09% is a real grid dependence left with the option on
   ([convection.md §6](../convection.md#the-default-and-the-option-against-a-reference)).
@@ -1381,7 +1385,8 @@ R_on is −1.09%, so |R_on| − |R_prod| = +1.07 ± 0.12 points.
 - *How often the option is worse:* |R_on| > |R_prod| in 8 of 18 entries. *Reframed,
   22 Dec 2026:* the count stands, "worse" does not follow from it. It counts where the
   option changes more between its own two grids than production does between its own,
-  and production's placement error drops out of that comparison. It cannot rank the two.
+  and the part of production's placement error common to its two grids drops out of that
+  comparison. It cannot rank the two.
 - *Mean |R|:* 0.73% (production) against 0.47% (option on).
 - *Without 19 January Mace Head:* 0.51% against 0.46%, and RMS 0.62% against 0.58%.
 - *So over six January days the option's typical grid error is about the size of

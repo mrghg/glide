@@ -267,8 +267,8 @@ above were studied. What was found, and what was not:
   and the mass of the bottom layer). See
   [docs/validation/grid-sensitivity.md](../../docs/validation/grid-sensitivity.md).
   *Reframed, 22 Dec 2026:* the grid numbers of item 3 compare the default with its own
-  240-level run, which carries the same placement defect, so they understate the default's
-  error. Against the convection option's 240-level run (the best available reference, not a
+  240-level run, which carries the same placement defect, so in 17 of 18 entries they
+  understate the default's distance from the reference used here. Against the convection option's 240-level run (the best available reference, not a
   converged or independent one) the default at 40 levels is +0.03% to +7.23% over six days
   ([convection.md §6](../../docs/convection.md#the-default-and-the-option-against-a-reference)).
 

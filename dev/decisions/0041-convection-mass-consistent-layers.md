@@ -110,7 +110,8 @@ in `runtime.convection` of run_metadata.json). With it on:
   default fails the well-mixed criterion and the option meets it. The footprint bullets say
   how far outputs move, which is the size of the default's error if the option is right,
   not a cost. "Larger in magnitude in 8 of 18" and "creates" compare each variant with its own
-  240-level run, which hides the default's error, so they cannot rank the two. Against
+  240-level run, where the part of the default's error common to its two grids does not show, so they
+  cannot rank the two. Against
   the option's 240-level run the default at 40 levels is +0.03% to +7.23% and the option
   −1.23% to +0.70% ([convection.md §6](../../docs/convection.md#the-default-and-the-option-against-a-reference), which also says what is not shown).
 - Runtime: the same operations plus a few gathers per mover. Wall time of the
