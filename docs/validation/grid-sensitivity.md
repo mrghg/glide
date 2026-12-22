@@ -1242,6 +1242,11 @@ The option is `convection.emanuel.cloud_level_assignment: interpolated`
 - the top sits at the first zero of the interpolated buoyancy, searched from the base;
 - fractional cells entrain and detrain.
 
+An independent review (22 Dec) showed that this is two changes: the partial cells, and
+the search from the base. After it a third value, `interpolated_skip`, was added: the
+partial cells with the default's search. The two changes are compared below ("the two
+changes separated").
+
 The derivation, the expectations (E1–E6) and what would count against them were
 committed before any particle run, in
 [dev/agent/progress/CLOUDHT.md](../../dev/agent/progress/CLOUDHT.md) (16:43 UTC,
@@ -1334,24 +1339,27 @@ particle result). That was wrong:
   seed 42; they are marked † and are not paired with the other arms.
 - GPU: eight holds through the shared wrapper, 102 min in all: six particle-run holds of
   12–19 min, the compiled CUDA golden (21 min), and one failed in 0 s (`logs/holds.log`).
+- After the review: `interpolated_skip` on 40 levels (17/19/29 Jan, one hold, 18.2 min)
+  and on 240 levels (29, 19, 17 Jan, 11.9, 12.5 and 12.5 min), plus the CPU/CUDA tests
+  (CUDA_HOLD_PLACEHOLDER).
 
 **R, 0–40 m footprint, 40 against 240 levels** (measured; `$GLIDE_AGENT_OUTPUTS/CLOUDHT/tables.md`,
 which also has the layers, concentration and age bands):
 
-| day (seed) | receptor | interpolated | mcl only | production | convection off | diagnosis swap | ΔR = interp − mcl (jackknife) | share of R_off − R_mcl removed |
-|---|---|---|---|---|---|---|---|---|
-| 17 Jan (1042) | MHD | **-0.59 ± 0.05** | **-1.10 ± 0.05** | **+1.21 ± 0.11**† | -0.02 ± 0.04† | -0.16 ± 0.08† | **+0.51 ± 0.03** | **+47 ± 3**† |
-| 17 Jan (1042) | TACd | **-0.49 ± 0.07** | **-0.86 ± 0.06** | **+0.73 ± 0.09**† | **+0.24 ± 0.04**† | **-0.29 ± 0.06**† | **+0.37 ± 0.03** | **+34 ± 2**† |
-| 17 Jan (1042) | TACn | -0.11 ± 0.10 | -0.07 ± 0.10 | +0.31 ± 0.23† | **+0.38 ± 0.08**† | **-0.47 ± 0.11**† | -0.04 ± 0.02 | -9 ± 5† |
-| 19 Jan (42) | MHD | +0.35 ± 0.21 | **+0.70 ± 0.19** | **+4.39 ± 0.21** | +0.18 ± 0.17 | **+0.75 ± 0.18** | -0.34 ± 0.12 | +67 ± 24 |
-| 19 Jan (42) | TACd | -0.10 ± 0.12 | **-0.53 ± 0.14** | **+0.79 ± 0.15** | +0.18 ± 0.18 | +0.20 ± 0.14 | **+0.43 ± 0.04** | **+61 ± 5** |
-| 19 Jan (42) | TACn | **-0.17 ± 0.04** | **-0.36 ± 0.04** | **+0.44 ± 0.04** | -0.01 ± 0.03 | +0.02 ± 0.04 | **+0.19 ± 0.02** | **+54 ± 6** |
-| 29 Jan (3042) | MHD | **-0.74 ± 0.07** | **-1.09 ± 0.08** | +0.02 ± 0.07 | — | — | **+0.35 ± 0.03** | — |
-| 29 Jan (3042) | TACd | +0.30 ± 0.12 | +0.25 ± 0.10 | **+0.56 ± 0.11** | — | — | +0.05 ± 0.05 | — |
-| 29 Jan (3042) | TACn | -0.02 ± 0.10 | +0.01 ± 0.10 | +0.08 ± 0.11 | — | — | -0.03 ± 0.02 | — |
-| 25 Jan (2042) | MHD | +0.03 ± 0.03 | **-0.21 ± 0.03** | **+0.17 ± 0.03** | — | — | **+0.23 ± 0.03** | — |
-| 25 Jan (2042) | TACd | **+0.26 ± 0.06** | **+0.17 ± 0.05** | **+0.46 ± 0.05** | — | — | **+0.09 ± 0.02** | — |
-| 25 Jan (2042) | TACn | +0.02 ± 0.05 | **-0.29 ± 0.04** | **+0.44 ± 0.04** | — | — | **+0.31 ± 0.04** | — |
+| day (seed) | receptor | interpolated | interpolated_skip | mcl only | production | convection off | diagnosis swap | ΔR = interp − mcl (jackknife) | share of R_off − R_mcl removed |
+|---|---|---|---|---|---|---|---|---|---|
+| 17 Jan (1042) | MHD | **-0.59 ± 0.05** | **-0.63 ± 0.05** | **-1.10 ± 0.05** | **+1.21 ± 0.11**† | -0.02 ± 0.04† | -0.16 ± 0.08† | **+0.51 ± 0.03** | **+47 ± 4**† |
+| 17 Jan (1042) | TACd | **-0.49 ± 0.07** | **-0.50 ± 0.07** | **-0.86 ± 0.06** | **+0.73 ± 0.09**† | **+0.24 ± 0.04**† | **-0.29 ± 0.06**† | **+0.37 ± 0.03** | **+34 ± 3**† |
+| 17 Jan (1042) | TACn | -0.11 ± 0.10 | -0.12 ± 0.10 | -0.07 ± 0.10 | +0.31 ± 0.23† | **+0.38 ± 0.08**† | **-0.47 ± 0.11**† | -0.04 ± 0.02 | -9 ± 6† |
+| 19 Jan (42) | MHD | +0.35 ± 0.21 | +0.36 ± 0.21 | **+0.70 ± 0.19** | **+4.39 ± 0.21** | +0.18 ± 0.17 | **+0.75 ± 0.18** | -0.34 ± 0.12 | +67 ± 41 |
+| 19 Jan (42) | TACd | -0.10 ± 0.12 | **-0.41 ± 0.13** | **-0.53 ± 0.14** | **+0.79 ± 0.15** | +0.18 ± 0.18 | +0.20 ± 0.14 | **+0.43 ± 0.04** | **+61 ± 20** |
+| 19 Jan (42) | TACn | **-0.17 ± 0.04** | **-0.23 ± 0.04** | **-0.36 ± 0.04** | **+0.44 ± 0.04** | -0.01 ± 0.03 | +0.02 ± 0.04 | **+0.19 ± 0.02** | **+54 ± 10** |
+| 29 Jan (3042) | MHD | **-0.74 ± 0.07** | **-0.80 ± 0.07** | **-1.09 ± 0.08** | +0.02 ± 0.07 | — | — | **+0.35 ± 0.03** | — |
+| 29 Jan (3042) | TACd | +0.30 ± 0.12 | +0.33 ± 0.12 | +0.25 ± 0.10 | **+0.56 ± 0.11** | — | — | +0.05 ± 0.05 | — |
+| 29 Jan (3042) | TACn | -0.02 ± 0.10 | -0.01 ± 0.10 | +0.01 ± 0.10 | +0.08 ± 0.11 | — | — | -0.03 ± 0.02 | — |
+| 25 Jan (2042) | MHD | +0.03 ± 0.03 | — | **-0.21 ± 0.03** | **+0.17 ± 0.03** | — | — | **+0.23 ± 0.03** | — |
+| 25 Jan (2042) | TACd | **+0.26 ± 0.06** | — | **+0.17 ± 0.05** | **+0.46 ± 0.05** | — | — | **+0.09 ± 0.02** | — |
+| 25 Jan (2042) | TACn | +0.02 ± 0.05 | — | **-0.29 ± 0.04** | **+0.44 ± 0.04** | — | — | **+0.31 ± 0.04** | — |
 
 ΔR is R with the option minus R with mcl only. Its SE is the jackknife over the 16
 members, with the four arms paired. The share removed is ΔR / (R_off − R_mcl).
@@ -1361,7 +1369,6 @@ members, with the four arms paired. The share removed is ΔR / (R_off − R_mcl)
 - *19 Jan:* the two R are paired at one seed, so this overstates the SE.
 - The first version of this page gave the SE from ΔR alone (47 ± 3, 34 ± 2, 61 ± 5,
   54 ± 6).
-- The table above still shows those first-version SEs. `tables.md` has the new ones.
 
 **The mcl-only arms were run on older main commits** (CONVDAYS at b8c6da8, src tree
 4f323cb4b9; CONVFIX's 19 Jan arms at 6a43143, src tree 0a892ed8ae). Main has gained
@@ -1418,12 +1425,20 @@ So neither change alone carries the shift in general:
 This withdraws the first version's argued claim that the skip's removal was "the larger
 candidate". It was wrong on 17 and 29 Jan and right only for 19 Jan Tacolneston by day.
 
-R for the three settings (measured; mcl on in all three; ‡ the variant's 40-level arm
-against `interpolated`'s 240-level arm, paired):
+R for the three settings (measured; mcl on in all three; every arm at the day's seed,
+paired by member):
 
 | entry | mcl only | `interpolated` | `interpolated_skip` | variant vs `interpolated` on 240 levels |
 |---|---|---|---|---|
-VARIANT_ROWS
+| 17 Jan Mace Head | **−1.10 ± 0.05** | **−0.59 ± 0.05** | **−0.63 ± 0.05** | −0.00 ± 0.00 |
+| 17 Jan Tacolneston day | **−0.86 ± 0.06** | **−0.49 ± 0.07** | **−0.50 ± 0.07** | +0.04 ± 0.02 |
+| 17 Jan Tacolneston night | −0.07 ± 0.10 | −0.11 ± 0.10 | −0.12 ± 0.10 | −0.02 ± 0.01 |
+| 19 Jan Mace Head | **+0.70 ± 0.19** | +0.35 ± 0.21 | +0.36 ± 0.21 | +0.00 ± 0.00 |
+| 19 Jan Tacolneston day | **−0.53 ± 0.14** | −0.10 ± 0.12 | **−0.41 ± 0.13** | +0.00 ± 0.00 |
+| 19 Jan Tacolneston night | **−0.36 ± 0.04** | **−0.17 ± 0.04** | **−0.23 ± 0.04** | −0.00 ± 0.00 |
+| 29 Jan Mace Head | **−1.09 ± 0.08** | **−0.74 ± 0.07** | **−0.80 ± 0.07** | **+0.03 ± 0.01** |
+| 29 Jan Tacolneston day | +0.25 ± 0.10 | +0.30 ± 0.12 | +0.33 ± 0.12 | +0.00 ± 0.01 |
+| 29 Jan Tacolneston night | +0.01 ± 0.10 | −0.02 ± 0.10 | −0.01 ± 0.10 | +0.00 ± 0.00 |
 
 Against X1–X3 (committed before the variant's code):
 - X1 (17 Jan): met.
@@ -1431,7 +1446,8 @@ Against X1–X3 (committed before the variant's code):
   night (−0.23), 19 Jan Mace Head (+0.36) and 29 Jan Tacolneston. **Not met at 19 Jan
   Tacolneston by day**: −0.41, outside −0.35 to −0.05. The variant keeps 29% of the
   shift there, so most of it is the search from the base.
-- X3: met. On 240 levels the two values differ by at most 0.03.
+- X3: met. On 240 levels the two values differ by at most 0.04 (17 Jan Tacolneston by
+  day, 2 SE).
 
 **Which value the evidence favours, criterion by criterion** (not a recommendation;
 the choice, and whether to adopt either, is the human's):
@@ -1443,9 +1459,12 @@ the choice, and whether to adopt either, is the human's):
 - *FLEXPART fidelity:* `interpolated_skip`. It keeps the search from ICB + 1 (decisions
   0031, 0034). `interpolated` lets B at the LCL, which FLEXPART's trigger tolerates up to
   0.9 K cold, decide a zero-depth cloud.
-- *Grid error R:* `interpolated`. Its |R| is smaller in every entry where the two
-  differ by a resolved amount: by 0.03–0.04 on 17 Jan, 0.06 on 19 Jan Tacolneston at
-  night and 29 Jan Mace Head, and 0.31 on 19 Jan Tacolneston by day. It is not known
+- *Grid error R:* `interpolated`. Its |R| is smaller by:
+  - 0.04 at 17 Jan Mace Head;
+  - 0.06 at 19 Jan Tacolneston at night and at 29 Jan Mace Head;
+  - 0.31 at 19 Jan Tacolneston by day.
+
+  Elsewhere the two are within 0.03. It is not known
   whether this is a better cloud or a compensation: on 240 levels the two give the same
   R, and on 40 levels `interpolated`'s zero-depth clouds imitate what the fine grid's
   thin skipped layer does.
@@ -1505,7 +1524,9 @@ carries air, which surface-released particles meet only after hours.
 So on 40 levels the option gives back up to 0.55 points of mcl's fall in the 0–40 m
 footprint. Most of mcl's effect, the placement correction, remains.
 
-**Conclusions** (each labelled). This is not a recommendation to adopt either option.
+**Conclusions** (each labelled). This is not a recommendation to adopt either option or
+either fractional value. They are about `interpolated` unless named; the variant's are
+above.
 - *Does it reduce the 40-level grid error?* Mostly (measured). Whether it removes the cause is
   not shown.
   - *Direction.* On 40 levels it raises the 0–40 m footprint by 0.09–0.57% in 8 of 12
@@ -1559,6 +1580,11 @@ which also counts that the option's code ran):
   - real January columns: 0.009% per event and 0.077% after five (in 0–10 m);
   - long-run limit: 1.5 × 10⁻⁴;
   - tolerance: 0.2% per event.
+  - *Caveat (review):* 8 of these 28 are the synthetic tests of
+    `test_convection_mass_layers.py`. They prescribe i_lcl and i_lnb, which the option
+    does not read, so forced on they test the column's own one-cell cloud, not their deep
+    cloud. Added since: a deep cloud (about 270 m to 9.1 km) that each fractional value
+    diagnoses itself (`test_diagnosed_deep_cloud_stays_well_mixed`; passes, 8 cases).
 - *The rest of `tests/test_convection*.py`.* 18 fail with both options forced on, against
   10 with `mass_consistent_layers` alone. The 8 extra are:
   - 2 that pin the default;
@@ -1577,6 +1603,11 @@ which also counts that the option's code ran):
   at these cases, on code bit-identical to main with the default `drift_displacement:
   full`; ALLON passed them with `half` on. `straddling_stencil` failed in ALLON too.
   None of the four is attributable to this option.
+- *Gaps (review):*
+  - No gate exercises the option with particles: the slow tier builds no convection
+    scheme, and the particle runs above are evidence, not gates.
+  - No particle-ensemble well-mixed test exists with convection and the option on.
+  - Both gaps are listed in decision 0045 as required before adoption.
 
 **Cost** (measured; `logs/cost_probe.txt`):
 - CPU, one window: `column_state` +2%; the transition matrices within noise.

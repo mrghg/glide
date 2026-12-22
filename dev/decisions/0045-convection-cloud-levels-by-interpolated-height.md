@@ -122,11 +122,18 @@ With either fractional value:
   - 19 Jan Tacolneston at night: +0.14 and +0.06;
   - 29 Jan Mace Head: +0.32 and +0.09.
 
-  R with `interpolated_skip`: VARIANT_R_0045. On 240 levels the two values agree within
-  0.03. Criterion by criterion: continuity and FLEXPART fidelity favour
-  `interpolated_skip`; the 40-vs-240 error favours `interpolated` (|R| smaller by
-  0.03–0.31 wherever the two differ by a resolved amount). Grid-sensitivity §8 has the
-  detail.
+  R with `interpolated_skip` (each with `interpolated`'s R alongside):
+  - 17 Jan Mace Head −0.63% ± 0.05% (−0.59%);
+  - 17 Jan Tacolneston by day −0.50% ± 0.07% (−0.49%);
+  - 19 Jan Tacolneston by day −0.41% ± 0.13% (−0.10%);
+  - 19 Jan Tacolneston at night −0.23% ± 0.04% (−0.17%);
+  - 29 Jan Mace Head −0.80% ± 0.07% (−0.74%);
+  - mcl alone in the same entries: −1.10, −0.86, −0.53, −0.36, −1.09.
+
+  On 240 levels the two values agree within 0.04. Criterion by criterion:
+  continuity and FLEXPART fidelity favour `interpolated_skip`; the 40-vs-240 error
+  favours `interpolated` (|R| smaller by 0.04–0.31 in four entries, within 0.03
+  elsewhere). Grid-sensitivity §8 has the detail.
 - *Default (40-level) footprint, against production:* the 0–40 m footprint falls
   0.7–6.2% at Mace Head with both options, against 0.9–6.1% with mcl alone. Most of mcl's
   change remains.
@@ -167,7 +174,7 @@ on, because the skip of one 1.8 km level is what lets their cloud reach 11 km.
 - *CPU/CUDA agreement.* Added: `test_cpu_and_cuda_agree_with_the_option`, both
   fractional values. CUDA_RESULT_PLACEHOLDER.
 - *Evidence breadth.* Four January days, one seed each, three receptors. The split of
-  the two changes covers DECOMP_DAYS_PLACEHOLDER. FLEXPART's source was not re-read: its
+  the two changes covers 17, 19 and 29 Jan on both grids, not 25 Jan. FLEXPART's source was not re-read: its
   search start is taken from the quotations in decisions 0031 and 0034.
 
 **Rejected alternatives.**
@@ -185,8 +192,9 @@ on, because the skip of one 1.8 km level is what lets their cloud reach 11 km.
 - *A point deposit at the base for zero-depth clouds*: jumps between cells (max |ΔP|
   0.49 per step on 40 levels).
 
-**Status.** Proposed (task CLOUDHT, 21 Dec 2026). Neither this option nor
-`mass_consistent_layers` has been adopted; turning either on by default needs Matt's
+**Status.** Proposed (task CLOUDHT, 21 Dec 2026; revised 22 Dec after the review of
+PR #119). Neither fractional value nor `mass_consistent_layers` has been adopted, and
+which fractional value, if either, is not decided; turning either on by default needs Matt's
 decision and new golden fixtures. Code: `src/lpdm/convection/emanuel.py`
 (`fractional_cloud_extent_columns`, `fractional_detrainment_shares`,
 `compute_mass_flux_matrices`). Docs: [convection.md §5](../../docs/convection.md).

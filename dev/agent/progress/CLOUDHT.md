@@ -76,18 +76,13 @@ adds the most one-cell clouds (29 > 19 > 17 Jan).
 ## 3. Log (times UTC, 21 Dec; detail in docs/validation/grid-sensitivity.md §8)
 
 - 16:43 derivation and expectations committed (bca34c9); 16:52 option (3fe516f).
-- Design change after §1, before any particle run (measured, unit sweeps): a zero-depth
-  cloud as a point deposit jumps between cells as ξ_b crosses a cell bound (max |ΔP| 0.49
-  per step on 40 levels), so the detrainment profile has a depth of at least one cell
-  (`FRACTIONAL_MIN_DEPTH = 1`). After: max |ΔP| per step 7.9e-3 (40 levels; first_above
-  0.49), 9.8e-2 (240; 0.95); buoyancy-crossing sweep 3.0e-4 (first_above 2.5e-2).
+- Before any particle run: a zero-depth point deposit jumps between cells (max |ΔP| 0.49),
+  so the detrainment depth is floored at one cell (`FRACTIONAL_MIN_DEPTH = 1`).
 - 16:56 particle runs queued (`logs/driver1.sh`, code f383e4f). 17:02 offline:
   `offline_17_19.md`. My revised expectation from it (|shift| < 0.2%) was wrong: V is the
   backward transfer out of 0–40 m and does not see where lofted air goes.
-- 17:20 option forced on (`allon_plugin` name `cloudht`, with `conv`) over the convection
-  and near-surface tests: 18 fail against 10 with `conv` alone. Extra 8: 2 pin the
-  default; 4 force i_lcl/i_lnb, which the option does not read; 2 synthetic columns where
-  Emanuel's skip lifts to 11 km and the option gives a one-cell cloud.
+- 17:20 option forced on over the convection tests: 18 fail against 10 with `conv` alone
+  (extra 8: 2 pin the default, 4 force i_lcl/i_lnb, 2 synthetic skip cases).
 - `logs/depth_probe.py` (17/19 Jan 12 UTC): B(i_lcl) ≤ 0 in 32–58% of firing columns
   (one-cell clouds under the option); default top > 200 m above the option's in 14–17%
   of firing columns on 40 levels, 0.7–6.6% on 240: the skip is a grid dependence the
@@ -140,6 +135,10 @@ adds the most one-cell clouds (29 > 19 > 17 Jan).
   +0.57 = +0.54 + 0.04; 17 TACd +0.44 = +0.40 + 0.04; 19 TACd +0.45 = +0.13 + 0.32;
   19 TACn +0.20 = +0.14 + 0.06; 29 MHD +0.42 = +0.32 + 0.09. My argued "skip is the
   larger candidate" withdrawn (true only at 19 TACd).
+- 240-level variant arms: H9 00:10:12–00:22:05 (29 Jan), H10 00:40:19–00:52:49 (19),
+  H11 01:00:55–01:13:26 (17). R variant (interpolated; mcl): 17 MHD −0.63 (−0.59; −1.10),
+  17 TACd −0.50 (−0.49; −0.86), 19 TACd −0.41 (−0.10; −0.53), 19 TACn −0.23 (−0.17;
+  −0.36), 29 MHD −0.80 (−0.74; −1.09). X3 met (240-level difference ≤ 0.04).
   X1 met; X2 met except 19 TACd (R −0.41 outside −0.35 to −0.05: the variant keeps 29%
   of the shift there); "against" not triggered at 29 MHD (79% kept). X3 pending.
 - New tests (53 in the file): B(base) sweep (variant ratio 1.7; interpolated max |ΔP|
@@ -153,3 +152,5 @@ adds the most one-cell clouds (29 > 19 > 17 Jan).
   (12 threads) overlapped the 40-level hold's 12 threads for about 2.5 min (23:37–23:40).
 - 00:00 convection tests at defaults + convmem (b01d16c): 187 passed, 3 skipped (CUDA).
   Seeded digests at b01d16c: 234/234 identical to main.
+  CPU smoke golden at b01d16c: PASS, bit-identical. Compiled CUDA golden not rerun
+  (default-path change: one membership test in eager code; digests identical).
