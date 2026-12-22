@@ -13,6 +13,10 @@ studies' runners (imported, not copied). A study: nothing under ``src/`` changes
         scripts/validation/combo/runner.py recip OUT --seed S --cases C[=PAIRS] [...] \
         --pairs AV:TF,SYM:SYM[,xAV:xTF,xAV:TF,...] [--threads 2]
 
+    PYTHONPATH=src python scripts/validation/combo/runner.py outerstep OUT --case C --split S \
+        --dt 60|30|15 --seed S [--hours 24] [--stream common|production]     # task OUTERSTEP
+    PYTHONPATH=src python scripts/validation/combo/runner.py oscolumn OUT [--cases ...]
+
 ``realmet``: A5's real-meteorology runner (``scripts/validation/convergence/run_realmet.py``:
 40 levels, 60 s, 32 sub-steps, 16 releases of 20,000 particles, Hanna with the meander,
 Emanuel convection, dry-air weighting, trapezoid counting) on the January 2024 store,
@@ -137,6 +141,14 @@ CASES: dict[str, tuple[dict, int]] = {
         )
         for d in (5, 11, 14, 16, 18, 19, 27, 28)
     },
+    # Task OUTERSTEP: 17 January's night with both inlets, 24 h ("tacn17" has the 185 m one only).
+    "os17": (
+        {
+            "TACn": _site(TAC, 185.0, "2024-01-17T06:00:00Z"),
+            "TAC10": _site(TAC, 10.0, "2024-01-17T06:00:00Z"),
+        },
+        24,
+    ),
     # The step-order study's cases, field by field (scripts/validation/step_splitting/
     # runner.py realmet: run_realmet.CASE and CASE_JAN25N, 24 h), for the interaction test
     # against its records.
@@ -655,9 +667,120 @@ def nearrec_run(argv: list[str]) -> int:
     return rc
 
 
+OUTERSTEP_SCRATCH = Path("/scratch/u6za/chxmr.u6za/OUTERSTEP")
+
+
+def outerstep_run(argv: list[str]) -> int:
+    """Task OUTERSTEP: a real-meteorology run (``realmet``, all four options on) at an outer
+    step with sub-steps of 1.875 s, with common random numbers across outer steps
+    (``outerstep.install_common_noise``) or, with ``--stream production``, the default
+    generator. Runs whose record exists are skipped."""
+
+    ap = argparse.ArgumentParser(prog="runner.py outerstep")
+    ap.add_argument("out", type=Path)
+    ap.add_argument("--case", choices=list(CASES), required=True)
+    ap.add_argument("--split", choices=list(ABBREV), required=True)
+    ap.add_argument("--dt", type=int, required=True)
+    ap.add_argument("--seed", type=int, required=True)
+    ap.add_argument("--hours", type=int, default=24)
+    ap.add_argument("--members", type=int, default=16)
+    ap.add_argument("--n-particles", type=int, default=20_000)
+    ap.add_argument("--device", default="cuda")
+    ap.add_argument("--stream", choices=["common", "production"], default="common")
+    ap.add_argument("--prefetch", action="store_true", help="only fill the met cache (CPU)")
+    ap.add_argument("--tag-suffix", default="")
+    a = ap.parse_args(argv)
+    _assert_worktree_lpdm()
+    import outerstep as osx
+
+    n_sub = a.dt / osx.SUBSTEP_S
+    if n_sub != int(n_sub):
+        raise SystemExit(f"--dt {a.dt}: not a whole number of {osx.SUBSTEP_S} s sub-steps")
+    # Misses go to this task's cache; the earlier tasks' are read only.
+    global OWN_CACHE, READ_CACHES
+    READ_CACHES = (*READ_CACHES, OWN_CACHE, NEARREC_SCRATCH / "metcache")
+    OWN_CACHE = OUTERSTEP_SCRATCH / "metcache"
+    suffix = ("_crn" if a.stream == "common" else "_prod") + a.tag_suffix
+    name = (f"realmet_L40_dt{a.dt:03d}_n{int(n_sub):03d}_p{a.n_particles}x{a.members}"
+            f"_h{a.hours}_{a.device}_s{a.seed}_combo_{a.case}_on4_{ABBREV[a.split]}"
+            f"{suffix}")  # fmt: skip
+    path = a.out / f"{name}.json"
+    if path.exists():
+        print(f"{name}: exists, skipped", flush=True)
+        return 0
+    if a.stream == "common" and not a.prefetch:
+        osx.install_common_noise(a.seed)
+        if a.device != "cuda":
+            raise SystemExit("the common stream wraps the static (CUDA) step core only")
+    rest = [str(a.out), "--case", a.case, "--arm", "on4", "--split", a.split, "--seed",
+            str(a.seed), "--hours", str(a.hours), "--dt", str(a.dt), "--n-substeps",
+            str(int(n_sub)), "--members", str(a.members), "--n-particles", str(a.n_particles),
+            "--device", a.device, "--maps", str(OUTERSTEP_SCRATCH / "maps"),
+            "--tag-suffix", suffix]  # fmt: skip
+    rc = realmet(rest + (["--prefetch"] if a.prefetch else []))
+    if path.exists():
+        rec = json.loads(path.read_text())
+        if a.stream == "common":  # every step went through the hook
+            assert osx.STATE["steps"] == rec["runtime"]["steps"], osx.STATE["steps"]
+        rec["outerstep"] = {"stream": a.stream, "hooked_steps": osx.STATE["steps"]}
+        path.write_text(json.dumps(rec, indent=1, default=float) + "\n")
+    return rc
+
+
+def oscolumn(argv: list[str]) -> int:
+    """Task OUTERSTEP: the idealised column cases (``outerstep.COLUMN_CASES``) on the CPU,
+    each order at each outer step, sub-steps of 1.875 s, common random numbers."""
+
+    ap = argparse.ArgumentParser(prog="runner.py oscolumn")
+    ap.add_argument("out", type=Path)
+    ap.add_argument("--cases", nargs="+", default=None)
+    ap.add_argument("--splits", default="SYM,AV")
+    ap.add_argument("--steps", default="120,60,30,15,7.5,3.75")
+    ap.add_argument("--members", type=int, default=16)
+    ap.add_argument("--n-per", type=int, default=5_000)
+    ap.add_argument("--seed", type=int, default=9901)
+    ap.add_argument("--threads", type=int, default=8)
+    ap.add_argument("--check", action="store_true", help="only check the meander combination")
+    a = ap.parse_args(argv)
+    import torch
+
+    torch.set_num_threads(a.threads)
+    lpdm_path = _assert_worktree_lpdm()
+    import nearrec as nr
+    import outerstep as osx
+
+    full = {v: k for k, v in ABBREV.items()}
+    a.out.mkdir(parents=True, exist_ok=True)
+    if a.check:
+        res = osx.check_meander()
+        print(json.dumps(res, indent=1), flush=True)
+        (a.out / "check_meander.json").write_text(json.dumps(res, indent=1) + "\n")
+        return 0
+    for case in a.cases or list(osx.COLUMN_CASES):
+        kw_met, z0, hours, below = osx.COLUMN_CASES[case]
+        met = nr.column_met(**kw_met)
+        for ab in a.splits.split(","):
+            for dt in (float(x) for x in a.steps.split(",")):
+                stem = f"oscolumn_{case}_{ab}_dt{dt:06.2f}_s{a.seed}"
+                if (a.out / f"{stem}.json").exists():
+                    continue
+                r = osx.column_run(met, split=full[ab], dt=dt, hours=hours, z0=z0, below=below,
+                                   members=a.members, n_per=a.n_per, seed=a.seed)  # fmt: skip
+                rec = {"case": case, "split": ab, "dt": dt, "met": kw_met, "z0": z0,
+                       "hours": hours, "below": below, "members": a.members, "n_per": a.n_per,
+                       "seed": a.seed, "lpdm": lpdm_path, "git_rev": _git_rev(), "run": r}  # fmt: skip
+                (a.out / f"{stem}.json").write_text(json.dumps(rec, indent=1) + "\n")
+                means = {b: round(float(np.mean(v)), 3) for b, v in r["residence_s"].items()}
+                print(f"{stem}: residence (s) {means}, touched 10 m "
+                      f"{r['share_touched_10m']:.3f}, crossed h {r['share_crossed_h']:.3f} "
+                      f"({r['seconds']} s)", flush=True)  # fmt: skip
+    return 0
+
+
 def main() -> int:
     cmds = {"realmet": realmet, "hold": hold, "smoke-config": smoke_config, "recip": recip,
-            "column": column, "nearrec": nearrec_run}  # fmt: skip
+            "column": column, "nearrec": nearrec_run, "outerstep": outerstep_run,
+            "oscolumn": oscolumn}  # fmt: skip
     if len(sys.argv) < 2 or sys.argv[1] not in cmds:
         print(__doc__)
         return 2
