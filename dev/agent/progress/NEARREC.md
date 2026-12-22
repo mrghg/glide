@@ -112,6 +112,19 @@ resolved |D| > 1% on any of them, or the sign wrong on 3 or more resolved nights
 - 17 Jan (3001): TF with the column read half way (TFcm) within 2 SE of SYM.
 - 29 Jan (3801): AVz0cm within 2 SE of SYM (AVz0 0.98 + AVcm 0.15).
 
+## G3 outcome (00:10 UTC) and additions to G5 (committed before G5 runs)
+
+G3 (11, 16, 18, 19 Jan, 24 h): near 0–3 h SYM/AV − 1 = +0.47 ± 0.04%, +0.58 ± 0.05%,
++0.55 ± 0.04%, +1.05 ± 0.04%. **The predicted sign is wrong on 11 and 18 January**
+(predicted −0.32% and −0.34% from a positive dg_leg); 16 and 19 have the predicted sign
+and sizes 1.3× and 1.7× D_mix; 19 January reaches +1.05% (expected none above 1%).
+Added to G5 (4 h; seeds of the 24-h runs): 11 and 19 January, AV, SYM, AVcm, AVz0,
+AVz0cm. Expected: 11 Jan, ERA5 path terms both negative (U·∇h −0.046 m s⁻¹; w
++6.7 mm s⁻¹), so AVcm and AVz0 shares ≤ 0 and AVz0cm share < 0.5, the rest being the
+horizontal boundary term or something not in the hypotheses; if AVz0cm closes it
+instead, the single mean-wind path misreads the gradients where the particles are.
+19 Jan: w part dominant (as 29 Jan): AVz0 share > 0.5, AVcm small.
+
 ## Status
 
 - [x] hypotheses committed and pushed (ab55933)
@@ -126,7 +139,8 @@ resolved |D| > 1% on any of them, or the sign wrong on 3 or more resolved nights
 - G1 23:16:11–23:21:22 (5.2 min): 11 variants, 17 Jan, seed 3001, 4 h.
 - G2 23:26:24–23:33:31 (7.1 min): 17 Jan seed 4001 (4), 30 s (3), h ± 2 m (2),
   29 Jan (4), scratch-src AV_fix and SYM (2).
-- G3, G4: the eight other nights, AV and SYM, 24 h (queued).
+- G3 23:51:45–00:10:12 (18.5 min): 11, 16, 18, 19 Jan, AV and SYM, 24 h.
+- G4: 5, 14, 27, 28 Jan (queued 00:12). G5: short variant runs (after G4).
 
 ## Incidents (including my own mistakes)
 
