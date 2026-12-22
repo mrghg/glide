@@ -10,10 +10,18 @@ and reviewed with the others off:
 ([0041](../../dev/decisions/0041-convection-mass-consistent-layers.md), *conv*) and
 `turbulence.drift_displacement: half`
 ([0042](../../dev/decisions/0042-half-kick-drift-displacement.md), *half*). This page
-is what the model does with all four on, whether they interact, and how far default
-footprints move. What adopting them would take is
+is what the model does with all four on and whether they interact. Separately, and not as
+evidence about correctness, it records how far output moves from today's defaults. What
+adopting them would take is
 [decision 0043](../../dev/decisions/0043-adopting-the-four-proposed-options.md)
 (proposed). No default was changed and no fixture regenerated.
+
+**References.** "Production", "off" and "all off" are today's defaults. They are the baseline
+for the additivity test and for "How far default footprints move", not a standard: two of the
+four options correct defects that the defaults have. Whether an option is right is judged
+elsewhere, against a known answer or a converged run: the convection option in
+[convection.md §6](../convection.md#the-default-and-the-option-against-a-reference), the half kick in
+[substep-error.md](substep-error.md#the-default-against-the-half-kick-at-128-sub-steps), the meander start in [VALIDATION.md §3](../VALIDATION.md#3-the-analytic-verification-tests).
 
 Each number is labelled **measured**, **derived** or **argued**; ± is one standard
 error, over the 16 members (releases) of a run by the jackknife unless stated (the
@@ -47,56 +55,79 @@ combine runs with different seeds.
   its rng component is argued to be noise and was not replicated. Half × conv at Mace Head
   is real: −0.13% ± 0.04% and −0.21% ± 0.06% at two seeds, pooled −0.15% ± 0.03%, in a
   −3.9% change.
-- **Sub-steps and grid with all four on** (measured). At 32 sub-steps the 0–40 m footprint
-  is within 0.3% of 128 at every receptor on two stable nights and a convective day, as
-  point estimates, against +2.0% to +3.7% in production at Tacolneston at night. This is
+- **Sub-steps and grid with all four on** (measured). Against all four on at 128 sub-steps,
+  the 0–40 m footprint at 32 is within 0.3% with all four on, at every receptor on two stable
+  nights and a convective day, as point estimates. Today's default at 32 is +2.7% to +4.6%
+  from the same runs at Tacolneston at night and +0.2% and +0.7% at Mace Head; on the day it is +1.72% ± 0.09%,
+  +1.26% ± 0.11% (Tacolneston 185 m and 10 m) and +0.38% ± 0.14% (Mace Head) (task REFRAME, from the same records). These
+  distances include the other options, by day mainly conv (argued): against half alone the
+  daytime default is low, not high. This is
   one seed (42) shared by the three cases, whose members correlate across nights at r 0.54–0.64,
   and at Tacolneston 185 m seed 42 sits about 0.3% high in the production 32-against-128
   ratio (SECHECK); the data do not show that fewer than 32 sub-steps suffice.
   The pre-stated sub-step interaction criterion *is met* at Mace Head in the day: all on
   minus half alone is −0.44% ± 0.09% (−5.1 SE) at 32 sub-steps and −4.0 SE at 8.
   Conv is the likely partner (argued, as at the same receptor over 48 hours); the sub-step
-  case has no arms that could tell. The grid dependence is conv alone's in five of six
+  case has no arms that could tell. Against all four on at 240 levels (the best available
+  reference, not a converged or independent one), all four on at 40 levels is −1.17% to +0.24%
+  and today's default +1.2% to +6.5% (17 and 19 January; table under "Grid"). What is left
+  with all four on is conv alone's grid dependence in five of six
   receptor-days. The exception, Tacolneston on the 17 January night (+0.56% ± 0.15%,
   3.8 member SE), is one entry of six; SECHECK's merged page withdraws the caveat for
   that receptor that once put it at about 2 SE.
-- **The total change** from today's defaults at 0–40 m is −2% to −6% over 48 hours. At
-  1–5 km it is +4% to +14%. Conv supplies most of it: 57–147% of the 0–40 m fall in five of
-  six receptor-days, and 90–99% of the 1–5 km rise in all six. The 12-hour night falls of
-  −2.6% to −4.2% at Tacolneston are mostly half removing production's own sub-step error.
-  Against production at 128 sub-steps, all on is −0.7% to −0.9% there. Near the receptor
-  the changes are 1–5% per cell ("How far default footprints move").
+- **What the defaults get wrong that the options correct.** The default's convective
+  placement fails the well-mixed criterion, by +2.4% to +4.3% per event in 10–40 m; conv meets it
+  ([convection.md §6](../convection.md#the-default-and-the-option-against-a-reference)). The default's sub-step leaves its stable-night 0–40 m footprint at
+  Tacolneston +1.3% to +5.0% above the half kick at 128 sub-steps, the best converged reference; with
+  half it is within 0.5%, one noisy entry apart ([substep-error.md](substep-error.md#the-default-against-the-half-kick-at-128-sub-steps)). The
+  meander's zero start misses the forward answer by 8–13% on the axis rows and 22–48% on the flanks; the
+  stationary start is within its noise of it (synthetic cases, upwind rows; "Meander reciprocity" below). rng corrects a CPU-only coupling and
+  has no expected effect on totals.
+- **How far output moves if all four are adopted** is recorded in "How far default footprints
+  move" (0–40 m −2% to −6% and 1–5 km +4% to +14% over 48 hours). It is for users comparing
+  model versions and is not evidence about correctness.
 - **Adopting them** needs four small code or fixture changes first: a conditional meander
   default, the scope of a warning, `sp` in a fixture, and test helpers. Then one pull
   request flips the options adopted and regenerates the fixtures once; each option
   adopted later costs another regeneration
   ([decision 0043](../../dev/decisions/0043-adopting-the-four-proposed-options.md),
-  proposed). The per-option balance is below. *The interaction evidence does not argue for
-  splitting the four. The maturity of the evidence for conv does.* Adopting all four, and
+  proposed). The per-option balance is below. The interaction evidence does not argue for
+  splitting the four. The maturity of the evidence for conv does: its operator meets a
+  known-answer test that the default fails, but its footprints have not been checked against
+  any independent reference. Adopting all four, and
   adopting three while holding conv, are both defensible. The choice is the human's.
 - **Missed expectation:** half moves the daytime 0–40 m footprints by +1.0% on 17 January
   (MHD, TACd, both seeds), where I had expected within ±0.7%. On 19 January the non-conv
-  remainder at TACd is −1.8%, so the daytime sign is not constant.
+  remainder at TACd is −1.8%, so the daytime sign is not constant. The 48-hour cases have no
+  128-sub-step run, so neither number has a reference. In the 12-hour case of the same day
+  (17 January, 12 UTC) the default is 0.35% to 0.85% below the half kick at 128 sub-steps and half is within
+  0.2% ([substep-error.md](substep-error.md#the-default-against-the-half-kick-at-128-sub-steps)), the same sign as the +1.0%.
 
 ### Per-option balance
 
 Shares are of the all-on 0–40 m change on the 48-hour grid cases (`tables/shares.md`,
-member-paired); M = measured, A = argued.
+member-paired); M = measured, A = argued. A share says which option moves output, not which is
+right or wrong; the evidence on correctness is in the "established" and "not established"
+columns.
 
 | option | share of the 0–40 m change | established | not established |
 | --- | --- | --- | --- |
-| rng (0039) | none expected; on CUDA its totals are zero within 1.2 SE (M) | Removes a CPU-only coupling of release times and starting velocities; runs on the compiled path (M) | Nothing physical. Its cost is fixture churn. It does not stop the sharing of turbulence draws across cases that use one seed: cases must still differ in seed (SECHECK). |
+| rng (0039) | none expected; on CUDA its totals are zero within 1.2 SE (M) | Removes a CPU-only coupling of release times and starting velocities; runs on the compiled path (M) | Nothing physical. Adopting it regenerates the fixtures (work, not physics). It does not stop the sharing of turbulence draws across cases that use one seed: cases must still differ in seed (SECHECK). |
 | meander (0040) | ≤ 0.2% on totals (M) | Removes the start-up bias in the synthetic reciprocity rows with half and rng on, at CPU size (axis +8–13% → within 2%; flank −22 to −48% → within 3%) (M) | GPU-size harness rerun; the stable_low and `near` downwind differences at about 2 SE; golden fixtures; needs a code change (§1.1 of 0043). |
-| half (0042) | 64% at TACn on the 17 January night; −26% and −49% (opposite sign) at the daytime receptors (M) | Removes a first-order well-mixed error (HALFKICK). Sub-step convergence at night goes from +2.5–3.7% to under 0.3% at 32 sub-steps (M, one seed) | The daytime sign: +1.0% on 17 January, a −1.8% non-conv remainder at TACd on 19 January. Single-seed sub-step evidence. `[convective_above_h]` (seed noise) and `[straddling_stencil]` (no power) carry over. |
-| conv (0041) | 35% (TACn, 17 Jan night); 57–147% in the other five receptor-days; 90–99% of the 1–5 km rise (M) | The placement and bottom-layer mass defects are real. The operator's exact well-mixed test passes, with an independent 137-level reference (0041, the review of PR #107) | Whether its footprints are closer to the truth: no evidence anywhere tonight (no tracer or observation comparison is possible here). Its 40-against-240-level remainder is unexplained, changes sign with the day, and builds up at ages over 12 h (CONVDAYS review); the 240-level production run is not a converged reference either. Its cloud diagnosis still uses the production pressure (0041 measured 11–15% on M_b if switched). The `sp` dependence. |
+| half (0042) | 64% at TACn on the 17 January night; −26% and −49% (opposite sign) at the daytime receptors (M) | Removes a first-order well-mixed error (HALFKICK). Against the half kick at 128 sub-steps, Tacolneston at night on 17 and 19 January is +2.6% to +5.0% with the default at 32 and +0.0% to +0.4% with half (M, one seed) | The daytime sign: +1.0% on 17 January, a −1.8% non-conv remainder at TACd on 19 January. Single-seed sub-step evidence. `[convective_above_h]` (seed noise) and `[straddling_stencil]` (no power) carry over. |
+| conv (0041) | 35% (TACn, 17 Jan night); 57–147% in the other five receptor-days; 90–99% of the 1–5 km rise (M) | The placement and bottom-layer mass defects are real. The operator's exact well-mixed test passes, with an independent 137-level reference (0041, the review of PR #107) | Whether its footprints are closer to the truth: no evidence anywhere tonight (no tracer or observation comparison is possible here). Against its own 240-level run it keeps a 40-level grid dependence of up to 1.23%, whose sign depends on the day and which builds up at ages over 12 h (CONVDAYS review); grid-sensitivity.md §7 traces much of it to the cloud diagnosis on grid levels, which the default shares. Its cloud diagnosis still uses the production pressure (0041 measured 11–15% on M_b if switched). The `sp` dependence. |
 
-So, argued: rng, meander and half are small or well understood on totals. Without conv,
-half+meander moves the 17 January 0–40 m totals by −2.96%, +1.07% and +0.99%, and 1–5 km by
-under 1%. Conv is the largest change and the one whose footprint-level correctness is
-least established. In its favour, its operator-level correctness is the best established
-of the four, and holding it keeps a demonstrated well-mixedness defect in the frozen
-baseline. Adopting it later would also cost one more fixture regeneration and one more
-change to every downstream footprint.
+So, argued: rng, meander and half are small or well understood on totals. Conv's
+operator-level correctness is the best established of the four (a known-answer test, with an
+independent 137-level reference) and its footprint-level correctness the least. Holding it
+keeps a demonstrated well-mixedness defect in the frozen baseline. Adopting it brings in
+footprints not checked against any independent reference, with the grid dependence above and
+an open choice in the cloud diagnosis.
+
+*Reframed, 22 Dec 2026:* this paragraph also gave conv's being "the largest change" as a point against
+it, and another fixture regeneration and "one more change to every downstream footprint" as costs of
+adopting it later. The size of a change from the defaults is not evidence about correctness either way. The sizes are in "How far default footprints move". Fixture
+regeneration is work to schedule, not a physics argument.
 
 ### What all-on does not fix
 
@@ -579,7 +610,10 @@ the day case having no production record):*
 
 - *Convergence.* With all four on, 32 sub-steps are within 0.3% of 128 at every receptor
   of the three cases, as point estimates; production's +2.0% to +3.7% at Tacolneston at
-  night is gone. Several entries are 2.3–3 SE from zero (+0.28% ± 0.10%, +0.27% ± 0.09%,
+  night is gone. (*Reframed, 22 Dec 2026:* the production column compares production with its
+  own 128-sub-step run. Against all four on at 128, production at 32 is +4.56% ± 0.29% and
+  +3.44% ± 0.11% at TAC 185 m and 10 m on 17 January, +3.23% ± 0.13% and +2.68% ± 0.10% on 19
+  January; measured, paired, `outputs/agents/REFRAME/reference_ratios.md`.) Several entries are 2.3–3 SE from zero (+0.28% ± 0.10%, +0.27% ± 0.09%,
   −0.28% ± 0.12%), so the 95% upper bounds reach about 0.5%.
 - *The pre-stated interaction criterion is met at Mace Head in the day.* All on minus half
   alone is −0.44% ± 0.09% (−5.1 SE) at 32 sub-steps and −0.55% ± 0.14% (−4.0 SE) at 8
@@ -640,7 +674,39 @@ difference unexplained and building up at ages over 12 hours. All on at 40 level
 further from production at 240 levels than production at 40 levels is, in 5 of 6
 receptor-days. That shows neither that conv is wrong nor that it is right.
 
+*Reframed, 22 Dec 2026:* the count stands and cannot rank the two. It measures distance from a
+run that carries the placement error (and the default's sub-step error), so a run without those errors
+is far from it by construction, and production at 40 levels is near it because it shares
+them. Against all four on at 240 levels, 0–40 m (measured from the same records; seed 42,
+paired member jackknife):
+
+| day | receptor | default, 40 levels | all on, 40 levels | default, 240 levels |
+| --- | --- | --- | --- | --- |
+| 17 Jan | TACn | +4.96% ± 0.12% | +0.17% ± 0.12% | +4.72% ± 0.12% |
+| 17 Jan | MHD | +2.85% ± 0.06% | −1.17% ± 0.05% | +1.79% ± 0.06% |
+| 17 Jan | TACd | +1.22% ± 0.08% | −0.91% ± 0.05% | +0.55% ± 0.05% |
+| 19 Jan | TACn | +2.69% ± 0.05% | −0.37% ± 0.04% | +2.23% ± 0.06% |
+| 19 Jan | MHD | +6.45% ± 0.12% | +0.24% ± 0.21% | +1.97% ± 0.14% |
+| 19 Jan | TACd | +3.53% ± 0.14% | −0.74% ± 0.20% | +2.72% ± 0.20% |
+
+"Unexplained" above predates the swap runs of [grid-sensitivity.md §7](grid-sensitivity.md), which trace most of conv's
+remainder at three of six entries to the grid-level cloud diagnosis.
+
+The all-on 240-level run is the best available reference, because conv meets the well-mixed criterion and
+half leaves no resolved sub-step error in the mean at 32, and the defaults do neither. It is not converged or independent,
+and being the all-on configuration's own run it favours all on by construction. In the same way, "back at production's +0.23%" above
+compares two self-comparisons that happen to agree; it does not mean all on returns to
+production's answer (+0.17% against +4.96% from this reference). Why the convection option is
+judged on the criterion and not on these distances:
+[convection.md §6](../convection.md#the-default-and-the-option-against-a-reference).
+
 ## How far default footprints move
+
+*Label added 22 Dec 2026:* this section is for users comparing model versions. It says how much
+output would change if the four options were adopted. It is not evidence about which
+configuration is right: the default is the baseline here only because it is what users have.
+Without conv, half and meander together would move the 17 January 0–40 m totals by −2.96%, +1.07%
+and +0.99%, and 1–5 km by under 1% (measured; moved here from "Per-option balance").
 
 All four on against today's defaults (measured, member-paired; `tables/total.md`). Layer
 totals over the grid; the receptor's own 0–40 m cell and its 3 × 3 block (time-summed);
@@ -701,7 +767,11 @@ Tacolneston on 17 January (−2.85% and −2.56% on 19 January) are mostly half 
 production's own +2.5% to +3.7% sub-step error. With both arms at 128 sub-steps, all on
 against production is −0.78% ± 0.13% and −0.87% ± 0.04% (17 January) and −0.71% and −0.71%
 (19 January). That is the change of physics; the rest is a change of discretisation
-error.
+error. *Reframed, 22 Dec 2026:* most of that −0.7% to −0.9% is discretisation error too, because
+production at 128 sub-steps still carries some. Half alone at 128 is −1.16% ± 0.09% and −0.84% ± 0.04%
+(17 January) and −0.66% ± 0.03% and −0.63% ± 0.02% (19 January) from production at 128. All on
+at 128 is +0.38% ± 0.13%, −0.03% ± 0.05%, −0.06% ± 0.06% and −0.08% ± 0.04% from half alone at 128
+(TAC 185 m and 10 m on each night; measured, paired, `outputs/agents/REFRAME/reference_ratios.md`).
 
 **Size by regime** (measured, these cases): near the ground (0–40 m), the default
 footprint falls with all four on. Over 48 hours it falls by 2–6%: 3.0–4.6% at Tacolneston
@@ -761,7 +831,8 @@ sensitivities, before any change in the inferred fluxes.
 ## Reproducing
 
 Records are under `outputs/agents/ALLON/` of the main checkout (maps and caches under
-`/scratch/u6za/chxmr.u6za/ALLON/`).
+`/scratch/u6za/chxmr.u6za/ALLON/`). The numbers in the notes of 22 Dec 2026 come from
+`outputs/agents/REFRAME/reference_ratios.py` (CPU, seconds, records only).
 
 - Test suite with the four as defaults (CPU):
   `ALLON_OPTIONS=all ALLON_COUNTS=counts.jsonl PYTHONPATH=src:scripts/validation/allon

@@ -17,11 +17,16 @@ every table are under "Reproducing" at the end.
 
 ## Summary
 
-- At the shipped 32 sub-steps the 0–40 m footprint of a stable night-time
-  receptor is too high by +1% to +3.7% against 128 sub-steps (measured on six
-  real nights); a convective one is low by up to −0.5%
-  ([decision 0038](../../dev/decisions/0038-v1-numerical-defaults.md), task A5,
-  and A5A-SUB). These are seed-42 runs; at Tacolneston 185 m seed 42 sits
+- At the shipped 32 sub-steps the default's 0–40 m footprint at Tacolneston on six stable
+  January nights is +1.3% to +5.0% above the best converged reference here, the half kick at
+  128 sub-steps; with the half kick, 32 sub-steps are within 0.5% of it (one noisy entry
+  apart: −0.86% ± 0.77%). On a convective day the default is −0.35% to −0.85% from it and the half
+  kick within 0.2% (measured; ["The default against the half kick at 128
+  sub-steps"](#the-default-against-the-half-kick-at-128-sub-steps)).
+- Against the default's *own* 128-sub-step run the same nights give +1.0% to +3.7%, and
+  convective receptors down to −0.5% ([decision 0038](../../dev/decisions/0038-v1-numerical-defaults.md),
+  task A5, and A5A-SUB). That is smaller because the default at 128 still carries about a
+  quarter of its error at 32. These are seed-42 runs; at Tacolneston 185 m seed 42 sits
   +0.32% ± 0.12% above six independent seeds per night in this ratio, so every
   seed-42 entry there carries a shared high draw of about 0.3% (argued there), and the error
   reproduces at independent seeds (+2.18% and +2.04% mean on 19 and 29 Jan;
@@ -163,6 +168,11 @@ draw of about 0.3%, production and half kick alike (argued there), and the "+0.3
 the 185 m inlet" is not established as a sub-step error ("The 185 m residual"
 below; [standard-errors.md §2](standard-errors.md#2-seed-replicates-does-the-member-se-predict-the-scatter-between-seeds)).
 
+*Reframed, 22 Dec 2026:* "production 32 vs 128" compares the default with its own finer run,
+which still carries about a quarter of the same error. Against the half kick at 128 sub-steps
+the default at 32 is +1.3% to +5.0% at Tacolneston on six nights, and the half kick at 32 within
+0.5% apart from one noisy entry (table in ["The default against the half kick at 128 sub-steps"](#the-default-against-the-half-kick-at-128-sub-steps)).
+
 **Further detail from A5A-SUB** (measured unless marked):
 
 - *The steady case* (06 UTC column held 12 h, receptor 17 m above $h$ = 168 m):
@@ -216,6 +226,52 @@ below; [standard-errors.md §2](standard-errors.md#2-seed-replicates-does-the-me
 The existing gates are weak evidence either way: their tolerances (±0.09
 near-surface, ±0.08 to ±0.20 at the boundary-layer top) are 4–10 times the
 effect at 32 sub-steps, and production passes the near-surface gate even at 8.
+
+### The default against the half kick at 128 sub-steps
+
+*Added 22 Dec 2026 (task REFRAME).* The "production 32 vs 128" columns above compare the default with its own finer
+run, which still carries part of the same first-order error. The best converged reference in
+these records is the half kick at 128 sub-steps. In the closed columns, where the answer is
+known (1), it gives 1.001, 0.999 and 0.994 (stable, neutral, convective) against the default's
+1.008, 1.000 and 0.991 at the same count ("Closed columns" below), and no pooled change of its
+footprints is resolved between 8 and 128. On real meteorology 128 is not itself shown to be
+converged: it is borderline on the pre-stated credibility test (17 January, 185 m, 64 against 128:
++0.32% ± 0.24%; below). 0–40 m footprint, 12 h back, seed 42, all arms of a case sharing seed and members (checked), paired member
+jackknife (measured; records of A5A-SUB, its review, HALFKICK and ALLON):
+
+| case | receptor | default, 32 | half kick, 32 | default, 128 |
+|---|---|---|---|---|
+| 17 Jan, 06 UTC | TAC 185 m | +4.96% ± 0.24% | +0.42% ± 0.18% | +1.17% ± 0.09% |
+| 17 Jan, 06 UTC | TAC 10 m | +3.42% ± 0.11% | +0.13% ± 0.09% | +0.85% ± 0.04% |
+| 17 Jan, 06 UTC | MHD 10 m | −0.17% ± 0.13% | +0.04% ± 0.14% | −0.13% ± 0.10% |
+| 19 Jan, 06 UTC | TAC 185 m | +3.17% ± 0.11% | +0.30% ± 0.10% | +0.66% ± 0.03% |
+| 19 Jan, 06 UTC | TAC 10 m | +2.59% ± 0.09% | +0.02% ± 0.09% | +0.64% ± 0.02% |
+| 19 Jan, 06 UTC | MHD 10 m | −0.68% ± 0.15% | +0.18% ± 0.17% | −0.16% ± 0.05% |
+| 25 Jan, 06 UTC | TAC 185 m | +2.24% ± 0.79% | −0.86% ± 0.77% | +0.65% ± 0.26% |
+| 25 Jan, 06 UTC | TAC 10 m | +3.39% ± 0.23% | +0.28% ± 0.22% | +0.72% ± 0.06% |
+| 25 Jan, 06 UTC | MHD 10 m | +1.55% ± 0.12% | +0.00% ± 0.11% | +0.36% ± 0.03% |
+| 29 Jan, 06 UTC | TAC 185 m | +3.08% ± 0.11% | +0.27% ± 0.11% | +0.69% ± 0.02% |
+| 29 Jan, 06 UTC | TAC 10 m | +2.62% ± 0.07% | +0.04% ± 0.07% | +0.62% ± 0.02% |
+| 29 Jan, 06 UTC | MHD 10 m | +0.39% ± 0.20% | −0.16% ± 0.19% | +0.11% ± 0.03% |
+| 4 Jan, 06 UTC | TAC 185 m | +2.03% ± 0.11% | +0.07% ± 0.10% | +0.50% ± 0.03% |
+| 4 Jan, 06 UTC | TAC 10 m | +1.77% ± 0.10% | +0.01% ± 0.09% | +0.43% ± 0.04% |
+| 4 Jan, 06 UTC | MHD 10 m | −0.64% ± 0.13% | +0.00% ± 0.14% | −0.18% ± 0.03% |
+| 2 Jan, 06 UTC | TAC 185 m | +1.93% ± 0.12% | +0.21% ± 0.11% | +0.49% ± 0.04% |
+| 2 Jan, 06 UTC | TAC 10 m | +1.32% ± 0.11% | −0.17% ± 0.11% | +0.35% ± 0.05% |
+| 2 Jan, 06 UTC | MHD 10 m | +0.41% ± 0.13% | −0.25% ± 0.12% | +0.16% ± 0.03% |
+| 17 Jan, 12 UTC | TAC 185 m | −0.85% ± 0.08% | +0.04% ± 0.10% | no run |
+| 17 Jan, 12 UTC | TAC 10 m | −0.83% ± 0.11% | −0.04% ± 0.11% | no run |
+| 17 Jan, 12 UTC | MHD 10 m | −0.35% ± 0.12% | +0.15% ± 0.12% | no run |
+
+Averaged over the six nights and both Tacolneston inlets, the default is +2.71% ± 0.09% at 32 and
++0.65% ± 0.02% at 128 (joint jackknife over the member index, since the nights share a seed; the error
+is for these six nights, not for nights in general): a
+factor of 4.2 ± 0.2 for a factor of 4 in the sub-step. A first-order error with the half kick's
+limit would give 4; extrapolated to a zero sub-step on that assumption, the default ends −0.04% ± 0.05% from
+the reference (derived). So these nights are consistent with the two schemes sharing a limit. That was missing when
+[decision 0038](../../dev/decisions/0038-v1-numerical-defaults.md) was qualified on 19 December. The
+reference is a finite count of the model itself, not a known answer: it says nothing
+about the turbulence closure, and the 185 m entries carry seed 42's shared high draw noted above.
 
 ## The option in the model (task HALFKICK, 19 Dec 2026)
 
@@ -963,6 +1019,9 @@ and the old commands they replace (`scripts/validation/substep/runner.py`,
   New-seed runs: `python scripts/validation/substep/runner.py gpu-runs $O DAY:HOUR:COUNT:SEED ... --slots 4 --drift-displacement half`.
   CPU column at 32–128 with each count's own noise: set `wm_counts`, read with
   `analysis.py wm $O/wm_counts $P/wm_counts wmn_stable_on`.
+- "The default against the half kick at 128 sub-steps" (task REFRAME): written by
+  `outputs/agents/REFRAME/reference_ratios.py` of the main checkout (CPU, seconds, records
+  only; output beside it in `reference_ratios.md`).
 - Gate values: `python scripts/validation/substep/runner.py gate-values OUT.jsonl GATE REGIME N off|on SEED`;
   the existing gates with the option forced on, counted per test:
   `python scripts/validation/substep/runner.py pytest <tests>`.

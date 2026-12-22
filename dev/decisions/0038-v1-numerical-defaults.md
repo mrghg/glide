@@ -253,6 +253,12 @@ above were studied. What was found, and what was not:
   the difference between the two schemes at that count; reading it as
   production's error needs evidence that they share a limit, which does not yet
   exist. See [dev/agent/progress/A5A-SUB.md](../agent/progress/A5A-SUB.md).
+  *Reframed, 22 Dec 2026:* evidence of that kind now exists, for the nights only. On six
+  stable nights at Tacolneston the default is +2.71% ± 0.09% above the half kick at 128 at 32
+  sub-steps and +0.65% ± 0.02% at 128, a ratio of 4.2 ± 0.2, as a first-order error with the
+  half kick's limit would give (derived; seed 42). Against that reference the default at 32
+  is +1.3% to +5.0%, not the +1.0% to +3.7% it shows against its own 128
+  ([substep-error.md](../../docs/validation/substep-error.md#the-default-against-the-half-kick-at-128-sub-steps)).
 - *Vertical grid.* The free-troposphere closure does not explain the grid
   dependence. In the one case studied (17 Jan 2024) the convection scheme
   explains it at Mace Head and most of it at Tacolneston by day; at Tacolneston
@@ -260,6 +266,11 @@ above were studied. What was found, and what was not:
   also found two defects in the convection scheme (placement of moved particles,
   and the mass of the bottom layer). See
   [docs/validation/grid-sensitivity.md](../../docs/validation/grid-sensitivity.md).
+  *Reframed, 22 Dec 2026:* the grid numbers of item 3 compare the default with its own
+  240-level run, which carries the same placement defect, so in 17 of 18 entries they
+  understate the default's distance from the reference used here. Against the convection option's 240-level run (the best available reference, not a
+  converged or independent one) the default at 40 levels is +0.03% to +7.23% over six days
+  ([convection.md §6](../../docs/convection.md#the-default-and-the-option-against-a-reference)).
 
 The proposal to retain 32 sub-steps for now stands, with the stable-night
 sensitivity above documented; so do the 60 s outer step and 20,000 particles.

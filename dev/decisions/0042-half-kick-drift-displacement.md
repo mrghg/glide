@@ -18,6 +18,11 @@ model as an option and tested it
 185 m inlet seed 42 sits +0.32% ± 0.12% above independent seeds in the
 32-against-128 ratio
 ([docs/validation/standard-errors.md](../../docs/validation/standard-errors.md) §2).
+*Reframed, 22 Dec 2026:* "+1% to +3.7%", and "+1% to +2.7%" below, compare production with its
+own 128-sub-step run, which carries about a quarter of the same error. Against the half kick at
+128, the best converged reference here, production at 32 is +1.3% to +5.0% at Tacolneston on six
+nights and `half` at 32 within 0.5%, one noisy entry apart
+([substep-error.md](../../docs/validation/substep-error.md#the-default-against-the-half-kick-at-128-sub-steps)).
 
 **Decision (proposed, for Matt's review).**
 
