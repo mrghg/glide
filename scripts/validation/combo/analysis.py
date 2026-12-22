@@ -17,6 +17,7 @@
     python scripts/validation/combo/analysis.py osmasks MASKS.json          # task OUTERSTEP, and
     python scripts/validation/combo/analysis.py ospower MASKS.json          # outerstep_tables.py
     python scripts/validation/combo/analysis.py outerstep REAL --masks MASKS.json [--cases ...]
+    python scripts/validation/combo/analysis.py osstreams REAL --masks MASKS.json
     python scripts/validation/combo/analysis.py oscolumn COLUMN_DIR [--json OUT]
 
 REAL holds the records of ``runner.py realmet`` (``realmet_*_combo_<case>_<arm>_<AV|SYM>.json``);
@@ -1531,7 +1532,7 @@ def main() -> int:
     ap.add_argument("--suffix", default="_crn")
     a = ap.parse_args()
     p = a.paths[0]
-    if a.cmd in ("osmasks", "ospower", "outerstep", "oscolumn"):
+    if a.cmd in ("osmasks", "ospower", "outerstep", "osstreams", "oscolumn"):
         import outerstep_tables as ot
 
         if a.cmd == "osmasks":
@@ -1540,6 +1541,8 @@ def main() -> int:
             ot.cmd_power(p)
         elif a.cmd == "outerstep":
             ot.cmd_outerstep(p, a.masks, a.cases, a.json, a.suffix, a.seeds)
+        elif a.cmd == "osstreams":
+            ot.cmd_streams(p, a.masks, a.json)
         else:
             ot.cmd_oscolumn(p, a.json)
         return 0

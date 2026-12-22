@@ -1,5 +1,5 @@
 """Tables of task OUTERSTEP (docs/validation/outer-step-convergence.md), used by
-``analysis.py osmasks | ospower | outerstep | oscolumn``.
+``analysis.py osmasks | ospower | outerstep | osstreams | oscolumn``.
 
 Units and errors. Within a case the unit is a member of a seed: S independent seeds of 16
 independent members, one joint jackknife over the 16 S units, deleting a unit from every run
@@ -406,4 +406,60 @@ def cmd_oscolumn(d: Path, js: Path | None) -> dict:
                 print(f"  {name:20s} {split:3s} {e_txt} | order {p_txt}")
     if js:
         js.write_text(json.dumps(out, indent=1, default=float) + "\n")
+    return out
+
+
+# ----------------------------------------------------------------------------- stream check
+
+# Production-stream records of the same configuration (task COMBO; all four options on).
+PRODUCTION = {
+    ("os17", "TACn"): [("tacn17", 24, 3001, 60), ("tacn17", 24, 3001, 30), ("tacn17", 24, 3051, 30),
+                       ("jan17", 24, 42, 60)],
+    ("tacn29", "TACn"): [("tacn29", 24, 3801, 60)],
+    ("tacn29", "TAC10"): [("tacn29", 24, 3801, 60)],
+    ("mhd25d", "MHD"): [("mhd25d", 48, 3501, 60)],
+    ("tac10d18", "TAC10"): [("tac10d18", 48, 3401, 60)],
+}  # fmt: skip
+
+
+def cmd_streams(real: Path, masks_path: Path, js: Path | None) -> dict:
+    """Common-stream runs against production-stream records of the same configuration, order
+    and outer step, other seeds: unpaired difference in each core quantity (ages under 24 h)
+    over its error. If the hook changed any expected value, the z would not be N(0, 1)."""
+
+    masks = json.loads(masks_path.read_text())
+    out, zs = {}, []
+    for (case, site), recs in PRODUCTION.items():
+        runs = load(real, case)
+        mask = masks[f"{case}|{site}"]
+        for split in ("SYM", "AV"):
+            for dt in (60, 30):
+                mine = [quantities(r, site, mask) for (s, d, _), r in runs.items()
+                        if (s, d) == (split, dt)]  # fmt: skip
+                theirs = []
+                for c, h, sd, d in recs:
+                    p = COMBO / (f"realmet_L40_dt{d:03d}_n{d * 32 // 60:03d}_p20000x16_h{h}_cuda_s{sd}"
+                                 f"_combo_{c}_on4_{split}.json")  # fmt: skip
+                    if d == dt and p.exists():
+                        theirs.append(quantities(an.Run(p), site, mask))
+                if not mine or not theirs:
+                    continue
+                line = []
+                for name in ("near (50 km) 0-3 h", "0-40 m 0-3 h", "0-40 m 3-12 h",
+                             "0-40 m 12-24 h", "source receptor patch", "source 75km patch"):  # fmt: skip
+                    a, b = (np.concatenate([x[name][0] for x in g]) for g in (mine, theirs))
+                    d = a.mean() / b.mean() - 1.0
+                    se = np.hypot(a.std(ddof=1) / np.sqrt(a.size) / a.mean(),
+                                  b.std(ddof=1) / np.sqrt(b.size) / b.mean())  # fmt: skip
+                    zs.append(d / se)
+                    out[f"{case}|{site}|{split}|{dt}|{name}"] = (float(d), float(se))
+                    line.append(f"{name} {100 * d:+.2f}±{100 * se:.2f} ({d / se:+.1f})")
+                print(f"{case} {site} {split} {dt} s ({len(mine)} common, {len(theirs)} production "
+                      f"seeds): " + "; ".join(line))  # fmt: skip
+    z = np.asarray(zs)
+    if z.size:
+        print(f"{z.size} entries (correlated): mean z {z.mean():+.2f}, rms {np.sqrt(np.mean(z**2)):.2f}, "
+              f"largest |z| {np.abs(z).max():.1f}")  # fmt: skip
+    if js:
+        js.write_text(json.dumps(out, indent=1) + "\n")
     return out
