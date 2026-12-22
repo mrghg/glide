@@ -27,6 +27,11 @@ Commands
 - ``gpu-runs OUT DAY:HOUR:COUNT:SEED [...] [--slots 4] [--drift-displacement half]
   [--timeout S]`` (task HKLOOSE): one GPU hold for runs of different days, counts and seeds,
   at most ``--slots`` at once (longest first), one CPU thread each; otherwise as ``gpu``.
+  A run may end in ``:full`` or ``:half`` to override ``--drift-displacement`` for itself.
+  ``--label L`` (task SUBCOUNT) takes the hold through the shared ``gpu_hold.sh`` wrapper
+  (fair queue, timeout at most 1500 s) instead of ``flock``; ``--in-order`` starts the runs
+  in the order given (the interleaved timing runs); ``--cells-dir D`` keeps each release's
+  0-40 m footprint per grid cell as ``D/<run>.npy`` (``night --cells-dir``).
 - ``gate-values OUT.jsonl near_surface|sigma_floor REGIME N off|on SEED``: the value the
   near-surface or sigma-floor gate asserts on, from the gate's own harness (``tests/``), at any
   count, option and seed (appended to OUT.jsonl with the number of loops run with the option).
@@ -936,6 +941,63 @@ def _set_wm_counts(chunks=2, seed=51):
                           scheme_kwargs=_HALF)  # fmt: skip
 
 
+# --- SUBCOUNT sets (21 Dec 2026): how few sub-steps suffice with the half kick. ----------
+
+_SC_COUNTS = (4, 8, 16, 32, 64, 128)
+
+
+def _set_wm_more(first=4, last=12, seed=11):
+    """SUBCOUNT: HALFKICK's coupled closed columns (``wm``: seed 11, chunks 0-3), option on,
+    extended by chunks 4-11 at 4-128 sub-steps. The names are the ``wm`` family's, so with
+    HALFKICK's option-on records linked into the same directories ``analysis.py wm`` pools all
+    twelve chunks (300,000 particles per count and regime, every count paired by particle)."""
+
+    for regime, (col, h) in _WM_COLUMNS.items():
+        for chunk in range(first, last):
+            for n in _SC_COUNTS:
+                yield _closed(f"wm_{regime}_on", col, h, n, chunk, seed, scheme_kwargs=_HALF)
+
+
+def _set_wm_indep(chunks_short=8, chunks_long=4):
+    """SUBCOUNT: the three closed columns, option on, each count with its OWN noise and its own
+    seed (``n_fine`` 0, seed 700 + count): nothing is shared between counts, so each count's
+    departure from well mixed (1) and from 128 is measured unpaired. 8 chunks at 8-32, 4 at 64
+    and 128 (25,000 particles each)."""
+
+    for regime, (col, h) in _WM_COLUMNS.items():
+        for n in (8, 16, 32, 64, 128):
+            for chunk in range(chunks_short if n <= 32 else chunks_long):
+                yield _closed(f"wmi_{regime}_on", col, h, n, chunk, 700 + n, counts_fine=0,
+                              scheme_kwargs=_HALF)  # fmt: skip
+
+
+def _set_steep(chunks=2, seed=81):
+    """SUBCOUNT: steep columns, where the sub-step reaches and passes T_Lw. The T_L floors are
+    switched off (``no_tl_floor``; under the defaults T_Lw >= 30 s in the boundary layer, so
+    Δ/T_Lw <= 0.25 at 8 sub-steps): the stable 00 UTC TAC column (unfloored T_Lw 0.86 s at
+    2 m: Δ/T_Lw up to 8.8 at 8 sub-steps, 2.2 at 32) and a shallow stable column (h 30 m,
+    u* 0.1, H -10 W m-2, h/L 3.3: T_Lw 2.8 s at 2 m, Δ/T_Lw up to 2.6 at 8), option on and
+    off, coupled to 128; target layer 0-10% of h."""
+
+    cols = {"stp_tac": ("steady:6", 376.6), "stp_shallow": ("fixed:30,0.1,-10", 30.0)}
+    for tag, (col, h) in cols.items():
+        for opt, kw in (("off", {}), ("on", {"scheme_kwargs": _HALF})):
+            for chunk in range(chunks):
+                for n in _SC_COUNTS:
+                    d = _closed(f"{tag}_{opt}", col, h, n, chunk, seed,
+                                switch="lid_interface+no_tl_floor", **kw)  # fmt: skip
+                    d["target_hi"] = round(0.1 * h, 2)
+                    yield d
+
+
+def subcount_seed(day: str, hour: int) -> int:
+    """SUBCOUNT's seed of a real-meteorology case: 600000 + 1000·day of month + 500 for a
+    12 UTC release (06 UTC: + 0). Cases differ by at least 500, so their release streams
+    (seed + 0..47) are disjoint and their device generators differ."""
+
+    return 600_000 + 1000 * int(day[-2:]) + (500 if hour == 12 else 0)
+
+
 SPEC_SETS = {
     "item1": _set_item1, "item2": _set_item2, "item2b": _set_item2b, "item2c": _set_item2c,
     "item2d": _set_item2d, "item2e": _set_item2e, "item2f": _set_item2f,
@@ -943,6 +1005,7 @@ SPEC_SETS = {
     "more_steady": _set_more_steady, "rz010": _set_rz010,
     "wm": _set_wm, "wm_pilot": _set_wm_pilot, "transient": _set_transient, "recip": _set_recip, "recip_coupled": _set_recip_coupled,
     "wm_counts": _set_wm_counts,
+    "wm_more": _set_wm_more, "wm_indep": _set_wm_indep, "steep": _set_steep,
 }  # fmt: skip
 
 
@@ -1015,6 +1078,7 @@ SITES = {
 STORE = "data/era5-arco/EUROPE_20240101-20240131_ERA5-ARCO.zarr"
 PY = "/home/u6za/chxmr.u6za/code/glide/.venv/bin/python"
 GPU_LOCK = "/home/u6za/chxmr.u6za/code/glide/outputs/agents/gpu.lock"
+GPU_HOLD = "/home/u6za/chxmr.u6za/code/glide/outputs/agents/gpu_hold.sh"
 
 
 def night(argv: list[str]) -> int:
@@ -1044,6 +1108,29 @@ def night(argv: list[str]) -> int:
     if drift not in ("full", "half"):
         raise SystemExit("--drift-displacement must be full or half")
     switch = pop("--switch", "production")
+    cells_dir = pop("--cells-dir")
+    if cells_dir is not None:
+        # SUBCOUNT: also keep each release's 0-40 m footprint per grid cell (summed over the
+        # time-ago bins), float32, as <cells_dir>/<run dir name>.npy [release, lat, lon], for
+        # per-cell errors; the record's observables are unchanged apart from "cells_file".
+        cells = Path(cells_dir)
+        cells.mkdir(parents=True, exist_ok=True)
+        base_obs = run_realmet.observables
+
+        def observables_with_cells(store):
+            import xarray as xr
+
+            out = base_obs(store)
+            ds = xr.open_zarr(store)
+            k0 = int(np.flatnonzero(ds["z_bottom_m"].values == 0.0)[0])
+            fp = ds["footprint"].isel(z_bin=k0).sum("time_ago")
+            arr = fp.transpose("release", "latitude", "longitude").values.astype(np.float32)
+            path = cells / f"{Path(store).parent.name}.npy"
+            np.save(path, arr)
+            out["cells_file"] = str(path)
+            return out
+
+        run_realmet.observables = observables_with_cells
     if switch != "production":
         # Diagnostic only: the switch's methods are set on the production class in this
         # process (the scheme is built by run_realmet through the registry).
@@ -1091,9 +1178,11 @@ def gpu_hold(out: Path, day: str, hour: int, counts: list[int], drift: str, time
 
 def _hold(out: Path, runs: list[tuple[str, int, int, int]], drift: str, timeout_s: int,
           met_cache: Path, hours: int, switch: str, slots: int, what: str,
-          threads: int) -> int:  # fmt: skip
+          threads: int, label: str = "", in_order: bool = False,
+          cells_dir: Path | None = None) -> int:  # fmt: skip
     """The GPU hold shared by ``gpu`` and ``gpu-runs``: ``runs`` of (day, hour, count, seed),
-    at most ``slots`` at once (the longest first), under the lock and ``timeout``."""
+    at most ``slots`` at once (the longest first, or as given with ``in_order``), under the
+    lock and ``timeout``; with ``label``, through the shared ``gpu_hold.sh`` wrapper."""
 
     import os
     import subprocess
@@ -1101,16 +1190,20 @@ def _hold(out: Path, runs: list[tuple[str, int, int, int]], drift: str, timeout_
     out.mkdir(parents=True, exist_ok=True)
     log = out / "gpu_holds.log"
     inner = [f'echo "$(date -u +%FT%T) hold start: {what}" >> {log}']
-    for day, hour, c, seed in sorted(runs, key=lambda r: -r[2]):
-        tag = f"{day.replace('-', '')}h{hour:02d}{'hk' if drift == 'half' else ''}_{switch}_n{c}"
+    for run in runs if in_order else sorted(runs, key=lambda r: -r[2]):
+        day, hour, c, seed = run[:4]
+        rdrift = run[4] if len(run) > 4 else drift  # SUBCOUNT: a run may carry its own kick
+        tag = f"{day.replace('-', '')}h{hour:02d}{'hk' if rdrift == 'half' else ''}_{switch}_n{c}"
         tag += "" if seed == 42 else f"_s{seed}"
         if slots < len(runs):
             inner.append(f"while [ $(jobs -rp | wc -l) -ge {slots} ]; do wait -n; done")
         inner.append(
             f"{PY} {Path(__file__).resolve()} night {out} --night {day} --release-hour {hour} "
-            f"--drift-displacement {drift} --switch {switch} --n-substeps {c} --hours {hours} "
+            f"--drift-displacement {rdrift} --switch {switch} --n-substeps {c} --hours {hours} "
             f"--device cuda --seed {seed} "
-            f"--met-cache {met_cache} > {out}/run_{tag}.log 2>&1 &"
+            f"--met-cache {met_cache}"
+            + (f" --cells-dir {cells_dir}" if cells_dir else "")
+            + f" > {out}/run_{tag}.log 2>&1 &"
         )
         if slots < len(runs):
             inner.append(f'echo "$(date -u +%FT%T) start {tag} pid $!" >> {log}')
@@ -1124,8 +1217,14 @@ def _hold(out: Path, runs: list[tuple[str, int, int, int]], drift: str, timeout_
     env.pop("CUDA_VISIBLE_DEVICES", None)
     with open(log, "a") as fh:
         fh.write(f"{datetime.now(UTC):%FT%T} waiting for lock: {what}\n")
-    rc = subprocess.run(["flock", GPU_LOCK, "timeout", "-k", "30", str(timeout_s), "bash", "-c",
-                         script], env=env).returncode  # fmt: skip
+    if label:
+        # Task SUBCOUNT (21 Dec 2026): the shared wrapper queues fairly on a node-local lock,
+        # applies the timeout (at most 1500 s) and logs to gpu_holds_all.log; agents no longer
+        # take the lock with flock themselves.
+        cmd = [GPU_HOLD, str(min(timeout_s, 1500)), label, "bash", "-c", script]
+    else:
+        cmd = ["flock", GPU_LOCK, "timeout", "-k", "30", str(timeout_s), "bash", "-c", script]
+    rc = subprocess.run(cmd, env=env).returncode
     with open(log, "a") as fh:
         fh.write(f"{datetime.now(UTC):%FT%T} released (rc {rc}): {what}\n")
     return rc
@@ -1349,21 +1448,38 @@ def main(argv=None) -> int:
     if cmd == "gpu-runs":
         ap = argparse.ArgumentParser(prog="runner.py gpu-runs")
         ap.add_argument("out", type=Path)
-        ap.add_argument("runs", nargs="+", help="DAY:HOUR:COUNT:SEED, e.g. 2024-01-19:6:64:100042")
+        ap.add_argument(
+            "runs", nargs="+", help="DAY:HOUR:COUNT:SEED[:full|half], e.g. 2024-01-19:6:64:100042"
+        )
         ap.add_argument("--slots", type=int, default=4)
         ap.add_argument("--drift-displacement", default="full")
         ap.add_argument("--timeout", type=int, default=1440)
         ap.add_argument("--hours", type=int, default=12)
         ap.add_argument("--met-cache", type=Path,
                         default=Path("/scratch/u6za/chxmr.u6za/HALFKICK/met"))  # fmt: skip
+        ap.add_argument(
+            "--label", default="", help="run through gpu_hold.sh with this label (task SUBCOUNT)"
+        )
+        ap.add_argument(
+            "--in-order",
+            action="store_true",
+            help="start the runs in the order given (timing runs), not longest first",
+        )
+        ap.add_argument(
+            "--cells-dir",
+            type=Path,
+            default=None,
+            help="keep each release's 0-40 m footprint per cell here (SUBCOUNT)",
+        )
         a = ap.parse_args(rest)
         runs = []
         for r in a.runs:
-            day, hour, count, seed = r.split(":")
-            runs.append((day, int(hour), int(count), int(seed)))
+            day, hour, count, seed, *drift = r.split(":")
+            runs.append((day, int(hour), int(count), int(seed), *drift))
         what = f"{a.drift_displacement} {len(runs)} runs, slots {a.slots}: " + " ".join(a.runs)
         return _hold(a.out, runs, a.drift_displacement, a.timeout, a.met_cache, a.hours,
-                     "production", a.slots, what, 1)  # fmt: skip
+                     "production", a.slots, what, 1, a.label, a.in_order,
+                     a.cells_dir)  # fmt: skip
     if cmd == "gate-values":
         ap = argparse.ArgumentParser(prog="runner.py gate-values")
         ap.add_argument("out", type=Path, help="JSONL file to append to")
