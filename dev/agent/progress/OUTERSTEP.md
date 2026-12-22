@@ -37,6 +37,16 @@ Two choices beyond the brief:
 - SYM's order is not measurable on real meteorology (its error is too small); it is 2 in the
   idealised column with neither boundary in play.
 
+- Open: +1% in mean height at 60 s in the shallow idealised layer, shared by both orders (page §5, §9).
+
+## Independent review (22 Dec, `outputs/agents/OUTERSTEP/review/REVIEW.md`)
+
+Sound with corrections, wording and omissions only; all nine applied. Mine to own: the first version left
+out the mean-height result above, quoted the 17 January bound with a factor of 2 instead of 2.57
+(0.59%, now 0.75%), called two control-case departures real on member errors alone, and gave
+"about 2" for the boundary-layer top without the moment's 1.36. No verdict on `symmetric` changed; with the
+stricter factor one `advect_first` core entry goes from adequate to unresolved.
+
 ## GPU time (wrapper log, start to end)
 
 | hold | runs | minutes |

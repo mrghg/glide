@@ -26,20 +26,28 @@ Sections 1–3 were committed before any run of this task.
 
 - SYM at 60 s meets the committed criterion in every receptor-case: all 54 core
   entries (6 receptor-cases × 9 quantities) are within 1% of the 15 s solution with 2 SE added.
-  The least tight is 17 January at 185 m, within 50 km at 0–3 h: +0.02 ± 0.29%, so
-  below 0.6%. In the other five the largest |E60| + 2 SE is 0.32% (measured).
+  The least tight is 17 January at 185 m, within 50 km at 0–3 h: +0.02 ± 0.29%, a 95% bound of
+  0.75% with the factor for six seeds. In the other five the largest bound is 0.33% (measured; §7).
 - AV at 60 s, today's default order, is further from the same solution near the receptor in three
   cases: −3.28 ± 0.28% (17 January, 185 m), −1.02 ± 0.06% (29 January, 185 m) and +1.07 ± 0.05%
   (Mace Head by day) within 50 km at 0–3 h; for a source in the receptor's own cell −5.6%, −4.5% and
   +1.4%. It does not meet the criterion. In the other three receptor-cases it does (measured).
+  Mace Head is a 10 m inlet by day, so inlet height is not what separates the two groups.
 - The observed order of SYM could not be measured on real meteorology: its error is too small. In an
   idealised column with exaggerated forcing it is 2 (1.91 [1.54, 2.31] and 2.12 [1.46, 3.01]) with
-  neither boundary in play; with every particle near the boundary-layer top it is still
-  about 2 from 120 to 30 s, with a larger error (−0.6% at 60 s) (measured).
-- AV is first order (its departure halves with the step) and its own limit agrees with SYM at 15 s
-  within about 1.5 SE, so the reference does not rest on SYM alone (measured).
-- This holds for two sites in one month at 24 h, and for the outer step only: the
-  sub-step length was the same in every run.
+  neither boundary in play. With every particle near the boundary-layer top the residence below it
+  gives about 2 from 120 to 30 s, with a larger error (−0.6% at 60 s), but its along-wind moment
+  gives 1.36 [0.81, 2.06] (measured).
+- One idealised result is above 1% and not explained: in a shallow layer with both boundaries in play
+  the mean height after 3 h is +1.05 ± 0.07% off at 60 s with SYM and +0.94 ± 0.06% with AV. The
+  symmetric order does not reduce that error (measured; §5, §9).
+- AV is first order near the receptor: in the six near-receptor rows of §4.4 its departure at 30 s is
+  0.49–0.56 of that at 60 s, where second order would give 0.25. In those rows its own limit
+  agrees with SYM at 15 s within about 1.5 SE, so the reference does not rest on SYM alone (measured).
+- This holds for two sites in one month at 24 h, for cases chosen mostly because the orders differ
+  there, and for the outer step only: the sub-step length was the same in every run, and
+  "converged" says nothing about the chosen sub-step count.
+- An independent review recomputed the tables and ran new seeds on 17 January; they agree (§4.5).
 
 ## 1. Design (committed before any run)
 
@@ -215,6 +223,14 @@ COMBO). Against production-stream runs of the same configuration, order and oute
 COMBO, other seeds), the common-stream runs agree: 72 comparisons (six
 quantities; correlated), mean z −0.06, rms 0.69, largest |z| 1.8.
 
+**What E60 contains.** Two things differ between a 60 s and a 15 s run besides the splitting error,
+and both belong to the outer step, so both are inside E60:
+- *The start.* A particle starts at the step boundary nearest its release time (decision 0036), so
+  its start can differ by up to half a minute between the two runs, and with it the
+  sub-step numbers it meets. That lowers the member correlation; it does not bias the
+  difference (argued).
+- *The column.* The meteorology and h are read once per outer step and held through its sub-steps.
+
 ### 4.1 SYM at 60 s against SYM at 15 s
 
 E60 ± SE in per cent; A adequate, U unresolved, **N** not adequate, by §2.
@@ -247,9 +263,10 @@ The change left between 30 and 15 s (ref ± SE, per cent), which supports 15 s a
 
 - No SYM entry, core or supplementary, is "not adequate", and none is beyond 3 SE *and* above
   0.5%, so nothing counts against 60 s under §2.
-- Some small departures are resolved: on the control case −0.08 ± 0.02% in the 0–40 m total,
-  −0.12 ± 0.03% at 3–12 h and −0.14 ± 0.04% in the receptor cell. They are real at that
-  size and an order of magnitude below the tolerance.
+- The control case shows small negative departures: −0.08 ± 0.02% in the 0–40 m total, −0.12 ± 0.03%
+  at 3–12 h and −0.14 ± 0.04% in the receptor cell. The first two are 4 to 5 member SE but only
+  about 2 SE on the scatter of the two seeds (−0.13 and −0.04%; −0.18 and −0.06%), so they are
+  indications, not established. All are far below the tolerance.
 - 17 January at 185 m is the least tight. Its six seeds scatter more than the members suggest
   (E60 near the receptor: −0.07, −0.61, +1.22, −0.64, +0.39, −0.16%), so the seed-based error,
   the larger of the two, is the one quoted. AV's departure there is −2.4 to −4.1% in every seed.
@@ -279,8 +296,8 @@ The change left between 30 and 15 s (ref ± SE, per cent), which supports 15 s a
 - **The three Tacolneston 10 m cases:** adequate, within 0.4% with 2 SE added, like SYM.
 - The same-sign rule of §2 also counts against AV: the 0–3 h footprint and the receptor sources
   are low beyond 3 SE and by more than 0.5% on both 185 m nights.
-- Whole-domain totals and ages beyond 3 h are within 0.6% (2 SE added) in every case for AV too: what
-  its first-order error changes is the footprint near the receptor.
+- Whole-domain totals and ages beyond 3 h are within 0.6% (2 SE added) in every case for AV too: its
+  first-order error is mainly in the footprint near the receptor.
 
 ### 4.3 Supplementary quantities
 
@@ -319,7 +336,7 @@ per seed: `tables_outerstep.txt`, `tables_report.md`.
 both too small against their errors. These runs show that the error is small; they do not show that
 it falls as Δt². The idealised column (§5) is where the order can be read.
 
-**AV: first order**, and it tends to the same solution. AV at 60, 30 and 15 s against SYM at 15 s,
+**AV: first order near the receptor**, and it tends to the same solution. AV at 60, 30 and 15 s against SYM at 15 s,
 AV's own first-order limit 2 Q(15) − Q(30) against the same, and the order from AV's three steps (per cent;
 same seeds in a row, so the 60 s values differ from §4.2, which uses all seeds):
 
@@ -332,13 +349,43 @@ same seeds in a row, so the 60 s values differ from §4.2, which uses all seeds)
 | Mace Head (1 seed), within 50 km, 0–3 h | +1.07 ± 0.07 | +0.55 ± 0.06 | +0.33 ± 0.03 | +0.10 ± 0.06 | 1.2 [0.4, 2.3] |
 | Mace Head (1 seed), source, receptor cell | +1.34 ± 0.10 | +0.71 ± 0.07 | +0.38 ± 0.02 | +0.05 ± 0.05 | 0.9 [0.3, 1.6] |
 
-- On 29 January and at Mace Head the departure roughly halves with each halving of the step.
-  The order is near 1 with wide intervals; on 17 January it is compatible with 1 and not better known.
-- AV's limit agrees with SYM at 15 s within about 1.5 SE in all six rows, to about 0.1–0.2% in the last
-  four. Two schemes with different errors tend to the same values, which is evidence for the
+- The fitted intervals alone do not settle it: three of the six include 2. The departures
+  from the reference do: at 30 s AV's is 0.56 ± 0.07, 0.55 ± 0.07, 0.50 ± 0.09, 0.49 ± 0.03,
+  0.52 ± 0.04 and 0.53 ± 0.04 of its 60 s one, in the order of the rows. First order gives 0.5,
+  second order 0.25.
+- In these six rows AV's limit agrees with SYM at 15 s within about 1.5 SE, to about 0.1–0.2% in the
+  last four. Two schemes with different errors tend to the same values, which is evidence for the
   reference that does not rest on SYM alone.
+- Over all 27 core entries of the three cases two limits are further out: the 75 km patch on
+  17 January, +0.41 ± 0.19% (2.2 SE), and the 0–40 m total at Mace Head, +0.08 ± 0.03% (2.7 SE).
+  That many is not remarkable among 27.
 - AV at 15 s is still further from the reference in these rows (0.3–1.6%) than SYM at 60 s
   is (§4.1, at most 0.2%).
+
+### 4.5 Independent review (measured by the reviewer, 22 December)
+
+The review recomputed the tables of §4.1 and §4.2 from the maps with separate code (no
+mismatch) and ran new seeds of `os17` with the same hooks. These results are the reviewer's. They are
+not part of the committed design and do not enter the tables or verdicts of this page.
+
+| 17 January, 185 m, within 50 km | SYM 60 s | AV 60 s |
+| --- | ---: | ---: |
+| this study, six seeds, 24 h | +0.02 ± 0.29 | −3.28 ± 0.28 |
+| review, seed 8651, 24 h | +0.43 ± 0.48 | −3.43 ± 0.40 |
+| review, 12 seeds (13001 to 14101), 3 h runs | +0.19 ± 0.13 | −3.21 ± 0.18 |
+
+- In the receptor cell seed 8651 gives −0.22 ± 0.62% (SYM) and −6.10 ± 0.52% (AV). All 54 of its
+  comparisons with the six-seed values are within 2 SE. The 3 h runs count travel up to 3 h
+  in one bin, which is not exactly the 0–3 h window.
+- The random numbers: the generators are in the same state at every whole minute at every step
+  length, and nothing draws outside them. Twelve hooked against 20 production-stream seeds (SYM, 60 s,
+  3 h) differ by −0.16 ± 0.45% at 185 m and +0.005 ± 0.044% at 10 m near the receptor, a sharper check
+  than the one above.
+- Holding the meteorology for 60 s inside a 15 s column run changes the occupancy of some layers
+  by 0.3–0.6% (2 to 3.4 SE).
+
+Report, scripts and records: `outputs/agents/OUTERSTEP/review/` (`REVIEW.md`, `newruns.txt`, `metread.txt`,
+`real/`).
 
 ## 5. The idealised column (measured, CPU)
 
@@ -357,6 +404,7 @@ with a 95% Fieller interval (n.r.: the changes are not separated from noise).
 | ground: along-wind moment 0–200 m | −0.003 ± 0.004 | −0.003 ± 0.002 | +0.001 ± 0.002 | n.r. | −0.073 ± 0.002 | 1.04 [0.71, 1.38] |
 | boundary-layer top, release 50 m below h: residence below 1,350 m | −2.29 ± 0.12 | −0.58 ± 0.14 | −0.16 ± 0.10 | 2.05 [1.34, 3.18], then n.r. | +3.47 ± 0.12 | 1.09 [0.56, 1.74] |
 | both boundaries, h 32 m above the release: residence 0–40 m | −0.18 ± 0.11 | −0.16 ± 0.10 | −0.01 ± 0.07 | n.r. | −0.97 ± 0.14 | 0.94 [−0.57, 3.06] |
+| the same: mean height after 3 h | **+3.89 ± 0.09** | **+1.05 ± 0.07** | +0.18 ± 0.08 | 1.70 [1.32, 2.15], then n.r. | **+0.94 ± 0.06** | 2.02 [1.44, 2.81] |
 | 17 January-like: residence 0–40 m | +2.7 ± 4.7 | +0.1 ± 3.8 | +1.7 ± 4.8 | n.r. | +2.7 ± 6.4 | n.r. |
 
 SYM's first interval is from 120/60/30 s, its second from 60/30/15 s; AV's is from 60/30/15 s.
@@ -366,7 +414,17 @@ SYM's first interval is from 120/60/30 s, its second from 60/30/15 s; AV's is fr
   exaggerated case was added for that reason after seeing the first (post hoc).
 - The ground alone does not spoil it: no SYM error above 0.05% is seen even at 120 s for 0–40 m
   from a 10 m release.
-- The boundary-layer top gives the largest SYM error. With every particle released just below an h
+- **The largest SYM error is one the symmetric order does not reduce.** In the shallow layer with both boundaries in
+  play, the mean height after 3 h is too large by 1.05 ± 0.07% at 60 s (157.9 m against 156.3 m), and by
+  about as much with AV (0.94 ± 0.06%); the spread of heights is too large as well (standard deviation
+  55 m against 53 m, both orders). It falls to +0.18 ± 0.08% at 30 s and is inside the noise at 15 s, so
+  15 s is still a usable reference there.
+  - *What it is an error of is not known.* The records hold only the mean and variance of height at the end.
+    They show that the two orders share it and that no such error appears with neither
+    boundary, only the ground or only h in play (at most 0.03% at 60 s for SYM). It is unexplained,
+    and listed as open in §9.
+  - The 0–40 m residence of the same runs is not affected at that size (−0.16 ± 0.10%).
+- The boundary-layer top gives the largest SYM error in a residence. With every particle released just below an h
   that rises 10 m per km, SYM is 0.6% off at 60 s and AV 3.5%. SYM falls about as Δt² from 120 to
   30 s; below that the changes are inside the noise, so the order between 30 and 15 s is not known.
   Not every quantity is second order there: the along-wind moment gives 1.36 [0.81, 2.06].
@@ -396,14 +454,24 @@ would cost about twice as much (derived, not run). The compiled path was not tim
 
 | receptor-case | SYM at 60 s | largest core bound, SYM | AV at 60 s | largest core bound, AV |
 | --- | --- | ---: | --- | ---: |
-| 17 January, 185 m | adequate (9 of 9) | 0.59% | **not adequate** (4 of 9) | 6.21% |
-| 29 January, 185 m | adequate (9 of 9) | 0.32% | **not adequate** (2 of 9; 1 unresolved) | 4.84% |
+| 17 January, 185 m | adequate (9 of 9) | 0.75% | **not adequate** (4 of 9) | 6.37% |
+| 29 January, 185 m | adequate (9 of 9) | 0.33% | **not adequate** (2 of 9; 1 unresolved) | 4.84% |
 | Mace Head, 25 January | adequate (9 of 9) | 0.29% | **not adequate** (2 of 9; 1 unresolved) | 1.49% |
-| 17 January, 10 m | adequate (9 of 9) | 0.10% | adequate (9 of 9) | 0.20% |
+| 17 January, 10 m | adequate (9 of 9) | 0.13% | adequate (9 of 9) | 0.24% |
 | 29 January, 10 m | adequate (9 of 9) | 0.13% | adequate (9 of 9) | 0.28% |
-| 18 January, 10 m (control) | adequate (9 of 9) | 0.25% | adequate (9 of 9) | 0.36% |
+| 18 January, 10 m (control) | adequate (9 of 9) | 0.26% | adequate (9 of 9) | 0.36% |
 
-The bound is the largest |E60| + 2 SE over the core quantities. By §2, **SYM at 60 s is adequate
+The verdicts use the committed factor of 2. The bound is stricter: the largest |E60| + t SE over the
+core quantities, with the two-sided 95% factor t = 2.57 for the six seeds of 17 January (5 degrees of freedom) and 2.04 for
+the 32 members of the two-seed cases. (With the factor 2 it was 0.59% for SYM on 17 January; corrected after
+the review.)
+- With the stricter factors no SYM verdict changes. One core AV entry does: the 75 km patch on 17 January
+  (−0.81 ± 0.08%, bound 1.01%) goes from adequate to unresolved; its 3–12 h part (supplementary) does too.
+- In the two-seed cases the bound rests on the member error. The scatter of two seeds is no useful
+  bound (the factor would be 12.7). The largest single-seed core departure of SYM there is 0.23%, and
+  the review finds the member errors of the paired differences right overall (χ²/dof 1.01).
+
+By §2, **SYM at 60 s is adequate
 for these cases**: every core quantity is adequate, no supplementary one is "not adequate", and
 the same-sign rule finds nothing. Seven supplementary entries are unresolved, all single or
 distant source cells. AV at 60 s is not adequate near the receptor in three of the six.
@@ -431,11 +499,13 @@ Why the trapezoid estimate failed was not studied.
   proposed option set. Not run: other months (summer convection in particular), other sites and
   inlets, longer horizons, 240 levels, TF, `bl_top_transition: none`.
 - The four cases were chosen: three because the orders differ there, one as a control. They are not a
-  sample, so no rate over nights or sites follows. The eleven January nights of
+  sample, so no rate over nights or sites follows. AV fails on two nights at 185 m and also by
+  day at a 10 m inlet (the receptor sources at Mace Head), so inlet height is not the dividing line. The eleven January nights of
   [near-receptor-step-order.md](near-receptor-step-order.md) were compared between orders at
   60 s only.
 - The sub-step *length* is 1.875 s in every run, so its own error is common to all of them and is
-  not measured here. "Converged" means converged in the outer step only.
+  not measured here. "Converged" means converged in the outer step only; it says nothing about
+  whether the chosen sub-step count is enough.
 - Common to every step length, and so invisible to this test: the hourly meteorology and its
   linear interpolation in time.
 - The reference is SYM at 15 s, not zero step. What supports it is the 30–15 s change (§4.1),
@@ -445,6 +515,10 @@ Why the trapezoid estimate failed was not studied.
   check against the production stream passes, but that check resolves only near the receptor, at 2 SE,
   about 0.3% (surface inlets), 0.7% (29 January, 185 m) and 1.7% (17 January, 185 m).
 - The runs are eager, through hooks inside the runner; the compiled path was not run.
+- **Open:** the +1% error in mean height at 60 s in the shallow idealised layer, which both orders
+  share (§5). Its cause is not known, and whether anything like it occurs on real meteorology was not
+  measured: mean height is not among the recorded quantities. What was measured there, the
+  0–40 m, 40–1000 m and 1–5 km footprints, shows no SYM departure above 0.2%.
 
 ## 10. Regenerate
 
