@@ -36,9 +36,10 @@ larger: for power 0.99 the default suite needs a steady departure of 4.5-6.3% in
 2.7-4.5% in 40-100 m or 9-12% in 0-10 m (the slow CPU tier 1.3-1.9%, 0.8-1.5%, 2.6-3.4%).
 The exact tests see such errors (``test_convection_mass_layers.py``: 1% in one layer's
 mass). They do not see a host cell taken by floor or a row of the draw left unnormalised;
-these do. Two errors keep the air mass and so pass here: the forward matrix used
-backward, and a particle given its neighbour's column (every test column is repeated over
-a 3 x 3 block); ``test_convection.py`` and ``test_convection_closure.py`` see those.
+these do. Two errors keep the air mass and so pass the criterion: the forward matrix used
+backward, and a particle given its neighbour's column or matrix (every test column is
+repeated over a 3 x 3 block); ``test_convection.py`` and ``test_convection_closure.py``
+see those.
 
 Times: 3-17 s a case in the default suite (8 threads; 75 s in all), 45-110 s on the slow
 CPU tier (10 threads; 15 min in all), 100-130 s on the slow CUDA tier (GH200).
@@ -46,9 +47,9 @@ CPU tier (10 threads; 15 min in all), 100-130 s on the slow CUDA tier (GH200).
 What the option ``convection.emanuel.mass_consistent_layers`` must do is asserted: the
 criterion holds. The default configuration (option off: full-layer placement) fails it,
 by +1.4% to +6.2% in 10-40 m per event, and the departure accumulates. That is asserted
-too, as agreement with the exact operator at its known size, in the tests named ``..._default_...``: they
-document a known defect, are built from the configuration's own default, and must be
-rewritten when that default changes.
+too, as agreement with the exact operator at its known size, in the tests named
+``..._default_...``: they document a known defect, are built from the configuration's own
+default, and must be rewritten when that default changes.
 """
 
 from __future__ import annotations

@@ -114,19 +114,25 @@ The reference is the true air mass, for both configurations alike. *Measured*, 1
 (synthetic shallow and deep clouds, 24 real columns on each of 17 and 19 January 2024;
 40 and 240 levels; backward and forward):
 
-- With the option on the criterion holds in every case and bin: 10–40 m within the
-  sampling error of ±0.02% to ±0.04% after one event, ±0.2% to ±0.4% averaged over
-  events 44–200. The ground cell and the model's top cell keep their air mass too.
+- With the option on no departure is detected in any case. In 10–40 m the largest measured
+  is 0.05% after one event (standard errors 0.02% to 0.04%, largest z 1.9) and 0.58%
+  averaged over events 44–200 (0.23% to 0.42%, largest z 2.0). In the ground cell after 200
+  events it is +4.3% ± 1.9% (z 2.2), in the model's top cell +2.2% ± 1.1% (z 2.1).
 - With it off the criterion fails in every case: 10–40 m gains +1.4% to +6.2% in one
   event, and the gain accumulates. The particles agree with the exact operator in every
-  case, so nothing beyond the two defects above is at work.
+  case: nothing beyond the two defects above is resolved.
 - In the model with turbulence on (8 real columns, 6 h) convection adds −0.08% ± 0.09% to the
   10–40 m residence with the option and +2.55% ± 0.09% with it off, against a run without
   convection.
-- On real meteorology (one winter day, 24 h back, a domain-filling ensemble) the residence in
-  10–40 m, hours 13–24, is off the air mass by +5.1% ± 0.5% with the option off, and by
-  +0.6% ± 0.5% and −0.1% ± 0.4% (two seeds) with it on; without convection −0.4% ± 0.3% and
-  +0.1% ± 0.4%.
+- On real meteorology (one winter day, 24 h back, a domain-filling ensemble) convection adds
+  +0.19% ± 0.17% (three seeds) to the 10–40 m residence in hours 13–24 with the option and
+  +5.5% ± 0.5% (one seed) with it off, against a run without convection. The seeds scatter
+  about 1.6 times more than the first error says. That run has departures of its own, so this
+  is not evidence that the footprint as a whole meets the criterion: where convection fires
+  at least half the time 0–10 m is −2.1% ± 0.3% without convection and −1.7% ± 0.3% with
+  the option.
+- The real columns' reference is the same hydrostatic integral the reader uses. An independent
+  one from ECMWF's level coefficients (the review of PR #123) agrees within 0.02% below 100 m.
 - A host cell taken by floor instead of nearest level, or a row of the draw left
   unnormalised, passes the earlier convection tests and fails the new ones.
 

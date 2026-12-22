@@ -1464,23 +1464,42 @@ def cmd_domain(args) -> int:
 
 
 def cmd_domain_table(args) -> int:
-    """Residence over air mass (departure from 1, %), inner cells, by bin and period, for
-    each arm, and each arm minus the no-convection control (same seeds, release by
-    release); all inner cells and those where convection fires often."""
+    """Residence over air mass (departure from 1, %) by bin and period, for each arm, and
+    each arm minus the no-convection control (same seed, release by release): all inner
+    cells, and those where convection fires often. Several records (seeds) are combined
+    with inverse-variance weights; ``chi2`` is their scatter against those errors, for
+    (seeds - 1) degrees of freedom. Then the control by longitude at the last hour."""
 
-    def ratio(d, cells: np.ndarray, hrs: slice) -> np.ndarray:  # [R, B]
-        r = (d["residence"][:, hrs] * cells[None, None, :, :, None]).sum(axis=(1, 2, 3))
-        return r / 3600.0 / ((d["mass"][hrs] * cells[None, :, :, None]).sum(axis=(0, 1, 2)))
-
-    data = {a: dict(np.load(f"{args.stem}_{a}.npz")) for a in args.arms.split(",")}
-    any_ = next(iter(data.values()))
+    data = {
+        (stem, a): dict(np.load(f"{stem}_{a}.npz"))
+        for stem in args.stems
+        for a in args.arms.split(",")
+        if Path(f"{stem}_{a}.npz").exists()
+    }
+    any_ = data[args.stems[0], "none"]
     n_h, n_x, n_y = any_["fire"].shape
     lon = DOMAIN["lon_bounds"][0] + CELL * (np.arange(n_x) + 0.5)
     lat = DOMAIN["lat_bounds"][0] + CELL * (np.arange(n_y) + 0.5)
-    inner = ((lon > INNER["lon"][0]) & (lon < INNER["lon"][1]))[:, None] & (
-        (lat > INNER["lat"][0]) & (lat < INNER["lat"][1])
-    )
+    in_lat = (lat > INNER["lat"][0]) & (lat < INNER["lat"][1])
+    inner = ((lon > INNER["lon"][0]) & (lon < INNER["lon"][1]))[:, None] & in_lat
     often = inner & (any_["fire"].mean(axis=0) >= OFTEN)
+
+    def departure(d, cells: np.ndarray, hrs: slice) -> np.ndarray:  # [R, B], %
+        r = (d["residence"][:, hrs] * cells[None, None, :, :, None]).sum(axis=(1, 2, 3))
+        m = (d["mass"][hrs] * cells[None, :, :, None]).sum(axis=(0, 1, 2))
+        return 100.0 * (r / 3600.0 / m * d["total"] - 1.0)
+
+    def line(label: str, per_seed: list[np.ndarray]) -> None:
+        m = np.array([v.mean(axis=0) for v in per_seed])
+        w = np.array([v.shape[0] / v.var(axis=0, ddof=1) for v in per_seed])
+        mean = (w * m).sum(axis=0) / w.sum(axis=0)
+        txt = ", ".join(
+            f"{a:+.2f}+-{b**-0.5:.2f}" for a, b in zip(mean, w.sum(axis=0), strict=True)
+        )
+        chi2 = ((m - mean) ** 2 * w).sum(axis=0)
+        tail = f"; chi2 {np.round(chi2, 1)}" if len(per_seed) > 1 else ""
+        print(f"    {label:15} {len(per_seed)} seed(s) {txt}{tail}")
+
     print(f"bins: {BIN_NAMES}; inner cells {inner.sum()}, firing often {often.sum()}")
     for name, cells in (("inner", inner), ("often", often)):
         if not cells.any():
@@ -1489,16 +1508,22 @@ def cmd_domain_table(args) -> int:
         for hrs in (slice(0, 1), slice(1, 6), slice(6, 12), slice(12, 24), slice(24, n_h)):
             if hrs.start >= n_h:
                 continue
-            per = {a: 100 * (ratio(d, cells, hrs) * d["total"] - 1.0) for a, d in data.items()}
-            for label, v in [
-                *per.items(),
-                *((f"{a} - none", per[a] - per["none"]) for a in per if a != "none"),
-            ]:
-                se = v.std(axis=0, ddof=1) / math.sqrt(v.shape[0])
-                txt = ", ".join(
-                    f"{m:+.2f}+-{e:.2f}" for m, e in zip(v.mean(axis=0), se, strict=True)
-                )
-                print(f"  hours {hrs.start + 1}-{min(hrs.stop, n_h)} {label:15} {txt}")
+            print(f"  hours {hrs.start + 1}-{min(hrs.stop, n_h)}")
+            dep = {k: departure(d, cells, hrs) for k, d in data.items()}
+            for a in args.arms.split(","):
+                line(a, [v for (_, b), v in dep.items() if a == b])
+            for a in args.arms.split(","):
+                if a != "none":
+                    line(f"{a} - none", [v - dep[s, "none"] for (s, b), v in dep.items() if a == b])
+    print("no convection by longitude, inner latitudes, last hour (%), mean of the seeds:")
+    print(f"    {'lon':>10} " + " ".join(f"{x:6.1f}" for x in lon))
+    for b in (1, 5):
+        rows = []
+        for stem in args.stems:
+            d = data[stem, "none"]
+            r = d["residence"][:, -1][:, :, in_lat, b].mean(axis=0).sum(axis=1) / 3600.0
+            rows.append(100.0 * (r / d["mass"][-1][:, in_lat, b].sum(axis=1) * d["total"] - 1.0))
+        print(f"    {BIN_NAMES[b]:>10} " + " ".join(f"{x:6.1f}" for x in np.mean(rows, axis=0)))
     return 0
 
 
@@ -1553,7 +1578,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--seed", type=int, default=11)
     p.set_defaults(func=cmd_domain)
     p = sub.add_parser("domain-table", help=cmd_domain_table.__doc__)
-    p.add_argument("stem", help="the records' path without _ARM.npz")
+    p.add_argument("stems", nargs="+", help="each record's path without _ARM.npz (one per seed)")
     p.add_argument("--arms", default="none,default,option")
     p.set_defaults(func=cmd_domain_table)
     args = ap.parse_args(argv)
