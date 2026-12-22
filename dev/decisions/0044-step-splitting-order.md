@@ -216,6 +216,39 @@ independent review; status unchanged).** From `docs/validation/near-receptor-ste
   criterion (sign wrong on 3). Post hoc, the three largest changes are on the three
   nights with h within 25 m of the inlet at the receptor (M, post hoc).
 
+**Proposed addition to the evidence (task OUTERSTEP, 22 Dec 2026; status unchanged, no
+recommendation).** From `docs/validation/outer-step-convergence.md` (draft PR #121 against
+`agent/NEARREC`; M measured, D derived, A argued). For these cases it answers the open point above,
+whether `symmetric` is converged in the outer step. The reference is `symmetric` at 15 s; the four options
+of the proposed v1 configuration are on; sub-steps of 1.875 s throughout; 24 h back, 16 × 20,000
+particles, two to six seeds per case; criterion (1% with 2 SE added) and predictions committed first.
+The cases were chosen because the orders differ there, plus one control. Reviewed independently
+(`outputs/agents/OUTERSTEP/review/REVIEW.md`); new seeds on 17 January agree (M, review).
+- `symmetric` at 60 s meets the criterion for every core quantity in all six receptor-cases
+  (Tacolneston 185 m and 10 m on 17 and 29 January, Tacolneston 10 m on 18 January by day, Mace Head
+  on 25 January by day). Within 50 km at 0–3 h its departure is +0.02 ± 0.29% on 17 January at
+  185 m (95% bound 0.75%) and at most 0.13 ± 0.05% in size in the others (M).
+- `advect_first` at 60 s, against the same reference, does not meet it in three of the six: within
+  50 km at 0–3 h −3.28 ± 0.28% (17 January, 185 m), −1.02 ± 0.06% (29 January, 185 m), +1.07 ±
+  0.05% (Mace Head); a source in the receptor's cell −5.64 ± 0.28%, −4.51 ± 0.16%, +1.37 ± 0.06%.
+  Its 0–40 m totals are within 0.5% and it meets the criterion at the 10 m Tacolneston inlet (M).
+  Mace Head is a 10 m inlet by day, so inlet height is not the dividing line.
+- Near the receptor `advect_first` is first order: its departure at 30 s is 0.49–0.56 of that at 60 s in
+  the six rows examined (three cases; second order would give 0.25). In those rows its own first-order limit
+  agrees with `symmetric` at 15 s within about 1.5 SE; of all 27 core entries two are at 2.2 and 2.7 SE (M). The order of `symmetric`
+  on real meteorology is not resolved: its error is too small (M).
+- In an idealised column `symmetric` is second order with neither boundary in play (1.91 [1.54,
+  2.31], 2.12 [1.46, 3.01]; exaggerated forcing) and `advect_first` first order. With all particles near h the
+  error of `symmetric` is larger (−0.58 ± 0.14% at 60 s, against +3.47 ± 0.12% for `advect_first`) (M).
+- Open: in a shallow idealised layer with the ground and h both in play, the mean height after 3 h is off by
+  +1.05 ± 0.07% with `symmetric` at 60 s and +0.94 ± 0.06% with `advect_first`; it is gone by 15 s. The
+  symmetric order does not reduce it and its cause is not known (M).
+- Cost: 30 s with 16 sub-steps takes 1.09 ± 0.03 of the step phase of 60 s with 32 (eager, alone
+  on the GPU, three interleaved runs) (M); 30 s with 32 sub-steps would take about twice (D).
+- Not covered: other months (summer above all), sites and inlets, 240 levels, horizons beyond 24 h, the
+  compiled path, and the error of the sub-step length, which is common to every run here:
+  "converged" says nothing about the chosen sub-step count.
+
 **Status.** Proposed; option added, default `advect_first` unchanged (CPU
 smoke golden bit-identical; compiled CUDA smoke golden bit-identical at a commit
 with the head's `src/`, measured by the coordinating session; seeded digests of the default path equal to

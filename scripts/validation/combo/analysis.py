@@ -14,6 +14,12 @@
     python scripts/validation/combo/analysis.py runs RUN_A RUN_B [RUN_C RUN_D ...]
     python scripts/validation/combo/analysis.py shiftpred RECORD.json --site S --delta-km D
     python scripts/validation/combo/analysis.py nearrec REAL --case C --seed S --hours H [--radius-km 50]
+    python scripts/validation/combo/analysis.py osmasks MASKS.json          # task OUTERSTEP, and
+    python scripts/validation/combo/analysis.py ospower MASKS.json          # outerstep_tables.py
+    python scripts/validation/combo/analysis.py outerstep REAL --masks MASKS.json [--cases ...]
+    python scripts/validation/combo/analysis.py osreport TABLE.json         # markdown
+    python scripts/validation/combo/analysis.py osstreams REAL --masks MASKS.json
+    python scripts/validation/combo/analysis.py oscolumn COLUMN_DIR [--json OUT]
 
 REAL holds the records of ``runner.py realmet`` (``realmet_*_combo_<case>_<arm>_<AV|SYM>.json``);
 their maps (``[release, age, lat, lon]`` 0-40 m footprints) are read from each record's
@@ -1521,8 +1527,28 @@ def main() -> int:
     ap.add_argument("--s-per-m", type=float, default=None)
     ap.add_argument("--dt", type=int, default=60)
     ap.add_argument("--predictor", type=Path, default=None)
+    ap.add_argument("--masks", type=Path, default=None, help="osmasks output (task OUTERSTEP)")
+    ap.add_argument("--cases", nargs="+", default=["os17", "tacn29", "mhd25d", "tac10d18"])
+    ap.add_argument("--seeds", nargs="+", type=int, default=None)
+    ap.add_argument("--suffix", default="_crn")
     a = ap.parse_args()
     p = a.paths[0]
+    if a.cmd in ("osmasks", "ospower", "outerstep", "osstreams", "osreport", "oscolumn"):
+        import outerstep_tables as ot
+
+        if a.cmd == "osmasks":
+            ot.cmd_masks(p)
+        elif a.cmd == "ospower":
+            ot.cmd_power(p)
+        elif a.cmd == "outerstep":
+            ot.cmd_outerstep(p, a.masks, a.cases, a.json, a.suffix, a.seeds)
+        elif a.cmd == "osstreams":
+            ot.cmd_streams(p, a.masks, a.json)
+        elif a.cmd == "osreport":
+            ot.cmd_report(p)
+        else:
+            ot.cmd_oscolumn(p, a.json)
+        return 0
     if a.cmd == "change":
         cmd_change(p, a.arm, a.json)
     elif a.cmd == "sources":
