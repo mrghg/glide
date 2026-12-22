@@ -190,7 +190,11 @@ D derived, A argued):
   the opposite sign; at 10 m |SYM/AV − 1| < 0.3% (M). A met-only predictor committed
   before eight of the nights ran failed by its own criterion (sign wrong on 3); post
   hoc, the three largest changes are the three nights with h within 25 m of the inlet
-  at the receptor (M, post hoc).
+  at the receptor (M, post hoc). On the ordinary nights the change is mostly the
+  horizontal boundary term of step-splitting.md §2, not the column read: on 11 January
+  the column read and the vertical leg together close 0.01 ± 0.07 of it, and the
+  remainder (+0.46 ± 0.03%) is near the edge-flux estimate of the boundary term
+  (+0.38%) (M, D).
 
 **Status.** Proposed; option added, default `advect_first` unchanged (CPU
 smoke golden bit-identical; compiled CUDA smoke golden bit-identical at a commit

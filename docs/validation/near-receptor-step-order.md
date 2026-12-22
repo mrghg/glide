@@ -515,7 +515,9 @@ O=outputs/agents/NEARREC   # in the main checkout
 # the wrapper against the unwrapped core (bit for bit), and the idealised column (CPU)
 CUDA_VISIBLE_DEVICES="" python scripts/validation/combo/runner.py column $O/column --check
 CUDA_VISIBLE_DEVICES="" python scripts/validation/combo/runner.py column $O/column \
-    --cases uniform jan17like jan17like_nograd jan17like_w_down w_down grad_up \
+    --cases uniform --n-per 5000 --threads 4        # AV, SYM, TF at 60 s/32 and 30 s/16
+CUDA_VISIBLE_DEVICES="" python scripts/validation/combo/runner.py column $O/column \
+    --cases jan17like jan17like_nograd jan17like_w_down w_down grad_up \
     --variants AV,SYM,TF,AVcm,AVz0 --steps 60:32 --n-per 5000 --threads 4
 # real meteorology through the shared GPU queue: the job files of every hold
 python scripts/validation/combo/runner.py hold $O/gpu G1 $O/jobs/G1.tsv --task NEARREC  # also G2 ... G6
