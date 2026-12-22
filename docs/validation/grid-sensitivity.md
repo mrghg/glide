@@ -14,6 +14,14 @@ option, and found that the 40-level cloud diagnosis, with its assignment to
 levels, carries most of the option's remainder at three of six entries, the
 level-assignment rule being the larger share of that part.
 
+**What the 40-against-240 numbers on this page compare.** Each variant with its *own*
+240-level run, unless a table says otherwise. That measures how much a variant changes with
+the grid. It cannot rank the default against the option: the default's two runs both carry
+the placement error of §3, which drops out of their ratio. The two are weighed against a
+common reference in [convection.md §6](../convection.md#the-default-and-the-option-against-a-reference), and every entry is given that way in
+§7, "Both variants against one reference". "Production" below names the default
+configuration; it is not a standard of correctness.
+
 ## The question
 
 A5 measured, on January 2024 ERA5 (17 Jan 2024; 16 releases × 20,000
@@ -78,9 +86,11 @@ Scope paragraph above describes §1–§5.
 - **Inside the scheme, the placement of convective movers is a defect, and
   the largest grid-dependent part** (measured). Movers are placed between
   levels `dest − 1` and `dest` rather than in the cell their layer mass
-  describes. With the placement corrected, the Mace Head 0–40 m footprint
-  falls by 4.8% on the default grid and 2.6% on 240 levels, and the grid
-  sensitivity reverses sign (−1.27% ± 0.08%).
+  describes, so a well-mixed ensemble does not stay well mixed: one event raises the
+  0–40 m share by 3.4% on 40 levels and 2.6% on 240, where 0 is correct (§3). In this case
+  the error puts the default's Mace Head 0–40 m footprint 5.05% above the same run with the
+  placement corrected on 40 levels, and 2.65% on 240 (derived from §3's −4.81% and −2.58%). With it corrected, what is left between
+  40 and 240 levels is −1.27% ± 0.08%.
 - **A second defect sits under the first** (measured offline, review finding
   B1). The bottom layer's mass is near zero because the pressure is
   constant-extrapolated below ERA5's lowest model level. Production's 0–10 m
@@ -88,8 +98,8 @@ Scope paragraph above describes §1–§5.
   placement alone drains 0–10 m by about 3.5% per event. A fix needs both
   corrections. Task CONVFIX (§6) made both behind
   `convection.emanuel.mass_consistent_layers` (off by default; decision 0041,
-  proposed): a well-mixed column then stays well mixed, and the 40-vs-240
-  difference reverses sign, as with placement alone.
+  proposed): a well-mixed column then stays well mixed, within 0.018% per event in the
+  worst column and bin.
 - **The 40-level cloud diagnosis, with its assignment to levels, carries most of
   the option's remainder at three of six entries** (measured in particle runs, task
   CONVDAYS, §7 addition; two days, one seed). "Most of the remainder lies in the
@@ -100,14 +110,23 @@ Scope paragraph above describes §1–§5.
   0.48–0.89 and the 240-level values 0.11–0.52.
   The offline fixed-cloud test of §3 pointed at the cloud diagnosis; an offline
   ventilation measure did not predict the remainder's size.
-- **Over six January days (§7)** production's 40-vs-240 difference runs from
-  −0.52% to +4.39% (median +0.45%), and with the option from −1.23% to +0.70%
-  (median −0.32%). The option makes it larger in magnitude in 8 of 18 entries,
-  and on 29 January at Mace Head it creates −1.09% ± 0.08% where production has
-  +0.02% ± 0.07%. Whether the option's footprints are closer to the truth is not
-  shown, and neither 240-level run is a converged reference (argued; the
-  option still moves the 240-level footprint). Each ± is a member SE from one
-  seed.
+- **Over six January days (§7)**, against the option's 240-level run (the best
+  available reference, because it meets the well-mixed criterion; not a converged or
+  independent one), the default on 40 levels is +0.03% to +7.23% (median +1.42%), the
+  option on 40 levels −1.23% to +0.70% (median −0.32%), and the default on 240 levels
+  +0.16% to +2.71%. Most of the default's distance is the placement error, which the
+  reference is free of by construction, so these are sizes, not independent evidence for
+  the option. That its footprints are closer to the truth is not shown: no tracer or
+  observation comparison exists. Each ± on this page is a member SE from one seed.
+- **What the option leaves** is a 40-level grid dependence of up to 1.23%, present in
+  the default too and there partly cancelled in most entries by the placement error
+  ([convection.md §6](../convection.md#the-default-and-the-option-against-a-reference)).
+- *Reframed, 22 Dec 2026:* the two bullets above replace "The option makes it [the
+  40-vs-240 difference] larger in magnitude in 8 of 18 entries, and on 29 January at Mace
+  Head it creates −1.09% ± 0.08% where production has +0.02% ± 0.07%". Both numbers
+  stand as recorded in §7. They compare each variant with its own 240-level run, which
+  hides the error the default's two runs share, so they do not show that either variant
+  is better.
 - A FLEXPART-style transport grid (74 levels) sits between the 40- and
   80-level stretched grids (measured). It is not a test of FLEXPART's
   convection, which runs on native model levels.
@@ -322,6 +341,11 @@ Mace Head by about 5% in this case, and it is the most grid-dependent part of
 the scheme. With it corrected, the rest of the scheme depends on the grid in
 the opposite direction (−1.27% ± 0.08% at Mace Head). The production
 sensitivity is the partly cancelling sum of the two (derived).
+*Reframed, 22 Dec 2026:* the production placement fails the well-mixed criterion (table
+under item 1) and the corrected one meets it in 0–40 m, so these differences are the size
+of the default's placement error on each grid, not a cost of correcting it. The default's
+small 40-against-240 difference is a cancellation, not accuracy
+([convection.md §6](../convection.md#the-default-and-the-option-against-a-reference)).
 
 **Offline, the cloud diagnosis explains the reversed remainder** (review
 finding S5; measured offline by the review on two hours and rerun here on
@@ -405,6 +429,14 @@ particle runs on six days (§7). For option 4, §7's runs C and D point to the
 cheaper form, assigning cloud base and top to cells by interpolated height
 (untested). The sizes below are for 17 January only; six days give production
 differences from −0.52% to +4.39% (§7).
+
+*Reframed, 22 Dec 2026:* options 2 and 3 below list, beside their run costs, that the
+default footprint "falls 4.8%", that the 40-vs-240 sensitivity grows, and that the golden
+fixtures change. The first is the size of the error being corrected. The second compares
+each variant with its own 240-level run, which hides the default's error. The third is work,
+not a physics argument. None of them counts against a correction. What does count
+against option 2 is that it drains 0–10 m
+([convection.md §6](../convection.md#the-default-and-the-option-against-a-reference)).
 
 None is chosen here; no default, production behaviour or grid was changed.
 Costs are measured on this case (48 h, 960,000 particles, GH200, eager):
@@ -516,6 +548,8 @@ levels: −2.60%, −1.54%, −0.99%. Against task A5A-GRID's placement-only run
 seeds) the 0–40 m footprints agree within 0.05% at all three receptor-times: the
 footprint change is the placement's, and the bottom-layer mass matters for
 well-mixedness in 0–10 m, not for these totals. As expected before the run (E2).
+*Reframed, 22 Dec 2026:* this paragraph says how far outputs move, not which run is right.
+By the well-mixed test above, the default is the one in error.
 
 **What stays grid-dependent** (measured, each grid against 240 levels, same
 variant, paired):
@@ -548,6 +582,13 @@ base and top to levels is the larger share of that part (0.48–0.89 of the
 diagnosis swap's change at four entries, two days, one seed), and on six
 days the option's 40-vs-240 difference is larger than production's in 8 of 18
 entries.
+*Reframed, 22 Dec 2026:* "larger in magnitude than production's", here and for 19 January
+below, compares each variant with its own 240-level run. Against one reference, the
+option's 240-level run, on 17 January the default on 40 levels is +3.73% ± 0.06%, +2.25% ± 0.06%
+and +1.23% ± 0.11% (Mace Head, Tacolneston 13 and 06 UTC) and the option −1.23%, −0.92%
+and −0.39%. On 19 January the default is +7.23% ± 0.23%, +1.85% ± 0.14% and
++1.42% ± 0.04%, the option +0.70%, −0.53% and −0.36%. What that reference is and is not:
+[convection.md §6](../convection.md#the-default-and-the-option-against-a-reference).
 
 **The extra convective case, 19 January 2024** (chosen by a rule: the day of
 19–30 January with the largest box-mean cloud-base mass flux in its 12–13 UTC
@@ -702,9 +743,58 @@ ran alone: 702–737 s, with a peak RSS of 28.6–29.9 GiB.
 | 18 Jan | TACd | **+0.75 ± 0.15** | **-0.78 ± 0.16** | — | **-3.35 ± 0.14** | **-1.87 ± 0.17** |
 | 18 Jan | TACn | **-0.52 ± 0.12** | **-0.70 ± 0.11** | — | **-0.73 ± 0.02** | **-0.55 ± 0.02** |
 
+**Both variants against one reference** *(added 22 Dec 2026, task REFRAME; measured, from
+the same records)*. R above compares each variant with its own 240-level run, so an error
+that both runs of a variant share does not show in it, and the production placement error
+is one. Here every run is compared with the option's 240-level run of the same day and seed.
+That run is the best available reference, not a converged or independent one: it is preferred
+to production's because the option meets the well-mixed criterion and production does not (§6).
+0–40 m footprint, %; the four arms of a day share the seed and the members (checked), ± is the
+paired member jackknife:
+
+| day | seed | receptor | default (production), 40 levels | option on, 40 levels | default (production), 240 levels |
+|---|---|---|---|---|---|
+| 17 Jan | 42 | MHD | +3.73 ± 0.06 | −1.23 ± 0.07 | +2.67 ± 0.06 |
+| 17 Jan | 42 | TACd | +2.25 ± 0.06 | −0.92 ± 0.04 | +1.57 ± 0.04 |
+| 17 Jan | 42 | TACn | +1.23 ± 0.11 | −0.39 ± 0.11 | +1.00 ± 0.06 |
+| 19 Jan | 42 | MHD | +7.23 ± 0.23 | +0.70 ± 0.19 | +2.71 ± 0.16 |
+| 19 Jan | 42 | TACd | +1.85 ± 0.14 | −0.53 ± 0.14 | +1.05 ± 0.07 |
+| 19 Jan | 42 | TACn | +1.42 ± 0.04 | −0.36 ± 0.04 | +0.97 ± 0.02 |
+| 15 Jan | 42 | MHD | +1.56 ± 0.07 | −0.42 ± 0.08 | +1.13 ± 0.07 |
+| 15 Jan | 42 | TACd | +1.42 ± 0.10 | −0.07 ± 0.09 | +0.89 ± 0.06 |
+| 15 Jan | 42 | TACn | +0.41 ± 0.05 | −0.26 ± 0.04 | +0.35 ± 0.04 |
+| 18 Jan | 42 | MHD | +3.83 ± 0.04 | +0.05 ± 0.04 | +2.32 ± 0.05 |
+| 18 Jan | 42 | TACd | +2.66 ± 0.17 | −0.78 ± 0.16 | +1.90 ± 0.18 |
+| 18 Jan | 42 | TACn | +0.03 ± 0.12 | −0.70 ± 0.11 | +0.55 ± 0.02 |
+| 25 Jan | 2042 | MHD | +0.68 ± 0.03 | −0.21 ± 0.03 | +0.51 ± 0.02 |
+| 25 Jan | 2042 | TACd | +0.93 ± 0.06 | +0.17 ± 0.05 | +0.47 ± 0.04 |
+| 25 Jan | 2042 | TACn | +1.73 ± 0.05 | −0.29 ± 0.04 | +1.28 ± 0.03 |
+| 29 Jan | 3042 | MHD | +1.15 ± 0.07 | −1.09 ± 0.08 | +1.13 ± 0.05 |
+| 29 Jan | 3042 | TACd | +1.15 ± 0.11 | +0.25 ± 0.10 | +0.59 ± 0.08 |
+| 29 Jan | 3042 | TACn | +0.24 ± 0.10 | +0.01 ± 0.10 | +0.16 ± 0.03 |
+| 17 Jan | 1042 | MHD | +3.92 ± 0.06 | −1.10 ± 0.05 | no run |
+| 17 Jan | 1042 | TACd | +2.21 ± 0.06 | −0.86 ± 0.06 | no run |
+| 17 Jan | 1042 | TACn | +1.46 ± 0.10 | −0.07 ± 0.10 | no run |
+
+Over the 18 first-seed entries the default on 40 levels runs from +0.03% to +7.23% (median
++1.42%), the option on 40 levels from −1.23% to +0.70% (median −0.32%), and the default on 240
+levels from +0.16% to +2.71% (median +1.02%).
+- *What it shows.* The size of the default's error if the reference is right. Most of it is the
+  placement error, which the reference is free of by construction, so that the option is nearer
+  in 17 of 18 entries (29 January Mace Head is a tie within noise) is not independent evidence
+  for it. That evidence is the criterion of §6.
+- *What the option leaves.* Its column is R_on again: a 40-level grid dependence of up to 1.23%,
+  a deficit in 13 of 18 entries.
+- *The exception.* On 18 January at Tacolneston 06 UTC the default is nearer (+0.03% against
+  −0.70%): its placement error cancels its grid dependence there.
+
+What this means for choosing between the two is in [convection.md §6](../convection.md#the-default-and-the-option-against-a-reference).
+
 **The option's effect on R** (derived, jackknife over members): the shift R_on − R_prod,
 and |R_on| − |R_prod|, which is positive where the option makes the grid error larger
-in magnitude.
+in magnitude. *Reframed, 22 Dec 2026:* read "grid error" here and in the rest of §7 as each
+variant's change between its own 40- and 240-level runs. A positive entry does not mean that
+the option is further from the right answer (table above).
 
 | day | receptor | production minus off | option on minus off | R on minus R prod | abs(R on) minus abs(R prod) |
 |---|---|---|---|---|---|
@@ -855,7 +945,10 @@ with the option on, and the RMS is 0.73% against 0.62%. With it, those figures a
   - Tacolneston at night −0.67% to −1.75%.
 
   Every entry is beyond 10 SE, and each is larger than the 40-vs-240 error of either
-  variant on that day.
+  variant on that day. *Reframed, 22 Dec 2026:* this is how far outputs move, not a cost
+  of the option. By the well-mixed criterion it is the size of the default's placement error
+  on 40 levels. That it exceeds the default's own 40-vs-240 difference is expected, because
+  that difference hides the error.
 - **The convective share** (production R minus convection-off R; 17 and 19 January
   only):
   - Mace Head +1.06% of +1.04% and +4.21% of +4.39%: all of it;
@@ -901,6 +994,13 @@ with the option on, and the RMS is 0.73% against 0.62%. With it, those figures a
   Against the production 240-level run it is further away almost everywhere. It shifts R
   downward in every entry, by 0.18 to 3.70 points. Whether it is an improvement depends
   on whether the option's physics is right, not on R.
+  *Reframed, 22 Dec 2026:* the last sentence is the answer to the question asked. Neither
+  comparison above can rank the two variants. "Rises in 6 of 12" uses each variant's own
+  240-level run, and "further away in 11 of 12" uses a reference that carries the placement
+  error. The physics has been tested where an answer is known: the default fails the
+  well-mixed criterion and the option meets it (§6). Against the option's 240-level run the
+  default is the further of the two in 11 of these 12 entries (table above; the caveat there
+  applies).
 
 **Against the expectations written beforehand.**
 - X1 (15 and 18 January, convective):
@@ -934,7 +1034,9 @@ with the option on, and the RMS is 0.73% against 0.62%. With it, those figures a
     non-convective one: not testable (no run on 25 January).
 
   The reading stands where it was tested. The option does not remove the error, and it
-  reverses its sign in most entries.
+  reverses its sign in most entries. *Reframed, 22 Dec 2026:* "the error" is the 40-vs-240
+  difference. The option removes the placement error, which that difference mostly hides, and
+  what is left is the dependence on the grid that the cancellation had masked.
 
 **What this does not cover.**
 - One month (January 2024), winter only.
@@ -1257,6 +1359,13 @@ R_on is −1.09%, so |R_on| − |R_prod| = +1.07 ± 0.12 points.
   day with a lower convective index (rank 11 at Mace Head).
 - It is by far the largest entry where the option worsens the error. The next is
   +0.25 ± 0.07 at 17 January Tacolneston by day.
+- *Reframed, 22 Dec 2026:* the option does not create an error that production lacks.
+  Production's two runs agree with each other (+0.02%) because both carry the placement
+  error: against the option's 240-level run they are +1.15% ± 0.07% (40 levels) and
+  +1.13% ± 0.05% (240). The option on 40 levels is −1.09% ± 0.08% from the same run. So on
+  40 levels the two are about equally far from the best available reference, on opposite
+  sides, and −1.09% is a real grid dependence left with the option on
+  ([convection.md §6](../convection.md#the-default-and-the-option-against-a-reference)).
 
 **The distribution over six days** (first seeds, 0–40 m R, %; `tables3.md`):
 
@@ -1268,7 +1377,10 @@ R_on is −1.09%, so |R_on| − |R_prod| = +1.07 ± 0.12 points.
 | option on, six days *(20 Dec)* | 18 | −1.23 | −0.32 | +0.70 | −0.34 | 0.47 |
 | convection off, four convective days | 12 | −0.93 | +0.02 | +0.38 | +0.01 | 0.21 |
 
-- *How often the option is worse:* |R_on| > |R_prod| in 8 of 18 entries.
+- *How often the option is worse:* |R_on| > |R_prod| in 8 of 18 entries. *Reframed,
+  22 Dec 2026:* the count stands, "worse" does not follow from it. It counts where the
+  option changes more between its own two grids than production does between its own,
+  and production's placement error drops out of that comparison. It cannot rank the two.
 - *Mean |R|:* 0.73% (production) against 0.47% (option on).
 - *Without 19 January Mace Head:* 0.51% against 0.46%, and RMS 0.62% against 0.58%.
 - *So over six January days the option's typical grid error is about the size of
@@ -1295,7 +1407,10 @@ R_on is −1.09%, so |R_on| − |R_prod| = +1.07 ± 0.12 points.
 - *The option is not a fix for the grid error.* It changes the error's sign in most
   entries. On 29 January at Mace Head it creates a −1.1% error where production had none.
   The candidate fix to test is the cheap one above: assign base and top by interpolated
-  height, rerun both grids. It needs a `src/` change.
+  height, rerun both grids. It needs a `src/` change. *Reframed, 22 Dec 2026:* the option
+  corrects the placement error and is not meant to remove the dependence of the cloud
+  diagnosis on the grid, which both variants have. For "creates" see the note under
+  "29 January" above.
 
 **Third phase, GPU and memory.**
 - 8 holds, 105.8 min, the longest 18.2 min. All runs returned 0.
@@ -1474,6 +1589,10 @@ python $G/analysis.py convdays-tables --extra-records $D/records2 --seeds 25:204
     --second-seeds 17:1042,15:4042,18:5042 --days 17,19,15,18,25,29 \
     --ventilation $D/offline/ventilation.json --out-json $D/tables4.json --out-md $D/tables4.md
 ```
+
+"Both variants against one reference" in §7 is written by
+`outputs/agents/REFRAME/reference_ratios.py` of the main checkout (CPU, seconds, records
+only; output beside it in `reference_ratios.md`).
 
 The `cellconv` runs (placement only) need task A5A-GRID's private switch, which
 task CONVFIX removed: rerun them from main at 0d98143. Their records stay and

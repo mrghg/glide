@@ -317,8 +317,10 @@ $$
 $$
 
 — everything leaving a layer is matched by something entering it. That property
-is the whole game: it is what makes the redistribution preserve a mass-weighted
-(well-mixed) ensemble, in either time direction.
+is the whole game: it is what makes the matrix preserve an ensemble weighted by
+the scheme's own layer masses, in either time direction. Whether the particles stay
+well mixed in the true air mass depends also on those layer masses and on where
+movers are placed (§6).
 
 With levels ascending, surface at index 0, cloud spanning
 $[\mathrm{LCL}, \mathrm{LNB}]$, and layer air masses $m_i = \Delta p_i / g$:
@@ -486,17 +488,10 @@ mover lands, and which masses the layers have, depends on one option
   [0041](../dev/decisions/0041-convection-mass-consistent-layers.md) (proposed)
   sets out what turning it on changes.
 
-  That is the operator's correctness. For footprints it is not shown: on six
-  January days (task CONVDAYS,
-  [validation/grid-sensitivity.md](validation/grid-sensitivity.md) §7) the option
-  lowers the default 0–40 m footprint on 40 levels by 0.22% to 6.09%, makes that difference larger in magnitude in 8 of 18
-  entries, and on 29 January at Mace Head creates −1.09% ± 0.08% where production
-  has +0.02% ± 0.07%. The 40-level cloud diagnosis, with its assignment to levels,
-  carries most of the option's remainder at three of six entries and about half at
-  a fourth; of that part, assigning the cloud base and top to the first level above
-  is the larger share at all four (0.48–0.89 of a diagnosis swap's change; two
-  days, one seed). The 240-level production run is not a converged reference
-  (argued), and no tracer or observation comparison has been made.
+  So on the one criterion here that has a known answer, that a well-mixed ensemble
+  stays well mixed, the default fails and the option passes. The numbers side by
+  side, what they say about footprints and what they do not, are in
+  "The default and the option against a reference" at the end of this section.
 
 Only
 altitude changes — longitude, latitude and weight are untouched, so the particle
@@ -510,8 +505,11 @@ $$
 \mathbf{m}^{\mathsf{T}} P = \mathbf{m}^{\mathsf{T}}
 $$
 
-An initially well-mixed (mass-proportional) ensemble therefore stays well-mixed
-after a convection event, in either time direction. This is asserted
+The matrix therefore keeps the scheme's own layer masses stationary, in either
+time direction. With `mass_consistent_layers` on, those are the particles' host cells
+with their air masses and movers land in their cell, so an initially well-mixed
+ensemble also stays well mixed. With it off (the default) they are not, and it does
+not (above). The stationarity of the matrix is asserted
 deterministically in the tests, not just checked statistically
 (`test_convection_transition_preserves_mass_distribution_both_directions`, and
 for every column of a box whose columns differ,
@@ -519,6 +517,88 @@ for every column of a box whose columns differ,
 matrix that preceded it had an updraft but no subsidence, was divergent, and
 violated the well-mixed criterion; no ad-hoc move-probability clamp is needed
 once the matrix is built correctly.
+
+### The default and the option against a reference
+
+This is the one place where the evidence on `mass_consistent_layers` is weighed; other
+pages link here.
+
+**The criterion with a known answer.** One convective event must leave an ensemble
+in proportion to air mass unchanged. Change of a height bin's share per event; 0 is
+correct (measured; means over 50 firing columns in each of 9 windows, 15–17 January
+2024, [validation/grid-sensitivity.md](validation/grid-sensitivity.md) §6; last column:
+the worst single column and bin against ERA5's 137 model levels, on 30 columns in each of
+3 windows and 4 grids, from the independent review of PR #107):
+
+| placement | levels | 0–10 m, backward / forward | 10–40 m, backward / forward | worst column and bin |
+|---|---|---|---|---|
+| default | 40 | +0.38% / −2.54% | +4.27% / +3.18% | 7–18% (all grids) |
+| default | 240 | −0.04% / −2.86% | +3.48% / +2.39% | |
+| option | 40 | −0.007% / −0.003% | +0.002% / −0.003% | 0.018% (all grids) |
+| option | 240 | −0.008% / −0.004% | +0.002% / −0.004% | |
+
+The default fails on every grid, and refinement does not cure it; its small backward
+numbers in 0–10 m are two errors cancelling. The option passes on every grid. The
+criterion tests the redistribution only: it says nothing about how much air convection
+lifts, where the cloud is or how it detrains, which the option does not change. It is
+shown for the operator; a well-mixed test of particles through a run is being added and is
+not on this branch.
+
+**Footprints: which run to compare with.** A footprint on real meteorology has no known
+answer, so a 40-level run is compared with a finer one, and the finer one should meet
+the criterion above. The default's 240-level run does not: it carries the placement error.
+The option's 240-level run is **the best available reference, not a converged or
+independent one**. On 17 January the option's 160-level run is within 0.25% of it, but it
+still diagnoses the cloud on grid levels, and being the option's own run it shares any
+error the option has. No tracer or observation comparison has been made.
+
+0–40 m footprint against the option's 240-level run (measured, task REFRAME, from the
+records of tasks A5, CONVFIX and CONVDAYS; six January days, one seed a day; the arms of a
+day share seed and members, so ± is a paired member jackknife; every entry is in
+[validation/grid-sensitivity.md](validation/grid-sensitivity.md) §7):
+
+| receptor | default, 40 levels | option, 40 levels | default, 240 levels |
+|---|---|---|---|
+| Mace Head, 17 Jan | +3.73% ± 0.06% | −1.23% ± 0.07% | +2.67% ± 0.06% |
+| Mace Head, 19 Jan | +7.23% ± 0.23% | +0.70% ± 0.19% | +2.71% ± 0.16% |
+| Mace Head, 29 Jan | +1.15% ± 0.07% | −1.09% ± 0.08% | +1.13% ± 0.05% |
+| Mace Head, range over six days | +0.68% to +7.23% | −1.23% to +0.70% | +0.51% to +2.71% |
+| Tacolneston 13 UTC, range | +0.93% to +2.66% | −0.92% to +0.25% | +0.47% to +1.90% |
+| Tacolneston 06 UTC, range | +0.03% to +1.73% | −0.70% to +0.01% | +0.16% to +1.28% |
+| all 18 entries, median | +1.42% | −0.32% | +1.02% |
+
+Read it for sizes, not as a second proof. The reference is free of the placement
+error by construction, so the default's distance is mostly that error, and the option is
+measured against its own finer run. That the option is the right one of the two rests on the
+criterion. That its footprints are right is not shown.
+
+**What the option leaves.** Against that reference a 40-level grid dependence of up to
+1.23% remains, a deficit in 13 of 18 entries. The cloud base and top are
+diagnosed on grid levels with or without the option. Two days of swap runs
+(one seed) put most of what remains on that diagnosis and its assignment to levels at three
+of six entries and about half at a fourth; of that part the assignment rule (base and
+top go to the first level above) is the larger share at all four, 0.48–0.89. The
+default carries the same dependence. In most entries it is partly cancelled there by the
+placement error, which has the other sign and is larger on 40 levels than on 240
+(derived). At one entry of 18
+(18 January, Tacolneston 06 UTC) that cancellation leaves the default closer to the
+reference: +0.03% ± 0.12% against −0.70% ± 0.11%.
+
+**Why comparing each variant with its own 240-level run cannot rank them.** That
+comparison is recorded: the 40-against-240 difference is larger in magnitude with
+the option in 8 of 18 entries, and on 29 January at Mace Head it is −1.09% ± 0.08% with
+the option and +0.02% ± 0.07% without. It measures how much each variant changes
+with the grid. The default's two runs both carry the placement error, and
+what they share drops out. On 29 January both sit about 1.1% above the option's 240-level
+run, which is why they agree with each other. Distance from the
+default's 240-level run cannot rank them either: it counts that run's own error against
+the option.
+
+**How far outputs move if the option is adopted** (for users comparing model versions; not
+evidence about correctness). On 40 levels over the same 18 entries the 0–40 m footprint
+would be 0.22% to 6.09% lower than today's default; on 17 January the 1–5 km footprint would be
+6% to 14% higher
+([validation/all-options-on.md](validation/all-options-on.md#how-far-default-footprints-move)).
 
 ---
 
