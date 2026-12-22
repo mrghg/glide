@@ -114,13 +114,14 @@ so AVz0cm shares about 0.6, 0.4 and 0.4.
 16 Jan remainder +0.53 ± 0.08% (B +0.35%) ✓; 18 Jan +0.42 ± 0.03% (B +0.32%) ✓;
 **5 Jan ✗**: AVz0 share 1.38 ± 0.08, AVz0cm overshoots SYM (−0.24 ± 0.04%); the near-path
 w is upward (+23 mm/s), so the w part is positive with ascent as with subsidence (29 Jan).
-Idealised `w_up` column launched on CPU (colG, pid 235179, 8 threads) to test the sign.
+Idealised `w_up` column (CPU, colG, 01:20–01:29): nothing resolved (|D| ≤ 0.06 ± 0.05%).
 
 ## Status
 
 - [x] hypotheses (ab55933); column; G1, G2; Q4 scratch-src; Q5; page; 0044; PR #120
 - [x] the eight nights (G3, G4); predictor tested (fails)
 - [x] G5, G6: decomposition on 5, 11, 16, 18, 19, 31 Jan; boundary term (derived)
+- Done 01:30 UTC; final report handed back.
 
 ## GPU holds (own log: `outputs/agents/NEARREC/gpu/gpu_holds.log`; jobs `jobs/G*.tsv`)
 
@@ -141,6 +142,8 @@ Idealised `w_up` column launched on CPU (colG, pid 235179, 8 threads) to test th
 - My committed predictor condition "h − 185 m > 0 at the receptor" is false on
   17 January itself (h 168 m at 06 UTC): the largest effect is in the capture regime
   (inlet above h), which the condition excluded. Stated in the page.
+- Wrong committed expectations: the eight-night predictor (sign wrong on 3), 19 Jan in
+  G5 (AVz0 share 0.34, not > 0.5), 5 Jan in G6 (w part, not boundary term).
 - A first background launch failed (`$O` unset in a backgrounded `&&` chain); relaunched.
 - Stopped my own column runs by PID to stay within 12 threads or as superseded: colB
   (143643), colA (143568), colD (153913), colE (157646, 153914). The progress file

@@ -194,7 +194,8 @@ D derived, A argued):
   horizontal boundary term of step-splitting.md §2, not the column read: on 11 January
   the column read and the vertical leg together close 0.01 ± 0.07 of it, and the
   remainder (+0.46 ± 0.03%) is near the edge-flux estimate of the boundary term
-  (+0.38%) (M, D).
+  (+0.38%), likewise on 16, 18 and 19 January; on 5 January the vertical part carries
+  it (M, D).
 
 **Status.** Proposed; option added, default `advect_first` unchanged (CPU
 smoke golden bit-identical; compiled CUDA smoke golden bit-identical at a commit

@@ -25,8 +25,10 @@ half a step further along the backward path under `advect_first` than under
 `advect_first` and after it under `turbulence_first`; (3) the horizontal boundary term
 of [step-splitting.md](step-splitting.md) §2. (1) carries the 17 January night, where
 the inlet is just above h and the 0–40 m residence changes by 10% per metre of h; (2)
-carries 29 January (subsidence); (3) carries the ordinary nights (+0.2% to +0.65%). No
-defect was found. A one-line change inside `advect_first` removes (1) but not (2) or
+carries 29 January (subsidence) and 5 January (ascent); (3) carries the other ordinary
+nights (11, 16, 18 January; most of +0.4% to +0.6%). Where (1) or (2) is large the
+variants that remove them overshoot `symmetric` by 0.1–0.5%, which is not understood
+(§4.6). No defect was found. A one-line change inside `advect_first` removes (1) but not (2) or
 (3) (§6). A met-only predictor committed before eight of the nights failed (§5).
 
 ## 1. What the code does in one outer step (read before any run; argued)
@@ -257,7 +259,10 @@ here for the h part only (§4.3).
   (`grad_up`, w = 0): SYM/AV − 1 = +0.04 ± 0.04%, TF/AV − 1 = +0.13 ± 0.05%, `AVcm`
   +0.03 ± 0.04%: the sign of H2, barely resolved, because a well-mixed boundary layer
   with the inlet 32 m below h hardly depends on h. These are H1 and H2 in a uniform
-  column, small because the inlet is well inside the layer.
+  column, small because the inlet is well inside the layer. With ascent instead
+  (`w_up`, w = +1 cm s⁻¹; run after hold G6): SYM/AV − 1 = +0.03 ± 0.04%,
+  TF/AV − 1 = +0.03 ± 0.05%, `AVz0`/AV − 1 = +0.06 ± 0.05%, nothing resolved: in this
+  column the w part has the sign of −w with subsidence and vanishes with ascent.
 - *17 January's regime with neutral air above h* (`jan17like`: θ constant up to 277 m,
   h 168 m at the release rising backward to 250 m, h rising 1.3 m per km downwind): the
   residence is small (23 s per particle in 3 h) and very sensitive: AVcm/AV − 1 =
@@ -321,7 +326,9 @@ part alone (`AVz0`) closes 1.38 ± 0.08, and `AVz0cm` overshoots SYM by 0.24 ± 
 where B says it should fall 0.19% short. The resolved w on that night's near path is
 *upward* (+23 mm s⁻¹ from ERA5), so the gap picture of §2 predicted the opposite sign;
 the w part is positive with subsidence (29 January) and with ascent (5 January). The
-idealised column with ascent (`w_up`, §4.5) tests that sign.
+idealised column with ascent (`w_up`, §4.5) gives no resolved order effect at all, so it
+does not reproduce 5 January either; the ERA5 w at 185 m on a mean-wind path is probably
+not the w the 0–40 m particles saw (argued, not tested).
 
 On 17, 29 and 5 January, the three nights where the column read or the vertical part
 alone closes ≥ 0.93 of SYM − AV, `AVz0cm` overshoots SYM (−0.45 ± 0.26%,
@@ -429,10 +436,11 @@ simply the starting height). Both terms are first order in Δt and opposite for 
 one-sided orders, as COMBO measured; the first, the size of the offset in h times the
 sensitivity of the 0–40 m residence to h, accounts for the 17 January change (§4.3).
 That sensitivity is enormous when the inlet sits just above h (17 January: 10% per
-metre near the receptor). (3) On ordinary nights, with h well above the inlet, neither
-matters much and the change, +0.2% to +0.65% within 50 km, is mostly the horizontal
-boundary term of step-splitting.md §2: AV's nodes of particles that came down lie
-90–200 m further upwind, which moves footprint out of the 50-km region (§4.6). All three
+metre near the receptor). (3) On most ordinary nights, with h well above the inlet, neither
+matters much and the change, +0.4% to +0.6% within 50 km on 11, 16 and 18 January, is
+mostly the horizontal boundary term of step-splitting.md §2: AV's nodes of particles
+that came down lie 90–200 m further upwind, which moves footprint out of the 50-km
+region (§4.6). On 5 January (h 345 m above the inlet) the vertical part carries it. All three
 are first-order splitting terms of the one-sided orders.
 
 **Is it the declared splitting error?** Yes, as designed: `advect_first` is a Lie
@@ -527,12 +535,13 @@ From a checkout of this branch, `PYTHONPATH=src`, the January 2024 store linked 
 
 ```bash
 O=outputs/agents/NEARREC   # in the main checkout
-# the wrapper against the unwrapped core (bit for bit), and the idealised column (CPU)
+# the wrapper against the unwrapped core (bit for bit), and the idealised column (CPU;
+# w_up was run with --variants AV,SYM,TF,AVz0)
 CUDA_VISIBLE_DEVICES="" python scripts/validation/combo/runner.py column $O/column --check
 CUDA_VISIBLE_DEVICES="" python scripts/validation/combo/runner.py column $O/column \
     --cases uniform --n-per 5000 --threads 4        # AV, SYM, TF at 60 s/32 and 30 s/16
 CUDA_VISIBLE_DEVICES="" python scripts/validation/combo/runner.py column $O/column \
-    --cases jan17like jan17like_nograd jan17like_w_down w_down grad_up \
+    --cases jan17like jan17like_nograd jan17like_w_down w_down grad_up w_up \
     --variants AV,SYM,TF,AVcm,AVz0 --steps 60:32 --n-per 5000 --threads 4
 # real meteorology through the shared GPU queue: the job files of every hold
 python scripts/validation/combo/runner.py hold $O/gpu G1 $O/jobs/G1.tsv --task NEARREC  # also G2 ... G6
