@@ -272,8 +272,72 @@ here for the h part only (§4.3).
 
 ## 5. A predictor from the meteorology, and the other nights
 
-*(Filled in below when the night runs end; the predictions were committed before them,
-in `dev/agent/progress/NEARREC.md`, commit f392de0.)*
+**The predictor (committed before the eight new nights ran, commit f392de0; its form was
+revised after holds G1 and G2 and after seeing 17, 29 and 31 January, so those three are
+not a test of it).** From ERA5 alone (`analysis.py predictor`): a mean-wind path at
+185 m backward 3 h from Tacolneston at 06 UTC; along it, within 50 km of the receptor,
+the leading leg's gap change dg_leg = −Δt(U·∇h − w) (60 s). Sign of D = sign of −dg_leg;
+size D_mix = −½ dg_leg · ∂ln K/∂h, with K ∝ z^0.8 h^0.2 (1 − z/h) the Hanna stable
+eddy diffusivity at 185 m, for an inlet inside the boundary layer. On the calibration
+nights D_mix gave +1.3% (29 January, measured +0.92%) and +1.8% (31 January, measured
++0.21%); 17 January (inlet above h) is outside its range. Expected for the eight: none
+above 1%, the sign right on at least 6 where resolved, sizes within a factor 3 where
+|D| > 0.2%; counts against: any resolved |D| > 1%, or the sign wrong on 3 or more.
+
+**The nights** (measured; AV and SYM, 60 s, 32 sub-steps, 24 h, 16 × 20,000 particles,
+06 UTC release, each night its own seed; paired member jackknife;
+`tables_nights.json`). D = SYM/AV − 1, so production's (`advect_first`) error relative to
+SYM is about −D. Member errors at Tacolneston 185 m at night were once suspected low
+(COMBO); the errors here are member errors as computed.
+
+| night (seed) | g at 06 UTC | predicted D_mix | D near 0–3 h | D near, all ages | D total 0–3 h | D total, all ages | TAC 10 m, D near 0–3 h |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 5 Jan (6001) | +345 m | −0.12% | **+0.50 ± 0.05%** | +0.50 ± 0.05% | +0.38 ± 0.04% | +0.31 ± 0.07% | +0.11 ± 0.02% |
+| 11 Jan (6101) | +198 m | −0.32% | **+0.47 ± 0.04%** | +0.47 ± 0.04% | +0.33 ± 0.03% | −0.01 ± 0.09% | +0.10 ± 0.01% |
+| 14 Jan (6201) | +90 m | +0.41% | +0.18 ± 0.08% | +0.27 ± 0.08% | +0.07 ± 0.08% | −0.05 ± 0.07% | −0.00 ± 0.02% |
+| 16 Jan (6301) | +70 m | +0.46% | +0.58 ± 0.05% | +0.62 ± 0.05% | +0.18 ± 0.06% | −0.09 ± 0.10% | −0.04 ± 0.03% |
+| 17 Jan (3001) | −18 m | (capture) | +3.33 ± 0.45% | +3.75 ± 0.46% | +2.04 ± 0.35% | +0.37 ± 0.11% | — |
+| 18 Jan (6401) | +81 m | −0.34% | **+0.55 ± 0.04%** | +0.58 ± 0.04% | +0.27 ± 0.04% | −0.13 ± 0.13% | +0.01 ± 0.02% |
+| 19 Jan (6501) | +24 m | +0.62% | +1.05 ± 0.04% | +1.06 ± 0.04% | +0.36 ± 0.04% | +0.06 ± 0.03% | −0.26 ± 0.02% |
+| 27 Jan (6601) | +63 m | +0.28% | +0.64 ± 0.04% | +0.68 ± 0.04% | +0.07 ± 0.03% | −0.02 ± 0.04% | −0.07 ± 0.02% |
+| 28 Jan (6701) | +139 m | +0.02% | +0.33 ± 0.03% | +0.33 ± 0.03% | +0.13 ± 0.03% | +0.05 ± 0.10% | −0.04 ± 0.02% |
+| 29 Jan (3801) | +10 m (calibration) | +1.32% | +0.92 ± 0.06% | +1.04 ± 0.06% | +0.70 ± 0.06% | +0.18 ± 0.07% | −0.11 ± 0.01% |
+| 31 Jan (3901) | +85 m (calibration) | +1.81% | +0.21 ± 0.04% | +0.34 ± 0.05% | −0.03 ± 0.03% | −0.04 ± 0.11% | −0.07 ± 0.02% |
+
+(17, 29 and 31 January are COMBO's records, re-analysed; bold: sign opposite to the
+prediction.)
+
+**Distribution over the 11 nights** (measured). D near the receptor at 0–3 h is
+positive on every night, beyond 3 SE on 10 of the 11 (14 January: +0.18 ± 0.08%);
+median +0.55%, range +0.18% to +3.33%. It exceeds 1% on 2 of the 11 (17 January +3.3%,
+19 January +1.05 ± 0.04%; 29 January +0.92 ± 0.06%). It is never of the opposite sign:
+on none of these nights does `advect_first` put more near-receptor footprint at 0–3 h
+than `symmetric`. The whole-domain 0–3 h change has the same sign and is smaller
+(−0.03% to +0.70%, and +2.0% on 17 January); integrated over all ages the whole-domain
+change is within 2 SE of zero on 8 of the 11. At 10 m |D| < 0.3% on every night
+(both signs), as expected.
+
+**The predictor fails** (measured against a committed prediction). The sign is wrong on
+3 resolved nights (5, 11, 18 January: predicted negative from a positive gap change,
+measured +0.47% to +0.55%), which is the stated criterion against it; one resolved night
+exceeds 1% (19 January); where the sign is right the size is off by factors 0.4–16.
+What the nights show instead is a positive D of 0.2–0.65% on every night whatever the
+ERA5 path terms, and larger values on the three nights with the inlet closest to h at
+the receptor: g = h − 185 m at 06 UTC is −18, +10 and +24 m on 17, 29 and 19 January
+(D +3.3%, +0.92%, +1.05%) and 63–345 m on the other eight (D +0.18% to +0.64%). This
+ordering was found *after* the runs (post hoc, not a test), but it is what the
+mechanism implies: the order effect is an offset in g times the sensitivity of the
+0–40 m residence to h, and that sensitivity is largest when the inlet is within a few
+tens of metres of h (§4.3: 10% per metre at g ≈ −18 m).
+The single mean-wind path at 185 m is a poor proxy for where the particles that reach
+0–40 m are and what h and w they see (it ignores their spread, and the near-receptor
+footprint comes from particles that have already left 185 m), and the gap picture is
+wrong for the w part (§4.4). Hold G5 (below) decomposes 11, 19 and 31 January with the
+same variants as 17 and 29 January to see which term carries the positive D there.
+A usable met-only predictor is therefore *not* delivered: the measured statement is the
+distribution above (sign always the same, size 0.2–0.65% on nights with h more than
+60 m above the inlet, about 1% to several per cent with h within 25 m of it, on the
+evidence of three such nights).
 
 ## 6. Splitting error or defect? (Question 4)
 

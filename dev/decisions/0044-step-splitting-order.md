@@ -184,6 +184,13 @@ D derived, A argued):
   `advect_first` (scratch copy, never committed) brings 17 January to
   SYM/AV − 1 = +0.23 ± 0.25% (M); it does not remove the w part (29 January).
 - The prose under step-splitting.md §2's formula had the sign wrong; corrected there (A).
+- Eleven January 2024 nights at Tacolneston 185 m (AV and SYM, 60 s, 24 h, own seeds):
+  SYM/AV − 1 near the receptor at 0–3 h is positive on all 11 (10 beyond 3 SE), median
+  +0.55%, above 1% on 2 (17 January +3.3 ± 0.5%, 19 January +1.05 ± 0.04%), never of
+  the opposite sign; at 10 m |SYM/AV − 1| < 0.3% (M). A met-only predictor committed
+  before eight of the nights ran failed by its own criterion (sign wrong on 3); post
+  hoc, the three largest changes are the three nights with h within 25 m of the inlet
+  at the receptor (M, post hoc).
 
 **Status.** Proposed; option added, default `advect_first` unchanged (CPU
 smoke golden bit-identical; compiled CUDA smoke golden bit-identical at a commit

@@ -18,13 +18,7 @@ footprint within 50 km of Tacolneston at ages 0–3 h (185 m inlet); R3 = the wh
 0–40 m residence at 0–3 h; g = h − z (the particle's distance below the boundary-layer
 top it is given).
 
-Read from the code (static path, `HannaScheme._step_core`): the whole column (h, u*,
-shf, sp, T → L, w*, the σ/T_L profiles, the interface σ's, the FT closure at h, the
-density, the wind axes, σ_m) is read ONCE per outer step at the horizontal position after
-the leading leg (AV: end-of-step position; TF: start; SYM: half way), always at the
-step's midpoint time t_α. h is constant through the 32 sub-steps. The sub-steps start at
-the height after the leading leg (the RK2 leg moves z by the resolved w only). The
-footprint is deposited at the step nodes, before the step moves anything, in every order.
+What was read from the code first is §1 of the page.
 
 | | mechanism | sign of D | Δt | inlet 185 vs 10 m | h − z_inlet | sub-steps | decisive test |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -58,17 +52,9 @@ gap (AVcm share 0.93 ± 0.07 near, AVhm 0.89 ± 0.06); AVc0 ≈ TF, TFce ≈ AV;
 at the receptor at 06 UTC on 17 Jan (167 m): my committed predictor condition
 "h − 185 m > 0 at the receptor" is false on the very night with the largest effect.
 
-Expected in G2, before it runs:
-- 17 Jan, own seed 4001 (4 h): SYM/AV − 1 near 0–3 h within 2 SE of +3.3%; AVcm and
-  AVhm each close ≥ 2/3 of it.
-- 17 Jan, 30 s / 16 sub-steps, seed 3001: SYM/AV − 1 ≈ +2% (COMBO +2.1 ± 0.3%);
-  AVcm/SYM − 1 within 2 SE of 0 at 30 s as at 60 s.
-- AV with h ± 2 m: about ±20% near (local d ln R/dh ≈ 0.1 per m).
-- 29 Jan (seed 3801): from ERA5 the near-path gap term is mostly w (−0.29 m of
-  −0.23 m per leg; U·∇h +0.06 m), so AVz0 should close more of SYM − AV than AVcm
-  (AVz0 share > 0.5, AVcm share < AVz0's, possibly negative).
-- The one-line change in a scratch copy of `src/` (column read half way along the AV
-  leg, `outputs/agents/NEARREC/srcfix.diff`): AV_fix as AVcm, SYM/AV_fix − 1 within 2 SE of 0.
+Expected in G2 (stated 23:26 UTC; full text in git history, commit before G2): second
+seed within 2 SE of +3.3%; 30 s about +2%; h ± 2 m about ±20%; 29 Jan carried by w
+(AVz0 share > 0.5); the one-line scratch-src change closes it. All held (below).
 
 ## G2 outcome (23:33 UTC)
 
@@ -125,14 +111,18 @@ horizontal boundary term or something not in the hypotheses; if AVz0cm closes it
 instead, the single mean-wind path misreads the gradients where the particles are.
 19 Jan: w part dominant (as 29 Jan): AVz0 share > 0.5, AVcm small.
 
+## G4 outcome (00:40 UTC)
+
+5, 14, 27, 28 Jan: +0.50 ± 0.05%, +0.18 ± 0.08%, +0.64 ± 0.04%, +0.33 ± 0.03%. With G3:
+the sign is wrong on 3 resolved nights (5, 11, 18) and 19 Jan exceeds 1%: **the
+predictor fails by its own stated criterion.** D > 0 on all 11 nights (10 beyond 3 SE).
+Post hoc: the three largest D are the three smallest g at 06 UTC (−18, +10, +24 m).
+
 ## Status
 
-- [x] hypotheses committed and pushed (ab55933)
-- [x] idealised column (CPU) launched; stratified cases running
-- [x] real night, variants and per-step diagnostics (GPU): G1, G2
-- [ ] predictor and other nights
-- [x] Q4 scratch-src test, Q5 prose sign, page, 0044 addition, draft PR #120 (23:37 UTC)
-- [ ] predictor against the nights (G3, G4)
+- [x] hypotheses (ab55933); column; G1, G2; Q4 scratch-src; Q5; page; 0044; PR #120
+- [x] the eight nights (G3, G4); predictor tested (fails)
+- [ ] G5: decomposition on 11, 19, 31 Jan (queued 00:40)
 
 ## GPU holds (own log: `outputs/agents/NEARREC/gpu/gpu_holds.log`; jobs `jobs/G*.tsv`)
 
@@ -140,7 +130,8 @@ instead, the single mean-wind path misreads the gradients where the particles ar
 - G2 23:26:24–23:33:31 (7.1 min): 17 Jan seed 4001 (4), 30 s (3), h ± 2 m (2),
   29 Jan (4), scratch-src AV_fix and SYM (2).
 - G3 23:51:45–00:10:12 (18.5 min): 11, 16, 18, 19 Jan, AV and SYM, 24 h.
-- G4: 5, 14, 27, 28 Jan (queued 00:12). G5: short variant runs (after G4).
+- G4 00:22:05–00:40:19 (18.2 min): 5, 14, 27, 28 Jan, AV and SYM, 24 h.
+- G5: 4-h variant runs on 11, 19, 31 Jan and three checks (queued 00:40).
 
 ## Incidents (including my own mistakes)
 
