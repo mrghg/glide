@@ -1258,8 +1258,8 @@ paired releases from one seed. The Tacolneston 185 m errors may be about 2× too
 - Expectation E1, from the brief's hypothesis and that bias: R moves toward 0 by 20–50% of
   the convective remainder R_mcl − R_off, not by the swap's 54–107%.
 
-**Design checks** (measured; `tests/test_convection_cloud_level_assignment.py`, 29
-tests):
+**Design checks** (measured; `tests/test_convection_cloud_level_assignment.py`; 29
+tests in the first version, 53 now, with both fractional values in each operator test):
 - conservation and row sums on 400 random columns, for every application, in both
   directions, with `mass_consistent_layers` on and off;
 - the exact well-mixed test: real January columns, worst bin 0.011–0.023% after one
@@ -1268,7 +1268,14 @@ tests):
   levels) and 1.9× (240) the median; today's rule jumps by max |ΔP| 0.49 and 0.95,
   with a median step of 0;
 - convergence to today's rule, 40 → 960 levels;
-- the updraft's source and destination cells.
+- the updraft's source and destination cells;
+- added after the review:
+  - B at the LCL swept through zero, 40 levels: `interpolated_skip` is continuous
+    (ratio 1.7); `interpolated` jumps by max |ΔP| 0.31 and fails the same check
+    (asserted);
+  - a deep cloud (about 270 m to 9.1 km) that each fractional value diagnoses itself,
+    well mixed on 40 and 240 levels;
+  - CPU/CUDA agreement with the option on (CUDA_TEST_PLACEHOLDER).
 
 With the option off, outputs are bit-identical:
 - the CPU smoke golden;
@@ -1280,14 +1287,23 @@ With the option off, outputs are bit-identical:
 **A behaviour change beyond the rounding** (measured; `logs/depth_probe.py`, receptor
 box, 17 and 19 Jan 12 UTC):
 - Emanuel's code, and today's rule, start the top search one level above the base, so a
-  negatively buoyant first level is skipped. The option tests B from the base.
+  negatively buoyant first level is skipped. `interpolated` tests B from the base;
+  `interpolated_skip` does not.
 - The parcel is negatively buoyant at the LCL in 32% (17 Jan) and 51–58% (19 Jan) of
   firing columns. Under the option these become one-cell clouds. Today's clouds there are
   shallow too: median 89 m on 40 levels, 17 m on 240.
 - On 40 levels, today's top lies more than 200 m above the option's in 14–17% of firing
   columns; on 240 levels in 0.7–6.6%.
-- Skipping one level skips a deeper layer on the coarser grid, so the skip is itself a
-  grid dependence. The option removes it.
+- Skipping one level skips a deeper layer on the coarser grid, so the skip is a grid
+  dependence of the cloud top, and `interpolated` removes it. But one-level clouds are
+  not new (the review's `geom.json`):
+  - the default already makes them in 30–79% of firing columns on these days;
+  - `interpolated` raises the one-cell fraction on 40 levels by 3 (17 Jan) to 19
+    (29 Jan) points;
+  - on 240 levels the rules agree within 6 points.
+
+  How much of the footprint shift this carries is measured below ("the two changes
+  separated").
 
 **Offline (step 4, before the particle results)** (measured; `analysis.py
 cloudht-offline`; 60 columns per window, 4 windows per receptor-day, the same columns
@@ -1338,8 +1354,26 @@ which also has the layers, concentration and age bands):
 | 25 Jan (2042) | TACn | +0.02 ± 0.05 | **-0.29 ± 0.04** | **+0.44 ± 0.04** | — | — | **+0.31 ± 0.04** | — |
 
 ΔR is R with the option minus R with mcl only. Its SE is the jackknife over the 16
-members, with the four arms paired. The share removed is ΔR / (R_off − R_mcl); its SE
-comes from ΔR alone.
+members, with the four arms paired. The share removed is ΔR / (R_off − R_mcl).
+- *17 Jan:* R_off comes from the unpaired seed-42 arms (†).
+- *The share's SE* now includes the denominator's error, its two R taken as independent:
+  47 ± 4 and 34 ± 3 on 17 Jan; 67 ± 41, 61 ± 20 and 54 ± 10 on 19 Jan.
+- *19 Jan:* the two R are paired at one seed, so this overstates the SE.
+- The first version of this page gave the SE from ΔR alone (47 ± 3, 34 ± 2, 61 ± 5,
+  54 ± 6).
+- The table above still shows those first-version SEs. `tables.md` has the new ones.
+
+**The mcl-only arms were run on older main commits** (CONVDAYS at b8c6da8, src tree
+4f323cb4b9; CONVFIX's 19 Jan arms at 6a43143, src tree 0a892ed8ae). Main has gained
+options since then, all off by default, and `emanuel.py` is unchanged between those
+commits and 369e676.
+
+Check (measured; `logs/defaultpath_oldmain_check.txt`): the mcl-only variant was rerun
+small on CPU from each old src and from this branch. Each run had 2 members × 2,000
+particles, 6 h, 40 levels, the 19 Jan seed-42 and 17 Jan seed-1042 cases. The records
+are identical in every observable, every setting and the sub-step exceedances; only the
+peak RSS differs. So ΔR across those commits compares the same default-path code. This
+was not checked on the GPU, at 48 h or on 240 levels.
 
 **The option's own shift** (option against mcl only, the same grid, paired; 0–40 m):
 
@@ -1360,19 +1394,50 @@ Where the 0–40 m footprint rises, the 1–5 km footprint falls. On 40 levels t
 −1.67 ± 0.04 (17 Jan Mace Head), −1.41 ± 0.06 (19 Jan Tacolneston day) and −0.47 ± 0.04
 (29 Jan Mace Head). The 40–1,000 m layer moves with 0–40 m.
 
+**The two changes separated** (review of PR #119; measured; variant
+`interpolated_skip`, the partial cells with the default's top search, 40 levels, the same
+seeds, `logs/driver5.sh`). The 17 Jan record is identical in every observable to the
+review's own variant run, which used an independent two-line patch. Expectations X1–X3
+were committed before the code and the runs (progress file §2b).
+
+| entry | 40-level shift, `interpolated` vs mcl | partial cells (`interpolated_skip` vs mcl) | starting the search at the base (`interpolated` vs `interpolated_skip`) | share of the shift from the search |
+|---|---|---|---|---|
+| 17 Jan Mace Head | **+0.57 ± 0.03** | **+0.54 ± 0.03** | **+0.04 ± 0.00** | 7% |
+| 17 Jan Tacolneston day | **+0.44 ± 0.03** | **+0.40 ± 0.03** | **+0.04 ± 0.01** | 9% |
+| 19 Jan Tacolneston day | **+0.45 ± 0.03** | **+0.13 ± 0.02** | **+0.32 ± 0.02** | 71% |
+| 19 Jan Tacolneston night | **+0.20 ± 0.02** | **+0.14 ± 0.02** | **+0.06 ± 0.01** | 30% |
+| 29 Jan Mace Head | **+0.42 ± 0.03** | **+0.32 ± 0.03** | **+0.09 ± 0.01** | 21% |
+| 19 Jan Mace Head | −0.16 ± 0.09 | −0.16 ± 0.09 | −0.00 ± 0.00 | — |
+| 17, 29 Jan Tacolneston (3) | within ±0.05 | within ±0.03 | within ±0.02 | — |
+
+So neither change alone carries the shift in general:
+- *Partial cells* carry most of it on 17 Jan (91–93%) and on 29 Jan Mace Head (79%).
+- *Starting the search at the base* carries most of it on 19 Jan at Tacolneston by day
+  (71%), and 30% at night.
+
+This withdraws the first version's argued claim that the skip's removal was "the larger
+candidate". It was wrong on 17 and 29 Jan and right only for 19 Jan Tacolneston by day.
+
+R with `interpolated_skip`, 40 levels against `interpolated`'s 240-level arm (paired; its
+own 240-level arms are below where run): VARIANT_R_PLACEHOLDER
+
 **By particle age** (measured): ΔR is zero below 3 h. It builds over 12–24 h and beyond
 24 h, for example on 17 Jan at Mace Head +0.65 ± 0.06 and +0.94 ± 0.05, and on 29 Jan at
 Mace Head +0.71 ± 0.05 and +0.72 ± 0.10. That fits a change in how far up convection
 carries air, which surface-released particles meet only after hours.
 
 **Against the expectations** (committed at 16:43, before any run):
-- E1: met in 3 of the 4 informative entries. On 19 Jan at Tacolneston by day the option
-  removed more than the stated range (61%; expected 20–50%).
+- E1: the R ranges are met in 3 of the 4 informative entries. 19 Jan Tacolneston by day
+  is outside its range (−0.10 against −0.4 to −0.15). E1's own share criterion (20–50% of
+  the remainder) is met in 2 of 4: 47% and 34% on 17 Jan, but 61% and 54% on 19 Jan.
 - E2: met for 17 Jan Tacolneston at night. For 19 Jan Mace Head, ΔR is −0.34 ± 0.12,
   above 0.2 but under 3 SE.
 - E3 (29 Jan): met. Mace Head moves from −1.09 to −0.74, reduced but not removed;
   production there is +0.02.
-- E4: the 240-level shift is a tenth of the 40-level one where the latter is resolved.
+- E4 (committed as "in every entry"): **not met.** At 19 Jan Mace Head the 240-level
+  shift, +0.18 ± 0.08, exceeds the 40-level −0.16 ± 0.09. At 29 Jan Tacolneston by day
+  and at night it fails formally, within noise. In the 6 entries with a resolved 40-level
+  shift, the 240-level shift is about a tenth of it.
 - E5: met (+0.57 and +0.42 at Mace Head).
 - Neither stated test settles the hypothesis. The brief's says the option removes the
   larger part of the remainder: it removes less than half in 2 of the 4 informative
@@ -1415,28 +1480,30 @@ footprint. Most of mcl's effect, the placement correction, remains.
 - *Does it reduce the 40-level grid error?* Mostly (measured). Whether it removes the cause is
   not shown.
   - *Direction.* On 40 levels it raises the 0–40 m footprint by 0.09–0.57% in 8 of 12
-    entries, whatever the sign of R. It lowers it in none by a resolved amount (19 Jan
-    Mace Head −0.16 ± 0.09). The 240-level arms move by at most 0.18.
+    entries and lowers it in none by a resolved amount. The 240-level arms move by at
+    most 0.18.
+  - The shift tracks the mcl-only error: Pearson −0.93 over the 12 entries; OLS shift ≈
+    −0.40 · R_mcl + 0.09% (the review's `shift_vs_R.txt`). So it is mostly an
+    error-proportional correction with a small upward offset, not a constant upward
+    shift. The entries are not independent (three per day), so this is suggestive.
   - *Where mcl-only R is negative and resolved* (7 entries): |R| falls in all 7, by
     0.19–0.51 points, or 34–61% of the convective remainder where that is known
     (17 and 19 Jan).
-  - *Where it is positive:* 19 Jan Mace Head falls from +0.70 to +0.35 (2.8 SE). On
-    25 Jan at Tacolneston by day, |R| grows from +0.17 to +0.26.
+  - *Where it is positive* (4 entries): the largest, 19 Jan Mace Head, falls from +0.70
+    to +0.35 (shift −0.16 ± 0.09; ΔR 2.8 SE). Two do not move. One moves the wrong way:
+    25 Jan Tacolneston by day, +0.17 → +0.26 (shift +0.09 ± 0.02).
   - *Where mcl-only R is within noise* (17 and 29 Jan Tacolneston at night, 29 Jan
     Tacolneston by day): R changes by at most 0.05.
-  - So it shrinks the error largely because mcl left R negative on most of these days,
-    and the option shifts R upward (argued).
-    Twelve entries on four days is not a typical-case statement.
+  - Twelve entries on four days is not a typical-case statement.
 - *29 January, Mace Head:* the error that mcl creates (−1.09%, where production has
   +0.02%) falls to −0.74% ± 0.07%. It is not removed.
-- *Where the change comes from* (measured and argued): almost all of it is on the
-  40-level grid; the 240-level arms move by at most 0.18. It appears only at particle
-  ages over 3 h, and it lowers the 40-level 1–5 km footprint. Two parts of the option
-  could carry it: the base and top no longer rounded to cells, and the top search no
-  longer skipping the first level above the LCL. Today's skip makes 14–17% of firing
-  clouds more than 200 m deeper on 40 levels, against 1–7% on 240 levels. These runs do not
-  separate the two parts (argued: the skip's grid dependence is the larger candidate,
-  since the rounding is unbiased).
+- *Where the change comes from* (measured):
+  - Almost all of it is on the 40-level grid; the 240-level arms move by at most 0.18.
+  - It appears only at particle ages over 3 h, and it lowers the 40-level 1–5 km
+    footprint.
+  - The split between the option's two changes (table above) varies by entry. Partial
+    cells carry 79–93% of the shift on 17 Jan and on 29 Jan Mace Head. Starting the top
+    search at the base carries 71% on 19 Jan at Tacolneston by day.
 - *Footprints, if adopted with mcl* (measured, table above): on 40 levels the 0–40 m
   footprint is 0.4–0.6 points less low than with mcl alone at Mace Head (17 and 29 Jan)
   and Tacolneston by day, and 0.1–0.3 on 25 Jan. Elsewhere it is within ±0.2. The 1–5 km

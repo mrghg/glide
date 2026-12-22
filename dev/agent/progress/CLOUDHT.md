@@ -11,58 +11,19 @@
 
 ## 1. Derivation (before any code; detail in docs/convection.md §5)
 
-How the scheme uses the indices (`compute_mass_flux_matrices`), with i_b = i_lcl (first
-level above the LCL) and i_t = i_lnb (first level above i_b with B ≤ 0), cells between
-height midpoints (with `mass_consistent_layers`; centred half-brackets without it):
-- entraining layers: cells 0 … i_b − 1, shares by mass, Σe = M_b. Top of the entraining
-  region = lower bound of cell i_b, z_{i_b−½}.
-- detraining layers: weights 1 − (k − i_b)/(i_t − i_b) for k = i_b … i_t, so cell i_t gets
-  0: the updraft deposits in cells i_b … i_t − 1. A one-layer cloud (i_t = i_b + 1) puts all
-  of M_b into cell i_b.
-- subsidence: Φ_k = Σ_{≤k} e − Σ_{≤k} d on the interface above cell k: rises to M_b at
-  z_{i_b−½}, falls to 0 at z_{i_t−½}. The updraft flux profile therefore spans
-  [0, z_{i_t−½}] with its maximum at z_{i_b−½}.
-- B at i_b itself is ignored by the top search, so a negatively buoyant first level is
-  skipped (the cloud can go on above it); one level higher on the grid, the same column
-  can give a one-layer cloud. This is a jump as well.
-
-What this means for "snapping" (derived): the LCL lies in (z_{i_b−1}, z_{i_b}], so the
-scheme's effective base z_{i_b−½} lies within ±½ cell of z_LCL and is **unbiased** on
-average; likewise the effective top z_{i_t−½} against the buoyancy crossing. The mean
-detrainment index is i_b + (D−1)/3 (D = i_t − i_b) against i_b − ½ + D/3 for a linear
-profile between the true base and top: **+⅙ cell too high**, whatever D. The swap's
-nearest-level rule puts the cell containing z_LCL at the base, so its effective base and top
-lie up to one cell below the true ones: on average **½ cell low**. So the swap is not an
-estimate of an unbiased height assignment; it lowered the cloud by about three times the
-present rule's bias. *Argued consequence:* an unbiased interpolated rule should move R by
-only a part of what the swap moved it (if the response is roughly linear in the cloud's
-mean height, about a third), not the larger part.
-
-Candidates (each judged on conservation, row sums and well-mixedness, continuity as the
-LCL/LNB cross a level, convergence to the present scheme):
-- *nearest level* (the swap): conserving and well-mixed (any i_b < i_t gives a
-  non-divergent matrix); jumps as z_LCL crosses a cell midpoint; biased ½ cell low;
-  converges. Rejected: discontinuous and biased.
-- *fractional cells* (chosen): ξ = the fractional level index (height interpolated
-  linearly between levels; cell k = [k−½, k+½] in ξ). ξ_b from p_LCL (ln p linear between
-  the bracketing levels); ξ_t the first downward zero of B interpolated linearly in ξ,
-  searched from ξ_b (B at ξ_b interpolated; ξ_t = ξ_b if B(ξ_b) ≤ 0; the column top if no
-  crossing). e_k = M_b · m_k · f_k(0, ξ_b) / Σ, with f the fraction of cell k inside the
-  interval; d_k = M_b · ∫_{cell k ∩ [ξ_b, ξ_t]} w dξ / ∫ w, w linear 1 → 0 in ξ (the present
-  shape; for a cell wholly inside the cloud the integral equals the present point weight).
-  Conserving and row-stochastic by construction (any e, d ≥ 0 with Σe = Σd = M_b and
-  Φ ≥ 0, which holds since cumulative e reaches M_b in the cell where d starts);
-  continuous in ξ_b, ξ_t, hence in the profiles, except where the first-LNB definition
-  itself jumps (a B minimum touching zero), which is the physics' own and remains; converges
-  to the same continuum limit as the present scheme (base z_LCL, top the crossing,
-  index-linear detrainment). Cell placement and host rule are unchanged.
-- *sub-grid base and top with partial-layer exchange* (split the cells containing z_b and
-  z_t, a [Z+2]² matrix, host and placement by sub-cell): conserving, well-mixed and
-  continuous, and the only one that places updraft particles strictly inside
-  [z_b, z_t]. Rejected for now: it changes the matrix size per column, the host rule and the
-  placement, for a gain inside one cell that turbulence erases within minutes (argued).
-- Not changed: trigger, m_b, and index-linear detrainment (on 40 and 240 levels the index is
-  a different function of height, a separate grid dependence; examined offline only).
+Condensed (full text in git history at 2bf0bb2 and in docs/convection.md §5):
+- The default's cloud is whole cells: entrain 0 … i_b − 1, index-linear detrainment over
+  i_b … i_t; it jumps by a cell's share as the LCL or the B crossing passes a level. B at
+  i_b is not read by the top search (the skip).
+- Derived: the effective base is unbiased within ±½ cell; mean detrainment ⅙ cell high;
+  the CONVDAYS nearest rule ½ cell low, so the swap moved the cloud about three times the
+  default's bias. Argued consequence: an unbiased rule moves R by a part of the swap's
+  effect, not the larger part.
+- Chosen: fractional cells (ξ_b from ln p_LCL, ξ_t the first zero of interpolated B from
+  ξ_b, partial-cell e and d, one-cell detrainment floor). Rejected: nearest level
+  (discontinuous, biased); sub-grid cells (changes matrix size, host rule, placement).
+- Review (21 Dec 23:27): `interpolated` is two changes, partial cells and the search from
+  the base; the variant `interpolated_skip` (partial cells, default search) was added.
 
 ## 2. Expectations (committed before any particle run; what would count against)
 
@@ -173,3 +134,27 @@ adds the most one-cell clouds (29 > 19 > 17 Jan).
   17 TACn met, 19 MHD |ΔR| 0.34 > 0.2 but under 3 SE; E4 met; E5 met. Share removed: 2 of
   4 informative entries below half, so neither the brief's criterion (< half in 3 of 4)
   nor mine against the derivation was met.
+
+## 5. Review of PR #119 (from 23:27 UTC; limit 02:56; GPU ≤ 70 min more)
+
+- 23:28 X1–X3 committed (0c75dae) before the code; 23:29 `interpolated_skip` (7c0a354,
+  two lines in `fractional_cloud_extent_columns`); runner variant `cloudhtskip`.
+- H8 23:33:31–23:51:45 (18.2 min): `interpolated_skip` 40 levels, 17/19/29 Jan. 17 Jan
+  record identical in every observable to the review's independent patch.
+  Separation (40-level shifts, interp vs mcl = skip vs mcl + interp vs skip): 17 MHD
+  +0.57 = +0.54 + 0.04; 17 TACd +0.44 = +0.40 + 0.04; 19 TACd +0.45 = +0.13 + 0.32;
+  19 TACn +0.20 = +0.14 + 0.06; 29 MHD +0.42 = +0.32 + 0.09. My argued "skip is the
+  larger candidate" withdrawn (true only at 19 TACd).
+  X1 met; X2 met except 19 TACd (R −0.41 outside −0.35 to −0.05: the variant keeps 29%
+  of the shift there); "against" not triggered at 29 MHD (79% kept). X3 pending.
+- New tests (53 in the file): B(base) sweep (variant ratio 1.7; interpolated max |ΔP|
+  0.31, the check fails for it, asserted); diagnosed deep cloud well-mixed (first
+  version changed T, q without p and failed under first_above too: a test artefact,
+  fixed by integrating p); CPU/CUDA agreement (queued, `logs/driver6.sh`).
+- convmem_micro: new test failed before the fix (`tests/convmem_newtest_before_fix.log`),
+  passes after.
+- mcl-only arms' commits: small CPU reruns from old src and HEAD identical in all
+  observables (`logs/defaultpath_oldmain_check.txt`). My mistake: those four CPU runs
+  (12 threads) overlapped the 40-level hold's 12 threads for about 2.5 min (23:37–23:40).
+- 00:00 convection tests at defaults + convmem (b01d16c): 187 passed, 3 skipped (CUDA).
+  Seeded digests at b01d16c: 234/234 identical to main.
