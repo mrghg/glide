@@ -1308,6 +1308,20 @@ def cmd_nrvariants(real: Path, case: str, seed: int, radius_km: float, js: Path 
                 line += f"   share of SYM-AV {f[0]:+.2f} ± {f[1]:.2f}"
             ent[k] = row
             print(line)
+        if all(k in q for k in ("AV", "SYM", "AVcm", "AVzs")):
+            # what neither the column read (AVcm) nor SYM's half of the w term (AVzs)
+            # accounts for: as a share of SYM - AV and relative to AV (joint jackknife)
+            args = [q[k][name] for k in ("AVcm", "AVzs", "AV", "SYM")]
+
+            def _rem_share(c, z, a, s_):
+                return 1.0 - (c.mean() + z.mean() - 2.0 * a.mean()) / (s_.mean() - a.mean())
+
+            def _rem_rel(c, z, a, s_):
+                return (s_.mean() - c.mean() - z.mean() + a.mean()) / a.mean()
+
+            rs, rr = jackknife(_rem_share, *args), jackknife(_rem_rel, *args)
+            ent["remainder 1 - AVcm - AVzs"] = {"share": rs, "relative to AV": rr}
+            print(f"    remainder 1 - AVcm - AVzs: {rs[0]:+.2f} ± {rs[1]:.2f} of SYM-AV, {fmt(rr)}")
         out[name] = ent
     # against COMBO's own (unwrapped) runs of the same case and seed, 0-3 h band
     for k in ("AV", "SYM", "TF"):

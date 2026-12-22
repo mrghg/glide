@@ -18,18 +18,30 @@ residence at 0–3 h (+2.0%), which the horizontal splitting term of
 
 **In short** (details and labels below). On the eleven January 2024 nights run here,
 SYM/AV − 1 near the receptor at 0–3 h is positive every time (+0.18% to +3.3%, median
-+0.55%; §5). Three first-order splitting terms of the one-sided orders make it up:
-(1) the turbulence column, h above all, is read at the position after the advection leg,
-half a step further along the backward path under `advect_first` than under
-`symmetric`; (2) the resolved vertical motion is applied before the turbulence under
-`advect_first` and after it under `turbulence_first`; (3) the horizontal boundary term
-of [step-splitting.md](step-splitting.md) §2. (1) carries the 17 January night, where
-the inlet is just above h and the 0–40 m residence changes by 10% per metre of h; (2)
-carries 29 January (subsidence) and 5 January (ascent); (3) carries the other ordinary
-nights (11, 16, 18 January; most of +0.4% to +0.6%). Where (1) or (2) is large the
-variants that remove them overshoot `symmetric` by 0.1–0.5%, which is not understood
-(§4.6). No defect was found. A one-line change inside `advect_first` removes (1) but not (2) or
-(3) (§6). A met-only predictor committed before eight of the nights failed (§5).
++0.55%; §5). It is above 1% on 2 of the 11 nights, or 1 to 3 counting the two within
+about 1 SE of 1%. These are every qualifying night at one site, one inlet and one
+month; they are not independent, and nothing carries to other inlets, sites, seasons,
+daytime or outer steps.
+
+Three first-order splitting terms of the one-sided orders make it up:
+1. The turbulence column, h above all, is read at the position after the advection leg,
+   half a step further along the backward path under `advect_first` than under
+   `symmetric`.
+2. The resolved vertical motion and the turbulence do not commute (the w term).
+3. The horizontal boundary term of [step-splitting.md](step-splitting.md) §2.
+
+Term 1 carries the 17 January night, where the inlet is just above h and the 0–40 m
+residence changes by 10% per metre of h. It accounts for all of the whole-domain +2.0%
+there, with 10–35% to spare. Term 2 is about two-thirds of the change on 29 January
+(0.69 ± 0.03) and on 5 January (0.57–0.72). Term 3 is the positive remainder,
++0.07% to +0.48%, on every night decomposed except 17 January, and most of the change
+on 11, 16 and 18 January. On 17 January terms 1 and 2 together overshoot `symmetric`
+by 0.23 ± 0.06 of the change, which is not understood (§4.6).
+
+No defect was found. A one-line change inside `advect_first` removes term 1 only, and
+as written it touches only the CUDA path (§6). A met-only predictor committed before
+eight of the nights ran failed (§5). Corrected 22 Dec after an independent review: the
+w term was first measured with a variant (`AVz0`) that applies it twice (§4.4).
 
 ## 1. What the code does in one outer step (read before any run; argued)
 
@@ -76,6 +88,11 @@ it is given; s = distance along the backward path.
   the sign of −w, and with w = 0 the orders give bitwise the same heights; (ii) on the
   real night, AV with the leg's vertical displacement applied after the sub-steps
   instead of before (`AVz0`) moves R3 and D to SYM's by the H1 share.
+  *Note added 22 Dec after an independent review: test (ii) was mis-designed.* `AVz0`
+  runs the turbulence from z_n and then adds w(z_n)Δt, which, with w uniform over a
+  step's turbulent excursion, is what TF does in the vertical: the full reversal of the
+  w term, not SYM's half. The measure of SYM's half is `AVzs` (half the leg's vertical
+  move before the sub-steps, half after), added in §4.4.
 - **H2, where the column is read.** AV reads h (and the rest of the column) at the
   end-of-step position, SYM half way, TF at the start, at the same time. Relative to
   SYM, AV sees h(s + ½UΔt): with h falling going upwind along the backward path
@@ -133,8 +150,11 @@ footprint to change.
   the wrapped and an unwrapped scratch-copy run of `symmetric` over the same 4 h give identical member sums).
 - **Variants** (one change each; `nearrec.VARIANTS`): `AVc0`, `AVcm` (the whole column
   read at the start or half way along the AV leg), `AVhm` (only h half way), `AVz0` (the
-  leg's vertical displacement after the sub-steps), `AVz0cm` (both), `TFce` (TF with the
-  column read at the end of the full leg), `AVhp10`/`AVhn10`/`AVhp2`/`AVhn2` (AV with h
+  leg's vertical displacement after the sub-steps), `AVz0cm` (both), `AVzs` (half the leg's
+  vertical move before the sub-steps, half after, from the post-sub-step height: SYM's
+  half-correction of the w term; added after the review) and `AVzT` (all of it after,
+  from the post-sub-step height: TF's vertical arrangement), `TFce` and `TFcm` (TF with
+  the column read at the end of the full leg or half way), `AVhp10`/`AVhn10`/`AVhp2`/`AVhn2` (AV with h
   offset by ±10 m, ±2 m: the sensitivity ∂ln R/∂h).
 - **Real night**: 17 January, Tacolneston 185 m, 06 UTC, all four options on, 60 s, 32
   sub-steps, 16 × 20,000, 4 h (the 0–3 h age band complete), seed 3001 (COMBO's, so the
@@ -162,16 +182,23 @@ Seed 3001, 60 s, 4 h (`analysis.py nrvariants`, `outputs/agents/NEARREC/tables_v
 | `AVhm`: only h read half way | +2.97 ± 0.41% | −0.35 ± 0.22% | **0.89 ± 0.06** | 1.05 ± 0.07 |
 | `AVc0`: column read at the step's start | +5.92 ± 0.43% | +2.50 ± 0.30% | 1.78 ± 0.16 (TF: 1.89) | 2.21 ± 0.26 |
 | `TFce`: TF, column read at the end | +0.91 ± 0.31% | −2.34 ± 0.37% | 0.27 ± 0.08 (AV: 0) | −0.19 ± 0.15 |
-| `AVz0`: leg's vertical move after the sub-steps | +0.65 ± 0.26% | −2.60 ± 0.31% | 0.19 ± 0.06 | 0.17 ± 0.10 |
+| `TFcm`: TF, column read half way | +3.76 ± 0.40% | +0.41 ± 0.28% | 1.13 ± 0.10 (SYM: 1) | 1.00 ± 0.13 |
+| `AVz0`: leg's vertical move (from z_n) after the sub-steps; ≈ TF's vertical, see §4.4 | +0.65 ± 0.26% | −2.60 ± 0.31% | 0.19 ± 0.06 | 0.17 ± 0.10 |
 | `AVz0cm`: both | +3.79 ± 0.50% | +0.45 ± 0.26% | 1.14 ± 0.09 | 1.34 ± 0.13 |
+| `AVzs`: half the vertical move before the sub-steps, half after (SYM's w correction) | +1.01 ± 0.28% | −2.24 ± 0.37% | 0.30 ± 0.07 | 0.25 ± 0.10 |
 
 - Moving where the column is read, with nothing else changed, carries the order's
   effect: reading it half way along the AV leg gives SYM's near-receptor footprint
   within 0.24 ± 0.25%, reading it at the start gives TF's within 0.35 ± 0.25% (AVc0/TF − 1),
-  and TF with the column read at the end gives nearly AV's. h alone does almost all of
-  it (AVhm against AVcm: 0.89 against 0.93). The vertical part of the leg (H1) is a
-  small addition on this night (0.19 ± 0.06, 3 SE), roughly additive (0.93 + 0.19 against
-  1.14 ± 0.09 for both).
+  and TF with the column read at the end gives nearly AV's, half way SYM's (`TFcm`
+  1.13 ± 0.10; the reviewer's seed 7201: 1.20 ± 0.08). h alone does almost all of it
+  (AVhm against AVcm: 0.89 against 0.93). The w term (SYM's half of it, `AVzs`, §4.4) is
+  a smaller addition on this night, 0.30 ± 0.07; `AVcm` + `AVzs` = 1.23, about 0.2 more
+  than SYM's change at about 2 SE (§4.6).
+- *Whole domain.* The column term accounts for all of the whole-domain +2.0% at 0–3 h,
+  with 10–35% to spare: `AVcm`'s share of the total is 1.10 ± 0.09 (seed 3001),
+  1.09 ± 0.11 (4001) and 1.34 ± 0.11 at the reviewer's seed 7201 (`AVcm`/SYM − 1 =
+  +0.68 ± 0.19% there).
 - *Second seed* (4001, own; `tables_variants_tacn17_s4001.json`): SYM/AV − 1 =
   +3.70 ± 0.33% near, +2.32 ± 0.22% total; AVcm share 0.87 ± 0.06 near, 1.09 ± 0.11 total;
   AVhm 0.86 ± 0.07 and 1.03 ± 0.12.
@@ -216,30 +243,50 @@ The whole order effect is that plus the small vertical part: the closure of §2,
 D ≈ ½Δt (U·∇h − w) ∂ln R/∂g, holds on this night with ∂ln R/∂g = ∂ln R/∂h measured
 directly.
 
-### 4.4 29 January: the same mechanism through w (measured; prediction stated before the run)
+### 4.4 29 January and 5 January: the w term (measured; corrected 22 Dec after review)
 
 ERA5 along the 185 m mean-wind path within 50 km gives a gap change per full leg of
-−0.23 m, of which −0.29 m is the resolved w (subsidence, −4.8 mm s⁻¹) and +0.06 m the h
-gradient, so the prediction (progress file, before hold G2) was that `AVz0` closes most
-of SYM − AV and `AVcm` little. Seed 3801, 4 h (`tables_variants_tacn29_s3801.json`):
-SYM/AV − 1 = +0.92 ± 0.06% near, +0.70 ± 0.06% total; **`AVz0` share 0.98 ± 0.05** near
-(1.28 ± 0.08 total), `AVcm` share 0.15 ± 0.04 (0.18 ± 0.05). The vertical part of the
-leading leg (H1) carries this night, the column read (H2) the 17 January night.
+−0.23 m on 29 January, of which −0.29 m is the resolved w (subsidence, −4.8 mm s⁻¹) and
++0.06 m the h gradient, so the prediction (progress file, before hold G2) was that the
+w term carries most of SYM − AV and `AVcm` little. Seed 3801, 4 h
+(`tables_variants_tacn29_s3801.json`): SYM/AV − 1 = +0.92 ± 0.06% near, +0.70 ± 0.06%
+total; `AVcm` share 0.15 ± 0.04 (0.18 ± 0.05 total).
 
-*What `AVz0` is, and a correction to the picture of §2* (derived from the code, measured
-in the column). `AVz0` applies the leg's vertical displacement w(z_n)Δt after the
-sub-steps, so its sub-steps start from z_n, as TF's do. The "gap" picture of §2 (only the
-height at which the turbulence starts matters) therefore predicts `AVz0` ≈ TF, about
-twice SYM's change. It is not: on 29 January `AVz0` gives SYM's footprint (share 0.98),
-and in the idealised column with subsidence `AVz0`/SYM − 1 = +0.02 ± 0.09% while
-TF/SYM − 1 = +0.33 ± 0.11% (§4.5). `AVz0` is the unsplit update of the vertical motion
-(drift and turbulence both from the step's starting height), which, like SYM, has no
-first-order splitting term between the two; AV (drift first, then turbulence from the
-moved height) and TF (turbulence first, then the drift evaluated at the moved height)
-carry opposite first-order terms. So for the w part the mechanism is the
-non-commutation of the resolved vertical drift with the turbulence (H1 as posed), but not
-only through the height at which the turbulence starts; the gap formula of §2 is verified
-here for the h part only (§4.3).
+*Which variant measures the w term* (argued from the code; the independent review's
+generator argument, its `PREDICTIONS.md` written before its runs). With f = −w and the
+turbulence T, the first-order cross terms are G (w times the height gradient of the
+turbulence and of the interface at h) and S (the height gradient of w times the
+turbulence). Relative to AV, SYM's w part is (S − G)/2 and TF's S − G. `AVz0` runs the
+sub-steps from z_n and then adds w(z_n)Δt: its w part is −G, which with w uniform over a
+step's turbulent excursion (S ≈ 0) is TF's whole reversal, not SYM's half. The variant
+that applies SYM's half is `AVzs` (half the leg's vertical move before the sub-steps,
+half after, the second half from the post-sub-step height), and `AVzT` (all of it after,
+from the post-sub-step height) applies TF's S − G. The page first read `AVz0` as an
+"unsplit update with no first-order term, like SYM"; that was wrong, and the shares
+0.98 (29 January) and 1.38 (5 January) quoted for the w term were `AVz0`'s.
+
+*Measured* (hold G7, own implementation of `AVzs`/`AVzT` in `nearrec.py`; it reproduces
+the reviewer's records: bit-identical at seeds 6001 and 3001, equal to 0.000% at 3801
+and 6501; `tables_zsplit.txt`). Shares of SYM − AV near the receptor, 0–3 h:
+
+| night (seed) | `AVz0` (−G) | `AVzT` (S − G) | **`AVzs` ((S − G)/2)** | `AVcm` | 1 − `AVcm` − `AVzs` → % | B (§4.6) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 29 Jan (3801) | 0.98 ± 0.05 | 1.58 ± 0.06 (review) | **0.69 ± 0.03** | 0.15 ± 0.04 | 0.16 ± 0.05 → +0.15 ± 0.04% | +0.25% |
+| 29 Jan (7301, review) | 1.03 ± 0.05 | 1.60 ± 0.06 | **0.67 ± 0.03** | 0.21 ± 0.03 | 0.12 → +0.12% | +0.25% |
+| 5 Jan (6001) | 1.38 ± 0.08 | 1.24 ± 0.15 | **0.72 ± 0.08** | 0.14 ± 0.09 | 0.14 ± 0.13 → +0.07 ± 0.06% | +0.19% |
+| 5 Jan (7501, second seed) | 1.54 ± 0.20 | 1.34 ± 0.18 | **0.57 ± 0.08** | −0.06 ± 0.09 | 0.49 ± 0.12 → +0.22 ± 0.05% | +0.19% |
+
+(5 January, seed 7501: SYM/AV − 1 = +0.44 ± 0.06% near, against +0.50 ± 0.05% at 6001.)
+So the w term is the largest single term on 29 and 5 January, about two-thirds of the
+change (0.57–0.72), not all of it; the column read adds 0.15–0.21 on 29 January and about
+0.1 or less on 5 January, and what is left is positive and of the boundary term's size.
+`AVzs` ≈ `AVzT`/2 to within about 0.2 on every night with both, as a first-order term
+should be (my stated tolerance before G7 was 0.15: 0.20, 0.18 and 0.20 on 5 January
+6001, 19 January and 5 January 7501, each about 1–1.5 SE). On 5 January `AVz0` ≈ `AVzT`
+(S ≈ 0, the uniform-w limit: `AVz0` is twice the w part); on 29 January S is about 0.6
+of SYM − AV, so `AVz0` happened to land near SYM. The w term's sign does not follow −w
+at 185 m on the ERA5 path (5 January has ascent there); which w the particles that reach
+0–40 m saw was not measured.
 
 ### 4.5 The idealised column (measured; partly inconclusive)
 
@@ -253,9 +300,14 @@ here for the h part only (§4.3).
   residence is large, 610–1,100 s per particle in 3 h): with subsidence (`w_down`,
   w = −1 cm s⁻¹ above h, falling linearly to 0 at the ground) SYM/AV − 1 = +0.23 ± 0.10%,
   TF/AV − 1 = +0.56 ± 0.08% (the one-sided orders on either side of SYM, D > 0 for w < 0
-  as H1 predicts) and `AVz0`/AV − 1 = +0.25 ± 0.08% (SYM's value, `AVz0`/SYM − 1 =
-  +0.02 ± 0.09%, not TF's, `AVz0`/TF − 1 = −0.31 ± 0.09%; §4.4), `AVcm` 0.00% (h
-  uniform). With h rising 1 m per km downwind
+  as H1 predicts). In this column, where nothing varies horizontally, `AVzs` reproduces
+  SYM (`AVzs`/SYM − 1 = −0.003 ± 0.003%) and `AVzT` reproduces TF (+0.002 ± 0.002%)
+  (measured after the review, `column/zs/`; AV, SYM, TF and `AVz0` re-run bit-identical
+  to the first record): the vertical rearrangements are the w part of the orders exactly.
+  `AVz0`/AV − 1 = +0.25 ± 0.08% lands on SYM's value only by cancellation. With w
+  varying in height below h, its −G differs from TF's S − G (`AVz0`/`AVzT` − 1 =
+  −0.31 ± 0.09%), and −G happens to be close to (S − G)/2. The page first read this as
+  structural (§4.4). `AVcm` 0.00% (h uniform). With h rising 1 m per km downwind
   (`grad_up`, w = 0): SYM/AV − 1 = +0.04 ± 0.04%, TF/AV − 1 = +0.13 ± 0.05%, `AVcm`
   +0.03 ± 0.04%: the sign of H2, barely resolved, because a well-mixed boundary layer
   with the inlet 32 m below h hardly depends on h. These are H1 and H2 in a uniform
@@ -281,61 +333,66 @@ here for the h part only (§4.3).
   differences of the column values at different positions grow to 60–90 m in single
   trajectories), so the paired errors are near the unpaired ones. With subsidence
   instead (`jan17like_w_down`, w = −5 mm s⁻¹): `AVz0`/AV − 1 = −12.2 ± 1.6% but SYM/AV − 1 =
-  +0.3 ± 1.3%. In this neutral-above-h setup the one-change variants (`AVcm` in
-  `jan17like`, `AVz0` here) move the residence much further than SYM does, which on the
-  real nights they do not (§4.1, §4.4: within 0.5% of SYM). Not explained; one candidate
-  is that SYM also moves the nodes horizontally (the boundary term), which in a setup this
-  sensitive is not negligible, and that its members decorrelate from AV's within a few
-  steps while the variants' keep AV's horizontal path.
+  +0.3 ± 1.3%. `AVz0` applies TF's vertical arrangement, not SYM's (§4.4), so it need not
+  agree with SYM; TF/AV − 1 there is −1.45 ± 1.92%, not resolved. In the `jan17like`
+  case, `AVcm` moves the residence much further than SYM does, which on the real nights
+  it does not (§4.1). Not explained; one candidate is that SYM also moves the nodes
+  horizontally (the boundary term), which in a setup this sensitive is not negligible,
+  and that its members decorrelate from AV's within a few steps while the variants keep
+  AV's horizontal path.
 
 ### 4.6 The ordinary nights: the horizontal boundary term (measured, derived; after the night runs)
 
-The same variants on 11, 19 and 31 January (hold G5) and 5, 16 and 18 January (hold
-G6), 4 h, the nights' own seeds (`tables_variants_tacn*_s*.json`); shares of SYM − AV
-near the receptor at 0–3 h:
+The same variants on 11, 19 and 31 January (hold G5), 5, 16 and 18 January (hold G6)
+and `AVzs` on all of them (hold G7; 11 January's `AVzs` is the reviewer's record), 4 h,
+the nights' own seeds (`tables_variants_tacn*_s*.json`, `tables_zsplit.txt`); shares of
+SYM − AV near the receptor at 0–3 h. The remainder is what neither the column read nor
+SYM's half of the w term accounts for:
 
-| night | SYM/AV − 1 | `AVcm` | `AVz0` | `AVz0cm` | SYM/`AVz0cm` − 1 (remainder) | B (derived, below) |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 11 Jan (6101) | +0.47 ± 0.04% | 0.04 ± 0.09 | −0.09 ± 0.07 | 0.01 ± 0.07 | +0.46 ± 0.03% | +0.38% |
-| 19 Jan (6501) | +1.05 ± 0.05% | 0.12 ± 0.05 | 0.34 ± 0.04 | 0.44 ± 0.05 | +0.58 ± 0.06% | +0.56% |
-| 31 Jan (3901) | +0.21 ± 0.04% | −0.08 ± 0.21 | 0.18 ± 0.16 | — | — | +0.24% |
-| 16 Jan (6301) | +0.59 ± 0.05% | — | — | 0.10 ± 0.15 | +0.53 ± 0.08% | +0.35% |
-| 18 Jan (6401) | +0.55 ± 0.04% | — | — | 0.23 ± 0.07 | +0.42 ± 0.03% | +0.32% |
-| 5 Jan (6001) | +0.50 ± 0.05% | 0.14 ± 0.09 | 1.38 ± 0.08 | 1.47 ± 0.11 | −0.24 ± 0.04% | +0.19% |
-| 17 Jan (3001) | +3.33 ± 0.45% | 0.93 ± 0.07 | 0.19 ± 0.06 | 1.14 ± 0.09 | −0.45 ± 0.26% | +0.38% |
-| 29 Jan (3801) | +0.92 ± 0.06% | 0.15 ± 0.04 | 0.98 ± 0.05 | 1.14 ± 0.05 | −0.13 ± 0.04% | +0.25% |
+| night | SYM/AV − 1 | `AVcm` | `AVzs` | 1 − `AVcm` − `AVzs` | remainder, % | B (derived, below) | remainder in the whole-domain total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 11 Jan (6101) | +0.47 ± 0.04% | 0.04 ± 0.09 | 0.13 ± 0.08 | 0.83 ± 0.16 | +0.39 ± 0.07% | +0.38% | +0.09 ± 0.04% |
+| 16 Jan (6301) | +0.59 ± 0.05% | −0.16 ± 0.09 | 0.34 ± 0.08 | 0.82 ± 0.15 | +0.48 ± 0.08% | +0.35% | +0.03 ± 0.08% |
+| 18 Jan (6401) | +0.55 ± 0.04% | 0.11 ± 0.07 | 0.25 ± 0.03 | 0.64 ± 0.08 | +0.35 ± 0.02% | +0.32% | +0.16 ± 0.03% |
+| 19 Jan (6501) | +1.05 ± 0.04% | 0.12 ± 0.05 | 0.46 ± 0.05 | 0.42 ± 0.07 | +0.44 ± 0.07% | +0.56% | −0.20 ± 0.07% |
+| 5 Jan (6001) | +0.50 ± 0.05% | 0.14 ± 0.09 | 0.72 ± 0.08 | 0.14 ± 0.13 | +0.07 ± 0.06% | +0.19% | −0.11 ± 0.06% |
+| 5 Jan (7501) | +0.44 ± 0.06% | −0.06 ± 0.09 | 0.57 ± 0.08 | 0.49 ± 0.12 | +0.22 ± 0.05% | +0.19% | +0.08 ± 0.06% |
+| 29 Jan (3801) | +0.92 ± 0.06% | 0.15 ± 0.04 | 0.69 ± 0.03 | 0.16 ± 0.05 | +0.15 ± 0.04% | +0.25% | −0.01 ± 0.04% |
+| 17 Jan (3001) | +3.33 ± 0.45% | 0.93 ± 0.07 | 0.30 ± 0.07 | −0.23 ± 0.06 | −0.76 ± 0.21% | +0.38% | −0.72 ± 0.21% |
+| 31 Jan (3901) | +0.21 ± 0.04% | −0.08 ± 0.21 | — | — | — | +0.24% | — |
 
-On 11 January the column read and the vertical leg together carry *nothing* of the
-+0.47%; on 19 January less than half. The rest is the term step-splitting.md §2 already
-describes: an `advect_first` node of a particle that came down from 185 m into slower
-wind lies δ = ½Δt [U(185 m) − U(z_node)] further upwind than under `symmetric`
-(about 90–200 m at 60 s on these nights, from ERA5 at the receptor with z_node = 20 m),
-which moves footprint out across the edge of the 50-km region without changing the
-whole-domain total. COMBO's `analysis.py shiftpred` turns δ into the change of the sum
-within 50 km by the edge flux of the member-mean SYM map (derived): B = +0.38% on
-11 January and +0.56% on 19 January, against remainders of +0.46 ± 0.03% and
-+0.58 ± 0.06% (measured). On the 0.35° × 0.23° output grid the 50-km region is 12 cells
-and the receptor cell alone 1 cell; in the receptor cell SYM/AV − 1 is +0.7% to +5.0% on
-the eight new nights (11 January: +4.0 ± 0.1%), more than the edge flux of that one cell
-predicts (+0.8 to +1.0% on 11 January): the grid is too coarse to test the term there.
+(Errors of the remainder are the joint member jackknife over the four runs. The older
+`AVz0`/`AVz0cm` columns, which applied the w term twice, are in
+`tables_variants_*.json`; `AVz0cm` closes 0.01 ± 0.07 of 11 January.)
 
-On 16 and 18 January (expectation stated before G6: remainder within a factor 2 of B)
-the picture is the same as on 11 and 19 January: remainders +0.53 ± 0.08% and
-+0.42 ± 0.03% against B = +0.35% and +0.32%. **On 5 January it is not**: the vertical
-part alone (`AVz0`) closes 1.38 ± 0.08, and `AVz0cm` overshoots SYM by 0.24 ± 0.04%
-where B says it should fall 0.19% short. The resolved w on that night's near path is
-*upward* (+23 mm s⁻¹ from ERA5), so the gap picture of §2 predicted the opposite sign;
-the w part is positive with subsidence (29 January) and with ascent (5 January). The
-idealised column with ascent (`w_up`, §4.5) gives no resolved order effect at all, so it
-does not reproduce 5 January either; the ERA5 w at 185 m on a mean-wind path is probably
-not the w the 0–40 m particles saw (argued, not tested).
+On every night but 17 January the column read and the w term leave a positive remainder,
++0.07% to +0.48%. The remainder is the term step-splitting.md §2 already describes: an
+`advect_first` node of a particle that came down from 185 m into slower wind lies
+δ = ½Δt [U(185 m) − U(z_node)] further upwind than under `symmetric`. That is about
+90–200 m at 60 s on these nights, from ERA5 at the receptor with z_node = 20 m. It moves
+footprint out across the edge of the 50-km region without changing the whole-domain
+total. COMBO's `analysis.py shiftpred` turns δ into the change of the sum within 50 km
+by the edge flux of the member-mean SYM map (derived): B = +0.19% to +0.56% on these
+nights. Measured remainder against B: 11, 16 and 18 January agree within a factor 1.4;
+19 and 29 January are 0.6–0.8 of B; 5 January 0.4 and 1.2 of it at its two seeds.
 
-On 17, 29 and 5 January, the three nights where the column read or the vertical part
-alone closes ≥ 0.93 of SYM − AV, `AVz0cm` overshoots SYM (−0.45 ± 0.26%,
-−0.13 ± 0.04%, −0.24 ± 0.04% left, where the boundary term would leave +0.38%, +0.25%,
-+0.19%): on those nights the variants' effects do not add to the boundary term, by
-0.4–0.8%. Where terms 1 and 2 are small (11, 16, 18 January) or moderate (19 January)
-they do. Not resolved.
+As a boundary term should, the remainder nearly vanishes in the whole-domain total on 29,
+16 and 5 January (|·| ≤ 0.11%, within 2 SE). It does not on 18 and 19 January
+(+0.16 ± 0.03%, −0.20 ± 0.07%): there a whole-domain term of about 0.2% of either sign is
+left that none of the three accounts for.
+
+On the 0.35° × 0.23° output grid the 50-km region is 12 cells and the receptor cell alone
+1 cell. In the receptor cell SYM/AV − 1 is +0.7% to +5.0% on the eight new nights
+(11 January: +4.0 ± 0.1%), more than the edge flux of that one cell predicts (+0.8% to
++1.0% on 11 January): the grid is too coarse to test the term there.
+
+**17 January is the exception.** `AVcm` + `AVzs` = 1.23 overshoots SYM's change by
+0.23 ± 0.06 of it (−0.76 ± 0.21% near, and the same in the whole-domain total), where
+the boundary term says it should fall about 0.11 (+0.38%) short. With the errors of the
+two shares combined as if independent, as the review did, that is about 2 SE; jointly,
+counting their correlation, about 4 SE. On that night the residence changes by 10% per
+metre of h, and the column term and the w term both shift h − z, so they need not add.
+Not resolved.
 
 ## 5. A predictor from the meteorology, and the other nights
 
@@ -353,8 +410,11 @@ above 1%, the sign right on at least 6 where resolved, sizes within a factor 3 w
 
 **The nights** (measured; AV and SYM, 60 s, 32 sub-steps, 24 h, 16 × 20,000 particles,
 06 UTC release, each night its own seed; paired member jackknife;
-`tables_nights.json`). D = SYM/AV − 1, so production's (`advect_first`) error relative to
-SYM is about −D. Member errors at Tacolneston 185 m at night were once suspected low
+`tables_nights.json`). D = SYM/AV − 1, so production's (`advect_first`) change relative
+to SYM is about −D. That is production's *error* only if `symmetric` is converged in the
+outer step, which is not shown: at 30 s D is +2.13 ± 0.25% on 17 January against the
++1.67% that halving +3.33% would give (1.8 SE), and SYM's own 30 s/60 s change is
++1.3 ± 1.4% (unpaired, not resolved; review). Member errors at Tacolneston 185 m at night were once suspected low
 (COMBO); the errors here are member errors as computed.
 
 | night (seed) | g at 06 UTC | predicted D_mix | D near 0–3 h | D near, all ages | D total 0–3 h | D total, all ages | TAC 10 m, D near 0–3 h |
@@ -376,10 +436,16 @@ prediction.)
 
 **Distribution over the 11 nights** (measured). D near the receptor at 0–3 h is
 positive on every night, beyond 3 SE on 10 of the 11 (14 January: +0.18 ± 0.08%);
-median +0.55%, range +0.18% to +3.33%. It exceeds 1% on 2 of the 11 (17 January +3.3%,
-19 January +1.05 ± 0.04%; 29 January +0.92 ± 0.06%). It is never of the opposite sign:
-on none of these nights does `advect_first` put more near-receptor footprint at 0–3 h
-than `symmetric`. The whole-domain 0–3 h change has the same sign and is smaller
+median +0.55%, range +0.18% to +3.33%. It exceeds 1% on 2 of the 11 (95% Clopper–Pearson
+interval 2–52%): 17 January +3.3%, and 19 January +1.05 ± 0.04%, which is not resolved
+from 1% (1.25 SE), while 29 January (+0.92 ± 0.06%) is 1.3 SE below it, so the count is
+1 to 3 of 11 (interval 0.2–61%). It is never of the opposite sign: on none of these
+nights does `advect_first` put more near-receptor footprint at 0–3 h than `symmetric`
+(lower bound 72% at 95% for the same sign, *if* the nights were independent). They are
+not: they are every qualifying stable night of January 2024 at one site and one inlet,
+serially correlated, not a sample. Nothing here carries to other inlets (beyond the 10 m
+inlet's |D| < 0.3%), other receptors, other months or seasons, daytime, or other outer
+steps. The whole-domain 0–3 h change has the same sign and is smaller
 (−0.03% to +0.70%, and +2.0% on 17 January); integrated over all ages the whole-domain
 change is within 2 SE of zero on 8 of the 11. At 10 m |D| < 0.3% on every night
 (both signs), as expected.
@@ -398,9 +464,8 @@ mechanism implies: the order effect is an offset in g times the sensitivity of t
 tens of metres of h (§4.3: 10% per metre at g ≈ −18 m).
 The single mean-wind path at 185 m is a poor proxy for where the particles that reach
 0–40 m are and what h and w they see (it ignores their spread, and the near-receptor
-footprint comes from particles that have already left 185 m), and the gap picture is
-wrong for the w part (§4.4). Hold G5 (below) decomposes 11, 19 and 31 January with the
-same variants as 17 and 29 January to see which term carries the positive D there.
+footprint comes from particles that have already left 185 m), and the w term's sign does
+not follow −w on that path (§4.4: 5 January). §4.6 decomposes the other nights.
 *After the runs (post hoc, derived; not a test).* Adding the boundary term of §4.6
 accounts for the floor. B, from δ = ½Δt [U(185 m) − U(20 m)] at the receptor (ERA5,
 03–05 UTC) and the edge flux of each night's SYM map within 50 km:
@@ -423,25 +488,27 @@ evidence of three such nights).
 
 ## 6. Splitting error or defect? (Question 4)
 
-**The mechanism (measured on two nights, two seeds on one).** The one-sided orders let
+**The mechanism (measured; decomposed on eight nights).** The one-sided orders let
 the advection leg move the particle before (AV) or after (TF) the turbulence acts, and
 the turbulence depends on where the particle is in two ways that the leg changes.
 (1) *Horizontally*: h, read once per step at the post-leg position, is the h of a column
 half a step's advection further along the backward path than SYM's (0.24 m lower on
 17 January, where h rises 1.3 m per km downwind near the receptor); reading it half way
 gives SYM's footprint, at the start TF's (17 January). (2) *Vertically*: the resolved w
-moves the particle before the turbulence under AV, after it under TF; an unsplit
-vertical update gives SYM's footprint (29 January, subsidence; §4.4 for why this is not
-simply the starting height). Both terms are first order in Δt and opposite for the two
+moves the particle before the turbulence under AV, after it under TF; splitting the
+leg's vertical move in halves around the sub-steps (`AVzs`) closes about two-thirds of
+SYM − AV on 29 January (0.69 ± 0.03) and 5 January (0.57–0.72), less elsewhere (§4.4).
+Both terms are first order in Δt and opposite for the two
 one-sided orders, as COMBO measured; the first, the size of the offset in h times the
 sensitivity of the 0–40 m residence to h, accounts for the 17 January change (§4.3).
 That sensitivity is enormous when the inlet sits just above h (17 January: 10% per
-metre near the receptor). (3) On most ordinary nights, with h well above the inlet, neither
-matters much and the change, +0.4% to +0.6% within 50 km on 11, 16 and 18 January, is
-mostly the horizontal boundary term of step-splitting.md §2: AV's nodes of particles
-that came down lie 90–200 m further upwind, which moves footprint out of the 50-km
-region (§4.6). On 5 January (h 345 m above the inlet) the vertical part carries it. All three
-are first-order splitting terms of the one-sided orders.
+metre near the receptor). (3) What the two leave, +0.07% to +0.48% within 50 km on every
+night decomposed except 17 January and most of the change on 11, 16 and 18 January, is
+about the size of the horizontal boundary term of step-splitting.md §2: AV's nodes of
+particles that came down lie 90–200 m further upwind, which moves footprint out of the
+50-km region (§4.6). All three are first-order splitting terms of the one-sided orders;
+on 17 January the first two overshoot SYM by 0.23 ± 0.06 of the change (not
+understood).
 
 **Is it the declared splitting error?** Yes, as designed: `advect_first` is a Lie
 (sequential) splitting, and a sequential splitting evaluates the second operator (T) in
@@ -471,14 +538,29 @@ x, y = col_xy[:, 0], col_xy[:, 1]
 On 17 January (seed 3001, 4 h; records `outputs/agents/NEARREC/real_srcfix/`):
 SYM/AV_fix − 1 = **+0.23 ± 0.25%** near and −0.21 ± 0.17% total, against +3.33 ± 0.45%
 and +2.04 ± 0.35% for production AV; AV_fix agrees with the wrapper's `AVcm` to
-0.01 ± 0.01% (measured). It leaves the vertical part (the leg's w, H1) and the
-horizontal boundary term of step-splitting.md §2 in place: on 29 January, where w
-carries the effect, the equivalent `AVcm` closes only 0.15 ± 0.04 of it (§4.4). Removing
-the vertical part as well within `advect_first` would mean moving the leg's vertical
-displacement after the sub-steps (`AVz0`, an unsplit vertical update), a different
-treatment of the vertical motion rather than a change of where something is read; `AVz0cm` (both) gives
-1.14 ± 0.09 of SYM − AV on 17 January (measured). Whether such a hybrid is preferable to
-`symmetric` is not examined here: it would change every output of the default path.
+0.01 ± 0.01% (measured; reproduced by the review: +0.005 ± 0.006%, and SYM with the
+change is bit-identical to SYM). It leaves the w term and the horizontal boundary term
+of step-splitting.md §2 in place: on 29 January the equivalent `AVcm` closes only
+0.15 ± 0.04 of SYM − AV (0.21 ± 0.03 at the reviewer's seed 7301), on 11 January 0.04.
+
+*What the change is not* (argued from the code; measured by the review):
+- As written it changes only the static (CUDA) path, `_step_core`. The dynamic CPU path
+  (`HannaScheme.step` after the runtime's own advection) keeps reading the column at the
+  post-leg position, so CPU and CUDA would run different schemes. Applied to a scratch
+  copy, it fails 11 existing CPU/CUDA parity tests (`test_step_splitting`,
+  `test_local_frame`, `test_horizontal_frame`: the static-against-dynamic agreement
+  tests; 91 others in that selection pass; the review's `srcfix_tests.txt`).
+- A real hybrid would need an option (off by default, or the default, fixtures and every
+  output change) and the same change on the CPU path.
+- Cost: one extra interpolation of positions (an [N, 2] lerp of quantities already in
+  hand), no extra met lookup and no extra state; `split` is a Python constant, so the
+  compiled path takes no data-dependent branch.
+
+Removing the w term as well within `advect_first` would mean splitting the leg's
+vertical move around the sub-steps (`AVzs`), a different treatment of the vertical
+motion rather than a change of where something is read; it is a study device here and
+was not assessed as a scheme. Whether any such hybrid is preferable to `symmetric`,
+which removes all three terms, is not examined.
 
 ## 7. The sign in step-splitting.md §2 (Question 5)
 
@@ -497,12 +579,12 @@ is right and the prose was wrong. Corrected in this PR (documentation only).
 | hypothesis | prediction | outcome |
 | --- | --- | --- |
 | H2, column read position | AVcm → SYM, AVc0 → TF; ∝ Δt; independent of sub-steps; nothing at 10 m | **carries 17 January** (0.93 ± 0.07, second seed 0.87 ± 0.06; AVc0/TF − 1 = −0.35 ± 0.25%; at 30 s D +2.1%, the AVcm share 0.81 ± 0.07); h is the field (AVhm 0.89 ± 0.06). Sub-steps: COMBO §4.5 found SYM − AV unchanged from 32 to 128 sub-steps (D = −0.11 ± 0.17% at TAC 185 m, 17 January night), as predicted. TAC 10 m: \|D\| < 0.3% on all 10 nights with a 10 m record (both signs; §5) |
-| H1, vertical part of the leg | AVz0 closes the w share; sign of −w (the "gap" picture would put AVz0 at TF) | 0.19 ± 0.06 of 17 January; **carries 29 January** (0.98 ± 0.05), where the near-path w is subsidence, as predicted before the run |
+| H1, vertical part of the leg | AVz0 closes the w share; sign of −w | **test mis-designed**: `AVz0` applies TF's vertical arrangement (the w term twice when w is uniform), not SYM's half (§2 note, §4.4). With `AVzs`: 0.30 ± 0.07 of 17 January, **0.69 ± 0.03 of 29 January** (the larger term there, as predicted before the run), 0.57–0.72 of 5 January, where the path w at 185 m is ascent (sign of −w not borne out) |
 | combined, D ≈ ½Δt(U·∇h − w) ∂ln R/∂g | within a factor 2 | 17 January: the h part 0.102 per m × 0.242 m = +2.5% against +3.0 ± 0.4% measured (AVhm) |
 | H3, counting offset | ≪ D | eliminated: node and post-sub-step counts differ by the same factor in every order |
 | H4, leg ground reflection | < 0.1% of 0–40 m particle-steps, not following D | 0.1–0.5%, not following D: eliminated as the cause |
 | H5, time of the met | zero | argued from the code (t_α identical in every order); idealised h(t) case: SYM/AV − 1 = −1.1 ± 0.7%, TF/AV − 1 = 0.0 ± 0.8% (§4.5), nothing resolved |
-| "Counts against" | AVcm (+ AVz0) short of two-thirds of SYM − AV by > 3 SE, or closure off by > 2× | neither on 17 and 29 January. On the ordinary nights (11 January: `AVz0cm` share 0.01 ± 0.07) it is met, because there the change is mostly the horizontal boundary term, which §2 set aside (§4.6) |
+| "Counts against" | AVcm (+ AVz0) short of two-thirds of SYM − AV by > 3 SE, or closure off by > 2× | neither on 17 and 29 January (with `AVzs` for AVz0: 1.23 and 0.84). On the ordinary nights (11 January: `AVcm` + `AVzs` 0.17) it is met, because there the change is mostly the horizontal boundary term, which §2 set aside (§4.6) |
 
 
 ## 9. What remains unexplained or untested
@@ -512,21 +594,27 @@ is right and the prose was wrong. Corrected in this PR (documentation only).
   pass them, which on that night rises backward in time about as fast as it falls going
   upwind, so a particle's h changes little over the first hours) and not measured
   particle by particle.
+- Whether `symmetric` is itself converged in the outer step, so that −D is
+  production's error, is not shown (§5).
 - The idealised column did not reproduce the real night quantitatively (§4.5): with
   neutral air above h the sensitivity has the opposite sign and SYM/AV − 1 is not
   resolved; with stable air above h no particle comes down in 3 h.
 - The horizontal boundary term is tested only through its derived size B (§4.6), not by
-  a variant that removes it (that variant would be `symmetric` itself). On 17 and 29
-  January the variants overshoot SYM by 0.4–0.8% where B says they should fall short:
-  the terms do not add there, and why is not known.
+  a variant that removes it (that variant would be `symmetric` itself). On 17 January
+  the column and w terms overshoot SYM by 0.23 ± 0.06 of the change (−0.76 ± 0.21%)
+  where B says they should fall short; why is not known. (An earlier "overshoot" on 5
+  and 29 January came from `AVz0` applying the w term twice; with `AVzs` it is gone.)
+- On 18 and 19 January a whole-domain remainder of about 0.2% (of either sign) is left
+  that none of the three terms accounts for; on 11 January +0.09 ± 0.04%.
+- The w term's sign does not follow −w at 185 m on the ERA5 path (5 January: ascent);
+  which w the particles that reach 0–40 m saw was not measured.
 - In the receptor cell (one 0.35° × 0.23° cell) SYM/AV − 1 is 1–5% on ordinary nights,
   more than the boundary term's edge flux predicts; the output grid is too coarse to say
   whether that is the same term.
-- On 11 January the whole-domain 0–3 h residence still differs by 0.17 ± 0.02% between
-  `AVz0cm` and SYM, which no tested term explains (a horizontal shift cannot change it).
 - Only Tacolneston at 185 m, January 2024, 60 s and 30 s, 32 and 16 sub-steps, all four
-  options on; the mechanism variants on 17 January (two seeds), 29, 11, 19 and 31
-  January (one seed each) and 5, 16, 18 January (hold G6).
+  options on; the mechanism variants on 17 January (two seeds, and the reviewer's 7201),
+  29 January (one, and the reviewer's 7301), 5 January (two), 11, 16, 18, 19 and 31
+  January (one each).
 
 ## 10. Reproducing
 
@@ -536,7 +624,8 @@ From a checkout of this branch, `PYTHONPATH=src`, the January 2024 store linked 
 ```bash
 O=outputs/agents/NEARREC   # in the main checkout
 # the wrapper against the unwrapped core (bit for bit), and the idealised column (CPU;
-# w_up was run with --variants AV,SYM,TF,AVz0)
+# w_up was run with --variants AV,SYM,TF,AVz0; w_down again, after the review, with
+# --variants AV,SYM,TF,AVz0,AVzs,AVzT --steps 60:32 into $O/column/zs)
 CUDA_VISIBLE_DEVICES="" python scripts/validation/combo/runner.py column $O/column --check
 CUDA_VISIBLE_DEVICES="" python scripts/validation/combo/runner.py column $O/column \
     --cases uniform --n-per 5000 --threads 4        # AV, SYM, TF at 60 s/32 and 30 s/16
@@ -554,7 +643,10 @@ python scripts/validation/combo/analysis.py predictor 17 29 31 5 11 14 16 18 19 
 python scripts/validation/combo/analysis.py nrvariants $O/real --case tacn17 --seed 3001 \
     --json $O/tables_variants_tacn17_s3001.json      # also --seed 4001; --dt 30; tacn29 3801;
                                                      # tacn11 6101, tacn19 6501, tacn31 3901 (G5);
-                                                     # tacn05 6001, tacn16 6301, tacn18 6401 (G6)
+                                                     # tacn05 6001, tacn16 6301, tacn18 6401 (G6);
+                                                     # AVzs/AVzT and tacn05 7501 (G7, jobs/G7.tsv)
+# nrvariants also prints the remainder 1 - AVcm - AVzs (joint jackknife) when both exist;
+# 11 January's AVzs is the reviewer's record ($O/review/real/, link it into $O/real)
 python scripts/validation/combo/analysis.py nrdiag /scratch/u6za/chxmr.u6za/NEARREC/diag/*.npz
 python scripts/validation/combo/analysis.py column $O/column/column_*.json
 python scripts/validation/combo/analysis.py nrnights $O/real --predictor $O/predictor.json \

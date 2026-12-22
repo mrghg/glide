@@ -164,38 +164,57 @@ advection and turbulence"; numbers in the validation page).
 - Cost with all four on, step phase, 3 interleaved runs per arm: SYM/AV − 1 = +2.6 ± 5.1%
   eager and +1.6 ± 2.0% compiled, not resolved (M).
 
-**Proposed addition to the evidence (task NEARREC, 22 Dec 2026; status unchanged).** From
-`docs/validation/near-receptor-step-order.md` (draft PR against `agent/COMBO`; M measured,
-D derived, A argued):
-- The near-receptor step-order change at Tacolneston 185 m is the one-sided orders'
-  first-order error in *where the turbulence column is read* (h, read once per step at
-  the post-leg position) and in *the order of the resolved vertical drift and the
-  turbulence*. On 17 January reading the column
-  (h alone suffices) half way along the `advect_first` leg closes 0.93 ± 0.07 of
-  SYM − AV near the receptor (second seed 0.87 ± 0.06; at 30 s 0.81 ± 0.07), reading it
-  at the start reproduces TF (M); on 29 January an unsplit vertical update (the leg's
-  w displacement applied with, not before, the turbulence) closes 0.98 ± 0.05 and the
-  column read 0.15 ± 0.04 (M; which term dominates was predicted before the run from
-  ERA5). The release is above h on 17 January (168 m at 06 UTC) and the
-  0–40 m residence changes by 10% per metre of h (M), so a 0.24 m offset of the h that AV
-  uses explains the +3.3% (D).
-- No defect: H3 (counting), H4 (leg ground crossings) and H5 (met time) eliminated (M,
-  A). A one-line change that reads the column half way along the leg inside
+**Proposed addition to the evidence (task NEARREC, 22 Dec 2026, corrected after an
+independent review; status unchanged).** From `docs/validation/near-receptor-step-order.md`
+(draft PR #120 against `agent/COMBO`; M measured, D derived, A argued):
+- The near-receptor step-order change at Tacolneston 185 m is made of three first-order
+  splitting terms of the one-sided orders: *where the turbulence column is read* (h,
+  read once per step at the post-leg position), the *non-commutation of the resolved
+  vertical motion and the turbulence* (the w term), and the horizontal boundary term of
+  step-splitting.md §2 (M, D).
+  - On 17 January reading the column half way along the `advect_first` leg closes
+    0.93 ± 0.07 of SYM − AV near the receptor; h alone suffices. Other runs give 0.87 ±
+    0.06 at a second seed, 0.97 ± 0.05 at the reviewer's seed, and 0.81 ± 0.07 at 30 s.
+    Reading the column at the start reproduces TF (M).
+  - That term accounts for all of the whole-domain +2.0% at 0–3 h, with 10–35% to spare
+    (share 1.10 ± 0.09 to 1.34 ± 0.11 over three seeds) (M).
+  - The release is above h on 17 January (168 m at 06 UTC). The 0–40 m residence there
+    changes by 10% per metre of h, so the 0.24 m offset in the h that AV uses gives
+    +2.5% against +3.0 ± 0.4% measured (D).
+  - On 29 and 5 January SYM's half of the w term (the leg's vertical move split around
+    the sub-steps) closes about two-thirds of SYM − AV: 0.69 ± 0.03 and 0.57–0.72 (M).
+    An earlier reading of a different variant as this term (0.98 and 1.38) applied it
+    twice (A, M).
+  - What the column and w terms leave is positive, +0.07% to +0.48%, on every night
+    decomposed except 17 January, and about the edge-flux estimate of the boundary term
+    (M, D).
+  - On 17 January the column and w terms overshoot SYM by 0.23 ± 0.06 of the change
+    (not understood) (M).
+- No defect: H3 (counting), H4 (leg ground crossings) and H5 (met time) are eliminated
+  (M, A). A one-line change that reads the column half way along the leg inside
   `advect_first` (scratch copy, never committed) brings 17 January to
-  SYM/AV − 1 = +0.23 ± 0.25% (M); it does not remove the w part (29 January).
+  SYM/AV − 1 = +0.23 ± 0.25% (M).
+  - It removes the column term only.
+  - As written it touches only the static (CUDA) path. Applied to a scratch copy, it
+    fails 11 existing static/dynamic parity tests (M, review).
+  - A real version would need an option and the same change on the CPU path. Its cost
+    is one extra interpolation of positions, with no extra met lookup (A).
 - The prose under step-splitting.md §2's formula had the sign wrong; corrected there (A).
-- Eleven January 2024 nights at Tacolneston 185 m (AV and SYM, 60 s, 24 h, own seeds):
-  SYM/AV − 1 near the receptor at 0–3 h is positive on all 11 (10 beyond 3 SE), median
-  +0.55%, above 1% on 2 (17 January +3.3 ± 0.5%, 19 January +1.05 ± 0.04%), never of
-  the opposite sign; at 10 m |SYM/AV − 1| < 0.3% (M). A met-only predictor committed
-  before eight of the nights ran failed by its own criterion (sign wrong on 3); post
-  hoc, the three largest changes are the three nights with h within 25 m of the inlet
-  at the receptor (M, post hoc). On the ordinary nights the change is mostly the
-  horizontal boundary term of step-splitting.md §2, not the column read: on 11 January
-  the column read and the vertical leg together close 0.01 ± 0.07 of it, and the
-  remainder (+0.46 ± 0.03%) is near the edge-flux estimate of the boundary term
-  (+0.38%), likewise on 16, 18 and 19 January; on 5 January the vertical part carries
-  it (M, D).
+- Eleven January 2024 nights at Tacolneston 185 m (AV and SYM, 60 s, 24 h, own seeds) (M):
+  - SYM/AV − 1 near the receptor at 0–3 h is positive on all 11 (10 beyond 3 SE), with
+    median +0.55%. It is never of the opposite sign.
+  - It is above 1% on 2 (95% interval 2–52%), or 1 to 3 counting 19 January
+    (+1.05 ± 0.04%) and 29 January (+0.92 ± 0.06%), which are not resolved from 1%.
+  - At 10 m, |SYM/AV − 1| < 0.3%.
+  - These are every qualifying night at one site, one inlet and one month, and they are
+    not independent. Nothing carries to other inlets, sites, seasons, daytime or outer
+    steps.
+  - Reading −(SYM/AV − 1) as production's error assumes `symmetric` is converged in the
+    outer step, which is not shown (at 30 s the change is +2.13 ± 0.25% against the
+    +1.67% that halving would give).
+- A met-only predictor committed before eight of the nights ran failed by its own
+  criterion (sign wrong on 3). Post hoc, the three largest changes are on the three
+  nights with h within 25 m of the inlet at the receptor (M, post hoc).
 
 **Status.** Proposed; option added, default `advect_first` unchanged (CPU
 smoke golden bit-identical; compiled CUDA smoke golden bit-identical at a commit

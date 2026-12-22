@@ -29,24 +29,12 @@ Combined (derived): D ≈ ½Δt (U·∇h − w) · ∂ln R/∂g. Counts against:
 of two-thirds of SYM − AV by > 3 SE, or the closure off by > 2×. First predictor form
 and condition (g > 0 at the receptor): superseded, see below and git history.
 
-## G1 outcome (23:21 UTC; detail in the page) and expectations for hold G2 (committed 23:26 UTC)
+## G1, G2 outcomes (23:21, 23:33 UTC; detail in the page)
 
-G1 (17 Jan, seed 3001, 4 h, 11 variants): the column read position, h alone, closes the
-gap (AVcm share 0.93 ± 0.07 near, AVhm 0.89 ± 0.06); AVc0 ≈ TF, TFce ≈ AV; AVz0 (H1)
-0.19 ± 0.06; h ± 10 m changes the near footprint by +185% / −62%. The inlet is ABOVE h
-at the receptor at 06 UTC on 17 Jan (167 m): my committed predictor condition
-"h − 185 m > 0 at the receptor" is false on the very night with the largest effect.
-
-Expected in G2 (stated 23:26 UTC; full text in git history, commit before G2): second
-seed within 2 SE of +3.3%; 30 s about +2%; h ± 2 m about ±20%; 29 Jan carried by w
-(AVz0 share > 0.5); the one-line scratch-src change closes it. All held (below).
-
-## G2 outcome (23:33 UTC)
-
-Second seed (4001): D +3.70 ± 0.33%, AVcm share 0.87 ± 0.06, AVhm 0.86 ± 0.07. 30 s:
-AVcm share 0.81 ± 0.07. h ± 2 m: +23% / −18% near (d ln R/dh = 0.10 per m). 29 Jan:
-AVz0 share 0.98 ± 0.05, AVcm 0.15 ± 0.04 (as predicted: there it is w). Scratch-src
-one-line change: SYM/AV_fix − 1 = +0.23 ± 0.25% near (from +3.33%).
+17 Jan: AVcm share 0.93 ± 0.07 (seed 4001: 0.87 ± 0.06; 30 s: 0.81 ± 0.07), AVhm 0.89;
+AVc0 ≈ TF; h ± 2 m: +23% / −18%. 29 Jan: AVz0 0.98 ± 0.05 (later found to apply the w
+term twice), AVcm 0.15 ± 0.04. Scratch-src change: SYM/AV_fix − 1 = +0.23 ± 0.25%.
+The inlet is above h at the receptor on 17 Jan: my condition "g > 0" was false there.
 
 ## Predictions for the eight other nights (committed 23:34 UTC, f392de0, before their runs)
 
@@ -75,18 +63,11 @@ on the near path); the sign right on at least 6 of the 8 where resolved; sizes w
 factor of 3 where |D| > 0.2%. TAC 10 m on every night: |D| < 0.3%. Counts against: a
 resolved |D| > 1% on any of them, or the sign wrong on 3 or more resolved nights.
 
-## G3 outcome (00:10 UTC) and additions to G5 (committed before G5 runs)
+## G3 outcome (00:10 UTC; G5 additions in git history)
 
-G3 (11, 16, 18, 19 Jan, 24 h): near 0–3 h SYM/AV − 1 = +0.47 ± 0.04%, +0.58 ± 0.05%,
-+0.55 ± 0.04%, +1.05 ± 0.04%. **The predicted sign is wrong on 11 and 18 January**
-(predicted −0.32% and −0.34% from a positive dg_leg); 16 and 19 have the predicted sign
-and sizes 1.3× and 1.7× D_mix; 19 January reaches +1.05% (expected none above 1%).
-Added to G5 (4 h; seeds of the 24-h runs): 11 and 19 January, AV, SYM, AVcm, AVz0,
-AVz0cm. Expected: 11 Jan, ERA5 path terms both negative (U·∇h −0.046 m s⁻¹; w
-+6.7 mm s⁻¹), so AVcm and AVz0 shares ≤ 0 and AVz0cm share < 0.5, the rest being the
-horizontal boundary term or something not in the hypotheses; if AVz0cm closes it
-instead, the single mean-wind path misreads the gradients where the particles are.
-19 Jan: w part dominant (as 29 Jan): AVz0 share > 0.5, AVcm small.
+11, 16, 18, 19 Jan: +0.47 ± 0.04%, +0.58 ± 0.05%, +0.55 ± 0.04%, +1.05 ± 0.04%; the
+predicted sign is wrong on 11 and 18 Jan. G5 expectations added (11 Jan AVz0cm < 0.5;
+19 Jan AVz0 > 0.5).
 
 ## G4 outcome (00:40 UTC)
 
@@ -126,12 +107,22 @@ reviewer's at 3801 (0.69 ± 0.03), 6001 (0.72 ± 0.08), 3001 (0.30 ± 0.07), 650
 within 2 SE of +0.50%, `AVzs` 0.5–0.9, `AVz0` ≈ `AVzT`, remainder 1 − `AVcm` − `AVzs` > 0;
 16, 18 Jan: `AVzs` and `AVcm` each < 0.3.
 
+## G7 outcome (02:07 UTC) and the review applied
+
+Own `AVzs` = reviewer's (bitwise at 6001, 3001; 0.000% at 3801, 6501) ✓. `AVzT` ≈ 2 ×
+`AVzs` within 0.20 (tolerance stated 0.15: ✗ by 0.03–0.05, about 1 SE). 5 Jan s7501:
+D +0.44 ± 0.06%, `AVzs` 0.57 ± 0.08, `AVz0` ≈ `AVzT`, remainder +0.22 ± 0.05% ✓. 16 Jan
+`AVzs` 0.34 ± 0.08 (stated < 0.3: ✗ marginally); 18 Jan 0.25 ✓. Remainder
+1 − `AVcm` − `AVzs` positive (+0.07 to +0.48%) on every night but 17 Jan (−0.76 ± 0.21%).
+Idealised `w_down`: `AVzs` = SYM to 0.003%, `AVzT` = TF to 0.002%. Earlier `AVz0` shares
+(0.98, 1.38 above) were the w term applied twice; corrected throughout the page and 0044.
+
 ## Status
 
 - [x] hypotheses (ab55933); column; G1, G2; Q4 scratch-src; Q5; page; 0044; PR #120
 - [x] the eight nights (G3, G4); predictor tested (fails)
 - [x] G5, G6: decomposition on 5, 11, 16, 18, 19, 31 Jan; boundary term (derived)
-- Done 01:30 UTC; final report handed back.
+- [x] review applied (AVzs/AVzT, G7); second report 22 Dec
 
 ## GPU holds (own log: `outputs/agents/NEARREC/gpu/gpu_holds.log`; jobs `jobs/G*.tsv`)
 
@@ -142,7 +133,8 @@ within 2 SE of +0.50%, `AVzs` 0.5–0.9, `AVz0` ≈ `AVzT`, remainder 1 − `AVc
 - G4 00:22:05–00:40:19 (18.2 min): 5, 14, 27, 28 Jan, AV and SYM, 24 h.
 - G5 00:52:49–01:00:55 (8.1 min): 11, 19, 31 Jan variants; TFcm 17 Jan; AVz0cm 29 Jan.
 - G6 01:13:26–01:19:10 (5.7 min): 5, 16, 18 Jan, AV, SYM, AVz0cm; 5 Jan AVcm, AVz0.
-- Total 62.8 GPU-minutes of 90.
+- G7 01:58:49–02:06:53 (8.1 min): AVzs/AVzT on 29, 5, 19, 16, 18, 17 Jan; 5 Jan seed 7501.
+- Total 70.9 GPU-minutes (62.8 of 90, then 8.1 of the 25 allowed after the review).
 
 ## Incidents (including my own mistakes)
 
