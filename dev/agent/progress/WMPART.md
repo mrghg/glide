@@ -66,3 +66,16 @@ Sampling error of the record mean, 10–40 m: 0.64–0.84%, 0.18–0.24%, 0.05�
 
 **Default configuration in the suite.** A test that asserts the departure agrees with the operator's, built
 from the configuration's own default, so it documents the failure and must be rewritten when the default flips.
+
+## Real meteorology: design and predictions (written before any run with convection)
+
+`domain`: 1e6 particles (16 releases, own seeds) fill 60° W–30° E, 30–75° N, 0–15 km in proportion to air mass at
+13 UTC, 17 January 2024, and are followed back 24 h through `lpdm.main._run` with ERA5 winds, Hanna turbulence and
+convection, on the cached 40-level windows (no store opened). The footprint's residence per 3° cell, bin and hour is
+divided by the air mass there in that hour's window: 1 under the criterion. Evaluated on 51° W–0°, 39–66° N; "often" =
+cells whose columns fire at least half the time. Arms: no convection (control), default, option.
+- The control is not 1: air enters the box from outside untagged (mostly aloft, from the east going back), the
+  interpolated winds do not conserve mass, turbulence has its sub-step error. No size predicted.
+- *Option minus control:* zero within error in every bin below 1 km. **Against:** more than 4 SE.
+- *Default minus control:* positive in 0–10 and 10–40 m, larger in the "often" cells, +0.5% to +3% there.
+- Expected error of a difference: about 0.5–1.5% in 10–40 m; a departure under about 2% in "often" cells is not resolved.

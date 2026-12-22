@@ -29,7 +29,8 @@ The statistics are described at ``summarise``; the design (particle counts, powe
 
     python scripts/validation/conv/particle_well_mixed.py <command> --help
 
-Commands: ``columns`` (reads the cached met windows), ``events`` and ``model`` (measurements).
+Commands: ``columns`` (reads the cached met windows), ``events`` and ``model``
+(measurements), ``domain`` (real meteorology) and ``domain-table``.
 """
 
 from __future__ import annotations
@@ -1223,6 +1224,283 @@ def cmd_model(args) -> int:
     return 0
 
 
+# ---------------------------------------------------------------------------
+# Real meteorology: a domain-filling ensemble
+# ---------------------------------------------------------------------------
+
+DOMAIN = {"lon_bounds": (-60.0, 30.0), "lat_bounds": (30.0, 75.0)}  # the cached windows' box
+CELL = 3.0  # degrees, the output cells
+INNER = {"lon": (-51.0, 0.0), "lat": (39.0, 66.0)}  # output cells evaluated
+OFTEN = 0.5  # share of an output cell's columns that fire, averaged over the run
+
+
+class CachedReader(MetReader):
+    """The cached 40-level (or other) windows of 15-17 January 2024, read only, every one
+    asked for kept as ``seen`` statistics: the air mass of each output cell and height bin
+    at mid-hour, and the share of its columns that fire."""
+
+    met_interval_seconds = 3600
+
+    def __init__(self, levels: int, times: Sequence[datetime]) -> None:
+        self.levels = levels
+        self.times = sorted(times)
+        self.channel_names = self.window(self.times[-1]).channel_names
+
+    def window(self, start: datetime) -> HourlyMetTensors:
+        return cached_window(self.levels, f"{start:%Y%m%dT%H%M}")
+
+    def get_time_coverage(self) -> tuple[datetime, datetime]:
+        return self.times[0], self.times[-1] + timedelta(hours=1)
+
+    def fetch_hourly_window(self, request: BoundingBoxRequest) -> HourlyMetTensors:
+        w = self.window(request.time.start)
+        assert w.metadata.time_end == request.time.end, (w.metadata, request)
+        for ax, want in (("lon", DOMAIN["lon_bounds"]), ("lat", DOMAIN["lat_bounds"])):
+            got = getattr(w.metadata, ax)
+            assert (float(np.min(got)), float(np.max(got))) == want, (ax, got[0], got[-1])
+        return w
+
+
+def log_pressure_at(height: torch.Tensor, lnp: torch.Tensor, z: float) -> torch.Tensor:
+    """ln p at height ``z`` in every column ([Z, Y, X] level heights and ln p, surface
+    first), linear in height between the levels."""
+
+    k = (height <= z).sum(dim=0).clamp(1, height.shape[0] - 1).unsqueeze(0)
+    h0, h1 = height.gather(0, k - 1)[0], height.gather(0, k)[0]
+    l0, l1 = lnp.gather(0, k - 1)[0], lnp.gather(0, k)[0]
+    return l0 + (l1 - l0) * (z - h0) / (h1 - h0)
+
+
+def surface_first(w: HourlyMetTensors, end: float) -> tuple[torch.Tensor, torch.Tensor]:
+    """Level heights and ln p (Pa) [Z, Y, X] of the window at time weight ``end``, with the
+    surface pressure as a level at 0 m in place of anything at or below the ground."""
+
+    h = w.height_agl_m.double()
+    p = 100.0 * ((1.0 - end) * w.pressure_hpa[0].double() + end * w.pressure_hpa[1].double())
+    if float(h[0].mean()) > float(h[-1].mean()):
+        h, p = h.flip(0), p.flip(0)
+    sp = [v[0].double() for v in w.channel("sp")]
+    sp = (1.0 - end) * sp[0] + end * sp[1]
+    if float(h[0].max()) <= 0.0:
+        h, p = h[1:], p[1:]
+    return torch.cat([torch.zeros_like(h[:1]), h]), torch.cat([sp.unsqueeze(0), p]).log()
+
+
+def column_weights(w: HourlyMetTensors) -> np.ndarray:
+    """[Y, X] area of each grid column (trapezoid weights in lon and lat, cos lat)."""
+
+    lon, lat = np.asarray(w.metadata.lon), np.asarray(w.metadata.lat)
+    wx, wy = np.ones(lon.size), np.cos(np.radians(lat))
+    wx[[0, -1]] *= 0.5
+    wy[[0, -1]] *= 0.5
+    return wy[:, None] * wx
+
+
+def to_cells(w: HourlyMetTensors, field: np.ndarray) -> np.ndarray:
+    """Sums [cell x, cell y] of a [Y, X] field; a column on a cell edge is shared."""
+
+    def share(axis: np.ndarray, lo: float, hi: float) -> np.ndarray:
+        edges = np.arange(lo, hi + 1e-9, CELL)
+        d = float(abs(axis[1] - axis[0])) / 2
+        over = np.minimum(axis[:, None] + d, edges[1:]) - np.maximum(axis[:, None] - d, edges[:-1])
+        over = np.clip(over, 0.0, None)
+        return over / over.sum(axis=1, keepdims=True)
+
+    sx = share(np.asarray(w.metadata.lon), *DOMAIN["lon_bounds"])
+    sy = share(np.asarray(w.metadata.lat), *DOMAIN["lat_bounds"])
+    return np.einsum("yx,xi,yj->ij", field, sx, sy)
+
+
+def cell_air_mass(w: HourlyMetTensors, end: float) -> np.ndarray:
+    """[cell x, cell y, B]: air mass (Pa times relative area) per output cell and bin."""
+
+    h, lnp = surface_first(w, end)
+    p = [log_pressure_at(h, lnp, z).exp().numpy() for z in EDGES]
+    area = column_weights(w)
+    return np.stack([to_cells(w, area * (a - b)) for a, b in zip(p, p[1:], strict=False)], axis=-1)
+
+
+def domain_position(w: HourlyMetTensors, seed: int, low: tuple[float, float], device: str):
+    """``ensemble_release``'s position function: particles in proportion to the air mass
+    over the whole box and 0-15 km at the window's END, a share ``low[1]`` of them below
+    ``low[0]`` metres (weights keep the ensemble proportional to air mass)."""
+
+    h, lnp = (v.to(device) for v in surface_first(w, 1.0))
+    area = torch.as_tensor(column_weights(w), device=device)
+    pe = [log_pressure_at(h, lnp, z).exp() for z in (0.0, low[0], Z_TOP)]
+    n_z, n_y, n_x = h.shape
+    hc, lc = h.reshape(n_z, -1).T.contiguous(), (-lnp).reshape(n_z, -1).T.contiguous()
+    lon = torch.as_tensor(np.asarray(w.metadata.lon), dtype=torch.float64, device=device)
+    lat = torch.as_tensor(np.asarray(w.metadata.lat), dtype=torch.float64, device=device)
+    step = float(abs(lon[1] - lon[0]))
+    total = float((area * (pe[0] - pe[2])).sum())
+
+    def part(m: int, bot: torch.Tensor, top: torch.Tensor, g: torch.Generator):
+        mass = (area * (bot - top)).flatten()
+        cdf = mass.cumsum(0)
+        u = torch.rand(m, generator=g, device=device, dtype=torch.float64)
+        c = torch.searchsorted(cdf, u * cdf[-1]).clamp(max=mass.numel() - 1)
+        jit = (torch.rand(2, m, generator=g, device=device, dtype=torch.float64) - 0.5) * step
+        x = (lon[c % n_x] + jit[0]).clamp(lon.min(), lon.max())
+        y = (lat[c // n_x] + jit[1]).clamp(lat.min(), lat.max())
+        b, t = bot.flatten()[c], top.flatten()[c]
+        v = torch.rand(m, generator=g, device=device, dtype=torch.float64)
+        q = -(b - v * (b - t)).log()  # -ln p rises with height
+        k = torch.searchsorted(lc[c], q.unsqueeze(1)).clamp(1, n_z - 1)
+        q0, q1 = lc[c].gather(1, k - 1)[:, 0], lc[c].gather(1, k)[:, 0]
+        z0, z1 = hc[c].gather(1, k - 1)[:, 0], hc[c].gather(1, k)[:, 0]
+        z = z0 + (z1 - z0) * (q - q0) / (q1 - q0)
+        return x, y, z.clamp(0.0, Z_TOP), float(cdf[-1]) / total
+
+    def position(k: int, n: int, dev):
+        g = torch.Generator(device=device).manual_seed(seed * 100_003 + k)
+        m_low = round(low[1] * n)
+        lower = part(m_low, pe[0], pe[1], g)
+        upper = part(n - m_low, pe[1], pe[2], g)
+        w_ = torch.cat(
+            [
+                torch.full((m_low,), lower[3] * n / m_low, device=device),
+                torch.full((n - m_low,), upper[3] * n / (n - m_low), device=device),
+            ]
+        )
+        xyz = [torch.cat([a, b]).float() for a, b in zip(lower[:3], upper[:3], strict=True)]
+        return tuple(v.to(dev) for v in (*xyz, w_.float()))
+
+    return position, total
+
+
+def cmd_domain(args) -> int:
+    """Real meteorology, advection and turbulence on: an ensemble that fills the cached box
+    (60 W-30 E, 30-75 N, 0-15 km) in proportion to air mass at 13 UTC on 17 January 2024,
+    followed back ``--hours``, its footprint per 3-degree cell, height bin and hour divided
+    by the air mass there. One record per arm; read them with ``domain-table``."""
+
+    sys.path.insert(0, str(HERE.parent / "convergence"))
+    import shutil
+
+    import common
+    import xarray as xr
+
+    from lpdm.config import RunConfig
+    from lpdm.main import _run
+
+    torch.set_grad_enabled(False)
+    end = datetime(2024, 1, 17, 13, tzinfo=UTC)
+    hours = [end - timedelta(hours=k + 1) for k in range(args.hours)]
+    reader = CachedReader(args.levels, [end, *hours])  # the release window ends after 13 UTC
+    mass, fire = [], []
+    scheme = EmanuelReducedConvection(mass_consistent_layers=True)
+    for t in hours:  # hour k back: the window that ends k hours before the start
+        w = reader.window(t)
+        mass.append(cell_air_mass(w, 0.5))
+        c = scheme.column_state(w, t_alpha=0.5, device=torch.device("cpu"), dtype=torch.float32)
+        area = column_weights(w)
+        f = c.fires.reshape(area.shape).double().numpy()
+        fire.append(to_cells(w, area * f) / to_cells(w, area))
+    mass, fire = np.stack(mass), np.stack(fire)  # [H, X, Y, B], [H, X, Y]
+    n_x, n_y = mass.shape[1:3]
+    first = reader.window(hours[0])
+    for arm in args.arms.split(","):
+        out = args.work / f"domain_{arm}_{args.seed}"
+        start = f"{end:%Y-%m-%dT%H:%M:%SZ}"
+        cfg = {
+            "io": {"zarr_store": "cached://windows", "output_uri": str(out)},
+            "simulation": {"start_time": start, "length_seconds": args.hours * 3600,
+                           "dt_seconds": args.dt, "device": args.device},
+            "release": {
+                "kind": "samples",
+                "samples": [
+                    {"name": f"e{k:03d}", "lon": -15.0, "lat": 52.0, "start_time": start,
+                     "duration_seconds": args.dt, "alt_min_agl_m": 10.0, "alt_max_agl_m": 10.0}
+                    for k in range(args.releases)
+                ],
+                "n_particles_per_release": args.n,
+                "seed": args.seed,
+            },
+            "batch": {"max_releases_per_batch": args.releases},
+            "turbulence": {"scheme": "hanna_1982"},
+            "convection": {"scheme": "emanuel_reduced"},
+            "output_grid": {**DOMAIN, "n_x": n_x, "n_y": n_y, "z_edges_m": EDGES,
+                            "n_time_bins": args.hours, "time_bin_seconds": 3600,
+                            "density_weighting": "none"},
+            "met_domain": {**DOMAIN, "alt_max_m": Z_TOP, "vertical_levels": args.levels},
+            "memory": {"log_every_steps": 0, "gc_every_steps": 50},
+        }  # fmt: skip
+        cfg = RunConfig.model_validate(set_options(cfg, MODEL_ARMS[arm]))
+        position, total = domain_position(first, args.seed, (2000.0, 0.6), args.device)
+        with ensemble_release(position):
+            t0 = time.perf_counter()
+            meta = _run(cfg, reader=reader)
+            wall = time.perf_counter() - t0
+        assert meta["runtime"]["status"] == "completed", meta["runtime"]
+        f = xr.open_zarr(out / "footprints.zarr")["footprint"]
+        f = f.transpose("release", "time_ago", "longitude", "latitude", "z_bin")
+        res = f.values.astype(np.float64)[:, : args.hours]
+        shutil.rmtree(out)
+        # Under the criterion: 3600 s times the cell's share of the ensemble's air mass.
+        rel = args.out.with_name(f"{args.out.stem}_{arm}")
+        np.savez_compressed(
+            rel.with_suffix(".npz"), residence=res, mass=mass, fire=fire, total=total, wall=wall
+        )
+        common.write_record(
+            rel.with_suffix(".json"),
+            {
+                "arm": arm,
+                "wall": wall,
+                "convection": meta["runtime"].get("convection"),
+                "provenance": common.provenance(
+                    {k: str(v) for k, v in vars(args).items()},
+                    seeds={"seed": args.seed},
+                    device=args.device,
+                    settings={},
+                ),
+            },
+        )
+        r = res[:, 0].sum(axis=(0, 1, 2)) / args.releases / 3600.0
+        q = mass[0].sum(axis=(0, 1)) / total
+        print(f"{arm}: {wall:.0f} s; hour 1, whole box, over air mass: {np.round(r / q, 4)}")
+    return 0
+
+
+def cmd_domain_table(args) -> int:
+    """Residence over air mass (departure from 1, %), inner cells, by bin and period, for
+    each arm, and each arm minus the no-convection control (same seeds, release by
+    release); all inner cells and those where convection fires often."""
+
+    def ratio(d, cells: np.ndarray, hrs: slice) -> np.ndarray:  # [R, B]
+        r = (d["residence"][:, hrs] * cells[None, None, :, :, None]).sum(axis=(1, 2, 3))
+        return r / 3600.0 / ((d["mass"][hrs] * cells[None, :, :, None]).sum(axis=(0, 1, 2)))
+
+    data = {a: dict(np.load(f"{args.stem}_{a}.npz")) for a in args.arms.split(",")}
+    any_ = next(iter(data.values()))
+    n_h, n_x, n_y = any_["fire"].shape
+    lon = DOMAIN["lon_bounds"][0] + CELL * (np.arange(n_x) + 0.5)
+    lat = DOMAIN["lat_bounds"][0] + CELL * (np.arange(n_y) + 0.5)
+    inner = ((lon > INNER["lon"][0]) & (lon < INNER["lon"][1]))[:, None] & (
+        (lat > INNER["lat"][0]) & (lat < INNER["lat"][1])
+    )
+    often = inner & (any_["fire"].mean(axis=0) >= OFTEN)
+    print(f"bins: {BIN_NAMES}; inner cells {inner.sum()}, firing often {often.sum()}")
+    for name, cells in (("inner", inner), ("often", often)):
+        if not cells.any():
+            continue
+        print(f"{name}: columns firing {100 * any_['fire'][:, cells].mean():.1f}%")
+        for hrs in (slice(0, 1), slice(1, 6), slice(6, 12), slice(12, 24), slice(24, n_h)):
+            if hrs.start >= n_h:
+                continue
+            per = {a: 100 * (ratio(d, cells, hrs) * d["total"] - 1.0) for a, d in data.items()}
+            for label, v in [
+                *per.items(),
+                *((f"{a} - none", per[a] - per["none"]) for a in per if a != "none"),
+            ]:
+                se = v.std(axis=0, ddof=1) / math.sqrt(v.shape[0])
+                txt = ", ".join(
+                    f"{m:+.2f}+-{e:.2f}" for m, e in zip(v.mean(axis=0), se, strict=True)
+                )
+                print(f"  hours {hrs.start + 1}-{min(hrs.stop, n_h)} {label:15} {txt}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -1261,6 +1539,22 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--bins-per-hour", type=int, default=1)
     p.add_argument("--seed", type=int, default=7)
     p.set_defaults(func=cmd_model)
+    p = sub.add_parser("domain", help=cmd_domain.__doc__)
+    p.add_argument("out", type=Path, help="OUT.json: one OUT_ARM.npz and .json per arm")
+    p.add_argument("--work", type=Path, default=Path("/scratch/u6za/chxmr.u6za/WMPART/runs"))
+    p.add_argument("--levels", type=int, default=40)
+    p.add_argument("--arms", default="none,default,option")
+    p.add_argument("--device", default="cuda")
+    p.add_argument("--n", type=int, default=62_500, help="particles per release")
+    p.add_argument("--releases", type=int, default=16)
+    p.add_argument("--hours", type=int, default=24)
+    p.add_argument("--dt", type=int, default=60)
+    p.add_argument("--seed", type=int, default=11)
+    p.set_defaults(func=cmd_domain)
+    p = sub.add_parser("domain-table", help=cmd_domain_table.__doc__)
+    p.add_argument("stem", help="the records' path without _ARM.npz")
+    p.add_argument("--arms", default="none,default,option")
+    p.set_defaults(func=cmd_domain_table)
     args = ap.parse_args(argv)
     return args.func(args)
 
