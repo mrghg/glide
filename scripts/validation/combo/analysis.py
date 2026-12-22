@@ -17,6 +17,7 @@
     python scripts/validation/combo/analysis.py osmasks MASKS.json          # task OUTERSTEP, and
     python scripts/validation/combo/analysis.py ospower MASKS.json          # outerstep_tables.py
     python scripts/validation/combo/analysis.py outerstep REAL --masks MASKS.json [--cases ...]
+    python scripts/validation/combo/analysis.py osreport TABLE.json         # markdown
     python scripts/validation/combo/analysis.py osstreams REAL --masks MASKS.json
     python scripts/validation/combo/analysis.py oscolumn COLUMN_DIR [--json OUT]
 
@@ -1532,7 +1533,7 @@ def main() -> int:
     ap.add_argument("--suffix", default="_crn")
     a = ap.parse_args()
     p = a.paths[0]
-    if a.cmd in ("osmasks", "ospower", "outerstep", "osstreams", "oscolumn"):
+    if a.cmd in ("osmasks", "ospower", "outerstep", "osstreams", "osreport", "oscolumn"):
         import outerstep_tables as ot
 
         if a.cmd == "osmasks":
@@ -1543,6 +1544,8 @@ def main() -> int:
             ot.cmd_outerstep(p, a.masks, a.cases, a.json, a.suffix, a.seeds)
         elif a.cmd == "osstreams":
             ot.cmd_streams(p, a.masks, a.json)
+        elif a.cmd == "osreport":
+            ot.cmd_report(p)
         else:
             ot.cmd_oscolumn(p, a.json)
         return 0

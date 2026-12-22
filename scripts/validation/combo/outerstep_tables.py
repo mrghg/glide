@@ -1,5 +1,6 @@
 """Tables of task OUTERSTEP (docs/validation/outer-step-convergence.md), used by
-``analysis.py osmasks | ospower | outerstep | osstreams | oscolumn``.
+``analysis.py osmasks | ospower | outerstep | osreport | osstreams
+| oscolumn``.
 
 Units and errors. Within a case the unit is a member of a seed: S independent seeds of 16
 independent members, one joint jackknife over the 16 S units, deleting a unit from every run
@@ -261,17 +262,30 @@ def cmd_outerstep(real: Path, masks_path: Path, cases: list[str], js: Path | Non
                     def rel(a, b, x=x):
                         return lambda kp: val(x[a], kp) / val(x[b], kp) - 1.0
 
+                    def err(fn):
+                        """Member jackknife; with four seeds or more, the larger of it and the
+                        error from the scatter between seeds (page, section 1)."""
+
+                        v, se = jack(fn, n)
+                        if len(sd) >= 4:
+                            per = [fn(np.arange(n) // m == j) for j in range(len(sd))]
+                            se = max(se, float(np.std(per, ddof=1) / np.sqrt(len(sd))))
+                        return v, se
+
                     S15, S30 = ("SYM", 15), ("SYM", 30)
                     e: dict = {"value at SYM 15 s": val(x[S15], np.ones(n, bool)),
-                               "E60": jack(rel(k60, S15), n), "ref": jack(rel(S30, S15), n),
-                               "d60_30": jack(rel(k60, k30), n), "d30_15": jack(rel(k30, k15), n),
-                               "cons": jack(lambda kp, x=x: val(x[k60], kp) / (2 * val(x[S15], kp)
-                                            - val(x[S30], kp)) - 1.0, n),
-                               "rich2": jack(lambda kp, x=x: val(x[k60], kp) / ((4 * val(x[S15], kp)
-                                             - val(x[S30], kp)) / 3) - 1.0, n)}  # fmt: skip
+                               "E60": err(rel(k60, S15)), "ref": err(rel(S30, S15)),
+                               "d60_30": err(rel(k60, k30)), "d30_15": err(rel(k30, k15)),
+                               "cons": err(lambda kp, x=x: val(x[k60], kp) / (2 * val(x[S15], kp)
+                                            - val(x[S30], kp)) - 1.0),
+                               "rich2": err(lambda kp, x=x: val(x[k60], kp) / ((4 * val(x[S15], kp)
+                                             - val(x[S30], kp)) / 3) - 1.0)}  # fmt: skip
                     if label == "AV":
-                        e["E30"] = jack(rel(("AV", 30), S15), n)
-                        e["E15"] = jack(rel(("AV", 15), S15), n)
+                        e["E30"] = err(rel(("AV", 30), S15))
+                        e["E15"] = err(rel(("AV", 15), S15))
+                        # AV's own first-order limit against SYM at 15 s.
+                        e["AV limit"] = err(lambda kp, x=x: (2 * val(x[("AV", 15)], kp)
+                                             - val(x[("AV", 30)], kp)) / val(x[S15], kp) - 1.0)  # fmt: skip
                     e["r(60,15)"] = float(np.corrcoef(x[k60][0] / x[k60][1],
                                                       x[S15][0] / x[S15][1])[0, 1])  # fmt: skip
 
@@ -294,8 +308,6 @@ def cmd_outerstep(real: Path, masks_path: Path, cases: list[str], js: Path | Non
                     e["E60 per seed"] = per
                     if len(sd) >= 3:
                         e["E60 seed SE"] = float(np.std(per, ddof=1) / np.sqrt(len(sd)))
-                        if len(sd) >= 4:  # committed: the larger of the two errors
-                            e["E60"] = (e["E60"][0], max(e["E60"][1], e["E60 seed SE"]))
                     e["verdict"] = verdict(e["E60"], e["ref"], e["cons"])
                     res[name] = e
                     o = e.get("order", {})
@@ -304,7 +316,9 @@ def cmd_outerstep(real: Path, masks_path: Path, cases: list[str], js: Path | Non
                     print(f"  {name:32s} 60/30 {an.fmt(e['d60_30'])}  30/15 {an.fmt(e['d30_15'])}"
                           f"  E60 {an.fmt(e['E60'])}  cons {100 * e['cons'][0]:+.2f}±"
                           f"{100 * e['cons'][1]:.2f}  r {e['r(60,15)']:+.2f}{p_txt}  "
-                          f"[{e['verdict']}]")  # fmt: skip
+                          f"[{e['verdict']}]"
+                          + (f"  AV30 {an.fmt(e['E30'])}  AV15 {an.fmt(e['E15'])}  AV limit "
+                             f"{an.fmt(e['AV limit'])}" if label == "AV" else ""))  # fmt: skip
                 keep = np.asarray(mask["cells_90"])
                 mp = {k: np.concatenate([maps[(*k, s)] for s in sd]) for k in need}
                 S15 = ("SYM", 15)
@@ -463,3 +477,61 @@ def cmd_streams(real: Path, masks_path: Path, js: Path | None) -> dict:
     if js:
         js.write_text(json.dumps(out, indent=1) + "\n")
     return out
+
+
+CORE = ("total 0-40 m", "near (50 km) 0-3 h", "0-40 m 0-3 h", "0-40 m 3-12 h", "0-40 m 12-24 h",
+        "along-wind moment", "source receptor patch", "source receptor point",
+        "source 75km patch")  # fmt: skip
+
+
+def cmd_report(table: Path) -> None:
+    """Markdown tables from ``outerstep --json``: E60 +/- SE (verdict letter) per quantity and
+    receptor-case, for SYM and AV at 60 s against SYM at 15 s; 30/15 - 1; the counts of verdicts;
+    and the entries beyond 3 SE and above 0.5% with their signs."""
+
+    t = json.loads(table.read_text())
+    keys = list(t)
+    letter = {"adequate": "A", "not adequate": "**N**", "unresolved": "U"}
+    names: list[str] = []
+    for k in keys:
+        names += [n for n in t[k]["SYM"] if n not in names and n not in ("seeds", "cells")
+                  and not n.startswith("cells")]  # fmt: skip
+    names = list(CORE) + [n for n in names if n not in CORE]
+    for label in ("SYM", "AV60"):
+        for field in ("E60", "ref") if label == "SYM" else ("E60",):
+            print(f"\n{label} {field} (seeds: "
+                  + ", ".join(f"{k} {len(t[k][label]['seeds'])}" for k in keys) + ")\n")  # fmt: skip
+            print("| quantity | " + " | ".join(k.replace("|", " ") for k in keys) + " |")
+            print("| --- |" + " ---: |" * len(keys))
+            for n in names:
+                row = []
+                for k in keys:
+                    e = t[k][label].get(n)
+                    if not e or "skipped" in e:
+                        row.append("—")
+                        continue
+                    m, s = e[field]
+                    tail = f" {letter[e['verdict']]}" if field == "E60" else ""
+                    row.append(f"{100 * m:+.2f} ± {100 * s:.2f}{tail}")
+                print(f"| {n}{'' if n in CORE else ' (s)'} | " + " | ".join(row) + " |")
+        cnt: dict = {}
+        big: dict = {}
+        for k in keys:
+            for n in names:
+                e = t[k][label].get(n)
+                if not e or "skipped" in e:
+                    continue
+                g = "core" if n in CORE else "supplementary"
+                cnt[(g, e["verdict"])] = cnt.get((g, e["verdict"]), 0) + 1
+                m, s = e["E60"]
+                if abs(m) > 3 * s and abs(m) > 0.005:
+                    big.setdefault((n, "+" if m > 0 else "-"), []).append(f"{k} {100 * m:+.2f}")
+                if e["verdict"] != "adequate" and n in CORE:
+                    print(f"  {label} {k} {n}: {e['verdict']}, |E60| + 2 SE = "
+                          f"{100 * (abs(m) + 2 * s):.2f}%")  # fmt: skip
+        print(f"  {label} verdicts: {cnt}")
+        print(f"  {label} beyond 3 SE and above 0.5%: {big or 'none'}")
+        print(f"  {label} cells: " + "; ".join(
+            f"{k} {100 * c['systematic']:.2f}% (upper {100 * c['upper']:.2f}%, noise "
+            f"{100 * c['noise']:.2f}%) {c['verdict']}"
+            for k in keys for c in [t[k][label]["cells"][f"{label[:3].rstrip('6')}60"]]))  # fmt: skip
