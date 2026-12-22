@@ -21,6 +21,8 @@ for regime in g2.REGIMES:
             cfg = g2.Config("half", split)
             zb, xb, _ = g2._sheared_run(regime, cfg, forward=False, **kw)
             zf, xf, _ = g2._sheared_run(regime, cfg, forward=True, **kw)
+            if not all(bool(x.isfinite().all()) for x in (zb, xb, zf, xf)):
+                raise SystemExit(f"{regime} {split}: a particle left the finite numbers")
             d = (zb - zf).abs().amax(0)
             same = d < 0.01
             _, xb0, _ = g2._sheared_run(regime, cfg, forward=False, wind=False, **kw)

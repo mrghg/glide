@@ -60,8 +60,8 @@ def part_k4(root):
             arms = {s: ag.arms_for(root, case, b, f, s, mod) for s in seeds}
 
             def verdict(grp, arms=arms):
-                r = g2.gate(g2.block_arm([arms[s][0] for s in grp]),
-                            g2.block_arm([arms[s][1] for s in grp]))  # fmt: skip
+                r = ag.valid(g2.gate(g2.block_arm([arms[s][0] for s in grp]),
+                                     g2.block_arm([arms[s][1] for s in grp])))  # fmt: skip
                 return r.summary()
 
             r03 = verdict(seeds[:4]) if seeds[:4] == [0, 1, 2, 3] else None
@@ -92,6 +92,8 @@ def part_power(root):
             nb.append(int(ok.sum()))
         se = float(np.mean(se_rel))
         b = int(np.median(nb))
+        if b < 1 or not math.isfinite(se):  # the bisection below would return a number
+            raise SystemExit(f"power: {case} has {b} tested blocks, relative s.e. {se}")
         crit = stats.chi2.isf(g2.ALPHA_BLOCKS, b)
 
         def lam_for(p, crit=crit, b=b):
@@ -141,7 +143,7 @@ def _boot(barms, farms, n_rep, rng):
                          np.cov(ybs, rowvar=False) / ybs.shape[0], (ybs > 0).sum(0),
                          base_b.n_eff, base_b.c_max, 0.0)  # fmt: skip
         a2 = g2.BlockArm(mf, cf, nf, base_f.n_eff, base_f.c_max, 0.0)
-        r = g2.gate(a1, a2)
+        r = ag.valid(g2.gate(a1, a2))
         res.append((r.p_blocks, r.p_total, r.verdict == "fail"))
     return res
 
@@ -176,7 +178,7 @@ def part_indep(root):
             b, f = ag.arms_for(root, case, "half_AV", "half_TF", s)
             for kind, arm in (("bwd", b), ("fwd", f)):
                 h = g2.split_halves(arm)
-                r = g2.gate(g2.block_arm([h[0]]), g2.block_arm([h[1]]))
+                r = ag.valid(g2.gate(g2.block_arm([h[0]]), g2.block_arm([h[1]])))
                 z.setdefault((case, kind), {})[s] = (r.z_total, r.p_blocks, r.p_total)
     corr = {}
     for kind in ("bwd", "fwd"):

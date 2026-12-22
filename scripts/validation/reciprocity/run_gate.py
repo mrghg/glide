@@ -101,6 +101,8 @@ def run_task(root: Path, task: str, lpdm_file: str) -> None:
     else:
         raise SystemExit(f"task kind {kind!r}")
     for rr, arm in arms.items():
+        if bad := g2.arm_problems(arm):  # leave the claim, write no record
+            raise SystemExit(f"{task} row {rr}: {'; '.join(bad)}")
         path = base.parent / (base.name + ("" if rr is None else f"_r{rr}") + ".npz")
         np.savez(path, fine=arm.fine, mean=arm.mean, count=arm.count, dev=arm.dev,
                  c_max=arm.c_max, kind=arm.kind)  # fmt: skip

@@ -76,7 +76,20 @@ def load(root: Path, seed: int, kind: str, name: str, cfg: str, rr: int | None =
     if not p.exists():
         return None
     z = np.load(p)
-    return g2.Arm(str(z["kind"]), z["fine"], z["mean"], z["count"], z["dev"], float(z["c_max"]))
+    arm = g2.Arm(str(z["kind"]), z["fine"], z["mean"], z["count"], z["dev"], float(z["c_max"]))
+    bad = g2.arm_problems(arm)
+    if bad:
+        raise SystemExit(f"{p}: {'; '.join(bad)}")
+    return arm
+
+
+def valid(r: g2.GateResult) -> g2.GateResult:
+    """``r``, or stop: an invalid comparison must not enter a count or a mean, where
+    "not a failure" would read as a pass."""
+
+    if r.verdict == "invalid":
+        raise SystemExit(f"invalid comparison: {'; '.join(r.problems)}")
+    return r
 
 
 def arms_for(root: Path, case: str, bcfg: str, fcfg: str, seed: int, mod: str = ""):
@@ -110,9 +123,10 @@ def present_criterion(case: str, b: g2.Arm, f: g2.Arm, bsel: g2.Arm, fsel: g2.Ar
     neither = ~(tb | tf)
     b_neither = float(b.mean[neither].sum() / b.mean.sum())
     f_neither = float(f.mean[neither].sum() / f.mean.sum())
-    worst = max(x for x in (res.excluded_fraction, fwd_lost, b_neither, f_neither) if x == x)
+    lost = np.array([res.excluded_fraction, fwd_lost, b_neither, f_neither])
     d_verdict = res.verdict
-    if d_verdict == "pass" and worst > tr.MAX_EXCLUDED_SENSITIVITY:
+    # Not "any > cap": an undefined (NaN) share is not adequate coverage.
+    if d_verdict == "pass" and not (lost <= tr.MAX_EXCLUDED_SENSITIVITY).all():
         d_verdict = "insufficient"
     return dict(verdict=res.verdict, frac_agree=res.frac_agree, sum_ratio=res.sum_ratio,
                 sum_ok=bool(res.sum_ok), n_tested=res.n_tested,
@@ -130,6 +144,8 @@ def null_reference(null_dir: Path | None) -> dict[str, tuple[float, float, int]]
     for case in ALL:
         v = [json.loads(p.read_text())["frac_agree"]
              for p in sorted(null_dir.glob(f"null_*_{case}_n32*.json"))]  # fmt: skip
+        if not np.isfinite(v).all():
+            raise SystemExit(f"non-finite agreement fraction in the null records of {case}")
         if len(v) > 1:
             out[case] = (float(np.mean(v)), float(np.std(v, ddof=1)), len(v))
     return out
@@ -171,7 +187,7 @@ def boot_null(b: g2.Arm, f: g2.Arm, n_rep: int, rng: np.random.Generator) -> lis
         a1 = g2.BlockArm(mb - base_b.mean + base_f.mean, cb, (ybs > 0).sum(0), base_b.n_eff,
                          base_b.c_max, 0.0)  # fmt: skip
         a2 = g2.BlockArm(mf, cf, nf, base_f.n_eff, base_f.c_max, 0.0)
-        r = g2.gate(a1, a2)
+        r = valid(g2.gate(a1, a2))
         out.append(dict(p_blocks=r.p_blocks, p_total=r.p_total, p_structured=r.p_structured))
     return out
 
@@ -210,8 +226,9 @@ def deficit(root: Path, seeds: list[int], mod: str = "") -> dict:
                           seeds_ok[(i + 1) % len(seeds_ok)], mod)  # fmt: skip
         t = (b2.count >= 50) & (f2.count >= 50)
         t3 = t[0:3][:, cols]
-        if t3.any():
-            tested_r.append(b.mean[0:3][:, cols][t3].sum() / f.mean[0:3][:, cols][t3].sum() - 1)
+        if not t3.any():
+            raise SystemExit(f"deficit{mod}: no tested cell at seed {s}")
+        tested_r.append(b.mean[0:3][:, cols][t3].sum() / f.mean[0:3][:, cols][t3].sum() - 1)
         fb = b.fine.astype(np.float64)[:, 0:3, 4].sum(1)
         ff = f.fine.astype(np.float64)[0:3, :, 4].sum(0)
         full_r.append(fb.mean() / ff.mean() - 1)
@@ -221,6 +238,8 @@ def deficit(root: Path, seeds: list[int], mod: str = "") -> dict:
     for key, v in (("rows0-2 k10-12 tested cells", tested_r), ("rows0-2 k10-12 full N", full_r),
                    ("rows0-2 k10-12 half N", half_r)):  # fmt: skip
         v = np.array(v)
+        if not np.isfinite(v).all():
+            raise SystemExit(f"deficit{mod}: non-finite ratio, {key}")
         out[key] = dict(per_seed=[round(x, 4) for x in v], mean=float(v.mean()),
                         se=float(v.std(ddof=1) / math.sqrt(v.size)) if v.size > 1 else float("nan"))  # fmt: skip
     d = np.array(half_r) - np.array(full_r)
@@ -281,14 +300,15 @@ def main(argv: list[str] | None = None) -> int:
                 for grp in gs:
                     ba = g2.block_arm([arms[s][0] for s in grp])
                     fa = g2.block_arm([arms[s][1] for s in grp])
-                    r = g2.gate(ba, fa).summary()
+                    r = valid(g2.gate(ba, fa)).summary()
                     if pc:
                         fr = [pc[s]["frac_agree"] for s in grp]
                         r["mean_agree"] = float(np.mean(fr))
                         if case in ref:
                             mu, sd, _ = ref[case]
                             zc = stats.norm.isf(ALPHA)
-                            r["b1_fail"] = bool(np.mean(fr) < mu - zc * sd / math.sqrt(k))
+                            # "not >=", so an undefined agreement counts as a failure
+                            r["b1_fail"] = not bool(np.mean(fr) >= mu - zc * sd / math.sqrt(k))
                     r["seeds"] = grp
                     rows.append(r)
                 rec["k"][k] = rows
@@ -300,8 +320,8 @@ def main(argv: list[str] | None = None) -> int:
                     for grp in gs:
                         for kind, idx in (("fwd", 1), ("bwd", 0)):
                             halves = [g2.split_halves(arms[s][idx]) for s in grp]
-                            r = g2.gate(g2.block_arm([h[0] for h in halves]),
-                                        g2.block_arm([h[1] for h in halves]))  # fmt: skip
+                            r = valid(g2.gate(g2.block_arm([h[0] for h in halves]),
+                                              g2.block_arm([h[1] for h in halves])))  # fmt: skip
                             nk.append(dict(kind=kind, seeds=grp, **r.summary()))
                     nulls[k] = nk
                 rec["nulls"] = nulls
@@ -357,6 +377,8 @@ def derived_power(rec: dict, k: int) -> float:
     crit = stats.chi2.isf(g2.ALPHA_BLOCKS, b)
     p_blocks = float(stats.ncx2.sf(crit, b, k * lam)) if lam > 0 else g2.ALPHA_BLOCKS
     z = float(np.mean([r["z_total"] for r in pooled])) / math.sqrt(big) * math.sqrt(k)
+    if b < 1 or not (math.isfinite(z) and all(math.isfinite(r["t2"]) for r in pooled)):
+        return float("nan")  # max(0.0, NaN) above is 0.0: do not report it as no power
     zc = stats.norm.isf(g2.ALPHA_TOTAL / 2)
     p_total = float(stats.norm.sf(zc - z) + stats.norm.cdf(-zc - z))
     p_pres = float(np.mean([r["p_presence"] < g2.ALPHA_PRESENCE for r in rows1]))
@@ -375,6 +397,11 @@ def seeds_needed(rec: dict, power: float = 0.8) -> str:
 def tables(path: Path) -> None:
     d = json.loads(path.read_text())
     P = d["pairings"]
+    rows_all = [r for cs in P.values() for rec in cs.values()
+                for part in ("k", "nulls") for rs in rec.get(part, {}).values() for r in rs]  # fmt: skip
+    n_bad = sum(r["verdict"] not in ("pass", "fail", "insufficient") for r in rows_all)
+    if n_bad:
+        raise SystemExit(f"{n_bad} invalid comparisons in {path}")
     print("## Null calibration of the proposed statistic (split-half exact nulls)\n")
     print("| Case | k | Runs (fwd + bwd) | Block χ²: p < 0.05 | Total: p < 0.05 | Structured: p < 0.05 "
           "| Gate fails (α 0.2%) | KS p (block χ², total) |")  # fmt: skip
@@ -385,6 +412,8 @@ def tables(path: Path) -> None:
             pb = np.array([r["p_blocks"] for r in rows])
             pt = np.array([r["p_total"] for r in rows])
             ps = np.array([r["p_structured"] for r in rows])
+            if not all(np.isfinite(p).all() for p in (pb, pt, ps)):
+                raise SystemExit(f"undetermined p-value in the nulls of {case}, k = {k}")
             fails = sum(r["verdict"] == "fail" for r in rows)
             pool = pooled.setdefault(int(k), {"pb": [], "pt": [], "ps": [], "f": 0, "n": 0})
             pool["pb"] += list(pb)
@@ -436,11 +465,12 @@ def tables(path: Path) -> None:
                     _cp(sum(r["verdict"] == "fail" for r in rows), len(rows)) if rows else "—"
                 )
             r1 = rec["k"].get("1", [])
-            st = sum(r["p_structured"] < ALPHA for r in r1)
+            ps1 = [r["p_structured"] for r in r1 if math.isfinite(r["p_structured"])]
+            st = f"{sum(p < ALPHA for p in ps1)}/{len(ps1)}" if ps1 else "n/a"
             dp = ", ".join(f"{derived_power(rec, k):.2f}" for k in (2, 4, 8))
             dp += f"; 80% at k = {seeds_needed(rec)}"
             print(f"| {label} | {case} | {len(rec['seeds'])} | {a_fail} / {a_ins} of {n1} | {d_np}/{n1} | {' · '.join(b1)} | "
-                  f"{' | '.join(cells)} | {dp} | {st}/{len(r1)} |")  # fmt: skip
+                  f"{' | '.join(cells)} | {dp} | {st} |")  # fmt: skip
     print("\n## Values pooled over all seeds (the proposed gate's statistics)\n")
     print("| Pairing | Case | Seeds pooled | T² / blocks (null 95% range) | p blocks | total b/f (± 1.96 s.e. null range) | z total | p presence | verdict | mean agreement (a) |")  # fmt: skip
     print("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")

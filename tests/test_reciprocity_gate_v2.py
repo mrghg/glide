@@ -29,6 +29,13 @@ human's decision (dev/decisions/0046, proposed); task A6 stays open.
   errors); too few rejects. Blocks neither arm samples must hold at most
   ``MAX_UNTESTED_MASS`` of either arm's total, else the verdict is
   "insufficient".
+- *An invalid comparison is never a pass.* A non-finite contribution, mean,
+  covariance, statistic or p-value, a direction with no sensitivity, or a
+  degenerate variance gives the verdict "invalid" with the reason named; no
+  jointly sampled block gives "insufficient" (or "fail", if the total or the
+  presence test rejects). "pass" needs every p-value to be a number at or above
+  its level. "invalid" is separate from "fail" so that a broken run is not read
+  as a detected fault.
 - *Pathwise identities with sheared wind* (default suite, exact): the sign
   construction of the whole step in every arrangement, and the time reversal of
   the advection along recorded turbulent paths in the mirror arrangement.
@@ -123,6 +130,31 @@ class Valve(HannaScheme):
                 torch.where(hit, v_p, v_out))  # fmt: skip
 
 
+def _require_finite_positions(particles: torch.Tensor) -> None:
+    bad = int((~torch.isfinite(particles[:, :3])).any(1).sum())
+    if bad:
+        raise FloatingPointError(f"{bad} particles with a non-finite position")
+
+
+class _FinitePositions:
+    """Raise on a non-finite particle position after a step.
+    ``test_reciprocity.run_particles`` counts only particles inside the section, so
+    a particle whose height became NaN would otherwise be dropped without trace: its
+    contributions stay finite, so the gate could not tell. (A NaN longitude is cast
+    to a platform-dependent column; on arm64 it gives a NaN contribution, which
+    ``block_arm`` records.)"""
+
+    def step(self, *args, **kwargs):
+        particles, state = super().step(*args, **kwargs)  # type: ignore[misc]
+        _require_finite_positions(particles)
+        return particles, state
+
+    def ground_after_advection(self, *args, **kwargs):
+        particles, state = super().ground_after_advection(*args, **kwargs)  # type: ignore[misc]
+        _require_finite_positions(particles)
+        return particles, state
+
+
 @dataclass(frozen=True)
 class Config:
     """One run's physics: the drift displacement (``half`` or ``full``), the step
@@ -159,6 +191,7 @@ class Config:
             cls = type("ValveX", (Valve,), {"valve_p": float(f[5:]), "valve_seed": 900 + seed})
         else:
             raise ValueError(f"unknown fault {f!r}")
+        cls = type(f"Checked{cls.__name__}", (_FinitePositions, cls), {})
         return cls(n_substeps=n_substeps, static_substeps=False,
                    drift_displacement=self.kick, step_splitting=SPLITS[self.split])  # fmt: skip
 
@@ -359,18 +392,39 @@ class BlockArm:
     n_eff: float
     c_max: float
     total: float
+    kind: str = ""
+    invalid: tuple[str, ...] = ()  # what is wrong with the particles pooled here
+
+
+def arm_problems(arm: Arm) -> list[str]:
+    """What makes ``arm`` unusable: non-finite per-particle contributions, map or
+    bootstrap deviations, or a per-particle bound that is not positive and finite."""
+
+    out = []
+    for name, what in (("fine", "per-particle contributions"), ("mean", "map cells"),
+                       ("dev", "bootstrap deviations")):  # fmt: skip
+        bad = int((~np.isfinite(getattr(arm, name))).sum())
+        if bad:
+            out.append(f"{bad} non-finite {what}")
+    if not (math.isfinite(arm.c_max) and arm.c_max > 0):
+        out.append(f"per-particle bound c_max = {arm.c_max}")
+    return out
 
 
 def block_arm(arms: list[Arm]) -> BlockArm:
     """Pool the particles of ``arms`` (one per seed, the same receptor and
-    physics) and reduce them to blocks."""
+    physics) and reduce them to blocks. Unusable input is recorded in
+    ``invalid``, which ``gate`` turns into its verdict."""
 
+    kind = arms[0].kind
+    bad = tuple(f"pooled run {i}: {x}" for i, a in enumerate(arms) for x in arm_problems(a))
     nb = len(BLOCK_ROWS) * len(BLOCK_COLS)
-    if arms[0].kind == "backward":
+    if kind == "backward":
         y = np.concatenate([_coarse_backward(a.fine) for a in arms], 0)
         n = y.shape[0]
         return BlockArm(y.mean(0), np.cov(y, rowvar=False) / n, (y > 0).sum(0), float(n),
-                        arms[0].c_max, float(sum(a.mean.sum() for a in arms) / len(arms)))  # fmt: skip
+                        arms[0].c_max, float(sum(a.mean.sum() for a in arms) / len(arms)),
+                        kind, bad)  # fmt: skip
     mean = np.zeros(nb)
     cov = np.zeros((nb, nb))
     ncon = np.zeros(nb, dtype=np.int64)
@@ -386,7 +440,7 @@ def block_arm(arms: list[Arm]) -> BlockArm:
         cov[sl, sl] += np.cov(y, rowvar=False) / y.shape[0]
         ncon[sl] += (y > 0).sum(0)
     return BlockArm(mean, cov, ncon, float(n_per_row), arms[0].c_max,
-                    float(sum(a.mean.sum() for a in arms) / len(arms)))  # fmt: skip
+                    float(sum(a.mean.sum() for a in arms) / len(arms)), kind, bad)  # fmt: skip
 
 
 @dataclass
@@ -402,18 +456,44 @@ class GateResult:
     p_presence: float  # Bonferroni-adjusted minimum over the presence-tested blocks
     n_presence: int
     untested_mass: float  # max over the arms of the mass share in blocks neither samples
-    p_structured: float
+    p_structured: float  # NaN if the tested blocks do not determine the fit
     coefficients: tuple[float, ...]
+    invalid: tuple[str, ...] = ()
+
+    @property
+    def problems(self) -> tuple[str, ...]:
+        """Why the comparison is invalid (empty if it is valid): the reasons ``gate``
+        found, and any statistic of the verdict that is not a usable number (a
+        comparison with NaN is false, so it must not reach the thresholds)."""
+
+        out = list(self.invalid)
+        for name in ("p_blocks", "p_total", "p_presence"):
+            if not 0.0 <= getattr(self, name) <= 1.0:
+                out.append(f"{name} = {getattr(self, name)}")
+        for name in ("z_total", "total_ratio", "untested_mass") + (
+            ("t2",) if self.n_blocks else ()
+        ):
+            if not math.isfinite(getattr(self, name)):
+                out.append(f"{name} = {getattr(self, name)}")
+        return tuple(out)
 
     @property
     def verdict(self) -> str:
+        """ "invalid" if the comparison cannot be made (``problems``); "fail" if one
+        of the three tests rejects; "insufficient" if no block is sampled by both
+        directions or too much mass is untested; "pass" otherwise."""
+
+        if self.problems:
+            return "invalid"
         if (self.p_blocks < ALPHA_BLOCKS or self.p_total < ALPHA_TOTAL
                 or self.p_presence < ALPHA_PRESENCE):  # fmt: skip
             return "fail"
-        return "pass" if self.untested_mass <= MAX_UNTESTED_MASS else "insufficient"
+        if self.n_blocks > 0 and self.untested_mass <= MAX_UNTESTED_MASS:
+            return "pass"
+        return "insufficient"
 
     def summary(self) -> dict:
-        return dict(verdict=self.verdict, t2=round(self.t2, 2), n_blocks=self.n_blocks,
+        return dict(verdict=self.verdict, invalid=list(self.problems), t2=round(self.t2, 2), n_blocks=self.n_blocks,
                     p_blocks=self.p_blocks, z_total=round(self.z_total, 3), p_total=self.p_total,
                     total_ratio=round(self.total_ratio, 5), p_presence=self.p_presence,
                     n_presence=self.n_presence, untested_mass=round(self.untested_mass, 4),
@@ -428,27 +508,76 @@ def _block_centres() -> tuple[np.ndarray, np.ndarray]:
     return kk.ravel(), zz.ravel()
 
 
+# A variance of a mean is degenerate if its square root is below this fraction of
+# the mean: rounding of float64 sums, not particle noise (one float32 step in one
+# of a million particles is about 1e-10).
+DEGENERATE_REL_SE = 1e-12
+
+
+def _arm_reasons(name: str, arm: BlockArm) -> list[str]:
+    out = list(arm.invalid)
+    for what, v in (("block means", arm.mean), ("block covariances", arm.cov)):
+        if not np.isfinite(v).all():
+            out.append(f"{int((~np.isfinite(v)).sum())} non-finite {what}")
+    if not (np.isfinite(arm.mean.sum()) and arm.mean.sum() > 0):
+        out.append(f"total sensitivity {arm.mean.sum()} is not positive and finite")
+    for what, v in (("particle count", arm.n_eff), ("per-particle bound", arm.c_max)):
+        if not (math.isfinite(v) and v > 0):
+            out.append(f"{what} {v} is not positive and finite")
+    return [f"{name}: {x}" for x in out]
+
+
+def _variance_reasons(cov: np.ndarray, size: np.ndarray, tested: np.ndarray) -> list[str]:
+    """Degenerate variances: of a tested block, of the total, or a singular
+    covariance over the tested blocks. ``size`` is the larger block mean."""
+
+    out = []
+    idx = np.flatnonzero(tested)
+    flat = idx[~(np.diag(cov)[idx] > (DEGENERATE_REL_SE * size[idx]) ** 2)]
+    if flat.size:
+        out.append(f"zero variance in tested blocks {flat.tolist()}")
+    elif idx.size:
+        sd = np.sqrt(np.diag(cov)[idx])
+        w = np.linalg.eigvalsh(cov[np.ix_(idx, idx)] / np.outer(sd, sd))
+        if not w[0] > idx.size * np.finfo(np.float64).eps * w[-1]:
+            out.append("singular covariance over the tested blocks")
+    if not cov.sum() > (DEGENERATE_REL_SE * size.sum()) ** 2:
+        out.append("zero variance of the total")
+    return out
+
+
 def gate(a: BlockArm, b: BlockArm) -> GateResult:
     """The proposed gate on arm ``a`` (one direction) against arm ``b`` (the other,
     or an independent half of the same direction for a null): block χ², total,
-    presence and coverage, and the structured χ²(4) (reported, not in the verdict)."""
+    presence and coverage, and the structured χ²(4) (reported, not in the verdict).
+    An unusable arm or a degenerate variance gives an "invalid" result that names
+    it, with no statistics."""
 
-    d = a.mean - b.mean
-    cov = a.cov + b.cov
     ok_a = a.n_contrib >= MIN_CONTRIBUTORS
     ok_b = b.n_contrib >= MIN_CONTRIBUTORS
     tested = ok_a & ok_b
     idx = np.flatnonzero(tested)
+    names = [
+        f"{n} arm" + (f" ({x.kind})" if x.kind else "") for n, x in (("first", a), ("second", b))
+    ]
+    bad = _arm_reasons(names[0], a) + _arm_reasons(names[1], b)
+    d = a.mean - b.mean
+    cov = a.cov + b.cov
+    if not bad:
+        bad = _variance_reasons(cov, np.maximum(np.abs(a.mean), np.abs(b.mean)), tested)
+    if bad:
+        nan = float("nan")
+        return GateResult(nan, int(idx.size), nan, nan, nan, nan, nan, int((ok_a ^ ok_b).sum()),
+                          nan, nan, (), tuple(bad))  # fmt: skip
     if idx.size:
         ct = cov[np.ix_(idx, idx)]
         t2 = float(d[idx] @ np.linalg.solve(ct, d[idx]))
         p_blocks = _chi2_sf(t2, idx.size)
-    else:
+    else:  # nothing to test: the verdict is at best "insufficient"
         t2, p_blocks = float("nan"), 1.0
-    var_tot = float(cov.sum())
-    z_total = float(d.sum() / math.sqrt(var_tot)) if var_tot > 0 else 0.0
+    z_total = float(d.sum() / math.sqrt(float(cov.sum())))
     p_total = _norm_sf2(z_total)
-    total_ratio = float(a.mean.sum() / b.mean.sum()) if b.mean.sum() > 0 else float("nan")
+    total_ratio = float(a.mean.sum() / b.mean.sum())
     # Presence: one arm samples the block, the other does not.
     ps = []
     for i in np.flatnonzero(ok_a ^ ok_b):
@@ -456,22 +585,21 @@ def gate(a: BlockArm, b: BlockArm) -> GateResult:
         m = dense.mean[i] - 2.0 * math.sqrt(max(dense.cov[i, i], 0.0))
         lam = sparse.n_eff * max(m, 0.0) / sparse.c_max
         ps.append(_poisson_cdf(int(sparse.n_contrib[i]), lam))
-    p_presence = min(1.0, min(ps) * len(ps)) if ps else 1.0
+    # np.min and np.minimum, not min: they keep a NaN, whatever the order.
+    p_presence = float(np.minimum(1.0, np.min(ps) * len(ps))) if ps else 1.0
     neither = ~(ok_a | ok_b)
-    untested = max(
-        float(arm.mean[neither].sum() / arm.mean.sum()) if arm.mean.sum() > 0 else 0.0
-        for arm in (a, b)
-    )
-    # Structured: GLS of d on (1, k, z, k·z) over the tested blocks.
-    p_struct, coef = 1.0, ()
-    if idx.size >= 5:
-        kc, zc = _block_centres()
-        x = np.stack([np.ones_like(kc), kc, zc, kc * zc], 1)[idx]
+    untested = float(np.max([arm.mean[neither].sum() / arm.mean.sum() for arm in (a, b)]))
+    # Structured: GLS of d on (1, k, z, k·z) over the tested blocks. Not determined
+    # (NaN) if they do not span the four terms, e.g. blocks of one row group only.
+    p_struct, coef = float("nan"), ()
+    kc, zc = _block_centres()
+    x = np.stack([np.ones_like(kc), kc, zc, kc * zc], 1)[idx]
+    if idx.size >= 5 and np.linalg.matrix_rank(x) == x.shape[1]:
         ci = np.linalg.inv(cov[np.ix_(idx, idx)])
         info = x.T @ ci @ x
         beta = np.linalg.solve(info, x.T @ ci @ d[idx])
         p_struct = _chi2_sf(float(beta @ info @ beta), 4)
-        scale = float(np.abs(b.mean[idx]).mean()) or 1.0
+        scale = float(np.abs(b.mean[idx]).mean())
         coef = tuple(float(v) / scale for v in beta)
     return GateResult(t2, int(idx.size), p_blocks, z_total, p_total, total_ratio, p_presence,
                       len(ps), untested, p_struct, coef)  # fmt: skip
@@ -603,6 +731,8 @@ def test_sign_construction_holds_with_sheared_wind_in_every_arrangement(
     n = SIGN_N
     zb, xb, sb = _sheared_run(regime, cfg, forward=False, static=static, n=n, n_steps=SIGN_STEPS)
     zf, xf, sf = _sheared_run(regime, cfg, forward=True, static=static, n=n, n_steps=SIGN_STEPS)
+    for x in (zb, xb, zf, xf):  # the 1% allowance below must not hide a lost particle
+        assert bool(torch.isfinite(x).all())
     same = (zb - zf).abs().amax(0) < 0.01
     assert float(same.float().mean()) >= 0.99
     torch.testing.assert_close(sb["w_prime"][same], -sf["w_prime"][same], rtol=0.0, atol=1e-3)
@@ -719,7 +849,7 @@ def test_gate_null_is_calibrated_on_synthetic_particles() -> None:
                      block_arm([_synthetic_arm(kind, rng, n)]))  # fmt: skip
             pb.append(r.p_blocks)
             pt.append(r.p_total)
-            assert r.verdict != "insufficient"
+            assert r.verdict in ("pass", "fail"), r.summary()
         for p in (np.array(pb), np.array(pt)):
             assert 2 <= int((p < 0.05).sum()) <= 20, (kind, int((p < 0.05).sum()))
             assert stats.kstest(p, "uniform").pvalue > 0.001
@@ -755,6 +885,150 @@ def test_gate_detects_a_one_way_block_and_reports_insufficient_coverage() -> Non
     sparse_f[3:, :10] *= 150.0
     r = gate(block_arm([replace(b, fine=sparse_b)]), block_arm([replace(f, fine=sparse_f)]))
     assert r.verdict == "insufficient" and r.untested_mass > MAX_UNTESTED_MASS, r.summary()
+
+
+def _spoilt(case: str) -> tuple[Arm, Arm]:
+    """The synthetic pair of the coverage test above, with one thing changed."""
+
+    rng = np.random.default_rng(7)
+    b = _synthetic_arm("backward", rng, 4000)
+    f = _synthetic_arm("forward", rng, 1500)
+    fb, ff = b.fine.copy(), f.fine.copy()
+    if case.startswith("nan_backward"):
+        fb[0, 0, 0] = np.nan
+    if case == "nan_forward":
+        ff[0, 0, 0] = np.nan
+    if case.endswith("doubled_forward"):
+        ff *= 2.0
+    if case == "nan_both_maps":
+        fb[:], ff[:] = np.nan, np.nan
+    if case in ("empty_both", "empty_backward"):
+        fb[:] = 0.0
+    if case in ("empty_both", "empty_forward"):
+        ff[:] = 0.0
+    if case == "inf_backward":
+        fb[0, 0, 0] = np.inf
+    if case == "inf_forward":
+        ff[0, 0, 0] = np.inf
+    if case == "zero_variance_block":  # every particle alike in the first block
+        fb[:, 0:3, 0], ff[0:3, :, 0] = 30.1, 30.1
+    if case == "nan_bound":
+        b = replace(b, c_max=float("nan"))
+    if case.startswith("no_joint_block"):
+        # Ten forward particles per row: no block reaches MIN_CONTRIBUTORS, and too
+        # few for the presence test to reject either.
+        ff = ff[:, :10]
+    if case == "no_joint_block_presence_fails":
+        # The two directions sample different row groups, both densely.
+        ff = f.fine.copy()
+        fb[:, 7:], ff[:7] = 0.0, 0.0
+    if case == "zero_variance_total":
+        # No joint block, every particle alike, and the totals a factor of two apart.
+        fb[:], ff = 30.1, np.full_like(ff[:, :10], 60.2)
+    return replace(b, fine=fb), replace(f, fine=ff)
+
+
+# case of ``_spoilt``: (verdict, the reason the summary must name)
+SPOILT = {
+    "control": ("pass", ""),
+    "doubled_forward": ("fail", ""),
+    "empty_both": ("invalid", "first arm (backward): total sensitivity 0.0"),
+    "empty_backward": ("invalid", "first arm (backward): total sensitivity 0.0"),
+    "empty_forward": ("invalid", "second arm (forward): total sensitivity 0.0"),
+    "nan_both_maps": ("invalid", "second arm (forward): pooled run 0: 117000 non-finite"),
+    "nan_backward": ("invalid", "first arm (backward): pooled run 0: 1 non-finite"),
+    "nan_forward": ("invalid", "second arm (forward): pooled run 0: 1 non-finite"),
+    "nan_backward_doubled_forward": ("invalid", "first arm (backward): pooled run 0: 1 non-"),
+    "inf_backward": ("invalid", "first arm (backward): pooled run 0: 1 non-finite"),
+    "inf_forward": ("invalid", "second arm (forward): pooled run 0: 1 non-finite"),
+    "nan_bound": ("invalid", "first arm (backward): pooled run 0: per-particle bound"),
+    "zero_variance_block": ("invalid", "zero variance in tested blocks [0]"),
+    "zero_variance_total": ("invalid", "zero variance of the total"),
+    "no_joint_block": ("insufficient", ""),
+    "no_joint_block_presence_fails": ("fail", ""),
+}
+
+
+@pytest.mark.parametrize("case", list(SPOILT))
+@pytest.mark.filterwarnings("ignore::RuntimeWarning")
+def test_gate_never_passes_an_invalid_comparison(case: str) -> None:
+    """A comparison that cannot be made is "invalid", with the arm or statistic
+    named; without a jointly sampled block it is at best "insufficient", and a
+    decisive presence failure is kept. The first version of this gate passed the
+    empty, NaN, unsampled and zero-variance pairs: a comparison with NaN is false,
+    so no threshold was crossed (docs/validation/reciprocity-gate.md, B10)."""
+
+    verdict, reason = SPOILT[case]
+    b, f = _spoilt(case)
+    r = gate(block_arm([b]), block_arm([f]))
+    assert r.verdict == verdict, r.summary()
+    if verdict == "invalid":
+        assert reason in " | ".join(r.summary()["invalid"]), r.summary()
+    else:
+        assert not r.summary().get("invalid")
+    if case.startswith("no_joint_block"):
+        assert r.n_blocks == 0 and r.n_presence > 0
+        assert (r.p_presence < ALPHA_PRESENCE) == (verdict == "fail")
+    if verdict == "invalid":  # one bad run among good ones, and the arms swapped
+        good_b, good_f = _spoilt("control")
+        if "variance" not in case and not case.startswith("empty"):
+            pooled = gate(block_arm([good_b, b]), block_arm([good_f, f]))
+            assert pooled.verdict == "invalid", pooled.summary()
+        assert gate(block_arm([f]), block_arm([b])).verdict == "invalid"
+
+
+@pytest.mark.parametrize(
+    "field", ["t2", "p_blocks", "z_total", "p_total", "total_ratio", "p_presence", "untested_mass"]
+)
+def test_verdict_rejects_a_statistic_that_is_not_a_number(field: str) -> None:
+    """Every number the verdict uses, replaced by NaN in a passing result."""
+
+    b, f = _spoilt("control")
+    r = gate(block_arm([b]), block_arm([f]))
+    assert r.verdict == "pass"
+    bad = replace(r, **{field: float("nan")})
+    assert bad.verdict == "invalid", bad.summary()
+    assert bad.summary()["invalid"] == [f"{field} = nan"]
+
+
+def test_structured_fit_is_not_reported_where_the_blocks_do_not_determine_it() -> None:
+    """Five tested blocks of one row group have no vertical lever arm: the
+    four-term fit (reported, not in the verdict) is NaN, not a number from a
+    singular system, and the verdict does not depend on it."""
+
+    b, f = _spoilt("control")
+    fb, ff = b.fine.copy(), f.fine.copy()
+    fb[:, 3:], ff[3:] = 0.0, 0.0
+    r = gate(block_arm([replace(b, fine=fb)]), block_arm([replace(f, fine=ff)]))
+    assert r.n_blocks == 5 and r.verdict == "pass", r.summary()
+    assert math.isnan(r.p_structured) and r.coefficients == ()
+
+
+@pytest.mark.parametrize("column", [0, 2], ids=["longitude", "height"])
+def test_a_particle_lost_to_nan_stops_the_run(column: int) -> None:
+    """``run_particles`` alone returns finite contributions when a particle's height
+    becomes NaN, so the gate cannot see it; the scheme that every run of this file
+    uses (``Config.scheme``) raises instead, for any coordinate."""
+
+    class Lossy(HannaScheme):
+        def step(self, *args, **kwargs):
+            particles, state = super().step(*args, **kwargs)
+            particles = particles.clone()
+            particles[0, column] = float("nan")
+            return particles, state
+
+    case = CASES["stable_surface"]
+    met = reciprocity_met(*REGIMES[case.regime])
+    kw = dict(forward=False, grid=case.grid, n_steps=2, dt=case.dt, seed=1)
+    z0 = torch.linspace(1.0, 10.0, 20)
+    contrib, _ = run_particles(Lossy(n_substeps=2, static_substeps=False), met, z0, **kw)
+    if column == 2:
+        assert bool(torch.isfinite(contrib).all())
+    checked = type("CheckedLossy", (_FinitePositions, Lossy), {})
+    with pytest.raises(FloatingPointError, match="1 particles with a non-finite position"):
+        run_particles(checked(n_substeps=2, static_substeps=False), met, z0, **kw)
+    for fault in ("none", "signflip", "drift0.01", "valve0.2", "nointerface", "straddling"):
+        assert isinstance(Config("half", "TF", fault).scheme(), _FinitePositions)
 
 
 # ---------------------------------------------------------------------------
