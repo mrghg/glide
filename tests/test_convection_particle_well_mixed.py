@@ -88,8 +88,14 @@ def _columns(name: str, levels: int):
 
 
 def _run(name: str, levels: int, direction: str, option: dict, tier: Tier, seed: int):
-    """``summarise`` of the ensemble, with the exact operator's prediction."""
+    """``summarise`` of the ensemble, with the exact operator's prediction. Every case has
+    its own seeds (50 apart; repetitions 1,000 apart), so no two share a start."""
 
+    seed += 50 * (
+        ["shallow", "deep", "real"].index(name)
+        + 3 * [40, 240].index(levels)
+        + 6 * ["backward", "forward"].index(direction)
+    )
     cols, cloud = _columns(name, levels)
     kw = {"backward": direction == "backward", "cloud": cloud, **option}
     scheme = pwm.DirectedConvection(**kw)
@@ -155,7 +161,7 @@ def _assert_well_mixed(r: dict) -> None:
 def test_option_keeps_a_well_mixed_ensemble_well_mixed(
     name: str, levels: int, direction: str
 ) -> None:
-    _assert_well_mixed(_run(name, levels, direction, OPTION, FAST, seed=101))
+    _assert_well_mixed(_run(name, levels, direction, OPTION, FAST, seed=100_000))
 
 
 @slow
@@ -168,7 +174,16 @@ def test_option_keeps_a_well_mixed_ensemble_well_mixed(
 def test_option_keeps_a_well_mixed_ensemble_well_mixed_full(
     name: str, levels: int, direction: str, tier: Tier
 ) -> None:
-    _assert_well_mixed(_run(name, levels, direction, OPTION, tier, seed=201))
+    _assert_well_mixed(
+        _run(
+            name,
+            levels,
+            direction,
+            OPTION,
+            tier,
+            seed={"cpu": 200_000, "cuda": 300_000}[tier.device],
+        )
+    )
 
 
 class _CompleteMixing(pwm.DirectedConvection):
@@ -227,7 +242,7 @@ def test_default_departs_from_the_criterion_as_the_operator_predicts(
     exact operator's, so the defect is the known one and nothing else. When the default
     becomes ``mass_consistent_layers: true`` this test fails and must be rewritten."""
 
-    r = _run(name, levels, direction, DEFAULT, FAST, seed=401)
+    r = _run(name, levels, direction, DEFAULT, FAST, seed=400_000)
     print(_table(r))
     assert r["mean"]["p"] < 1e-12 and r["first"]["p"] < 1e-12
     assert r["mean"]["rel"][1] > 0.5  # 10-40 m holds more than 1.5 times its share
@@ -253,7 +268,7 @@ def _model(tmp_path: Path, option: dict, *, static: bool, device: str = "cpu", n
         hours=24,
         turbulence=False,
         dt=1800,
-        seed=5,
+        seed=5 if option["mass_consistent_layers"] else 6,
         device=device,
         static=static,
         options={f"convection.emanuel.{k}": v for k, v in option.items()},

@@ -522,27 +522,33 @@ ERA5's 137 model levels and the surface pressure, never from the scheme's own la
 correct scheme departs from it by zero.
 
 *Measured*, departure from the true air mass in 10–40 m after **one event** with no other
-transport (% ± standard error; 480,000 particles × 4 events; in brackets the exact
-operator's value, no sampling):
+transport (% ± standard error; CUDA, 4 × 10⁶ particles × 100 events; in brackets the
+exact operator's value, no sampling):
 
 | column, cloud | levels | default (full-layer placement), backward | forward | `mass_consistent_layers`, backward | forward |
 |---|---|---|---|---|---|
-| synthetic, 0.6–1.6 km | 40 | +3.89 ± 0.38 (+4.08) | +2.94 ± 0.48 (+3.07) | +0.27 ± 0.45 (0.00) | +0.39 ± 0.45 (0.00) |
-| synthetic, 0.9–11 km | 40 | +7.23 ± 0.50 (+6.22) | +3.41 ± 0.59 (+4.62) | +0.71 ± 0.57 (0.00) | +0.35 ± 0.56 (0.00) |
-| 24 real, 17 Jan 2024 | 40 | +4.84 ± 0.43 (+4.87) | +3.54 ± 0.53 (+3.56) | +0.91 ± 0.48 (0.00) | +1.03 ± 0.49 (0.00) |
-| 24 real, 19 Jan 2024 | 40 | +3.10 ± 0.31 (+2.54) | +2.33 ± 0.37 (+1.90) | +0.29 ± 0.35 (0.00) | −0.25 ± 0.34 (0.00) |
-| synthetic, 0.6–1.6 km | 240 | +3.37 ± 0.37 (+3.41) | +1.91 ± 0.47 (+2.39) | +0.39 ± 0.45 (0.00) | −0.91 ± 0.45 (0.00) |
-| synthetic, 0.9–11 km | 240 | +5.34 ± 0.49 (+5.28) | +3.99 ± 0.59 (+3.62) | +0.09 ± 0.59 (0.00) | −0.09 ± 0.59 (0.00) |
-| 24 real, 17 Jan 2024 | 240 | +4.58 ± 0.42 (+3.96) | +2.74 ± 0.51 (+2.64) | −0.25 ± 0.50 (0.00) | +0.01 ± 0.50 (0.00) |
-| 24 real, 19 Jan 2024 | 240 | +2.05 ± 0.28 (+2.02) | +1.23 ± 0.35 (+1.41) | +0.08 ± 0.34 (0.00) | −0.38 ± 0.34 (0.00) |
+| synthetic, 0.6–1.6 km | 40 | +4.06 ± 0.03 (+4.08) | +3.09 ± 0.03 (+3.07) | +0.03 ± 0.03 (0.00) | +0.02 ± 0.03 (0.00) |
+| synthetic, 0.9–11 km | 40 | +6.24 ± 0.03 (+6.22) | +4.61 ± 0.04 (+4.62) | −0.01 ± 0.04 (0.00) | −0.05 ± 0.04 (0.00) |
+| 24 real, 17 Jan 2024 | 40 | +4.89 ± 0.03 (+4.87) | +3.57 ± 0.04 (+3.56) | −0.04 ± 0.03 (0.00) | −0.02 ± 0.03 (0.00) |
+| 24 real, 19 Jan 2024 | 40 | +2.53 ± 0.02 (+2.54) | +1.93 ± 0.03 (+1.90) | +0.02 ± 0.02 (0.00) | −0.03 ± 0.02 (0.00) |
+| synthetic, 0.6–1.6 km | 240 | +3.37 ± 0.03 (+3.41) | +2.35 ± 0.03 (+2.39) | +0.01 ± 0.03 (0.00) | −0.00 ± 0.03 (0.00) |
+| synthetic, 0.9–11 km | 240 | +5.29 ± 0.03 (+5.28) | +3.60 ± 0.04 (+3.62) | −0.00 ± 0.04 (0.00) | −0.03 ± 0.04 (0.00) |
+| 24 real, 17 Jan 2024 | 240 | +3.95 ± 0.03 (+3.96) | +2.68 ± 0.04 (+2.64) | +0.02 ± 0.03 (0.00) | +0.00 ± 0.03 (0.00) |
+| 24 real, 19 Jan 2024 | 240 | +2.07 ± 0.02 (+2.02) | +1.41 ± 0.02 (+1.41) | +0.00 ± 0.02 (0.00) | +0.05 ± 0.02 (0.00) |
 
-- **The default fails the criterion** in all 16 cases, by what the exact operator gives
-  (the particles differ from the operator in none), so the known placement and
-  bottom-layer mass errors are all of it. The departure accumulates: averaged over events
-  44–200 with nothing to refill the layers, 10–40 m holds 1.6 to 3.1 times its share.
-  In the model turbulence mixes much of it away between events.
+- **The default fails the criterion** in all 16 cases, by what the exact operator gives (no
+  case differs from it at the 0.5% level, of 48 comparisons), so the known placement and
+  bottom-layer mass errors are all of it. The departure accumulates: averaged over
+  events 44–200 with nothing to refill the layers, 10–40 m holds 1.6 to 3.1 times its
+  share and 0–10 m 0.8 to 10.7 times. In the model turbulence mixes much of it away
+  between events.
 - **With `mass_consistent_layers` the criterion holds** in all 16 cases, in every bin, after
-  one event and averaged over events 44–200 (10–40 m within ±0.7% to ±1.2%).
+  one event (10–40 m within ±0.02% to ±0.04%) and averaged over events 44–200 (±0.2% to
+  ±0.4%). The ground cell and the top cell each keep their air mass too, within
+  ±1.9% and ±0.3% to ±1.1% after 200 events.
+- **Through the model's own loop** (`lpdm.main._run`, 8 real columns, 24 hours, no wind or
+  turbulence) both statements hold again, and the dynamic and static step paths give
+  identical particles.
 
 
 ---

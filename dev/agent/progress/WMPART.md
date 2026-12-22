@@ -79,3 +79,46 @@ cells whose columns fire at least half the time. Arms: no convection (control), 
 - *Option minus control:* zero within error in every bin below 1 km. **Against:** more than 4 SE.
 - *Default minus control:* positive in 0–10 and 10–40 m, larger in the "often" cells, +0.5% to +3% there.
 - Expected error of a difference: about 0.5–1.5% in 10–40 m; a departure under about 2% in "often" cells is not resolved.
+
+## Results (every departure is from the true air mass; measured unless labelled)
+
+**Events, CUDA** (4e6 particles; first = 100 one-event runs, mean = records over events 44–200; 32 cases, seeds
+20001–23232; `events_cuda.json`; CPU repeat with 4.8e5 particles, seeds from 1001, agrees). 10–40 m:
+- Option: first event zero within ±0.02–0.04%, mean within ±0.2–0.4%; smallest criterion p 0.017 of 48. Exact operator ≤ 0.03%.
+- Default: fails 16 of 16. First event +1.41 ± 0.02% to +6.24 ± 0.03%; mean +60% to +209%. Against the operator:
+  smallest p 0.006 of 48. **Particles and operator agree; no departure is particle-only.**
+- Ground cell and top cell, option, after 200 events: within ±1.9% and ±0.3–1.1%, all under 2.3 SE. (The CPU run had one
+  top cell at 3.2 SE of 32 looks, 240 levels, 19 Jan backward; new seeds gave −0.9 ± 1.1%.)
+- Movers at exactly z = 0: 2–42 of 480,000 with the default, none with the option.
+
+**Through `_run`, no turbulence, 24 h, 8 real columns, CUDA, 1.6e7 particles** (`model_cuda.json`): option, residence
+departure 10–40 m +0.03 ± 0.49%, endpoint p 0.98; default +34.7 ± 0.4%, p against the operator 0.97. Dynamic = static.
+
+**Mutants** (scratch copy of `src/`, never committed; `mutate.py`, `run_mutants.sh`; default tier, 12 tests):
+
+| mutation | default-tier tests failing | existing convection tests |
+|---|---|---|
+| host cell by floor | 12 of 12 | none of 111 |
+| placement low by 0.5 / 0.1 / 0.02 cell | 8 / 8 / 5 | fail (0.02: 23) |
+| one row's draw not normalised, +10% / +1% | 11 / 8 | none of 111 |
+| one row wrong: diagonal +0.1 | 10 | 1 |
+| one row scaled by 1.1 | 0: the particle path renormalises it (harmless) | 0 |
+| uniform in height | 1 (half-cell test) | 2 |
+| one layer mass +1% / +10% / +30% | 0 / 7 / 8 | fail (1%: 12) |
+
++1% in one layer mass moves 10–40 m by 0.3–0.4% in the long run: power (derived) under 0.001 at the default tier, 0.003–0.03
+slow CPU, 0.81–1.0 slow CUDA.
+
+**Real meteorology, seed 11** (`domain.json`, `domain_table.txt`; 153 inner cells, 85% of columns firing). Hours 13–24, all inner
+cells, residence over air mass − 1, bins 0–10, 10–40, 40–100, 100–1,000 m (%):
+control −1.0 ± 0.4, −0.4 ± 0.3, −0.8 ± 0.3, −1.9 ± 0.3; default **+4.4 ± 0.6, +5.1 ± 0.5, +4.8 ± 0.5, +1.6 ± 0.3**;
+option −0.1 ± 0.6, +0.6 ± 0.5, +0.3 ± 0.5, −1.7 ± 0.3.
+- Default minus control, "often" cells: +6.1, +6.2, +6.1 (± 0.3–0.4), still growing at 24 h. My prediction (+0.5% to +3%) was too low by 2 or more.
+- Option minus control, hours 13–24: +0.9 ± 0.5, +1.0 ± 0.5, +1.2 ± 0.4 (up to 3.2 SE; the bins are correlated); zero in
+  hours 1–12. Under the pre-stated 4 SE, but not dismissed as noise.
+
+**Follow-up, written before running it:** control and option again, seed 12, 2e6 particles (error of the difference about ±0.3%).
+Test: option minus control, inner cells, hours 13–24, 10–40 and 40–100 m, seed 12 alone. If noise: within 2 SE of 0. If real: about
++1% again. A real one need not be an error of the option: the control itself is 1–2% short of air near the ground
+(turbulence and wind errors), and convection that mixes correctly refills it; then the option arm would be nearer 1 than the control
+in both seeds. An error of the option would put it further from 1 than the control.
