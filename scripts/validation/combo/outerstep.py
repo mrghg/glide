@@ -149,6 +149,15 @@ def uninstall_common_noise() -> None:
 _DEEP = dict(h0=1500.0, grad_m_per_km=10.0, w0=-0.02)
 COLUMN_CASES: dict[str, tuple[dict, float, float, tuple[float, ...]]] = {
     "interior": (_DEEP, 750.0, 1.0, (650.0,)),  # neither the ground nor h in play
+    # Added after "interior" ran: there the symmetric error at 120 s is below its paired noise,
+    # so its order cannot be read. The same with forcing far beyond a real night's (w +50 cm/s at
+    # h, 17.5 m/s of shear, h rising 20 m per km, u* 0.5), chosen only to make the error visible.
+    "interior_strong": (
+        dict(h0=3000.0, grad_m_per_km=20.0, w0=0.5, u_top=20.0, ustar=0.5),
+        1500.0,
+        0.5,
+        (1200.0,),
+    ),
     "ground": (_DEEP, 10.0, 2.0, (40.0, 200.0)),
     "interface": (_DEEP, 1450.0, 1.0, (1350.0,)),
     "both": (dict(h0=217.0, grad_m_per_km=1.0, w0=-0.01), 185.0, 3.0, (40.0,)),
