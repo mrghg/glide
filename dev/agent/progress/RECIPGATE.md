@@ -109,6 +109,58 @@ Review: `outputs/agents/RECIPGATE/review/REVIEW.md` (sound with corrections).
   against the base junit: 26 new (all in the new file), 0 removed, 0
   pre-existing with a different outcome (`tests/suite_comparison2.txt`).
 
+## False pass on invalid input (22 Dec, 06:57 UTC on; 12 threads, CPU)
+External review of PRs #114–120, §1: `gate()` at 270f93a returned "pass" for
+NaN, empty and unsampled comparisons. Fixed in ece7071 (page B10).
+- New verdict "invalid", with the arm or statistic named; no joint block is at
+  best "insufficient"; `Config.scheme` stops a run on a non-finite position.
+- Audit for the same pattern, found and fixed:
+  - `gate()`: `NaN < alpha` in the verdict; z = 0 for an invalid total variance;
+    untested mass 0 for an empty map; no jointly sampled block accepted;
+    `min(1.0, NaN)` and `min(list)` in the presence test drop a NaN (1.0 is
+    returned); a NaN `c_max`; a singular block covariance (stopped with an
+    error, or could give an arbitrary T²);
+  - structured fit: 1.0 when not computed, and a number from a singular system
+    for five blocks of one row group; now NaN;
+  - `run_particles` (existing file, not changed) drops a particle whose height
+    is NaN: caught by the position check in the new file;
+  - calibration test: `verdict != "insufficient"` would accept "invalid";
+  - sign-construction test: the 1% allowance would hide up to 3 NaN particles;
+  - `analyse_gate.py`: candidate (d) dropped NaN coverage shares from its
+    maximum; (b1) `mean < threshold` on a NaN mean; `max(0.0, NaN)` in the
+    derived power; seeds with no tested cell skipped without a word in the
+    deficit; "not fail" counted without looking for invalid; no check on load;
+  - `review_response.py`: the same counts, and the power bisection;
+    `run_gate.py`: wrote records unchecked; `pathwise_numbers.py`: NaN counted
+    as "not separated".
+- Audit, nothing to fix: the present gate's `Result.verdict` (existing file)
+  asks `>=` and `<=`, so NaN gives "fail"; the slow tests assert "pass" or
+  "fail" by name; `run_cases.py --forward-split` adds no comparison; the mirror
+  test's `<` and `allclose` fail on NaN.
+- New tests on the old gate: 23 of the 27 selected fail, 4 pass (the three
+  controls and the existing coverage test) (`tests/fix_old_gate.log`,
+  `tests/oldgate_plugin.py`); all pass on the fixed gate
+  (`tests/fix_new_gate.log`).
+- Stored runs: 1,040 files, 2.0e9 values, 0 non-finite
+  (`stored_nonfinite.json`). Analysis rerun: 51,452 leaves compared, 52 differ,
+  all the undetermined structured fit of the straddling comparisons
+  (`analysis_fix_diff.txt`).
+- 07:20 the 20 backward and 8 forward runs of the half kick with the true
+  mirror, seeds 0–3, rerun with the position check: none stopped, all 40
+  arrays identical to the stored ones (`logs/recheck{0,1}.log`; done 07:50).
+  `review_response.py` rerun, bootstrap included: 1,900 leaves, 2 differ (the
+  same structured fit).
+- 07:32 slow tier on the fixed gate: 10 passed, 50.3 min of test time.
+  07:54 full suite at ece7071: 1230 passed, 42 skipped, 0 failed (52 min);
+  against the base junit 52 new tests (all in the new file), 0 removed, 0
+  pre-existing with a different outcome (`tests/suite_comparison3.txt`).
+  Default tier of the new file: 42 passed in 129 s at 4 threads.
+- Page correction found on the way: B7 proposed cutting the counts of all four
+  gross-fault tests because they were detected at |z| 39–840. One seed of the
+  valve 0.2 gives z = +3.2, T² = 75: its counts should stay.
+- Page correction found on the way: (b3) flags 13 comparisons that (b2) passes,
+  not 12; the omitted one is the 64 sub-step run at one seed (B4).
+
 ## Incidents
 - Mine (review revision): the first slimming of the sign test (15 steps as
   well as 300 particles) failed the six stable cases; reverted to 30 steps

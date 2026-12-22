@@ -224,6 +224,10 @@ the progress file; the departures from Part A are in B9.
   cases**: the convective and stable surface receptors (measured, B3). With
   all seeds pooled, which is not the proposed gate, they fail three or four
   cases.
+- **Until 22 December the gate passed invalid comparisons.** NaN, infinite or
+  empty maps, and pairs with no jointly sampled block, returned "pass" (found by
+  an external review). They now return "invalid" or "insufficient". No stored
+  run was affected (B10).
 - **What a pass at four seeds means**: a uniform error in the total is caught
   80% of the time from 0.7% (convective surface) to 1.2% (stable below $h$),
   and a single block's error from about 6 of its standard errors. The full
@@ -253,7 +257,8 @@ the progress file; the departures from Part A are in B9.
   at the test's counts, or about 76 with four times the particles (derived,
   B6). Not run.
 - **Against A8's expectations**: A4's KS check failed at $k$ = 8 (above). The
-  tail is at nominal, so A8's first "against" criterion is met after all. (b1)
+  tail is at nominal, so A8's first "against" criterion (a null rejection rate
+  above twice nominal) does not apply. (b1)
   had more power against the small valve than A8 expected, at a
   false-positive rate it does not control.
 
@@ -514,8 +519,8 @@ with $k$; `analyse_gate.derived_power`), noisy when the effect is small.
 | correct (half, AV:TF) | stable_above_h | 24 | 4 / 0 | 4 | 2/24 · 0/12 · 0/6 · 0/3 | 0/24 (0.00–0.14) | 0/12 (0.00–0.26) | 0/6 (0.00–0.46) | 0/3 (0.00–0.71) | — | 0/24 |
 | signflip | convective_surface | 8 | 8 / 0 | 8 | 8/8 · 4/4 · 2/2 · 1/1 | 8/8 (0.63–1.00) | 4/4 (0.40–1.00) | 2/2 (0.16–1.00) | 1/1 (0.03–1.00) | 1 | 8/8 |
 | nointerface | convective_above_h | 8 | 8 / 0 | 8 | 8/8 · 4/4 · 2/2 · 1/1 | 8/8 (0.63–1.00) | 4/4 (0.40–1.00) | 2/2 (0.16–1.00) | 1/1 (0.03–1.00) | 1 | 8/8 |
-| straddling | convective_above_h | 8 | 0 / 0 | 8 | 0/8 · 0/4 · 0/2 · 0/1 | 8/8 (0.63–1.00) | 4/4 (0.40–1.00) | 2/2 (0.16–1.00) | 1/1 (0.03–1.00) | 1 | 0/8 |
-| straddling, full kick | convective_above_h | 8 | 1 / 7 | 8 | 0/8 · 0/4 · 0/2 · 0/1 | 8/8 (0.63–1.00) | 4/4 (0.40–1.00) | 2/2 (0.16–1.00) | 1/1 (0.03–1.00) | 1 | 0/8 |
+| straddling | convective_above_h | 8 | 0 / 0 | 8 | 0/8 · 0/4 · 0/2 · 0/1 | 8/8 (0.63–1.00) | 4/4 (0.40–1.00) | 2/2 (0.16–1.00) | 1/1 (0.03–1.00) | 1 | n/a |
+| straddling, full kick | convective_above_h | 8 | 1 / 7 | 8 | 0/8 · 0/4 · 0/2 · 0/1 | 8/8 (0.63–1.00) | 4/4 (0.40–1.00) | 2/2 (0.16–1.00) | 1/1 (0.03–1.00) | 1 | n/a |
 | valve 0.2 | convective_above_h | 8 | 8 / 0 | 8 | 8/8 · 4/4 · 2/2 · 1/1 | 8/8 (0.63–1.00) | 4/4 (0.40–1.00) | 2/2 (0.16–1.00) | 1/1 (0.03–1.00) | 1 | 8/8 |
 | valve 0.05 | convective_above_h | 16 | 12 / 0 | 12 | 3/16 · 4/8 · 4/4 · 2/2 | 0/16 (0.00–0.21) | 0/8 (0.00–0.37) | 1/4 (0.01–0.81) | 2/2 (0.16–1.00) | 6 | 0/16 |
 | drift +1% | convective_surface | 8 | 0 / 0 | 0 | 0/8 · 0/4 · 0/2 · 0/1 | 0/8 (0.00–0.37) | 0/4 (0.00–0.60) | 0/2 (0.00–0.84) | 0/1 (0.00–0.97) | 24 | 0/8 |
@@ -571,9 +576,12 @@ What the table says:
   sign-construction test catches a 1% backward drift error exactly** in one
   run (B5), so the statistical gate does not need to.
 - (b3), the structured fit, is reported, not part of the verdict. It flags
-  12 comparisons that (b2) passes, all in the configurations with a known
-  first-order error (same order or full kick; 8 of them at stable below $h$,
-  at $k$ = 1–4), and no comparison of the correct model at any $k$. Adding it
+  13 comparisons that (b2) passes. Twelve are in the configurations with a
+  known first-order error (same order or full kick; 8 of them at stable below
+  $h$, at $k$ = 1–4). It flags no comparison of the half kick with the true
+  mirror at 32 sub-steps, at any $k$, but the thirteenth is that configuration
+  at 64 sub-steps: 1 of the 24 single seeds at the stable surface receptor,
+  where 0.2% would give 0.05 (this page omitted it until 22 December). Adding it
   to the verdict would add power against smooth errors and would take a
   share of the false-positive budget (a decision for the human).
 
@@ -823,6 +831,7 @@ configuration, measured):
 | `test_sign_construction_holds_with_sheared_wind_in_every_arrangement` (12) | default | B5: the sign construction with wind and shear, three arrangements, two step paths, 300 particles, 30 steps; a 0.1% backward drift error breaks it | 9–11 s each, 110 s in all |
 | `test_mirror_arrangement_reverses_the_advection_along_turbulent_paths` (2) | default | B5: the mirror arrangement reverses the advection along recorded turbulent paths; the same order misses by $\Delta t\ [U(z_n) - U(z_0)]$ | 3 s each |
 | `test_gate_null_is_calibrated_on_synthetic_particles` | default | the statistic's rejection rate on synthetic exact nulls (200 per arm kind) and the uniformity of its $p$-values | 5 s |
+| `test_gate_never_passes_an_invalid_comparison` (16), `test_verdict_rejects_a_statistic_that_is_not_a_number` (7), `test_structured_fit_is_not_reported_where_the_blocks_do_not_determine_it`, `test_a_particle_lost_to_nan_stops_the_run` (2) | default | B10: invalid input never passes | 0.5 s in all |
 | `test_gate_detects_a_one_way_block_and_reports_insufficient_coverage` | default | presence and coverage logic on synthetic arms | under 1 s |
 | `test_straddling_stencil_is_detected_quick` | slow (was default) | the correct model passes and the straddling stencil fails (presence test), receptor above a convective $h$, 1 h, a quarter of the particles | about 100 s |
 | `test_proposed_gate_passes_with_the_true_mirror` (5) | slow | the proposed gate on each case at four pooled seeds (0–3) | see below |
@@ -841,7 +850,8 @@ independent` selects the new one), and `seeds="inherited"` reproduces a stored
 record bit for bit (checked: backward stable above $h$, seed 1). The slow
 tier's verdicts under the new scheme are new runs, reported below.
 
-- **Default tier, after the review**: the 16 default tests of the new file
+- **Default tier, after the first review** (the 26 regression tests of B10,
+  added since, take 0.5 s; all 42 now take 129 s): the 16 default tests of the new file
   take **127 s** at 4 threads (measured 22:41, node load about 14;
   `outputs/agents/RECIPGATE/tests/fast2.log`). Before, it was 264.6–279 s:
   the quick straddling test (about 100 s) has moved to the slow tier, and the
@@ -851,25 +861,39 @@ tier's verdicts under the new scheme are new runs, reported below.
   they were kept. A further 54 s could come from moving the six static-path
   variants to the slow tier. That loses default-tier coverage of the scheme's
   own fold of the legs; it is the human's choice.
-- **Slow tier, after the review** (ten tests, now with independent seeds, all
-  passing; measured 22:22–22:43 in three parallel processes of 4 threads
-  each, beside a full suite): convective cases 16.7 min, stable cases
-  20.7 min, the four fault tests and the quick straddling test 14.9 min.
-  That is **52.3 min of test time** in all, 50.6 min without the quick test
-  (which used to be in the default tier), against 45.4 min at 8 threads
-  before (with a lighter node). Wall time is 20.7 min when the three groups
-  run side by side, which a CI job can do with
-  `-k "true_mirror and convective"` and so on, or `pytest-xdist`.
-- **Over A7's 45 minutes run serially. What I would cut, in order** (the
-  times derived from the per-test times above; none of it done):
+- **Slow tier** (ten tests, independent seeds, all passing; rerun on the
+  fixed gate 22 December 07:02–07:32, two processes of 4 threads each beside a
+  full suite): the stable cases 21.1 min, the convective cases, the four
+  faults and the quick straddling test 29.2 min. That is **50.3 min of test
+  time** (52.3 min on 21 December in three processes). The verdicts, at the
+  gate's own setting and with seeds the study did not use (measured):
+
+  | Test | $T^2$ / blocks ($p$) | Total, b/f | $z$ ($p$) | Verdict |
+  | --- | --- | --- | --- | --- |
+  | convective_surface | 18.5 / 19 (0.49) | 1.0025 | +1.6 (0.11) | pass |
+  | convective_above_h | 21.3 / 19 (0.32) | 0.9966 | −1.6 (0.11) | pass |
+  | stable_surface | 11.4 / 14 (0.66) | 0.9971 | −1.4 (0.17) | pass |
+  | stable_below_h | 27.8 / 17 (0.047) | 1.0063 | +2.3 (0.023) | pass |
+  | stable_above_h | 10.2 / 13 (0.68) | 0.9993 | −0.3 (0.75) | pass |
+  | sign flip, 1 seed | 26,902 / 18 (0) | 0.9845 | −5.0 (7 × 10⁻⁷) | fail |
+  | no interface, 1 seed | 100,537 / 18 (0) | 0.2435 | −298 (0) | fail |
+  | straddling stencil, 1 seed | 8.9 / 5 (0.11) | 0.8612 | −38.8 (0) | fail |
+  | valve 0.2, 1 seed | 74.7 / 18 (7 × 10⁻⁹) | 1.0139 | +3.2 (0.0012) | fail |
+
+  The smallest of the ten $p$-values of the pass cases is 0.023; ten
+  independent nulls give one that small about one time in five (derived).
+- **Over A7's 45 minutes run serially. What I would cut, in order** (derived
+  from the per-test times; none of it done):
   (1) the quick straddling test, which duplicates the straddling fault test
   and the stencil's direct unit test (−1.7 min);
-  (2) the four gross-fault tests at the quick test's reduced counts (a
-  quarter of the particles, 1 h). They are detected with margins of
-  $|z|$ 39–840 and $T^2$ 10³–10⁶ at full counts (−7 to −8 min).
-  Together these bring the tier to about 42 min. Three seeds instead of four
-  would save about 9 more minutes, at the cost of power for the graded errors
-  (B3), which is already the gate's weak side. I would not cut the seeds.
+  (2) the sign flip, no-interface and straddling tests at the quick test's
+  reduced counts (a quarter of the particles, 1 h), about −5 min.
+  Together these bring the tier to about 44 min. **Not the valve test**: until
+  22 December this page put all four faults at $|z|$ 39–840, but one seed of
+  the valve gives $z$ = +3.2 and $T^2$ = 75, which a quarter of the particles
+  would probably not detect. Three seeds instead of four would save about 9
+  more minutes, at the cost of power for the graded errors (B3), which is
+  already the gate's weak side. I would not cut the seeds.
 - The five pass tests share their forward runs, two per seed (one per
   regime). The four fault tests each need a backward and a forward run. Eight
   threads barely help over four: the runs are 40,000- and 130,000-particle
@@ -968,3 +992,71 @@ from the review (F8), with my comments:
     Backward seed $s$ and forward seed $s+10$ share a torch seed. The study's
     records keep that scheme. The new tests now default to an independent
     one (B7).
+
+### B10. The gate passed invalid comparisons: the defect and its fix (22 December)
+
+**The defect.** Up to 270f93a, `gate()` returned "pass" when the comparison
+could not be made. An external review of PRs #114–120 found it with synthetic
+arms (its §1); the coordinator and this task reproduced it. Three causes:
+
+- the verdict asked whether any $p$-value was below its level, and a comparison
+  with NaN is false, so a NaN $p$-value never rejected;
+- a total variance that was not positive (NaN included) set $z$ = 0;
+- two empty maps had no untested mass, and nothing required a block that both
+  directions sample.
+
+One NaN among 312,000 backward contributions was enough to hide a forward
+signal twice too large.
+
+**The fix.** The verdict has a fourth value, "invalid", and the summary names
+the arm or statistic. "pass" now needs every number the verdict uses to be
+finite, every $p$-value to be in [0, 1] and at or above its level, at least one
+jointly sampled block, and the coverage.
+
+| Input (synthetic, one change each) | 270f93a | Now |
+| --- | --- | --- |
+| unchanged pair (control) | pass | pass |
+| forward signal doubled (control) | fail | fail |
+| both maps empty | **pass** | invalid |
+| one map empty (backward or forward) | fail | invalid |
+| both maps NaN | **pass** | invalid |
+| one NaN or infinite contribution (backward or forward) | **pass** | invalid |
+| one NaN backward, forward signal doubled | **pass** | invalid |
+| NaN per-particle bound | **pass** | invalid |
+| zero variance in one tested block | stops with an error | invalid |
+| no joint block, zero variance, totals a factor of two apart | **pass** | invalid |
+| no joint block, presence test silent | **pass** | insufficient |
+| no joint block, presence test rejects | fail | fail |
+
+(Measured; `test_gate_never_passes_an_invalid_comparison`, default tier.)
+
+- **Why "invalid" and not "fail".** A fail is evidence about the model. A
+  broken run is not, and the planted-fault tests assert "fail": a fault that
+  made the model produce NaN would otherwise count as detected. Every test
+  asserts "pass", "fail" or "insufficient" by name, so "invalid" satisfies
+  none of them, and the analysis scripts stop on it.
+- **One empty map is "invalid", though it used to fail.** In these cases a
+  particle always counts in its own release cell, so a direction with no
+  sensitivity at all means the run is broken.
+- **Lost particles.** The existing `run_particles` counts only particles inside
+  the section. A particle whose height became NaN was dropped with no trace in
+  the contributions, so the gate could not see it. Every scheme built by
+  `Config.scheme` now stops the run on a non-finite position.
+- **The structured fit** (reported, not in the verdict) was computed for the
+  straddling-stencil comparisons although their five tested blocks lie in one
+  row group, which cannot determine its four terms. It is now NaN there, and
+  B4 shows n/a (it showed 0/8).
+- **The runs behind the headline verdicts lost no particle** (measured). The
+  stored arrays cannot show a dropped particle, so the 20 backward and 8
+  forward runs of the half kick with the true mirror at seeds 0–3 were rerun
+  with the position check: none stopped, and every array equals the stored one
+  bit for bit. The slow tier ran with the check too. The other stored runs
+  (more seeds, other configurations, faults) were not rerun.
+- **No stored result changes** (measured). The 1,040 stored run files hold
+  2.0 × 10⁹ values: none is non-finite, no contribution is negative or above
+  its bound, and no map is empty. The analysis rerun on them gives the same
+  51,452 numbers and verdicts, bit for bit, except the structured fit of the
+  26 five-block straddling comparisons (above). No comparison is invalid. The
+  tables differ in those two B4 cells only
+  (`outputs/agents/RECIPGATE/analysis_fix_diff.txt`).
+

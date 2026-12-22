@@ -29,6 +29,10 @@ specification first and measured a proposed gate against the present one
   blocks only one direction samples; no selection runs;
 - a designed false-positive rate of 0.2% per case, at most 1% for the five
   cases;
+- four verdicts: "pass"; "fail" (a test rejects); "insufficient" (no block both
+  directions sample, or too much mass untested); "invalid" (a non-finite value,
+  a direction with no sensitivity, or a degenerate variance: a broken run, not
+  evidence about the model). Only "pass" passes;
 - four seeds pooled per case in the slow tier, each case with its own seeds
   and forward and backward never sharing a torch seed (the new tests' default
   scheme);
@@ -122,7 +126,7 @@ PR #118):
 - Planted faults, proposed gate: sign flip, no interface, straddling stencil
   and valve 0.2 detected at every seed (8/8 each); the counting error 16/16;
   the full kick and the same-order step at 2–4 pooled seeds; the valve 0.05
-  at about 6–8 (8 seeds plus 8 more for the pooled estimate); a 2% drift
+  at about 6–8 (16 seeds run); a 2% drift
   error at about 8–12; a 1% drift error not at 8 (caught exactly by the
   pathwise sign-construction test, which also catches 0.1%). The present
   criterion misses the straddling stencil at every seed (0/8); candidate (d)
